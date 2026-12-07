@@ -113,7 +113,9 @@ assert.ok(!panel.element.textContent.includes("did not list its models"));
   const items = nodes(real.element).filter(node => /menu-item (model|effort)-item/.test(node.className));
   const texts = items.map(node => node.textContent);
   assert.ok(!texts.includes("Default model") && !texts.includes("Default"), "No vague default row when the CLI names its own");
-  assert.equal(items.find(node => node.className.includes("model-item on"))?.textContent, "Opus 5.5");
+  const chosen = items.find(node => node.className.includes("model-item on"));
+  assert.equal(nodes(chosen).find(node => node.className === "model-item-name")?.textContent, "Opus 5.5");
+  assert.equal(nodes(chosen).find(node => node.className === "model-default")?.textContent, "Default", "the CLI's own default is marked by name");
   assert.equal(items.find(node => node.className.includes("effort-item on"))?.textContent, "Medium");
 }
 // A star keeps a model first, in every window: kept on this computer.
@@ -273,8 +275,12 @@ for (const surface of ["island", "nest"]) {
   assert.equal(card.answerWaiting(true), false);
   assert.deepEqual(decisions, []);
   card.setEnabled(true); card.toggle(true);
+  // Past the card's first 600 ms (rule 2): a key earlier is taken and answers nothing.
+  const armedNow = performance.now.bind(performance);
+  performance.now = () => armedNow() + 1000;
   assert.equal(card.answerWaiting(false), true);
   assert.equal(card.answerWaiting(false), false);
+  performance.now = armedNow;
   assert.deepEqual(decisions, [["visible-only", "deny"]], "One explicit decision answers the visible card once");
 }
 console.log("check-chat-models: hidden/minimized/detached/disabled card shortcuts rejected, visible decision once");
@@ -384,7 +390,7 @@ for (const surface of ["island", "nest"]) {
   let sends = 0;
   const chat = new ChatPanel({ models: async () => [], pick: async () => ({}),
     keyboard() {},
-    pickFiles: title => picked.push(title), saveDraft: async draft => { drafts.push(draft); },
+    chooseFiles: async (title, generation) => { picked.push(title); return { generation, to: surface, copied: [], refused: [], folders: [] }; }, saveDraft: async draft => { drafts.push(draft); },
     send: async () => { sends++; },
   }, () => {}, { window: surface });
   await tick();
@@ -405,7 +411,7 @@ for (const surface of ["island", "nest"]) {
   assert.equal(document.activeElement, input);
   assert.equal(sends, 0, "A suggestion only prepares the editable draft");
   const foot = all.find(node => node.className === "composer-foot");
-  foot.children[0].listeners.click();
+  foot.children[0].listeners.click(); await tick();
   assert.deepEqual(picked, ["Attach a file"]);
   chat.attach(["/inbox/123-project.plan.md", "/work/.gitignore", "/work/README", "/work/design.review.png"]);
   const files = nodes(composer).find(node => node.className === "chips");
@@ -519,7 +525,7 @@ globalThis.voiceTestCreateNest = (_root, backend) => {
   const chat = new ChatPanel(backend.chat, () => {}, { window: "nest" });
   const noop = () => {};
   return globalThis.voiceTestNest = { chat, current: () => "chat", open: tab => voiceViewActions.push(tab), flushState: () => chat.flushDraft(), setFull: noop,
-    setZeca: on => chat.setEnabled(on), setLabs: noop, setSound: noop, setSpecies: noop, setKeys: noop, setMedia: noop,
+    setZeca: on => chat.setEnabled(on), setLabs: noop, setSound: noop, setSpecies: noop, setKeys: noop, setMedia: noop, setWorkLog: noop,
     commandContextChanged: () => { commandContextInvalidations++; },
     memoryChanged: noop, usageChanged: noop, spendChanged: noop, relabel: noop, view: noop, shortcut: noop };
 };
@@ -532,10 +538,10 @@ globalThis.voiceTestBridge = new Proxy({}, { get: (_target, name) => {
       case "voiceStart": voiceCalls.push(["start", ...args]); return;
       case "voiceStop": voiceCalls.push(["stop"]); return pendingVoiceStop ? new Promise(resolve => { resolveVoiceStop = resolve; }) : "Spoken words";
       case "voiceCancel": voiceCalls.push(["cancel"]); return;
-      case "chatSend": assert.fail("Dictation never sends a message");
-      case "chatDraftSet": voiceDrafts.push(args[0]); if (voiceSaveFails) throw new Error("Draft save unavailable."); return;
+      case "conversationSend": assert.fail("Dictation never sends a message");
+      case "conversationDraftSet": assert.deepEqual(args[0], { kind: "zeca" }); voiceDrafts.push(args[1]); if (voiceSaveFails) throw new Error("Draft save unavailable."); return;
       case "chatDraft": return { text: "Existing draft", files: [], folder: "/work", provider: "claude" };
-      case "chatCurrent": return null;
+      case "conversationCurrent": return null;
       case "chatModels": case "taskAgents": return [];
       case "chatPick": case "shortcutKeys": return {};
       case "apiKeyStatus": return { ready: false, label: "API" };
@@ -679,7 +685,8 @@ for (const surface of ["island", "nest"]) {
   historyTrigger.click(); await tick(); assert.equal(folderTrigger.attributes["aria-expanded"], "false");
   assert.equal(historyTrigger.attributes["aria-expanded"], "true");
   let history = menuFor("history"); history.querySelectorAll("button").find(n => n.dataset.choice === "rename-button:42").click(); await tick();
-  let rename = menuFor("history").querySelector("input"); rename.value = "Unfinished title"; rename.setSelectionRange(4, 8); rename.focus();
+  let rename = menuFor("history").querySelector("input");
+  assert.equal(document.activeElement, rename, "Rename puts the cursor in the title"); rename.value = "Unfinished title"; rename.setSelectionRange(4, 8); rename.focus();
   menuChat.relabel(); await tick(); rename = menuFor("history").querySelector("input");
   assert.equal(rename.value, "Unfinished title"); assert.equal(rename.selectionStart, 4); assert.equal(rename.selectionEnd, 8);
   const arrowInText = pressed("ArrowDown"); menuFor("history").listeners.keydown(arrowInText);
@@ -968,6 +975,10 @@ console.log('check-chat-models: live typing/IME/tool/stream/completion poses, co
 // Activity is display-only; exactly the selected pending request owns each decision.
 for (const surface of ["island", "nest"]) {
   const decisions = [], timers = [];
+  // Every read of the clock is 700 ms later: each card is past its first 600 ms (rule 2) when keyed.
+  const armedNow = performance.now.bind(performance);
+  let shift = 0;
+  performance.now = () => armedNow() + (shift += 700);
   const oldTimeout = window.setTimeout;
   window.setTimeout = fn => { timers.push(fn); return timers.length; };
   const chat = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {},
@@ -1038,6 +1049,7 @@ for (const surface of ["island", "nest"]) {
   assert.equal(chat.answerWaiting(true), false);
   assert.equal(decisions.length, 2);
   window.setTimeout = oldTimeout;
+  performance.now = armedNow;
 }
 console.log("check-chat-models: provider-only reasoning, stable tool disclosures/status, single selected approval, stale buttons/shortcuts, compact receipts, cancellation and display-only restored activity in both surfaces");
 
@@ -1135,9 +1147,9 @@ for (const surface of ["island", "nest"]) {
       },
     }, () => {}, { window: surface });
     await chat.restore();const input = chat.element.querySelector("textarea");
-    await chat.startVoice(true);
+    await chat.voice.start(true);
     assert.deepEqual(calls[0], ["start", true, 21]);
-    const stopping = chat.stopVoice();await tick();
+    const stopping = chat.voice.stop();await tick();
     chat.sync(transition === "reset" ? { kind: "reset", from: "other", generation: 22, provider: "claude" } :
       { kind: "opened", from: "other", conversation: { generation: 22, provider: "claude", label: "Claude", folder: "/new", started: false, model: null, effort: null, busy: false, partial: "", waiting: [], lines: [] } });
     input.value = "New conversation draft";
@@ -1249,6 +1261,13 @@ for (const surface of ["island", "nest"]) {
     assert.ok(card.textContent.includes("Repository"));assert.ok(card.textContent.includes("org/repo"));assert.ok(!card.textContent.includes("Folder"));
     assert.ok(card.textContent.includes(effect));assert.ok(card.textContent.includes("Exact approved text"));assert.ok(!card.textContent.includes("Always in this chat"));assert.equal(writes,0);
   }
+  // A specialist granted GitHub runs the same writes, so its card says the same fixed effect.
+  const spec = new ChatPanel({models:async()=>[],pick:async()=>({}),decide:()=>{}},()=>{},{window:surface,specialist:{name:"Reviewer",revision:1,species:"gypaetus",look:"none"}});await tick();
+  spec.load({...conversation,provider:"api",busy:true,lines:[]});
+  spec.receive({kind:"permission",id:"spec-merge",tool:"github_pull_request_merge",target:"org/repo · PR #7",description:"Model supplied description",full:'{"head":"exact-commit"}',added:0,removed:0,always:false,outside:null});
+  const specCard=nodes(spec.element).find(n=>n.classList.contains("ask"));
+  assert.ok(specCard.textContent.includes("A required merge queue is not a completed merge"),"a specialist's merge card states the fixed effect");
+  assert.ok(!specCard.textContent.includes("Model supplied description"));
   const cli = new ChatPanel({models:async()=>[],pick:async()=>({})},()=>{},{window:surface});await tick();
   cli.load({...conversation,provider:"claude",busy:true,lines:[]});
   cli.receive({kind:"permission",id:"cli-same-name",tool:"github_pull_request_ready",target:"CLI target",description:"CLI supplied description",full:null,added:0,removed:0,always:false,outside:null});

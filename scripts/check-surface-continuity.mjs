@@ -110,7 +110,6 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { setMusic, emoteFor } from ${source("island/behavior.ts")};
       export { badgeOf } from ${source("island/views.ts")};
       export { createNow } from ${source("island/now.ts")};
-      export { createAgentPreview } from ${source("surfaces/nest/agent-preview.ts")};
       export { createProfiles } from ${source("surfaces/nest/profiles.ts")};
       export { settingsQuick } from ${source("island/quick.ts")};
       export { focusCard, questionBody } from ${source("island/views.ts")};
@@ -140,7 +139,7 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, TINTS, tintOf, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, TINTS, tintOf, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -240,7 +239,7 @@ for (const width of [480, 760, 900, 1180]) {
         stop: async () => {}, reset: async () => { specialistGeneration = 8; return { provider: "claude", generation: 8, profileTitle: "Reviewer", profileRevision: 2, profileSpecies: "atratus", profileLook: "none", conversation: null, draft: specialistDraft }; },
         rename: async () => {}, remove: async () => ({current:false,reset:null}),
       };
-      nest.open("flock"); page.querySelector(".agent-profiles-open").click(); await tick();
+      nest.open("specialists"); await tick();
       page.querySelector(".agent-preview-card").click();
       nodes(page.querySelector(".agent-preview-detail")).find(n => n.tag === "button" && n.textContent === "Open specialist chat").click();
       await tick(); await tick();
@@ -275,7 +274,10 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,true);
       assert.equal(Boolean(sharedMain.querySelector(".send").disabled),false,"An archive retains the running turn Stop control");
       assert.ok(sharedMain.textContent.includes("This agent is archived."));
+      // Past the card's first 600 ms (rule 2); a key earlier answers nothing.
+      const armedNow = performance.now.bind(performance); performance.now = () => armedNow() + 1000;
       nest.shortcut("deny"); await tick();
+      performance.now = armedNow;
       assert.deepEqual(specialistCalls.at(-1), ["reviewer", "profile-card", "deny"]);
       nest.receiveSpecialistChat("reviewer", { kind: "text", text: "Profile-only answer" });
       nest.receiveSpecialistChat("reviewer", { kind: "done" });
@@ -660,7 +662,7 @@ for (const width of [480, 760, 900, 1180]) {
         assert.deepEqual(settingsRoutes, ["dictation"], "The work area links to the central Dictation settings owner");
       }
       const panes = page.children.filter(node => node.getAttribute("role") === "tabpanel");
-      assert.equal(panes.length, 5);
+      assert.equal(panes.length, 6);
       assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab === "chat" ? "flock" : tab}`],
         "Only the selected pane is shown, with Zeca-off Chat returning to Flock");
     }
@@ -1287,10 +1289,10 @@ console.log("check-surface-continuity: Week initial error/retry, retained recap 
 console.log("check-surface-continuity: Week export pending/duplicate guard, retained privacy, captured period, stale-result isolation, encoder/save failure retry, cancellation and accessible success");
 
 
-assert.deepEqual(NEST_TABS, ["flock", "chat", "dictation", "connections", "activity"]);
+assert.deepEqual(NEST_TABS, ["flock", "specialists", "chat", "dictation", "connections", "activity"]);
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
-  for (let n = 1; n <= 5; n++) {
+  for (let n = 1; n <= 6; n++) {
     assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }, zeca), tabs[n - 1]);
   }
   const commands = [], routes = [];
@@ -1322,7 +1324,8 @@ for (const zeca of [true, false]) {
   const found = settingsRow(pages[0]);
   assert.deepEqual(found, { place: "chat", title: "Name conversations with a model" }, "the link names the row on its page");
   assert.equal(settingsRow(settingsRowLink(0)), SETTINGS_INDEX[0]);
-  for (const bad of ["chat", "general-0", "chat-99999", "chat-1x"]) assert.equal(settingsRow(bad), null, bad);
+  // General is the first page now: row 0 is its own, so "zeca-0" names a row that is not Zeca's.
+  for (const bad of ["chat", "zeca-0", "chat-99999", "chat-1x"]) assert.equal(settingsRow(bad), null, bad);
   assert.ok(withLabs({ wsl: true }).some(i => i.hint === "Settings · Machines"));
   // X3: the themes, but not the one in use.
   const switched = [];
@@ -1742,7 +1745,7 @@ console.log('check-surface-continuity: species keep their own ways within a temp
   const { readFileSync } = await import('node:fs');
   const themes = readFileSync(new URL('../ui/src/themes.css', import.meta.url), 'utf8');
   for (const tint of TINTS) assert.equal(themes.match(new RegExp(`--agent-${tint}:`, 'g'))?.length, 2, `${tint} has a color in the dark and the light theme`);
-  const named = ['antigravity', 'cursor', 'droid', 'kimi', 'hermes'];
+  const named = ['antigravity', 'cursor', 'droid', 'kimi', 'grok', 'hermes'];
   const colors = TINTS.map(tint => themes.match(new RegExp(`--agent-${tint}: (#[0-9a-f]+)`))[1]);
   assert.equal(new Set(colors).size, colors.length, 'No two agents share a color');
   assert.ok(named.every(n => TINTS.includes(n)));
@@ -1780,7 +1783,9 @@ console.log('check-surface-continuity: sunning at dawn never looks like a card t
 assert.equal(badgeOf({ ...restSession, status: 'ratelimited', rested: undefined, silent: null }), 'ratelimited', 'A rate-limited bird says why it sleeps');
 {
   const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../ui/src/island/island.css', import.meta.url), 'utf8');
+  // island.css only imports its parts: read them inlined, in cascade order.
+  const cssWithImports = (url) => readFileSync(url, "utf8").replace(/@import "(.[^"]+)";/g, (_, rel) => cssWithImports(new URL(rel, url)));
+  const css = cssWithImports(new URL('../ui/src/island/island.css', import.meta.url));
   assert.match(css, /\.badge\.ratelimited \{/, 'with a shape of its own');
   const render = readFileSync(new URL('../ui/src/island/render.ts', import.meta.url), 'utf8');
   assert.match(render, /const waiting = overflow\.filter\(needsYou\)\.map\(sessionName\);/, 'An amber "+N" names who waits for you');
@@ -2189,29 +2194,35 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
 
 {
  const fixture={id:"developer",built_in:true,revision:1,title:"Developer",about:"Focused changes",species:"atratus",look:"none",instructions:"Inspect changes.",skills:[],skill_catalog:[{id:"verify-change",revision:1,title:"Verify",content:"Run focused checks"}],access:"full",state:{version:0,defaults:{executor:"claude",model:null,effort:null},archived:false},providers:[{id:"openai",label:"OpenAI",local:false},{id:"xai",label:"xAI",local:false},{id:"ollama",label:"Ollama",local:true}]};
- const reads=[],writes=[],states=[],accesses=[];let opened=0,returned=0,live=false,reloadFailure=false;let catalog=[fixture];
- const profiles=createProfiles(()=>live?(reloadFailure?Promise.reject("offline"):Promise.resolve(catalog)):new Promise((resolve,reject)=>reads.push({resolve,reject})),()=>returned++,
+ const reads=[],writes=[],states=[],accesses=[];let opened=0,live=false,reloadFailure=false;let catalog=[fixture];
+ const profiles=createProfiles(()=>live?(reloadFailure?Promise.reject("offline"):Promise.resolve(catalog)):new Promise((resolve,reject)=>reads.push({resolve,reject})),
   (edit,preferences)=>new Promise((resolve,reject)=>writes.push({edit,preferences,resolve,reject})),
   (...args)=>new Promise((resolve,reject)=>accesses.push({args,resolve,reject})),async()=>{opened++;throw new Error("Profile session unavailable.");},()=>{},
   (...args)=>new Promise((resolve,reject)=>states.push({args,resolve,reject})));
  document.body.replaceChildren(profiles.element);
  const click=text=>{const n=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(n,`Missing agent action ${text}`);n.click();};
  const field=label=>profiles.element.querySelector(`[aria-label="${label}"]`);
+ // The engine and the provider are radio cards: choosing one checks it and announces the change.
+ const radios=label=>nodes(field(label)).filter(n=>n.tagName==="INPUT");
+ const choose=(label,value)=>{const r=radios(label).find(n=>n.value===value);assert.ok(r,`Missing ${label} ${value}`);r.checked=true;r.fire("change");};
+ const chosen=label=>radios(label).find(n=>n.checked)?.value;
  const submit=()=>profiles.element.querySelector("form").fire("submit",{preventDefault(){}});
  assert.equal(reads.length,0);profiles.visible(true);profiles.visible(false);reads[0].resolve([fixture]);await tick();
  assert.equal(profiles.element.querySelectorAll(".agent-preview-card").length,0,"Retired reads cannot repaint hidden profiles");
  profiles.visible(true);reads[1].reject("offline");await tick();click("Try again");reads[2].resolve([fixture]);await tick();live=true;
  assert.equal(profiles.element.querySelectorAll(".agent-preview-card").length,1,"Production has no simulated custom agent");
  assert.ok(!profiles.element.textContent.includes("Design preview."));
- const access=field("Access for this profile");access.value="ask";access.fire("change");click("Open specialist chat");assert.equal(opened,0,"Opening waits for access persistence");
- accesses[0].reject("storage");await tick();assert.equal(access.value,"full","Failed permissions roll back");
+ assert.equal(field("Access for this profile"),null,"The detail sums access up; one editor changes it");
+ assert.ok(nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Change access and engine"),"The summary has one door to change it");
  click("Open specialist chat");click("Open specialist chat");await tick();assert.equal(opened,1);assert.ok(profiles.element.textContent.includes("Profile session unavailable."));
- profiles.updateAccess("developer","ask");assert.equal(field("Access for this profile").value,"ask");
+ profiles.updateAccess("developer","ask");assert.ok(profiles.element.textContent.includes("Asks first"),"A change from the Chat's menu shows in the detail");
  click("Conversation defaults");assert.equal(field("Specialist name"),null,"Built-in preferences do not copy or edit preset content");
- field("Executor").value="api";field("Executor").fire("change");assert.ok(field("Provider").options.some(p=>p.value==="xai"));
- field("Provider").value="xai";field("Provider").fire("change");submit();submit();assert.equal(states.length,1);
+ choose("Executor","api");assert.ok(radios("Provider").some(p=>p.value==="xai"));
+ choose("Provider","xai");submit();submit();assert.equal(states.length,1);
  assert.deepEqual(states[0].args,["developer",0,{action:"defaults",defaults:{executor:"api",provider:"xai",model:null}}]);
- states[0].reject("conflict");await tick();assert.equal(field("Provider").value,"xai","Conflicts preserve the draft");click("Cancel");
+ states[0].reject("conflict");await tick();assert.equal(chosen("Provider"),"xai","Conflicts preserve the draft");click("Cancel");
+ const leave=nodes(document.body).find(n=>n.tagName==="DIALOG"&&n.classList?.contains("specialist-leave-dialog"));assert.ok(leave,"Cancelling a changed draft asks before it is lost");
+ nodes(leave).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();
  click("Create a copy");assert.equal(field("Specialist name").value,"Developer copy");assert.equal(field("Access for this profile"),null,"Copies cannot inherit or silently grant full access");
  field("Specialist name").value="My agent";field("Specialist name").fire("input");field("Species").value="vultur";field("Species").fire("change");field("Accessory").value="crown";field("Accessory").fire("change");
  field("Verify").checked=true;field("Verify").fire("change");
@@ -2228,8 +2239,26 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  click("Archived");assert.ok(profiles.element.textContent.includes("View conversations"));assert.equal(nodes(profiles.element).some(n=>n.textContent==="Edit specialist"),false);
  click("Restore specialist");assert.deepEqual(states[1].args,["custom-7",2,{action:"archive",archived:false}]);states[1].resolve({...custom.state,version:3,archived:false});await tick();
  click("Archive specialist");states[2].reject("storage");await tick();assert.ok(profiles.element.textContent.includes("Archive specialist"),"A failed archive leaves the agent active");
- click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");click("Back to Flock");assert.equal(returned,1);
+ click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();assert.ok(!nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Back to Flock"),"Specialists has its own tab: no way back to the Flock");
  assert.equal(fixture.access,"full","Native catalog inputs are never mutated optimistically");profiles.visible(false);profiles.element.remove();
+}
+{
+ // An own profile sets its access in the editor, saved with the rest; a running specialist leads to the Flock.
+ const own={id:"custom-3",built_in:false,revision:2,title:"Mine",about:"Custom agent profile",species:"atratus",look:"none",instructions:"Help.",skills:[],skill_catalog:[],access:"ask",state:{version:1,defaults:{executor:"claude",model:null,effort:null},archived:false}};
+ const accesses=[],shown=[];
+ const profiles=createProfiles(async()=>[own],async edit=>({...own,...edit,id:"custom-3"}),async(...args)=>{accesses.push(args);},async()=>{},()=>{},async()=>own.state);
+ document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
+ const zecaLead={element:document.createElement("section"),on:()=>true,face:()=>document.createElement("canvas"),watch(){}};
+ profiles.link(zecaLead,session=>shown.push(session.id));await tick();
+ const click=text=>{const n=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(n,`Missing ${text}`);n.click();};
+ profiles.element.querySelector(".agent-preview-card").click();click("Edit specialist");
+ const access=profiles.element.querySelector(`[aria-label="Access for this profile"]`);assert.ok(access,"An own profile sets its access in its editor");
+ assert.equal(access.getAttribute("role"),"radiogroup","Access is one card per level, each with its effect");
+ nodes(access).find(n=>n.dataset?.access==="policies").click();profiles.element.querySelector("form").fire("submit",{preventDefault(){}});await tick();await tick();
+ assert.deepEqual(accesses,[["custom-3","policies"]],"The editor saves the access it shows, after the profile");
+ profiles.updateSessions([{id:"run-1",machine:"local",agent:"claude",project:"vults",cwd:"/tmp",status:"working",attention:"quiet",card:false,activity:null,step:"Running checks",specialist:{profile:"custom-3"}}]);await tick();
+ click("Show in Flock");assert.deepEqual(shown,["run-1"],"A running specialist opens its session in the Flock");
+ profiles.visible(false);profiles.element.remove();
 }
 console.log("check-surface-continuity: native agents lazy reads/retry, defaults CAS, registry IDs, atomic saves, retained drafts, access rollback, archive/restore and shared Chat entry");
 
@@ -2246,7 +2275,7 @@ console.log("check-surface-continuity: native agents lazy reads/retry, defaults 
   };
   try {
     const preset = {id:"developer",built_in:true,revision:1,title:"Developer",about:"Description",species:"atratus",look:"none",instructions:"Instructions",skills:[],skill_catalog:[]};
-    const profiles = createProfiles(async () => [preset], () => {}, async () => preset);
+    const profiles = createProfiles(async () => [preset], async () => preset);
     document.body.append(profiles.element);profiles.visible(true);await tick();
     profiles.element.querySelector(".agent-preview-card").click();profiles.element.querySelector("[data-preview-edit]").click();
     const species = profiles.element.querySelector('[aria-label="Species"]'), look = profiles.element.querySelector('[aria-label="Accessory"]');
@@ -2576,52 +2605,6 @@ for(const [status,label] of [["queued","In merge queue"],["accepted_pending_veri
 }
 console.log("check-surface-continuity: queued and pending merges stay distinct, disabled and retained after offer refresh");
 
-// The agent proposal exercises the production scene and Chat without bridge writes or model calls.
-{
- const fixtures=[{id:"developer",built_in:true,revision:1,title:"Developer",about:"Focused changes with clear checks and explanations.",species:"atratus",look:"none",instructions:"Implement the requested change within the selected project. Explain the result, checks and remaining limitations.",skills:[],skill_catalog:[{id:"verify-change",revision:1,title:"Verify the change",content:"Choose checks that exercise the changed behavior. Report what passed and distinguish automated checks from manual validation."}],access:"ask"}];
- const original=JSON.stringify(fixtures);let closed=0;
- const preview=createAgentPreview(fixtures,()=>{closed++;});
- document.body.replaceChildren(preview.element);preview.visible(true);
- const buttons=()=>nodes(preview.element).filter(n=>n.tagName==="BUTTON");
- const click=text=>{const node=buttons().find(n=>n.textContent===text);assert.ok(node,`Missing preview action: ${text}`);node.click();};
- const field=label=>preview.element.querySelector(`[aria-label="${label}"]`);
- assert.equal(preview.element.querySelectorAll(".agent-preview-card").length,2);
- assert.ok(preview.element.textContent.includes("Design preview."));
- click("Edit specialist");
- const name=field("Specialist name");name.value="Retained preview draft";name.fire("input");
- const search=field("Search skills");search.value="missing";search.fire("input");
- assert.ok(preview.element.textContent.includes("No matching skills."));
- assert.equal(name.value,"Retained preview draft");
- search.value="";search.fire("input");
- const check=field("Verify the change");check.checked=false;check.fire("change");
- assert.ok(preview.element.textContent.includes("0 selected"));
- field("Verify the change").checked=true;field("Verify the change").fire("change");
- const executor=field("Executor");executor.value="api";executor.fire("change");
- const provider=field("Provider");provider.value="openai";provider.fire("change");
- const model=field("Default model");model.value="preview-model";model.fire("input");
- preview.element.querySelector("form").fire("submit",{preventDefault(){}});
- assert.ok(preview.element.textContent.includes("Retained preview draft"));assert.ok(preview.element.textContent.includes("preview-model"));
- assert.ok(preview.element.textContent.includes("OpenAI"));
- click("Edit specialist");field("Specialist name").value="Discarded change";field("Specialist name").fire("input");click("Cancel");
- assert.ok(!preview.element.textContent.includes("Discarded change"));
- click("Open preview chat");
- field("Project").value="example";field("Project").fire("change");
- const input=preview.element.querySelector("textarea");input.value="Local preview message";input.fire("input");
- input.fire("keydown",{key:"Enter",preventDefault(){},stopPropagation(){}});await tick();
- assert.ok(preview.element.textContent.includes("Preview only. Your message was not sent to a model."));
- click("Back to specialists");click("Open preview chat");
- assert.ok(preview.element.textContent.includes("Local preview message"));assert.equal(field("Project").value,"example");
- assert.equal(field("Project").disabled,true);assert.equal(field("Executor").disabled,true);assert.equal(Boolean(field("Access for this profile").disabled),false);
- click("Back to specialists");click("Archive specialist");assert.ok(preview.element.textContent.includes("Restore specialist"));click("Restore specialist");
- assert.ok(preview.element.textContent.includes("Open preview chat"));
- const agentSearch=field("Search specialists");agentSearch.value="no match";agentSearch.fire("input");
- assert.ok(preview.element.textContent.includes("No matching specialists."));
- assert.equal(JSON.stringify(fixtures),original,"Preview edits, skills, preferences and archive never mutate the real catalog");
- click("Create specialist");field("Specialist name").value="Blank agent";field("Specialist name").fire("input");field("Instructions").value="Use only the selected project.";field("Instructions").fire("input");
- preview.element.querySelector("form").fire("submit",{preventDefault(){}});assert.ok(preview.element.textContent.includes("Blank agent"));
- click("Close preview");assert.equal(closed,1);preview.visible(false);
-}
-console.log("check-surface-continuity: agent proposal keeps real data unchanged through search, draft cancel/save, skill filtering, defaults, simulated Chat, retained messages/project and archive/restore");
 
 {
  const profile={id:"developer",built_in:true,revision:1,title:"Developer",species:"atratus",look:"none",access:"ask",state:{version:0,defaults:{executor:"claude",model:null,effort:null},archived:false},providers:[{id:"ollama",label:"Ollama",local:true}]};
@@ -2637,28 +2620,25 @@ console.log("check-surface-continuity: agent proposal keeps real data unchanged 
  const control=label=>panel.element.querySelectorAll("input, select").find(n=>n.getAttribute("aria-label")===label);
  const menu=()=>panel.element.querySelector(".model-menu");
  const open=()=>panel.element.querySelector(".model").click();
- const defaults=()=>menu().querySelectorAll("input").find(n=>n.type==="checkbox");
- const submit=()=>menu().querySelector("form").fire("submit",{preventDefault(){}});
- open();assert.ok(menu().querySelector("form"));assert.equal(defaults().checked,true);
- assert.equal(control("Executor").disabled,true);assert.equal(control("Executor").options.find(n=>n.value==="codex").disabled,false);
- defaults().checked=false;defaults().fire("change");control("Executor").value="api:ollama";control("Executor").fire("change");
- control("Model").focus();control("Model").value="chosen-local";control("Model").fire("input");
- panel.setProfileState({...profile.state,version:1});assert.equal(control("Model").value,"chosen-local","Background repaint retains model edits");assert.equal(document.activeElement,control("Model"),"Repaint retains model focus instead of selecting the defaults checkbox");
- submit();submit();await tick();assert.equal(writes.length,1,"Only one choice write may be pending");
- assert.deepEqual(writes[0].args,["developer",{executor:"api",provider:"ollama",model:"chosen-local"},11]);
+ const row=key=>nodes(menu()).find(n=>n.dataset?.choice===key);
+ // The specialist's conversation uses the chat's own picker: engines with their marks, then models.
+ open();assert.ok(row("engine:claude")&&row("engine:codex")&&row("engine:acp:antigravity")&&row("engine:api"),"The shared picker lists the specialist's engines");
+ assert.ok(!row("engine:acp:opencode"),"Only the engines a specialist runs on");
+ const apiRow=row("engine:api");apiRow.click();apiRow.click();await tick();assert.equal(writes.length,1,"Only one choice write may be pending");
+ assert.deepEqual(writes[0].args,["developer",{executor:"api",provider:"ollama",model:null},11]);
  assert.equal(input().readOnly,true);writes[0].reject("storage");await tick();
- assert.equal(input().value,"Keep this draft");assert.ok(menu().querySelector('[role="alert"]'));assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
- assert.equal(control("Model").value,"chosen-local");submit();await tick();
+ assert.equal(input().value,"Keep this draft");assert.ok(menu().querySelector('[role="alert"]'),"A failed save reopens the picker with why");assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
+ row("engine:api").click();await tick();
  generation=12;savedChoice=writes[1].args[1];writes[1].resolve(snapshot());await tick();await tick();
  assert.equal(input().value,"Keep this draft");assert.ok(panel.element.querySelector(".model").textContent.includes("Ollama"));assert.equal(drafts.at(-1).expected,12);
  assert.equal(JSON.stringify(profile),original,"A conversation override never edits agent defaults or access");
  panel.toggle(false);panel.element.remove();panel=make();document.body.append(panel.element);await panel.restore();panel.toggle(true);
  assert.ok(panel.element.querySelector(".model").textContent.includes("Ollama"),"Reopening reads the retained native override");
  input().value="Use my choice";input().fire("input");input().fire("keydown",{key:"Enter",preventDefault(){}});await tick();
- assert.deepEqual(sent.at(-1),["developer","Use my choice",12,null,[]]);assert.equal(panel.element.querySelector(".model").disabled,true);
- open();assert.equal(writes.length,2,"A bound conversation cannot change its executor");panel.receive({kind:"done"});
+ assert.deepEqual(sent.at(-1),["developer","Use my choice",12,null,[]]);assert.equal(panel.element.querySelector(".model").disabled,true,"Nothing switches mid-reply");
+ open();assert.equal(writes.length,2,"A replying conversation cannot change its executor");panel.receive({kind:"done"});
  panel.newConversation();await tick();await tick();assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
- open();defaults().checked=false;defaults().fire("change");control("Model").value="temporary";control("Model").fire("input");submit();await tick();
+ open();row("model:default").click();await tick();
  generation=15;savedChoice=null;panel.sync({kind:"reset",from:"history",provider:"claude",generation});
  input().value="New source draft";input().fire("input");writes[2].resolve({...snapshot(),generation:14,choice:{executor:"claude",model:"temporary",effort:null}});await tick();
  assert.equal(input().value,"New source draft");assert.ok(!panel.element.querySelector(".model").textContent.includes("temporary"));
@@ -2721,7 +2701,7 @@ console.log("check-surface-continuity: scoped specialist file chooser, duplicate
 {
  const grant={version:0,enabled:false,repository:"",host:"",account:""};const writes=[],changed=[];
  const profile=id=>({id,built_in:true,revision:1,title:id==="developer"?"Developer":"Reviewer",about:"Changes",species:"atratus",look:"none",instructions:"Pinned",skills:[],skill_catalog:[],access:"ask",github:{...grant},state:{version:0,archived:false,defaults:{executor:"codex",model:null,effort:null}}});
- const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],()=>{},undefined,undefined,undefined,p=>changed.push(p),undefined,
+ const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],undefined,undefined,undefined,p=>changed.push(p),undefined,
   (...args)=>new Promise((resolve,reject)=>writes.push({args,resolve,reject})));
  document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
  const click=text=>{const button=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(button,`Missing ${text}`);button.click();};
@@ -2746,7 +2726,7 @@ console.log("check-surface-continuity: per-profile GitHub enable/disable, exact 
 {
  const writes=[],changed=[];
  const profile=id=>({id,built_in:true,revision:1,title:id==="developer"?"Developer":"Reviewer",about:"Changes",species:"atratus",look:"none",instructions:"Pinned",skills:[],skill_catalog:[],access:"ask",connector_snapshots:{},state:{version:0,archived:false,defaults:{executor:"api",model:null,effort:null}}});
- const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],()=>{},undefined,undefined,undefined,p=>changed.push(p),undefined,undefined,
+ const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],undefined,undefined,undefined,p=>changed.push(p),undefined,undefined,
   (...args)=>new Promise((resolve,reject)=>writes.push({args,resolve,reject})));
  document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
  const field=provider=>profiles.element.querySelectorAll("fieldset").find(n=>n.textContent.includes(provider==="gitlab"?"Cached GitLab snapshot":"Cached Gitea snapshot"));
@@ -2773,19 +2753,30 @@ console.log("check-surface-continuity: per-profile GitHub enable/disable, exact 
 }
 console.log("check-surface-continuity: cached connector grants keep profile/provider scope, versions, failed drafts, duplicate guards and chat notices independent");
 
+// A specialist gets every chat tool that does not depend on who speaks, and a dropped folder is its project.
+{
+ const shared={models:async()=>[],engines:async()=>({}),signIn:async()=>{},paths:async()=>[],paste:async()=>"",pickFolder:async()=>null,checkFolder:async p=>p,recentFolders:async()=>[],worktreePlan:async()=>({path:"/w",branch:"b",base:"main"}),worktreeAdd:async()=>"/w",openSettings(){}};
+ const identity={name:"Developer",revision:1,species:"atratus",look:"none",state:{version:0,archived:false,defaults:{executor:"claude",model:null,effort:null}}};
+ const backend=specialistBackend({shared,current:async()=>{throw "unused";},conversations:async()=>[],send:async()=>{},open:async()=>{throw "unused";},reset:async()=>{throw "unused";},stop:async()=>{},decide:async()=>{},saveDraft:async()=>{},rename:async()=>{},remove:async()=>({current:false,reset:null})},{id:"developer"},identity);
+ for (const key of Object.keys(shared)) assert.equal(typeof backend[key],"function",`A specialist gets the shared ${key}`);
+ const panel=new ChatPanel(backend,()=>{},{window:"nest",specialist:identity});document.body.replaceChildren(panel.element);panel.generation=3;panel.restored=true;
+ panel.attach([],[],["/projects/app"]);assert.equal(panel.folder,"/projects/app","A folder dropped before the first message is where the specialist works");
+ panel.toggle(false);panel.element.remove();
+}
+console.log("check-surface-continuity: a specialist shares the chat's folder, @, worktree, engine and model tools; a dropped folder is its project");
+
 // Selecting Codex in conversation setup must reach native admission as Codex.
 {
  const writes=[];const identity={name:"Developer",revision:1,species:"atratus",look:"none",state:{version:0,archived:false,defaults:{executor:"claude",model:null,effort:null}}};
- const panel=new ChatPanel({models:async()=>[],pick:async()=>({}),keyboard:()=>{},saveDraft:async()=>{},
+ const panel=new ChatPanel({models:async p=>p==="codex"?[{id:"codex-test-model",label:"Codex Test",efforts:["high"]}]:[],pick:async()=>({}),keyboard:()=>{},saveDraft:async()=>{},
   setSpecialistChoice:async(choice,generation)=>{writes.push({choice,generation});return {generation:18,choice};}},()=>{},{window:"nest",specialist:identity});
  document.body.replaceChildren(panel.element);panel.generation=17;panel.restored=true;
- panel.element.querySelector(".model").click();
- const menu=()=>panel.element.querySelector(".model-menu");const control=label=>menu().querySelector(`[aria-label="${label}"]`);
- const defaults=menu().querySelectorAll("input").find(n=>n.type==="checkbox");defaults.checked=false;defaults.fire("change");
- control("Executor").value="codex";control("Executor").fire("change");
- control("Model").value="codex-test-model";control("Model").fire("input");control("Effort").value="high";control("Effort").fire("change");
- menu().querySelector("form").fire("submit",{preventDefault(){}});await tick();
- assert.deepEqual(writes,[{generation:17,choice:{executor:"codex",model:"codex-test-model",effort:"high"}}]);
+ panel.element.querySelector(".model").click();await tick();
+ const row=key=>nodes(panel.element.querySelector(".model-menu")).find(n=>n.dataset?.choice===key);
+ row("engine:codex").click();await tick();await tick();
+ assert.equal(writes.length,0,"Browsing another engine does not choose it");
+ row("model:codex-test-model").click();await tick();
+ assert.deepEqual(writes,[{generation:17,choice:{executor:"codex",model:"codex-test-model",effort:null}}]);
  assert.equal(panel.provider,"codex");assert.ok(panel.element.querySelector(".model").textContent.includes("Codex"));
  panel.toggle(false);panel.element.remove();
 }

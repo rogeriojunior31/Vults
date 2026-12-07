@@ -1,5 +1,5 @@
 # Vults
-<!-- source: 3435f8efe279 -->
+<!-- source: a05a97141c87 -->
 
 O Vults mostra seus agentes de código na sua área de trabalho e te dá um companheiro para trabalhar junto.
 **O bando**: cada sessão do Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI,
@@ -34,7 +34,7 @@ pelas CLIs que você já usa e escuta a sua voz. Ele é opcional: desligue-o e o
 - [O telefone](guide/phone.md): responder cards pelo Android
 - [Agentes no WSL](guide/wsl.md): no Windows, os agentes dentro de uma distro do WSL (um Lab)
 - [A janela de pré-visualização](guide/preview.md): servidores locais e links numa janela do Vults (um Lab)
-- [Tarefas agendadas](guide/scheduled-tasks.md): um especialista roda um prompt num horário (um Lab)
+- [Tarefas agendadas](guide/scheduled-tasks.md): o Zeca ou um especialista roda um prompt num horário
 
 <a id="settings-and-privacy"></a>
 

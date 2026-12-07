@@ -1,0 +1,28 @@
+/* Settings' empty states: Zeca on his wire (the Room's perch), what is missing, then its clicks. */
+#settings .card.settings-empty { display: grid; justify-items: center; gap: 6px; padding: 24px 20px; text-align: center; }
+#settings .settings-empty > strong { font-size: var(--text-m); color: var(--fg-bright, var(--fg)); }
+#settings .settings-empty > .note { max-width: 52ch; margin: 0; }
+#settings .settings-empty > .actions { justify-content: center; margin-top: 10px; }
+
+/* The perch itself, as the Room draws it (chat/chat-polish.css is not loaded here). */
+#settings .empty-greeting-perch { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 4px; padding: 6px 10px; border: 0; border-radius: var(--radius-card); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--mark) 10%, transparent), transparent 72%); cursor: pointer; }
+#settings .empty-greeting-perch[hidden] { display: none; }
+#settings .empty-greeting-perch-inner { display: inline-flex; transition: transform 160ms cubic-bezier(.2, .8, .2, 1); }
+#settings .empty-greeting-perch:hover .empty-greeting-perch-inner { transform: translateY(-2px); }
+#settings .empty-greeting-perch-inner.hopping { animation: settings-perch-hop 300ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes settings-perch-hop { 40% { transform: translateY(-5px); } }
+#settings .empty-greeting-canvas { display: block; image-rendering: pixelated; }
+
+/* Scheduled tasks' empty list: Zeca over its words, the templates below as they were. */
+#settings .routine-empty-state > .empty-greeting-perch { justify-self: center; }
+#settings .routine-empty-head { text-align: center; }
+
+/* General's quick settings name the pages they come from. */
+#settings .quick-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 2px 0; color: var(--fg-dim); font-size: var(--text-s); }
+#settings .quick-links button { padding: 2px 8px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-hover, var(--border)); cursor: pointer; }
+#settings .quick-links button:hover { background: var(--raised); text-decoration-color: currentColor; }
+#settings .quick-links button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #settings .empty-greeting-perch-inner { transition: none; animation: none; }
+}

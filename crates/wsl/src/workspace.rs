@@ -1,12 +1,9 @@
-//! Git and files of the distro's folders, answered by the code the app runs for its own computer
-//! (`vults-workspace`): docs/dev/wsl.md, section D. Here it is a Linux build using the distro's
-//! own `git`, config and credentials, at native speed; the app never runs its `git.exe` against
-//! the distro's files.
+//! Git and files of the distro's folders (`vults-workspace`, docs/dev/wsl.md §D): runs the
+//! distro's native `git`, config and credentials; Windows `git.exe` never touches distro files.
 //!
-//! Every safety property is the shared code's own: a read runs no hook, filter or fsmonitor; a
-//! commit takes only what the diff with that mark showed; a push sends only the branch checked
-//! out, to `origin`; a worktree is removed only while clean. The bridge adds none and decides
-//! nothing: a write happens only for the kind the app sent after the user's click.
+//! Every safety property is the shared code's own: reads run no hook/filter/fsmonitor; commits
+//! verify the seen mark; push sends only the checked-out branch to `origin`; worktrees remove only
+//! when clean. Writes happen only for the kind sent after a human click.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -215,7 +212,7 @@ impl Workspace {
             ops::ROOST_SHARE_PREVIEW,
             ops::ROOST_SHARE_APPLY,
         ];
-        if known.contains(&op) {
+        if known.contains(&op) || crate::checkpoint::is_op(op) {
             Ok(self.answered(op, asked))
         } else {
             Err(asked)
@@ -225,6 +222,9 @@ impl Workspace {
     fn answered(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
         // A diff is trimmed to what one frame holds, and its mark is of what is sent.
         let budget = Some(wire::ANSWER_BYTES);
+        if crate::checkpoint::is_op(op) {
+            return crate::checkpoint::answer(op, asked, &|path| self.folder(path));
+        }
         if op == ops::SKILLS_LIST {
             let asked: ops::Folder = args(asked)?;
             let dirs = vults_agents::skills::dirs(&self.home, Some(self.folder(&asked.cwd)?));

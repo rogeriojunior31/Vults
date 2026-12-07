@@ -1,27 +1,13 @@
 // Shared Activity calendar and history controls. Room owns the recap; Settings owns retention.
-import type { AgentKind, GridDay, WeekView } from "../../view.gen";
-import { NAME_BY_KIND } from "../../agents";
+import type { AgentKind } from "../../view.gen";
+import type { Activity, GithubGrid } from "../../contracts";
+import { NAME_BY_ID, NAME_BY_KIND } from "../../agents";
 import { el } from "../../dom";
 import { button, row, toggle } from "./pieces";
 import { currentLang, locale, t, tk } from "../../i18n";
 import { duration } from "../../duration";
 
-export interface Activity {
-  history: boolean;
-  today: string;
-  /** Mondays to page through, newest first. */
-  weeks: string[];
-  week: WeekView;
-  previous: WeekView;
-  grid: GridDay[];
-  dictatedWords: number | null;
-}
-
-/** The *GitHub* tab: the user's contribution calendar, only with the GitHub connector on. */
-export type GithubGrid =
-  | { state: "off" }
-  | { state: "ready"; total: number; days: { day: string; count: number; level: number }[] }
-  | { state: "error"; message: string };
+export type { Activity, GithubGrid };
 
 export type GridTab = "agents" | "github";
 
@@ -55,6 +41,16 @@ export interface ActivityActions {
 }
 
 export const AGENT: Record<AgentKind, string> = { ...NAME_BY_KIND, other: tk("Another tool") };
+
+/** Display name for an agent in weekly stats, preferring the tool's real name when `kind === "other"`. */
+export function agentDisplayName(kind: AgentKind, agentName?: string | null): string {
+  const raw = agentName?.trim();
+  if (kind === "other" && raw) {
+    if (Object.hasOwn(NAME_BY_ID, raw)) return NAME_BY_ID[raw];
+    return raw.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return t(AGENT[kind]);
+}
 
 /** Monday first, in the user's language: Mon … Sun. 2026-10-05 was a Monday. */
 export function weekdays(): string[] {

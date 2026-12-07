@@ -500,6 +500,40 @@ pub fn specialist_ask(lang: Lang, name: &str) -> String {
     }
 }
 
+/// Added to a hand-off's card when the specialist has *Check before done* on (SPEC-2).
+pub fn specialist_check(lang: Lang, name: &str, checker: &str) -> String {
+    match lang {
+        Lang::En => format!(
+            "Before it comes back, {checker} checks the answer and {name} fixes what it finds, up to 3 rounds."
+        ),
+        Lang::PtBr => format!(
+            "Antes de voltar, {checker} confere a resposta e {name} corrige o que for apontado, em até 3 rodadas."
+        ),
+        Lang::Es => format!(
+            "Antes de volver, {checker} revisa la respuesta y {name} corrige lo que encuentre, hasta 3 rondas."
+        ),
+        Lang::Zh => format!("在返回之前，{checker} 会检查回答，{name} 修正发现的问题，最多 3 轮。"),
+    }
+}
+
+/// A *Burst* card (SPEC-2): the work split among specialists at once, nothing run before the click.
+pub fn specialist_burst(lang: Lang, slices: usize, kb: usize) -> String {
+    match lang {
+        Lang::En => format!(
+            "Zeca wants to split this work among {slices} specialists working at the same time. Each works with its own engine and access, without Zeca's memory, and up to {kb} KB of their answers come back to Zeca to combine. To change the plan, deny it and say what to change."
+        ),
+        Lang::PtBr => format!(
+            "O Zeca quer dividir este trabalho entre {slices} especialistas trabalhando ao mesmo tempo. Cada um trabalha com o próprio motor e acesso, sem a memória do Zeca, e até {kb} KB das respostas voltam para o Zeca juntar. Para mudar o plano, negue e diga o que mudar."
+        ),
+        Lang::Es => format!(
+            "Zeca quiere dividir este trabajo entre {slices} especialistas trabajando a la vez. Cada uno trabaja con su propio motor y acceso, sin la memoria de Zeca, y hasta {kb} KB de sus respuestas vuelven a Zeca para combinarlas. Para cambiar el plan, recházalo y di qué cambiar."
+        ),
+        Lang::Zh => format!(
+            "Zeca 想把这项工作分给 {slices} 位专家同时进行。每位专家使用自己的引擎和权限工作，不带 Zeca 的记忆，最多 {kb} KB 的回答会返回给 Zeca 汇总。要修改计划，请拒绝并说明要改什么。"
+        ),
+    }
+}
+
 /// The notification when agent events can't reach Vults: another program holds its connection.
 pub fn hooks_unreachable(lang: Lang) -> (&'static str, &'static str) {
     match lang {

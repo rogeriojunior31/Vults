@@ -254,7 +254,10 @@ async fn words_never_read_back_after_the_result_end_the_turn_after_a_grace() {
     while !heard.text().contains("working") {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert!(steer.steer("say ORANGE".into()));
+    assert_eq!(
+        steer.steer("say ORANGE".into()).await,
+        vults_agents::driver::SteerOutcome::Steered
+    );
     let started = tokio::time::Instant::now();
     // Well under the turn's idle limit (15 minutes), which alone ended it before.
     let result = tokio::time::timeout(Duration::from_secs(120), turn)

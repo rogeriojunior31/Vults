@@ -7,6 +7,7 @@
 
 use vults_protocol::AgentKind;
 
+pub use crate::caps::{ALL_SURFACES, ChatCaps, SurfaceCaps, SurfaceEntry, chat_caps, surface_caps};
 use crate::caps::{Caps, Diffs, Permissions, Questions, Sandbox, Stop};
 use crate::{Agent, PluginAgent};
 
@@ -113,7 +114,7 @@ pub fn on_linux(id: &str) -> bool {
 }
 
 /// Every agent, in the order Settings lists them.
-pub static ALL: [Entry; 11] = [
+pub static ALL: [Entry; 12] = [
     Entry {
         id: "claude",
         name: "Claude Code",
@@ -316,6 +317,32 @@ pub static ALL: [Entry; 11] = [
         }),
     },
     Entry {
+        id: crate::grok::NAME,
+        name: "Grok Build",
+        command: "grok",
+        wire: Wire::Named,
+        setup: Setup::Hooks(&crate::Grok),
+        // An agent session starts in its ask mode, but `[ui] permission_mode` in its config.toml
+        // may say always-approve: the flag outranks it. A process of its own, never a shared
+        // leader whose sessions another client may have set to approve everything.
+        run: Run::Acp(Acp {
+            program: "grok",
+            args: &["--permission-mode", "default", "agent", "--no-leader", "stdio"],
+            env: &[],
+            mode: None,
+        }),
+        caps: Some(Caps {
+            // Its PreToolUse runs before every tool, and an allow there approves nothing it
+            // would ask about (its hooks guide): it asks in its own prompt.
+            permissions: Permissions::Terminal,
+            questions: Questions::Terminal,
+            diffs: Diffs::Lines,
+            stop: Stop::No,
+            sandbox: Sandbox::No,
+            starts: false,
+        }),
+    },
+    Entry {
         id: crate::gemini::NAME,
         name: "Gemini CLI",
         command: "gemini",
@@ -360,7 +387,7 @@ pub fn typescript() -> String {
          export type Setup = \"hooks\" | \"plugin\" | \"remove-only\" | \"none\";\n\
          /** How Vults starts it: its own driver, the Agent Client Protocol, or not at all. */\n\
          export type Run = \"native\" | \"acp\" | \"no\";\n\n\
-         export interface AgentEntry {\n  id: string;\n  name: string;\n  kind: AgentKind;\n  setup: Setup;\n  run: Run;\n  watch: boolean;\n  answer: boolean;\n  drive: \"available\" | \"planned\" | \"none\";\n}\n\n\
+         export interface AgentEntry {\n  id: string;\n  name: string;\n  kind: AgentKind;\n  setup: Setup;\n  run: Run;\n  watch: boolean;\n  answer: boolean;\n  drive: \"available\" | \"planned\" | \"none\";\n  /** The command that signs it in, run in a terminal; none when it signs in elsewhere. */\n  signIn?: string;\n}\n\n\
          export const AGENTS: readonly AgentEntry[] = [\n",
     );
     for e in &ALL {
@@ -385,8 +412,11 @@ pub fn typescript() -> String {
         } else {
             "none"
         };
+        let sign_in = crate::probe::probe(e.id)
+            .and_then(|p| p.login)
+            .map_or(String::new(), |login| format!(", signIn: {:?}", login.join(" ")));
         out += &format!(
-            "  {{ id: {:?}, name: {:?}, kind: {:?}, setup: {setup:?}, run: {run:?}, watch: {watch}, answer: {answer}, drive: {drive:?} }},\n",
+            "  {{ id: {:?}, name: {:?}, kind: {:?}, setup: {setup:?}, run: {run:?}, watch: {watch}, answer: {answer}, drive: {drive:?}{sign_in} }},\n",
             e.id,
             e.name,
             e.agent().0.name()
@@ -409,94 +439,210 @@ pub fn typescript() -> String {
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/agents.gen.ts");
-
-    #[test]
-    fn agents_ts_is_up_to_date() {
-        let fresh = typescript();
-        if std::env::var_os("VULTS_REGEN").is_some() {
-            std::fs::write(PATH, &fresh).expect("write agents.gen.ts");
-        }
-        let committed = std::fs::read_to_string(PATH).unwrap_or_default();
-        assert!(
-            committed == fresh,
-            "ui/src/agents.gen.ts is stale: run `VULTS_REGEN=1 cargo test -p vults-agents agents_ts`"
-        );
-    }
-
-    #[test]
-    fn the_table_keeps_its_promises() {
-        // The table's own claims, pinned so a change to one is a change on purpose: the parsers and
-        // the chat's drivers sit in other crates, which this one can't see.
-        let ids: Vec<&str> = ALL.iter().map(|e| e.id).collect();
-        let unique: std::collections::HashSet<_> = ids.iter().collect();
-        assert_eq!(unique.len(), ids.len(), "ids are unique");
-        // Settings lists the agents it installs, with what each can do.
-        let shown: Vec<&str> = listed().map(|(e, _)| e.id).collect();
-        assert_eq!(
-            shown,
-            [
-                "claude",
-                "codex",
-                "antigravity",
-                "opencode",
-                "hermes",
-                "qwen",
-                "copilot",
-                "cursor",
-                "droid",
-                "kimi"
-            ]
-        );
-        assert!(
-            ALL.iter().all(|e| e.caps.is_some()
-                == matches!(e.setup, Setup::Hooks(_) | Setup::Plugin(_) | Setup::Toml(_)))
-        );
-        // Only the engines the chat runs start from Vults today.
-        let starts: Vec<&str> = listed().filter(|(_, c)| c.starts).map(|(e, _)| e.id).collect();
-        assert_eq!(starts, ["claude", "codex"]);
-        // Only a turn Vults started can be stopped, so only an agent it starts.
-        assert!(listed().all(|(_, c)| c.starts || c.stop == Stop::No));
-        // Antigravity, Cursor, Droid and Kimi are the agents whose permissions get no card.
-        let terminal: Vec<&str> = listed()
-            .filter(|(_, c)| c.permissions == Permissions::Terminal)
-            .map(|(e, _)| e.id)
-            .collect();
-        assert_eq!(terminal, ["antigravity", "hermes", "cursor", "droid", "kimi"]);
-        // Kimi Code's session is put in its asking mode: its config's own may ask nothing.
-        assert!(matches!(
-            of("kimi").map(|e| e.run),
-            Some(Run::Acp(Acp {
-                mode: Some("default"),
-                ..
-            }))
-        ));
-        // Only Claude Code's diffs carry line numbers (its structuredPatch).
-        assert_eq!(
-            of("claude").and_then(|e| e.caps).map(|c| c.diffs),
-            Some(Diffs::Numbered)
-        );
-        assert!(of("nope").is_none());
-    }
-
-    #[test]
-    fn each_agent_travels_by_its_own_name() {
-        for e in &ALL {
-            match e.wire {
-                // Its kind is the protocol's, under the same name.
-                Wire::Kind(kind) => assert_eq!(AgentKind::parse(e.id), Some(kind), "{}", e.id),
-                // A named one goes by a name the protocol lets a tool use, but Gemini CLI's,
-                // kept taken so its old hooks send nothing.
-                Wire::Named => assert_eq!(vults_protocol::valid_agent_name(e.id), e.current(), "{}", e.id),
-            }
-            // The installer's agent is the one whose kind it is.
-            if let Setup::Hooks(a) | Setup::RemoveOnly(a) = e.setup {
-                assert_eq!(a.kind(), e.agent().0, "{}", e.id);
-            }
-        }
-    }
+/// All Chat driver entries (`(id, name)`): every runnable registry agent plus `"api"`.
+fn chat_driver_rows() -> Vec<(&'static str, &'static str)> {
+    let mut rows: Vec<(&'static str, &'static str)> = ALL
+        .iter()
+        .filter(|e| e.run != Run::No)
+        .map(|e| (e.id, e.name))
+        .collect();
+    rows.push(("api", "API Provider"));
+    rows
 }
+
+fn push_chat_caps_ts(out: &mut String, id: &str, c: ChatCaps) {
+    out.push_str(&format!(
+        "  {id:?}: {{ planMode: {}, acceptEdits: {}, steer: {}, replyWithText: {}, mcpTools: {}, sessionResume: {}, subagents: {}, titles: {} }},\n",
+        c.plan_mode,
+        c.accept_edits,
+        c.steer,
+        c.reply_with_text,
+        c.mcp_tools,
+        c.session_resume,
+        c.subagents,
+        c.titles
+    ));
+}
+
+/// The TypeScript capability matrix, committed as `ui/src/capabilities.gen.ts`.
+pub fn capabilities_typescript() -> String {
+    let mut out = String::from(
+        "// Generated by `VULTS_REGEN=1 cargo test -p vults-agents capabilities_gen`. Do not edit.\n\n\
+         export interface ChatCaps {\n\
+         \x20 planMode: boolean;\n\
+         \x20 acceptEdits: boolean;\n\
+         \x20 steer: boolean;\n\
+         \x20 replyWithText: boolean;\n\
+         \x20 mcpTools: boolean;\n\
+         \x20 sessionResume: boolean;\n\
+         \x20 subagents: boolean;\n\
+         \x20 titles: boolean;\n\
+         }\n\n\
+         export const NONE_CHAT_CAPS: ChatCaps = {\n\
+         \x20 planMode: false,\n\
+         \x20 acceptEdits: false,\n\
+         \x20 steer: false,\n\
+         \x20 replyWithText: false,\n\
+         \x20 mcpTools: false,\n\
+         \x20 sessionResume: false,\n\
+         \x20 subagents: false,\n\
+         \x20 titles: false,\n\
+         };\n\n\
+         export const CHAT_CAPS: Readonly<Record<string, ChatCaps>> = {\n",
+    );
+    for (id, _) in chat_driver_rows() {
+        push_chat_caps_ts(&mut out, id, chat_caps(id));
+    }
+    out.push_str("};\n\n");
+    out.push_str(
+        "/** Returns Chat driver capabilities for a provider (`\"claude\"`, `\"codex\"`, `\"api\"`, `\"acp:<id>\"`). */\n\
+         export function chatCaps(provider: string): ChatCaps {\n\
+         \x20 if (provider.startsWith(\"api:\")) return CHAT_CAPS.api ?? NONE_CHAT_CAPS;\n\
+         \x20 if (provider.startsWith(\"acp:\")) {\n\
+         \x20   const id = provider.slice(4);\n\
+         \x20   return CHAT_CAPS[id] ?? { ...NONE_CHAT_CAPS, mcpTools: true, sessionResume: true };\n\
+         \x20 }\n\
+         \x20 return CHAT_CAPS[provider] ?? NONE_CHAT_CAPS;\n\
+         }\n\n",
+    );
+    out.push_str(
+        "export interface SurfaceCaps {\n\
+         \x20 approvals: boolean;\n\
+         \x20 questions: boolean;\n\
+         \x20 textReply: boolean;\n\
+         \x20 optionHotkeys: boolean;\n\
+         \x20 planRevision: boolean;\n\
+         \x20 fileDrop: boolean;\n\
+         \x20 chat: boolean;\n\
+         }\n\n",
+    );
+    let surface_ids = ALL_SURFACES
+        .iter()
+        .map(|s| format!("{:?}", s.id))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    out.push_str(&format!("export type SurfaceId = {surface_ids};\n\n"));
+    out.push_str("export const SURFACE_CAPS: Readonly<Record<SurfaceId, SurfaceCaps>> = {\n");
+    for s in &ALL_SURFACES {
+        let c = s.caps;
+        out.push_str(&format!(
+            "  {:?}: {{ approvals: {}, questions: {}, textReply: {}, optionHotkeys: {}, planRevision: {}, fileDrop: {}, chat: {} }},\n",
+            s.id,
+            c.approvals,
+            c.questions,
+            c.text_reply,
+            c.option_hotkeys,
+            c.plan_revision,
+            c.file_drop,
+            c.chat
+        ));
+    }
+    out.push_str("};\n");
+    out
+}
+
+fn mark(on: bool) -> &'static str {
+    if on { "yes" } else { "-" }
+}
+
+/// The Markdown capability matrix, committed as `docs/dev/capabilities.gen.md`.
+pub fn capabilities_markdown() -> String {
+    let mut out = String::from(
+        "<!-- Generated by VULTS_REGEN=1 cargo test -p vults-agents capabilities_gen. Do not edit. -->\n\n\
+         # Capabilities Matrix\n\n\
+         Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/agents/src/registry.rs`.\n\n\
+         ## Watched Hook Capabilities\n\n\
+         | ID | Agent | Run | Permissions | Questions | Diffs | Stop | Sandbox | Starts |\n\
+         |---|---|---|---|---|---|---|---|---|\n",
+    );
+    for (e, c) in listed() {
+        let run = match e.run {
+            Run::Native => "native",
+            Run::Acp(_) => "acp",
+            Run::No => "-",
+        };
+        let perms = match c.permissions {
+            Permissions::Card => "card",
+            Permissions::Terminal => "terminal",
+        };
+        let questions = match c.questions {
+            Questions::Card => "card",
+            Questions::Terminal => "terminal",
+        };
+        let diffs = match c.diffs {
+            Diffs::Numbered => "numbered",
+            Diffs::Lines => "lines",
+            Diffs::None => "-",
+        };
+        let stop = match c.stop {
+            Stop::Interrupt => "interrupt",
+            Stop::No => "-",
+        };
+        let sandbox = match c.sandbox {
+            Sandbox::Bubblewrap => "bubblewrap",
+            Sandbox::Codex => "codex",
+            Sandbox::Container => "container",
+            Sandbox::No => "-",
+        };
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            e.id,
+            e.name,
+            run,
+            perms,
+            questions,
+            diffs,
+            stop,
+            sandbox,
+            mark(c.starts)
+        ));
+    }
+
+    out.push_str(
+        "\n## Chat Driver Capabilities\n\n\
+         | ID | Driver | Plan mode | Accept edits | Steer | Reply with text | MCP tools | Session resume | Subagents | Titles |\n\
+         |---|---|---|---|---|---|---|---|---|---|\n",
+    );
+    for (id, name) in chat_driver_rows() {
+        let c = chat_caps(id);
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            id,
+            name,
+            mark(c.plan_mode),
+            mark(c.accept_edits),
+            mark(c.steer),
+            mark(c.reply_with_text),
+            mark(c.mcp_tools),
+            mark(c.session_resume),
+            mark(c.subagents),
+            mark(c.titles),
+        ));
+    }
+
+    out.push_str(
+        "\n## Surface Capabilities\n\n\
+         | ID | Surface | Approvals | Questions | Text reply | Option hotkeys | Plan revision | File drop | Chat |\n\
+         |---|---|---|---|---|---|---|---|---|\n",
+    );
+    for s in &ALL_SURFACES {
+        let c = s.caps;
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            s.id,
+            s.name,
+            mark(c.approvals),
+            mark(c.questions),
+            mark(c.text_reply),
+            mark(c.option_hotkeys),
+            mark(c.plan_revision),
+            mark(c.file_drop),
+            mark(c.chat),
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "registry_tests.rs"]
+mod tests;

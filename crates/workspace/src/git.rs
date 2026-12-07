@@ -14,10 +14,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Files a look lists, at most: past it the repository is too big to stat twice a turn, and the
 /// turn gets nothing from it.
-const MAX_FILES: usize = 100_000;
+pub(crate) const MAX_FILES: usize = 100_000;
 
 /// How long git may take: a folder on a hung share gives the look up instead of a thread.
-const GIT_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const GIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The repository's files at one moment, by their path in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,7 @@ pub fn use_program(git: PathBuf) {
     let _ = PROGRAM.set(git);
 }
 
-fn program() -> &'static Path {
+pub(crate) fn program() -> &'static Path {
     PROGRAM.get().map_or(Path::new("git"), PathBuf::as_path)
 }
 
@@ -176,7 +176,7 @@ fn spawn_contained(cmd: &mut Command) -> std::io::Result<Contained> {
 }
 
 /// Git that writes: no prompt and no editor, at most [`COMMIT_TIMEOUT`]; its error's last lines.
-fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), String> {
+pub(crate) fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), String> {
     let mut git = Command::new(program());
     git.arg("-C")
         .arg(dir)
@@ -304,11 +304,11 @@ pub fn changed(before: &Look, after: &Look) -> Vec<String> {
 
 /// Git in `dir`, reading only: no prompt, no lock, nothing of the repository's config that runs a
 /// program, and at most [`GIT_TIMEOUT`]. Its output, or none when it fails.
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Option<String> {
     git_raw(dir, args, None, 32 * 1024 * 1024).map(|out| String::from_utf8_lossy(&out).into_owned())
 }
 
-fn git_raw(dir: &Path, args: &[&str], input: Option<Vec<u8>>, cap: usize) -> Option<Vec<u8>> {
+pub(crate) fn git_raw(dir: &Path, args: &[&str], input: Option<Vec<u8>>, cap: usize) -> Option<Vec<u8>> {
     let mut git = Command::new(program());
     // The app has no console: without this each look at a turn opens a console window.
     #[cfg(windows)]
@@ -622,7 +622,7 @@ pub fn branch_diff(cwd: &Path) -> Option<BranchDiff> {
 
 /// git's unified diff, file by file, within the same budgets as the working-tree preview: a binary
 /// file, an odd path or a diff past the budget sets `cut`.
-fn parse_patch(patch: &str) -> vults_core::Diff {
+pub(crate) fn parse_patch(patch: &str) -> vults_core::Diff {
     use vults_core::{Diff, FileDiff, Hunk};
     const LINES: usize = 16_000;
     let mut result = Diff::default();
@@ -765,7 +765,7 @@ fn parse_worktrees(out: &str) -> Option<Vec<Worktree>> {
 }
 
 /// A branch name git takes as it is: never an option, no `..`, a short plain spelling.
-fn plain_branch(branch: &str) -> bool {
+pub(crate) fn plain_branch(branch: &str) -> bool {
     !branch.is_empty()
         && branch.len() <= 200
         && !branch.starts_with('-')
@@ -834,7 +834,7 @@ pub fn worktree_plan(cwd: &Path) -> Result<WorktreePlan, String> {
     Err("No free name for a worktree beside this one.".into())
 }
 
-fn branch_exists(top: &Path, branch: &str) -> bool {
+pub(crate) fn branch_exists(top: &Path, branch: &str) -> bool {
     git(
         top,
         &[

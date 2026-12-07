@@ -38,6 +38,21 @@ pub fn publish_view<R: tauri::Runtime>(app: &AppHandle<R>, view: &ViewModel) {
     if let Ok(mut slot) = app.state::<LastView>().0.lock() {
         *slot = Some(view.clone());
     }
+    let attention = view
+        .sessions
+        .iter()
+        .map(|s| s.attention)
+        .max()
+        .unwrap_or(core::Attention::Quiet);
+    crate::flight::record(
+        crate::flight::Kind::State,
+        "publish_view",
+        format!(
+            "sessions={} attention={attention:?} approval={}",
+            view.sessions.len(),
+            view.approval.is_some()
+        ),
+    );
     crate::mcp::keep_flock(view);
     let _ = app.emit("view", view);
 }
@@ -1030,8 +1045,14 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     // never move the header's meters (docs/dev/wsl.md, F5).
                     let here = machine.is_local();
                     if !windows.is_empty() {
-                        crate::usage::note_read_on(&machine, event.agent, "statusline", None, false);
-                        crate::usage::set_on(&app, &machine, event.agent, windows);
+                        crate::usage::note_read_on(
+                            &machine,
+                            vults_agents::usage::PlanAgent::Claude,
+                            "statusline",
+                            None,
+                            false,
+                        );
+                        crate::usage::set_on(&app, &machine, vults_agents::usage::PlanAgent::Claude, windows);
                     }
                     let usd = vults_agents::usage::claude_cost(&event.payload);
                     let Some(id) = event.payload.get("session_id").and_then(|v| v.as_str()) else {
@@ -1112,6 +1133,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 received,
             }) => {
                 if !request_live(&reply, received, now) {
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("declined stale {}", event.event),
+                    );
                     reply.decline();
                     continue;
                 }
@@ -1151,6 +1177,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     update.received = Some(received);
                 }
                 if is_card(&input) {
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("card {}", event.event),
+                    );
                     let id = RequestId(event.id.clone());
                     let monitor = reply.clone();
                     if let Some(old) = waiting.insert(id.clone(), reply) {
@@ -1163,6 +1194,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     });
                 } else {
                     // Nothing here can decide it (a question, an unknown event): the terminal asks now.
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("declined {}", event.event),
+                    );
                     reply.decline();
                 }
                 input
@@ -1196,7 +1232,10 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 });
                 Some(Input::Board { connector, rows })
             }
-            Msg::User(intent) => Some(Input::User(intent)),
+            Msg::User(intent) => {
+                crate::flight::record(crate::flight::Kind::Command, "intent", intent_label(&intent));
+                Some(Input::User(intent))
+            }
             // Its counter is saved before core sees it, so nothing it does (an Always's rule
             // included) can outlive a counter that was not kept. A counter spent on an answer the
             // ledger then refuses costs nothing.
@@ -1543,30 +1582,43 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::RespondPermission { request, decision } => {
                     tracing::info!(?decision, "permission answered");
+                    crate::flight::record(
+                        crate::flight::Kind::Effect,
+                        "respond_permission",
+                        format!("{decision:?}"),
+                    );
                     if let Some(h) = waiting.remove(&request) {
                         h.decide(decision);
                     }
                 }
                 Effect::RespondPlan { request } => {
                     tracing::info!("plan allowed, accepting edits");
+                    crate::flight::record(crate::flight::Kind::Effect, "respond_plan", "allow_accept_edits");
                     if let Some(h) = waiting.remove(&request) {
                         h.allow_accepting_edits();
                     }
                 }
                 Effect::RevisePlan { request, feedback } => {
                     tracing::info!("plan sent back with what to change");
+                    crate::flight::record(crate::flight::Kind::Effect, "revise_plan", "deny_with_feedback");
                     if let Some(h) = waiting.remove(&request) {
                         h.deny_with(feedback);
                     }
                 }
                 Effect::AnswerQuestion { request, answers } => {
                     tracing::info!(count = answers.len(), "question answered");
+                    crate::flight::record(
+                        crate::flight::Kind::Effect,
+                        "answer_question",
+                        format!("answers={}", answers.len()),
+                    );
                     if let Some(h) = waiting.remove(&request) {
                         h.answer(answers);
                     }
                 }
                 Effect::ReleasePermission(id) => {
                     tracing::debug!("permission released to the terminal");
+                    crate::flight::record(crate::flight::Kind::Effect, "release_permission", "terminal");
                     if let Some(h) = waiting.remove(&id) {
                         h.decline();
                     }
@@ -1950,6 +2002,45 @@ fn facts(f: vults_connectors::Facts) -> core::board::Facts {
             c::Release::Draft => Release::Draft,
         }),
         command: f.command,
+    }
+}
+
+fn intent_label(intent: &Intent) -> &'static str {
+    match intent {
+        Intent::Decide {
+            decision: Decision::Allow,
+            ..
+        } => "decide:allow",
+        Intent::Decide {
+            decision: Decision::Deny,
+            ..
+        } => "decide:deny",
+        Intent::DecideAlways { .. } => "decide_always",
+        Intent::DecidePlan { .. } => "decide_plan",
+        Intent::RevisePlan { .. } => "revise_plan",
+        Intent::Answer { .. } => "answer",
+        Intent::Skip { .. } => "skip",
+        Intent::Review { .. } => "review",
+        Intent::Release { .. } => "release",
+        Intent::OpenAlert { .. } => "open_alert",
+        Intent::Jump { .. } => "jump",
+        Intent::DismissAlert { .. } => "dismiss_alert",
+        Intent::OpenRow { .. } => "open_row",
+        Intent::MergeRow { .. } => "merge_row",
+        Intent::Focus { .. } => "focus",
+        Intent::FocusNext => "focus_next",
+        Intent::FocusPrevious => "focus_previous",
+        Intent::OpenFolder { .. } => "open_folder",
+        Intent::OpenFile { .. } => "open_file",
+        Intent::Hush { .. } => "hush",
+        Intent::DismissDigest => "dismiss_digest",
+        Intent::DismissRecap => "dismiss_recap",
+        Intent::DismissDebrief => "dismiss_debrief",
+        Intent::SetProjectPref { .. } => "set_project_pref",
+        Intent::SetProjectBird { .. } => "set_project_bird",
+        Intent::Rename { .. } => "rename",
+        Intent::SpecialistShown { .. } => "specialist_shown",
+        Intent::SpecialistSeen { .. } => "specialist_seen",
     }
 }
 
@@ -2536,8 +2627,7 @@ pub async fn activity(app: AppHandle, monday: Option<String>) -> Result<crate::h
 /// Removes the local history: every turn and day, at once.
 #[tauri::command]
 pub async fn clear_history(app: AppHandle) -> Result<(), String> {
-    let cleared =
-        tauri::async_runtime::spawn_blocking(|| crate::history::clear(&crate::history::dir())).await;
+    let (checkpointed, cleared) = crate::chat::clear_store().await;
     let _ = app.emit("dictation-history", true);
     let _ = app.emit("meeting-archive-erased", ());
     cleared
@@ -2545,6 +2635,7 @@ pub async fn clear_history(app: AppHandle) -> Result<(), String> {
         .map_err(|e| format!("can't clear the history: {e}"))?;
     // Its saved record is gone with the rest: the chat's next message starts a new one.
     crate::chat::forget_current(&app).await;
+    crate::chat::delete_checkpoint_refs(&app, checkpointed).await;
     Ok(())
 }
 
@@ -3189,7 +3280,7 @@ pub fn surface_keyboard(app: AppHandle, window: tauri::WebviewWindow, on: bool, 
             if on && let Some(previous) = own.and_then(vults_platform::windows_surface::foreground_before) {
                 before.insert(window.label().to_owned(), previous);
             }
-            let _ = window.set_focusable(on);
+            crate::panel::set_focusable(&window, on);
             if !on && let (Some(own), Some(previous)) = (own, before.remove(window.label())) {
                 vults_platform::windows_surface::give_back(own, previous);
             }
@@ -3351,141 +3442,8 @@ pub(crate) async fn voice_command_preview(
 
 #[cfg(test)]
 #[cfg(not(windows))]
-mod tests {
-    use std::sync::{Arc, Mutex};
-
-    use tauri::{Listener, Manager, WebviewUrl, WebviewWindowBuilder};
-
-    use super::*;
-
-    #[test]
-    fn requests_must_still_have_a_live_transport_and_ack_budget() {
-        let now = Instant::now();
-        let (reply, held) = ReplyHandle::local();
-        assert!(request_live(&reply, now, now));
-        assert!(!request_live(
-            &reply,
-            now,
-            now + vults_protocol::limits::ACK_TIMEOUT
-        ));
-        drop(held);
-        assert!(!request_live(&reply, now, now));
-    }
-
-    #[test]
-    fn early_metrics_wait_for_their_session_and_expire_without_creating_one() {
-        let mut early = EarlyMetrics::default();
-        let now = Instant::now();
-        let key = |id: &str| core::SessionKey {
-            machine: vults_core::MachineId::local(),
-            agent: vults_protocol::AgentKind::Claude,
-            session_id: id.into(),
-        };
-        let report = vults_agents::metrics::Snapshot {
-            context_percent: Some(42.0),
-            ..Default::default()
-        };
-        early.remember(key("first"), report.clone(), now);
-        assert_eq!(early.take(&key("other"), now), None);
-        assert_eq!(early.take(&key("first"), now), Some(report.clone()));
-        assert_eq!(early.take(&key("first"), now), None);
-        for id in 0..129 {
-            early.remember(key(&id.to_string()), report.clone(), now);
-        }
-        assert_eq!(early.0.len(), 128);
-        assert_eq!(early.take(&key("0"), now + Duration::from_secs(60)), None);
-        early.remember(key("fresh"), report.clone(), now + Duration::from_secs(61));
-        assert_eq!(early.0.len(), 1);
-        assert_eq!(
-            early.take(&key("fresh"), now + Duration::from_secs(62)),
-            Some(report)
-        );
-    }
-
-    /// What each window heard, as (event, payload).
-    type Heard = Arc<Mutex<Vec<(String, String)>>>;
-
-    fn window(app: &tauri::App<tauri::test::MockRuntime>, label: &str) -> Heard {
-        let win = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
-            .build()
-            .unwrap();
-        let heard: Heard = Arc::default();
-        for event in ["view", "pointer"] {
-            let heard = heard.clone();
-            win.listen(event, move |e| {
-                heard
-                    .lock()
-                    .unwrap()
-                    .push((event.to_string(), e.payload().to_string()));
-            });
-        }
-        heard
-    }
-
-    #[test]
-    fn every_surface_gets_the_same_view_and_island_events_stay_on_the_island() {
-        let app = tauri::test::mock_app();
-        app.manage(LastView::default());
-        let island = window(&app, ISLAND);
-        let other = window(&app, "test-surface");
-        // Like a page's plain `listen` (bridge.ts): it hears every target, so it counts copies.
-        let copies = Arc::new(Mutex::new(0));
-        let count = copies.clone();
-        app.listen_any("view", move |_| *count.lock().unwrap() += 1);
-
-        let view = State::default().view();
-        publish_view(app.handle(), &view);
-        assert_eq!(
-            *copies.lock().unwrap(),
-            1,
-            "one view per change, however many windows"
-        );
-        let _ = app.emit_to(ISLAND, "pointer", true);
-
-        let payload = serde_json::to_string(&view).unwrap();
-        let island = island.lock().unwrap().clone();
-        let other = other.lock().unwrap().clone();
-        assert_eq!(
-            island,
-            vec![
-                ("view".into(), payload.clone()),
-                ("pointer".into(), "true".into())
-            ]
-        );
-        assert_eq!(
-            other,
-            vec![("view".into(), payload)],
-            "one view, no island-only event"
-        );
-        // A surface that opens later asks for the view it missed.
-        assert_eq!(current_view(app.state::<LastView>()), Some(view));
-    }
-
-    #[test]
-    fn the_chats_own_request_is_never_a_card() {
-        let event = |zeca: bool| vults_protocol::Event {
-            v: vults_protocol::VERSION,
-            id: "r".into(),
-            agent: vults_protocol::AgentKind::Claude,
-            agent_name: None,
-            event: "PermissionRequest".into(),
-            wants_reply: true,
-            zeca,
-            terminal: Default::default(),
-            payload: serde_json::json!({
-                "hook_event_name": "PermissionRequest",
-                "session_id": "s",
-                "tool_name": "Bash",
-                "tool_input": { "command": "ls" },
-            }),
-        };
-        let session = parse(&event(false), &vults_protocol::MachineId::local());
-        assert!(matches!(session, Some(Input::Agent(_))) && is_card(&session));
-        // Even one that says it waits (a hand-written line): declined, the terminal asks.
-        let chat = parse(&event(true), &vults_protocol::MachineId::local());
-        assert!(matches!(chat, Some(Input::Chat(_))) && !is_card(&chat));
-    }
-}
+#[path = "runtime_tests.rs"]
+mod tests;
 
 /// A Claude Code session's name, written by its distro's bridge ([`ops::SESSION_NAME`]).
 #[cfg(any(target_os = "linux", windows))]

@@ -19,8 +19,11 @@ macro_rules! persona {
 }
 
 pub mod acp;
+mod acp_agy;
+mod acp_agy_questions;
 pub mod activity;
 mod api;
+pub mod btw;
 mod claude;
 mod claude_account;
 pub mod claude_resets;
@@ -30,9 +33,7 @@ mod codex_isolation;
 mod mcp_tools;
 pub mod model_prices;
 #[cfg(any(target_os = "linux", windows))]
-pub use mcp_tools::answer as specialist_mcp_answer;
-#[cfg(any(target_os = "linux", windows))]
-pub use mcp_tools::stdio as specialist_mcp_main;
+pub use mcp_tools::{answer as specialist_mcp_answer, stdio as specialist_mcp_main};
 mod codex_server;
 pub mod consult_codex;
 pub mod drivers;
@@ -51,6 +52,8 @@ pub mod realtime;
 #[cfg(feature = "releases")]
 pub mod releases;
 pub mod resume;
+mod rewind;
+pub mod skills;
 pub mod summary;
 pub mod tools;
 pub mod user;
@@ -156,10 +159,15 @@ mod owned_child_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+mod claude_plan_tests;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod engine_tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod launch_tests;
+#[cfg(test)]
+mod prompt_tests;
 
 /// A system prompt in a file of its own, for as long as its CLI runs. On Windows it can't go on the
 /// command line: a `claude.cmd` from npm takes no argument with a line break (std refuses to spawn
@@ -642,8 +650,7 @@ pub(crate) fn instructions(spec: &Spec) -> String {
     }
 }
 
-/// The system prompt: the persona, then the conversation's frozen context (M2), the same bytes on
-/// every turn.
+/// The system prompt: the persona, then the frozen context (M2); the same bytes every turn.
 pub(crate) fn system(persona: &str, frozen: Option<&str>) -> String {
     let mut system = personal(persona);
     if let Some(more) = frozen {
@@ -727,29 +734,35 @@ pub async fn signed_in_on(launcher: &dyn launch::Launcher, provider: Provider, d
     }
     let said = async {
         use tokio::io::AsyncReadExt;
-        let mut child = launcher.start(&mut cmd, launch::Pipes::NONE).await.ok()?;
-        let mut out = Vec::new();
+        // `codex login status` says "Logged in" on standard error, not output: both are read.
+        let pipes = launch::Pipes {
+            stderr: true,
+            ..launch::Pipes::NONE
+        };
+        let mut child = launcher.start(&mut cmd, pipes).await.ok()?;
         // An answer is a line or a small JSON object: no more of it is read.
-        child
-            .stdout
-            .take()?
-            .take(64 * 1024)
-            .read_to_end(&mut out)
-            .await
-            .ok()?;
+        let read = |stream: Option<launch::Stdout>| async move {
+            let mut buf = Vec::new();
+            if let Some(stream) = stream {
+                let _ = stream.take(64 * 1024).read_to_end(&mut buf).await;
+            }
+            buf
+        };
+        let (out, err) = tokio::join!(read(child.stdout.take()), read(child.stderr.take()));
         let exit = child.wait().await.ok()?;
-        Some((exit.success(), out))
+        Some((exit.success(), out, err))
     };
-    let (success, out) = tokio::time::timeout(std::time::Duration::from_secs(8), said)
+    let (success, out, err) = tokio::time::timeout(std::time::Duration::from_secs(8), said)
         .await
         .ok()??;
     let text = String::from_utf8_lossy(&out);
+    let err = String::from_utf8_lossy(&err);
     match provider {
         Provider::Claude => serde_json::from_str::<serde_json::Value>(&text)
             .ok()?
             .get("loggedIn")?
             .as_bool(),
-        _ => Some(success && text.contains("Logged in")),
+        _ => Some(success && (text.contains("Logged in") || err.contains("Logged in"))),
     }
 }
 
@@ -782,7 +795,7 @@ impl<'de> Deserialize<'de> for Provider {
 
 /// One chat turn: what the user typed and the files they dropped (already in our inbox).
 pub type Turn = vults_agents::driver::Input;
-pub use vults_agents::driver::{Answer, Effort, Role, Sandbox, Settings, Usage};
+pub use vults_agents::driver::{Answer, Effort, Role, Sandbox, Settings, SkillDoc, Usage};
 
 /// What the UI receives while a turn runs.
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -864,6 +877,12 @@ pub struct Detail {
     pub fetches: bool,
     /// The agent asks the user (`AskUserQuestion`): each question with the options it offers.
     pub questions: Vec<Question>,
+    /// Pre-approval diff hunks for edit/write/patch calls, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<vults_core::Diff>,
+    /// Full Markdown plan for `ExitPlanMode` (untruncated up to 200k chars).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<String>,
 }
 
 /// One question the agent asks, as the chat's card shows it.
@@ -908,10 +927,18 @@ impl Detail {
             full: a.full,
             added: a.added,
             removed: a.removed,
-            always: false,
-            outside: None,
-            fetches: false,
             questions: questions(tool, input),
+            diff: a.diff,
+            plan: (tool == "ExitPlanMode")
+                .then(|| {
+                    input["plan"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|p| !p.is_empty())
+                        .map(|p| p.chars().take(200_000).collect())
+                })
+                .flatten(),
+            ..Self::default()
         }
     }
 }
@@ -922,6 +949,8 @@ impl Detail {
 pub enum SettledBy {
     /// A policy the user wrote, saw as a diff and accepted.
     Policy,
+    /// The `Accept edits` tier chose for Chat.
+    AcceptEdits,
     /// The full access the user chose for the chat.
     FullAccess,
 }
@@ -1396,18 +1425,16 @@ impl Sink for TurnSink<'_> {
                     .await;
                 return Answer::Allow;
             }
+            let target_arg = a
+                .input
+                .get("command")
+                .and_then(serde_json::Value::as_str)
+                .or(a.full.as_deref())
+                .unwrap_or(&a.target);
             let detail = Detail {
                 always: InConversation::takes(&a),
                 outside,
-                fetches: brings_outside(
-                    &a.tool,
-                    a.input
-                        .get("command")
-                        .and_then(serde_json::Value::as_str)
-                        .or(a.full.as_deref())
-                        .unwrap_or(&a.target),
-                    self.zeca_mcp,
-                ),
+                fetches: brings_outside(&a.tool, target_arg, self.zeca_mcp),
                 ..Detail::of(&a.tool, &a.input)
             };
             let answer = ask(
@@ -1676,8 +1703,8 @@ impl Chat {
 
     /// Claude Code with a pinned specialist brief. The app must resolve its conversation snapshot
     /// and session first; this constructor never imports companion memory or API history.
-    pub fn specialist(spec: Spec, session: Option<String>, instructions: String) -> Result<Self, String> {
-        Self::specialist_for(Provider::Claude, spec, session, None, None, instructions)
+    pub fn specialist(spec: Spec, session: Option<String>, brief: skills::Brief) -> Result<Self, String> {
+        Self::specialist_for(Provider::Claude, spec, session, None, None, brief)
     }
 
     /// A profile owns its API history and brief; companion context and tools never join it.
@@ -1687,7 +1714,7 @@ impl Chat {
         session: Option<String>,
         history: Option<&str>,
         api: Option<(&'static providers::Provider, String)>,
-        instructions: String,
+        brief: skills::Brief,
     ) -> Result<Self, String> {
         if (provider == Provider::Codex && !spec.state_dir.as_ref().is_some_and(|p| p.is_absolute()))
             || (provider == Provider::ClaudeApi && (api.is_none() || session.is_some()))
@@ -1695,7 +1722,7 @@ impl Chat {
         {
             return Err("This executor is not available for specialist conversations.".into());
         }
-        if !valid_specialist_brief(&instructions) {
+        if !brief.valid(valid_specialist_brief) {
             return Err(
                 "Use non-empty specialist instructions up to 32768 bytes without control characters.".into(),
             );
@@ -1709,7 +1736,7 @@ impl Chat {
             return Err("The specialist message history is invalid.".into());
         }
         spec.role = Role::Specialist;
-        spec.system_append = Some(instructions);
+        brief.apply(&mut spec);
         Ok(Self::resume(provider, spec, session, history, api))
     }
 
@@ -1949,6 +1976,14 @@ impl Chat {
         }
     }
 
+    /// Accept-edits tier from the agent's own mode: next turn runs with `--permission-mode acceptEdits` when supported.
+    pub fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
+        if let Some(driver) = self.driver.as_mut() {
+            driver.set_accept_edits(on);
+        }
+    }
+
     /// Where a clean Codex keeps its own home (with [`Settings::Isolated`]); like the folder, only
     /// before the first turn.
     pub fn set_state_dir(&mut self, dir: Option<PathBuf>) -> bool {
@@ -2058,7 +2093,8 @@ impl Chat {
             self.set_outside(Some("attachments".into()));
         }
         // An engine that took the conversation over: what was said before, once, ahead of the rest.
-        if let Some(handoff) = self.handoff.take() {
+        let handed = self.handoff.take();
+        if let Some(handoff) = handed.clone() {
             turn.context = Some(match turn.context.take() {
                 Some(context) => format!("{handoff}\n{context}"),
                 None => handoff,
@@ -2069,45 +2105,52 @@ impl Chat {
         let stopped = std::sync::atomic::AtomicBool::new(false);
         // What the turn says goes through here: each delta is a sign of life for the idle watch.
         let (relay, mut relayed) = mpsc::channel::<Delta>(64);
-        let run = self.run(&turn, &relay, approver.as_ref(), &stopped);
-        tokio::pin!(run);
-        let mut idle = tokio::time::Instant::now() + TURN_IDLE;
-        let last = loop {
-            tokio::select! {
-                // A press on Stop wins over whatever the turn was about to say: the chat hears
-                // Stopped at once, and nothing after it, while the CLI ends its turn.
-                biased;
-                Ok(()) = &mut stop, if !stop_gone => {
-                    stopped.store(true, std::sync::atomic::Ordering::SeqCst);
-                    let _ = out.send(Delta::Stopped).await;
-                    if let Some(i) = interrupter {
-                        let _ = i.interrupt().await;
-                        // Its last words are dropped, but read: a full relay must not hold it up.
-                        let _ = tokio::time::timeout(STOP_GRACE, async {
-                            loop {
-                                tokio::select! {
-                                    _ = &mut run => break,
-                                    Some(_) = relayed.recv() => {}
+        let last = {
+            let run = self.run(&turn, &relay, approver.as_ref(), &stopped);
+            tokio::pin!(run);
+            let mut idle = tokio::time::Instant::now() + TURN_IDLE;
+            loop {
+                tokio::select! {
+                    // A press on Stop wins over whatever the turn was about to say: the chat hears
+                    // Stopped at once, and nothing after it, while the CLI ends its turn.
+                    biased;
+                    Ok(()) = &mut stop, if !stop_gone => {
+                        stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+                        let _ = out.send(Delta::Stopped).await;
+                        if let Some(i) = interrupter {
+                            let _ = i.interrupt().await;
+                            // Its last words are dropped, but read: a full relay must not hold it up.
+                            let _ = tokio::time::timeout(STOP_GRACE, async {
+                                loop {
+                                    tokio::select! {
+                                        _ = &mut run => break,
+                                        Some(_) = relayed.recv() => {}
+                                    }
                                 }
-                            }
-                        })
-                        .await;
+                            })
+                            .await;
+                        }
+                        return;
                     }
-                    return;
+                    Some(delta) = relayed.recv() => {
+                        idle = tokio::time::Instant::now() + TURN_IDLE;
+                        let _ = out.send(delta).await;
+                    }
+                    result = &mut run => break match result {
+                        Ok(()) => Delta::Done,
+                        Err(message) => Delta::Error { message },
+                    },
+                    () = tokio::time::sleep_until(idle) => break Delta::Error {
+                        message: format!("{name} stopped responding."),
+                    },
                 }
-                Some(delta) = relayed.recv() => {
-                    idle = tokio::time::Instant::now() + TURN_IDLE;
-                    let _ = out.send(delta).await;
-                }
-                result = &mut run => break match result {
-                    Ok(()) => Delta::Done,
-                    Err(message) => Delta::Error { message },
-                },
-                () = tokio::time::sleep_until(idle) => break Delta::Error {
-                    message: format!("{name} stopped responding."),
-                },
             }
         };
+        // Failed before the engine kept anything (no session, no history): what was said before
+        // waits for the next turn, or a sign-in error would cost the conversation its past.
+        if matches!(last, Delta::Error { .. }) && self.session().is_none() && self.history().is_none() {
+            self.handoff = self.handoff.take().or(handed);
+        }
         // What it said just before it ended, then how it ended.
         while let Ok(delta) = relayed.try_recv() {
             let _ = out.send(delta).await;
@@ -2148,7 +2191,10 @@ impl Chat {
                     && !self.tools.is_empty()
                     && matches!(self.provider, Provider::Claude | Provider::Codex);
                 #[cfg(any(target_os = "linux", windows))]
-                let service = if specialist || companion_tools {
+                // An ACP agent asks its cards over the protocol and opens its MCP servers once, at
+                // session/new: a per-turn service would be gone by its next turn.
+                let service = if (specialist && !matches!(self.provider, Provider::Acp(_))) || companion_tools
+                {
                     Some(mcp_tools::Service::bind()?)
                 } else {
                     None
@@ -2284,7 +2330,10 @@ impl Chat {
 }
 
 fn specialist_ready(spec: &Spec, provider: Provider) -> bool {
+    // Antigravity and Grok Build keep their own sign-in; no Zeca tools and the brief alone isolate
+    // them (AcpDriver, drivers::SPECIALIST_ACP).
     (matches!(provider, Provider::Claude | Provider::ClaudeApi)
+        || matches!(provider, Provider::Acp(a) if drivers::SPECIALIST_ACP.contains(&a))
         || (provider == Provider::Codex && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute())))
         && spec.settings == Settings::Isolated
         && spec.mcp_config.is_none()
@@ -2324,6 +2373,17 @@ fn is_image(path: &Path) -> bool {
 /// A CLI with no system prompt of its own gets it inline on the first turn (`system`); every turn
 /// names the attachments.
 fn prompt(turn: &Turn, system: Option<&str>) -> String {
+    // A slash command (`/compact`, `/<skill> …`) only runs when the message starts with it: the
+    // context and the files' lines would hide it, and after it they would become its arguments.
+    // It goes alone; a first turn's inline system prompt still follows, or it would never arrive.
+    if turn.text.trim_start().starts_with('/') && turn.files.is_empty() {
+        let mut p = turn.text.trim_start().to_string();
+        if let Some(system) = system {
+            p.push_str("\n\n");
+            p.push_str(system);
+        }
+        return p;
+    }
     let mut p = String::new();
     if let Some(system) = system {
         p.push_str(system);
@@ -2388,6 +2448,8 @@ fn target(tool: &str, detail: &str) -> String {
 }
 
 #[cfg(test)]
+mod send_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2398,200 +2460,6 @@ mod tests {
         ));
         assert!(lost_session("no rollout found for thread id 019a"));
         assert!(!lost_session("Claude stopped: rate limited"));
-    }
-
-    /// A CLI whose resumed session is gone: each turn with a session fails as Claude Code does;
-    /// one without goes, or hangs until Stop when `hang`.
-    #[derive(Debug)]
-    struct LostSession {
-        session: Option<String>,
-        seen: Arc<std::sync::Mutex<Vec<Option<String>>>>,
-        hang: bool,
-        stop: Arc<tokio::sync::Notify>,
-    }
-    struct Wake(Arc<tokio::sync::Notify>);
-    impl vults_agents::driver::Interrupter for Wake {
-        fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> {
-            self.0.notify_one();
-            Box::pin(async { Ok(()) })
-        }
-    }
-    impl AgentDriver for LostSession {
-        fn set_tool_service(&mut self, _config: Option<PathBuf>) -> Result<(), String> {
-            Ok(())
-        }
-        fn spec(&self) -> &Spec {
-            unreachable!()
-        }
-        fn interrupter(&self) -> Arc<dyn vults_agents::driver::Interrupter> {
-            Arc::new(Wake(self.stop.clone()))
-        }
-        fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn send<'a>(&'a mut self, input: &'a Turn, _sink: &'a dyn Sink) -> BoxFuture<'a, Result<(), String>> {
-            Box::pin(async move {
-                self.seen.lock().unwrap().push(input.context.clone());
-                if let Some(id) = &self.session {
-                    return Err(format!(
-                        "Claude stopped: No conversation found with session ID: {id}"
-                    ));
-                }
-                if self.hang {
-                    self.stop.notified().await;
-                }
-                Ok(())
-            })
-        }
-        fn session(&self) -> Option<&str> {
-            self.session.as_deref()
-        }
-        fn forget_session(&mut self) {
-            self.session = None;
-        }
-    }
-
-    /// A CLI that notes each config it is given and, at its turn, the servers the config names.
-    #[derive(Debug, Default)]
-    struct Configs {
-        given: Arc<std::sync::Mutex<Vec<Option<PathBuf>>>>,
-        at_turn: Arc<std::sync::Mutex<Vec<String>>>,
-        stop: Arc<tokio::sync::Notify>,
-    }
-    impl AgentDriver for Configs {
-        fn set_tool_service(&mut self, config: Option<PathBuf>) -> Result<(), String> {
-            self.given.lock().unwrap().push(config);
-            Ok(())
-        }
-        fn spec(&self) -> &Spec {
-            unreachable!()
-        }
-        fn interrupter(&self) -> Arc<dyn vults_agents::driver::Interrupter> {
-            Arc::new(Wake(self.stop.clone()))
-        }
-        fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
-            Box::pin(async { Ok(()) })
-        }
-        fn send<'a>(&'a mut self, _: &'a Turn, _: &'a dyn Sink) -> BoxFuture<'a, Result<(), String>> {
-            Box::pin(async move {
-                let config = self.given.lock().unwrap().last().cloned().flatten();
-                let names = config
-                    .and_then(|p| std::fs::read(p).ok())
-                    .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-                    .and_then(|v| v["mcpServers"].as_object().map(|o| o.keys().cloned().collect()))
-                    .unwrap_or_default();
-                *self.at_turn.lock().unwrap() = names;
-                Ok(())
-            })
-        }
-        fn session(&self) -> Option<&str> {
-            None
-        }
-    }
-
-    #[cfg(any(target_os = "linux", windows))]
-    #[tokio::test]
-    async fn zecas_cli_gets_his_own_servers_and_his_host_tools_for_the_turn() {
-        let own = std::env::temp_dir().join(format!("vults-zeca-turn-{}.json", std::process::id()));
-        std::fs::write(
-            &own,
-            r#"{"mcpServers":{"vults-zeca":{"command":"vults","args":["--zeca-mcp"]}}}"#,
-        )
-        .unwrap();
-        let mut chat = Chat::new(Provider::Claude, std::env::temp_dir());
-        chat.spec.mcp_config = Some(own.clone());
-        chat.set_tools(vec![Arc::new(tools::tests::Echo)]);
-        let configs = Configs::default();
-        let (given, at_turn) = (configs.given.clone(), configs.at_turn.clone());
-        chat.driver = Some(Box::new(configs));
-        let (tx, _rx) = mpsc::channel(16);
-        let (_stop_tx, stop) = oneshot::channel();
-        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
-        assert_eq!(*at_turn.lock().unwrap(), ["vults-specialist", "vults-zeca"]);
-        let given = given.lock().unwrap().clone();
-        assert_eq!(given.len(), 2);
-        assert_ne!(
-            given[0].as_deref(),
-            Some(own.as_path()),
-            "the turn's own merged config"
-        );
-        assert_eq!(
-            given[1].as_deref(),
-            Some(own.as_path()),
-            "his own config comes back after"
-        );
-        assert_eq!(chat.spec.mcp_config.as_deref(), Some(own.as_path()));
-        // No host tools: his own config alone, untouched.
-        chat.set_tools(Vec::new());
-        let configs = Configs::default();
-        let given = configs.given.clone();
-        chat.driver = Some(Box::new(configs));
-        let (tx, _rx) = mpsc::channel(16);
-        let (_stop_tx, stop) = oneshot::channel();
-        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
-        assert!(given.lock().unwrap().is_empty());
-        let _ = std::fs::remove_file(&own);
-    }
-
-    fn lost_specialist(hang: bool) -> (Chat, Arc<std::sync::Mutex<Vec<Option<String>>>>) {
-        let mut chat = Chat::specialist(
-            Spec::in_dir(std::env::temp_dir()),
-            Some("s1".into()),
-            "Review the change.".into(),
-        )
-        .unwrap();
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        chat.driver = Some(Box::new(LostSession {
-            session: Some("s1".into()),
-            seen: seen.clone(),
-            hang,
-            stop: Default::default(),
-        }));
-        chat.set_fallback(Some(
-            "Earlier in this conversation: the specialist's own words".into(),
-        ));
-        (chat, seen)
-    }
-
-    #[tokio::test]
-    async fn a_specialist_whose_session_is_lost_goes_on_in_a_fresh_one_with_its_own_words() {
-        let (mut chat, seen) = lost_specialist(false);
-        let (tx, mut rx) = mpsc::channel(16);
-        let (_stop_tx, stop) = oneshot::channel();
-        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
-        let mut last = None;
-        while let Ok(delta) = rx.try_recv() {
-            last = Some(delta);
-        }
-        assert_eq!(last, Some(Delta::Done));
-        assert_eq!(
-            *seen.lock().unwrap(),
-            vec![
-                None,
-                Some("Earlier in this conversation: the specialist's own words".into())
-            ]
-        );
-        assert_eq!(chat.session(), None, "the fresh session is the CLI's to name");
-    }
-
-    #[tokio::test]
-    async fn stop_reaches_a_specialist_turn_retried_in_a_fresh_session() {
-        let (mut chat, seen) = lost_specialist(true);
-        let (tx, mut rx) = mpsc::channel(16);
-        let (press, stop) = oneshot::channel();
-        let turn = chat.send(Turn::default(), tx, Arc::new(Never), stop);
-        let watch = async {
-            while seen.lock().unwrap().len() < 2 {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-            let _ = press.send(());
-        };
-        tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            tokio::join!(turn, watch)
-        })
-        .await
-        .expect("Stop ends the retried turn");
-        assert_eq!(rx.recv().await, Some(Delta::Stopped));
     }
 
     #[test]
@@ -2629,31 +2497,6 @@ mod tests {
                 "data: end\n\n"
             ]
         );
-    }
-
-    #[test]
-    fn prompts() {
-        let turn = Turn {
-            text: "what is this?".into(),
-            files: vec![PathBuf::from("/inbox/a.rs")],
-            ..Turn::default()
-        };
-        let first = prompt(&turn, Some(PERSONA));
-        assert!(first.starts_with(PERSONA));
-        assert!(first.contains("\"/inbox/a.rs\""));
-        assert!(first.ends_with("what is this?"));
-        assert_eq!(
-            prompt(
-                &Turn {
-                    text: "hi".into(),
-                    ..Turn::default()
-                },
-                None
-            ),
-            "hi"
-        );
-        assert_eq!(file_dirs(&turn), vec![PathBuf::from("/inbox")]);
-        assert!(is_image(Path::new("x.PNG")));
     }
 
     #[test]
@@ -3039,7 +2882,7 @@ error[E0308]: mismatched types
         );
     }
 
-    struct Never;
+    pub(super) struct Never;
     impl Approver for Never {
         fn wait(&self, _: &str, _: &str, _: &str) -> oneshot::Receiver<Answer> {
             oneshot::channel().1
@@ -3644,6 +3487,7 @@ error[E0308]: mismatched types
             text: "what now?".into(),
             files: vec![PathBuf::from("/inbox/a.rs")],
             context: Some("<today>Sunday</today>".into()),
+            ..Turn::default()
         };
         assert_eq!(
             prompt(&turn, None),
@@ -3740,7 +3584,7 @@ error[E0308]: mismatched types
     #[test]
     fn specialist_resume_sanitizes_companion_inputs_and_rejects_invalid_briefs() {
         for brief in ["".to_string(), " ".into(), "bad\0brief".into(), "x".repeat(32769)] {
-            assert!(Chat::specialist(Spec::in_dir(std::env::temp_dir()), None, brief).is_err());
+            assert!(Chat::specialist(Spec::in_dir(std::env::temp_dir()), None, brief.into()).is_err());
         }
         let spec = Spec {
             role: Role::Specialist,
@@ -3839,38 +3683,6 @@ error[E0308]: mismatched types
             .await;
             assert!(matches!(rx.recv().await, Some(Delta::Error { .. })));
             assert_eq!(chat.outside(), before.or_else(|| Some("attachments".into())));
-            assert!(chat.history.is_empty());
-        }
-    }
-
-    #[tokio::test]
-    async fn unsupported_specialist_routes_and_companion_context_fail_before_starting() {
-        for (provider, context, brief) in [
-            (Provider::Codex, None, Some("Brief")),
-            (Provider::ClaudeApi, None, Some("Brief")),
-            (Provider::Claude, Some("PRIVATE_CONTEXT"), Some("Brief")),
-            (Provider::Claude, None, None),
-        ] {
-            let spec = Spec {
-                role: Role::Specialist,
-                system_append: brief.map(str::to_string),
-                ..Spec::in_dir(std::env::temp_dir())
-            };
-            let mut chat = Chat::resume(provider, spec, None, None, None);
-            let (tx, mut rx) = mpsc::channel(4);
-            let (_stop_tx, stop) = oneshot::channel();
-            chat.send(
-                Turn {
-                    context: context.map(str::to_string),
-                    ..Turn::default()
-                },
-                tx,
-                Arc::new(Never),
-                stop,
-            )
-            .await;
-            assert!(matches!(rx.recv().await, Some(Delta::Error { .. })));
-            assert!(chat.driver.is_none());
             assert!(chat.history.is_empty());
         }
     }

@@ -13,9 +13,12 @@ use vults_voice::{AutoStop, MODELS, Recorder, Transcriber, VAD};
 
 use crate::{paths, settings};
 
+/// A recording going: its conversation's generation, the specialist it is for (Zeca's when none).
+type Recording = (u32, Option<String>, Recorder);
+
 #[derive(Debug, Default)]
 pub struct VoiceState {
-    recording: Mutex<Option<(String, (u32, Recorder))>>,
+    recording: Mutex<Option<(String, Recording)>>,
     /// The loaded model, by id: loading it again for every question would cost more than the
     /// transcription.
     loaded: Mutex<Option<(String, Arc<Transcriber>)>>,
@@ -260,23 +263,26 @@ pub fn voice_start(
     window: tauri::Webview,
     tap: Option<bool>,
     generation: u32,
+    profile: Option<String>,
 ) -> Result<(), String> {
+    // Whose conversation the words go to: Zeca's, or the specialist's open in this window.
+    let owner = profile;
     if !crate::runtime::card_host(&window) {
         return Err("Chat voice belongs to the island or Nest.".into());
     }
-    crate::chat::front(&app).check_companion(generation)?;
+    crate::chat::voice_still(&app, owner.as_deref(), generation)?;
     #[cfg(any(target_os = "linux", windows))]
     if crate::questions::active(&app) {
         return Err("Use the physical dictation key to edit the question before sending.".into());
     }
 
     crate::doctor::dictation::stop_mic(&app);
-    // The mic serves Zeca's chat only (ADR 0005).
-    if !crate::settings::zeca(&app) {
+    // Zeca's chat needs him on; a specialist's runs without him, as its turns do.
+    if owner.is_none() && !crate::settings::zeca(&app) {
         return Err("Zeca is off (Settings → Flock & Zeca).".into());
     }
     if !ready(&app) {
-        return Err("Choose a voice model in Settings → Chat & voice first.".into());
+        return Err("Choose a voice model in Settings → Dictation → Voice first.".into());
     }
     // Never waited on: this recording goes without it, the next one has it.
     tauri::async_runtime::spawn(fetch_vad());
@@ -284,16 +290,11 @@ pub fn voice_start(
     let auto = vults_voice::vad_path(&models_dir())
         .filter(|_| tap == Some(true))
         .map(|vad| {
-            let (events, target) = (app.clone(), target.clone());
+            let (events, target, owner) = (app.clone(), target.clone(), owner.clone());
             AutoStop {
                 vad,
                 ended: Box::new(move || {
-                    if events
-                        .state::<crate::chat::ChatHost>()
-                        .front()
-                        .check_companion(generation)
-                        .is_ok()
-                    {
+                    if crate::chat::voice_still(&events, owner.as_deref(), generation).is_ok() {
                         let _ = events.emit_to(target.as_str(), "voice-silence", ());
                     }
                 }),
@@ -303,7 +304,7 @@ pub fn voice_start(
     crate::dictation::cancel(&app, false);
     // A recording still going is dropped first, so its preview never shows in this one.
     cancel(&app);
-    let levels = app.clone();
+    let (levels, levels_owner) = (app.clone(), owner.clone());
     let levels_target = target.clone();
     #[cfg(any(target_os = "linux", windows))]
     let grant = crate::questions::admit_ordinary(&app, |stop| stop)
@@ -313,12 +314,7 @@ pub fn voice_start(
     let live = grant.clone();
     let mut recorder = Recorder::start_guarded(
         move |level| {
-            if levels
-                .state::<crate::chat::ChatHost>()
-                .front()
-                .check_companion(generation)
-                .is_ok()
-            {
+            if crate::chat::voice_still(&levels, levels_owner.as_deref(), generation).is_ok() {
                 let _ = levels.emit_to(levels_target.as_str(), "voice-level", level);
             }
         },
@@ -332,20 +328,15 @@ pub fn voice_start(
             return Err("The recording was cancelled.".into());
         }
 
-        crate::chat::front(&app).check_companion(generation)?;
+        crate::chat::voice_still(&app, owner.as_deref(), generation)?;
         // The text so far, dimmed, while the user speaks (on a GPU only); the final text replaces it.
         if let Some(id) = preview_model {
-            let (loader, events) = (app.clone(), app.clone());
+            let (loader, events, owner) = (app.clone(), app.clone(), owner.clone());
             recorder.preview(
                 move || transcriber(&loader, &id),
                 preview_language,
                 move |text| {
-                    if events
-                        .state::<crate::chat::ChatHost>()
-                        .front()
-                        .check_companion(generation)
-                        .is_ok()
-                    {
+                    if crate::chat::voice_still(&events, owner.as_deref(), generation).is_ok() {
                         let _ = events.emit_to(target.as_str(), "voice-partial", text);
                     }
                 },
@@ -354,7 +345,8 @@ pub fn voice_start(
         *app.state::<VoiceState>()
             .recording
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some((window.label().to_owned(), (generation, recorder)));
+            .unwrap_or_else(|e| e.into_inner()) =
+            Some((window.label().to_owned(), (generation, owner.clone(), recorder)));
         Ok(())
     };
     #[cfg(any(target_os = "linux", windows))]
@@ -398,10 +390,10 @@ pub async fn voice_test(app: AppHandle, window: tauri::Webview, id: String) -> R
 #[tauri::command]
 pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String, String> {
     let recorder = take_recording(&app.state::<VoiceState>().recording, window.label());
-    let Some((generation, recorder)) = recorder else {
+    let Some((generation, owner, recorder)) = recorder else {
         return Ok(String::new());
     };
-    crate::chat::front(&app).check_companion(generation)?;
+    crate::chat::voice_still(&app, owner.as_deref(), generation)?;
     let id = settings::voice_model(&app).ok_or("No voice model is chosen.")?;
     let language = language(&app);
     let vad = vults_voice::vad_path(&models_dir());
@@ -414,7 +406,7 @@ pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String
     })
     .await
     .map_err(|e| e.to_string())??;
-    crate::chat::front(&app).check_companion(generation)?;
+    crate::chat::voice_still(&app, owner.as_deref(), generation)?;
     Ok(text)
 }
 

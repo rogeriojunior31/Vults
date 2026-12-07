@@ -1,0 +1,734 @@
+/* The Flock's cards and details, conversations by project and Connections' detail. Part of nest.css, which imports the parts in cascade order. */
+/* Allow on a destructive card: outlined, never the button the eye lands on. */
+.nest-flock-tab .outline.danger {
+  border-color: var(--error);
+  color: var(--error-text);
+}
+.app-card .ask-why {
+  margin: 10px 0 0;
+}
+/* A card's risk line and out-of-project warning (K3), as the island shows them. */
+.nest-flock-tab :is(.ask-risk, .ask-outside) {
+  margin: 6px 0 0;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.nest-flock-tab .ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.nest-flock-tab .ask-outside > svg { flex: none; }
+.lane-decide :is(.ask-risk, .ask-outside) { margin: 0; }
+/* A question on the card in front: the card's own head already names the session. */
+.nest-question {
+  margin-top: 12px;
+}
+.nest-question .question-card .who {
+  display: none;
+}
+.details-pane {
+  min-width: 0;
+  padding: 12px 16px 16px;
+  background: var(--bg);
+}
+.detail-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--border);
+}
+.detail-tab {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.detail-tab:hover { background: var(--float); color: var(--fg); }
+.detail-tab[aria-selected="true"] {
+  color: var(--fg);
+  background: var(--float);
+}
+.detail-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--mark);
+}
+.detail-count {
+  margin-left: 5px;
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ok);
+}
+.detail-content {
+  padding-top: 12px;
+}
+.detail-content.detail-enter { animation: flock-detail-in var(--motion-fast) var(--ease-out); }
+body.still .detail-content.detail-enter { animation: none; }
+@keyframes flock-detail-in { from { opacity: 0.55; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.diff-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.diff-toolbar select {
+  min-width: 0;
+  max-width: 75%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  padding-right: 28px;
+  border-radius: 6px;
+  background-color: var(--input);
+  color: var(--fg);
+  font: 12px var(--mono);
+}
+.diff-toolbar .outline {
+  min-height: 29px;
+  padding: 5px 8px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+.diff-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+/* Every file the session changed, under the diff shown: paths whole, counts aligned. */
+.touched {
+  margin-top: 18px;
+}
+.touched-head {
+  margin: 0 0 8px;
+  font: 600 12px var(--font);
+  color: var(--fg-dim);
+}
+.touched-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+  text-align: left;
+}
+button.touched-row {
+  color: var(--fg);
+  cursor: pointer;
+}
+button.touched-row:hover,
+.touched-row[aria-current="true"] {
+  background: var(--float);
+}
+.touched-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.touched-counts {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.touched-counts .added {
+  color: var(--ok);
+}
+.touched-counts .removed {
+  color: var(--error);
+}
+.touched-counts.outside {
+  font-style: italic;
+  color: var(--fg-dim);
+}
+.diff-block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--float);
+}
+.diff-row {
+  display: flex;
+  gap: 13px;
+  min-height: 26px;
+  padding: 0 11px;
+  font: 12px/2.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-row .ln {
+  flex: none;
+  min-width: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--fg-dim);
+  user-select: none;
+}
+.diff-row.plus {
+  background: color-mix(in srgb, var(--ok) 4%, transparent);
+  color: var(--ok);
+}
+.diff-row.minus {
+  background: color-mix(in srgb, var(--error-text) 4%, transparent);
+  color: var(--error-text);
+}
+.diff-row.hunk {
+  background: color-mix(in srgb, var(--info) 4%, transparent);
+  color: var(--info);
+  font-size: var(--text-s);
+}
+.detail-footnote {
+  margin: 12px 0 0;
+  font-size: var(--text-s);
+  line-height: 1.7;
+  color: var(--fg-dim);
+}
+.detail-content > .primary {
+  margin-top: 12px;
+}
+.detail-content .activity-row {
+  display: grid;
+  align-items: start;
+  min-height: 0;
+  grid-template-columns: 42px 1fr 30px;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.detail-content .activity-row time {
+  margin-top: 2px;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+.detail-content .activity-row strong {
+  font-weight: 500;
+}
+.detail-content .activity-row > span {
+  font-size: var(--text-s);
+  color: var(--ok);
+}
+.context-dl {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 13px;
+  margin: 0;
+  font-size: 12px;
+}
+.context-dl dt {
+  color: var(--fg-dim);
+}
+.context-dl dd {
+  margin: 0;
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.usage-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--chrome);
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+}
+.usage-card[hidden] {
+  display: none;
+}
+.usage-card .plan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.usage-card .meter {
+  font: 9px var(--mono);
+  color: var(--fg-dim);
+}
+.usage-card .meter.amber {
+  color: var(--warn);
+}
+.usage-card .meter.red {
+  color: var(--error);
+}
+.usage-caption {
+  margin-left: auto;
+  font: 8px var(--mono);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+/* Narrow: the card above its details, the search shorter, the stage's cards smaller. */
+@media (max-width: 760px) {
+  .app-body {
+    grid-template-columns: 1fr;
+  }
+  .focus-block {
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .details-pane {
+    padding: 12px 16px 16px;
+  }
+  .flock-toolbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .flock-tools {
+    flex: 1;
+    justify-content: end;
+    gap: 8px;
+  }
+  .app-search .nest-search {
+    width: 145px;
+    font-size: 12px;
+  }
+  .habitat-sky {
+    margin: 0 10px;
+  }
+  .roost-cards {
+    gap: 3px;
+    padding: 0 10px 12px;
+  }
+  .roost-card {
+    padding: 8px 6px;
+  }
+}
+/* A waiting decision matters more than the sky in the smallest Nest. */
+@media (max-width: 760px) and (max-height: 480px) {
+  .nest-flock-tab {
+    height: 100%;
+    min-height: 0;
+  }
+  .flock-stage {
+    display: none;
+  }
+  .flock-toolbar {
+    padding: 8px 14px;
+  }
+  .app-body {
+    min-height: 0;
+  }
+  .focus-block {
+    padding: 12px 14px;
+  }
+  .card-name { margin-bottom: 6px; font-size: var(--text-l); }
+  .app-card-head { font-size: var(--text-s); }
+  .app-card .command {
+    margin-top: 8px;
+    padding: 6px 10px;
+  }
+  .app-card-actions {
+    margin-top: 10px;
+  }
+}
+/* Recent keeps its search stable while only the results scroll. */
+.nest-recent { display: none; }
+@media (min-width: 900px) {
+  .nest-recent {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 0 0 248px;
+    min-height: 0;
+    padding: 16px 12px;
+    border-right: 1px solid var(--chrome-line);
+    background: var(--chrome);
+  }
+}
+.nest-recent-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.nest-recent-actions .nest-new-chat { flex: 1; }
+.nest-new-chat.outline, .nest-recent .outline {
+  min-height: 32px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 12px;
+}
+.nest-recent-search {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--float);
+  color: var(--fg);
+  font: 12px var(--font);
+}
+.nest-recent-search::placeholder { color: var(--fg-muted); }
+.nest-recent-head { margin: 8px 8px 0; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.nest-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nest-recent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  flex: none;
+  padding: 10px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 12px;
+  background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.nest-recent-row:hover { background: var(--float); }
+.nest-recent-row.current { background: var(--raised); }
+/* By project (section 4): a folder's name heads its conversations, with a new one beside it. */
+.nest-recent-grouping { display: flex; gap: 2px; margin: 0 0 8px; }
+.nest-recent-grouping button { flex: 1; }
+.nest-recent-project { display: flex; align-items: center; gap: 6px; }
+.nest-recent-project > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-recent-project-new { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.nest-recent-project-new:hover { background: var(--raised); color: var(--fg); }
+.nest-recent-project-new:focus-visible { outline: 2px solid var(--focus, var(--accent)); }
+.nest-recent-project-more { margin: 2px 0 8px 8px; padding: 2px 6px; border: 0; background: transparent; color: var(--fg-dim); font-size: 11px; cursor: pointer; text-align: left; }
+.nest-recent-project-more:hover { color: var(--fg); }
+/* A project's pin and archive: quiet until the row is pointed at or focused; a pinned one stays lit. */
+.nest-recent-project-act.on { color: var(--accent); }
+.nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 0; }
+.nest-recent-project:hover > .nest-recent-project-act, .nest-recent-project:focus-within > .nest-recent-project-act { opacity: 1; }
+@media (hover: none) { .nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 1; } }
+.nest-recent-archived-projects { display: block; margin-top: 10px; }
+/* A conversation still replying behind the one shown. */
+.nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
+.nest-recent-running.waiting { color: var(--warn); }
+.nest-recent-row.current .nest-recent-title { font-weight: 600; }
+.nest-recent-title { grid-column: 1 / -1; color: var(--fg); }
+.nest-recent-title, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-recent-meta, .nest-recent-time { font-size: var(--text-s); color: var(--fg-dim); }
+.nest-recent-time { font-variant-numeric: tabular-nums; }
+.nest-recent-day { margin: 12px 10px 4px; font-size: var(--text-s); font-weight: 500; color: var(--fg-muted); flex: none; }
+.nest-recent-status { font-size: 12px; color: var(--fg-dim); line-height: 1.5; }
+.nest-recent-status:empty, .nest-recent-status[hidden] { display: none; }
+.nest-recent-busy { flex: none; margin: 0; color: var(--fg-dim); font: var(--text-s)/1.5 var(--font); }
+.nest-recent-busy[hidden] { display: none; }
+.nest-recent-back { display: none; }
+/* With Memory open too, the conversation needs the room Recent would take, until it is wide. */
+@media (max-width: 1100px) {
+  .nest-chat-body:has(> .nest-memory:not([hidden])) > .nest-recent {
+    display: none;
+  }
+}
+/* The palette over the tab, dimming the rest; a click outside closes it. */
+.palette-host {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 70px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.palette-host[hidden] {
+  display: none;
+}
+.palette-host .palette {
+  width: min(520px, 92vw);
+}
+
+/* Add a connection: each real connector that is off, with what it watches. */
+.nest-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.nest-add h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+/* Rows inside the panel, divided by a line: a card inside a card would draw two frames. */
+.nest-add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.nest-add h3 + .nest-add-row {
+  border-top: 0;
+}
+.nest-add-row p {
+  flex: 1;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.nest-add-row strong {
+  display: block;
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+/* The card's ticker, quiet flag and changes, as the prototype draws them (wave 1). */
+.app-card .card-ticker {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+}
+.app-card .card-tick {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.app-card .card-tick.now {
+  font-size: 15px;
+  color: var(--fg);
+}
+.app-card .card-tick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.app-card .diffbtn {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+.app-card .diffbtn:hover {
+  border-color: var(--border-hover);
+  color: var(--fg);
+}
+.app-card .silence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--warn) 3%, transparent);
+  font-size: var(--text-s);
+  color: var(--warn);
+}
+.app-card .silence > span {
+  flex: 1 1 100%;
+}
+.app-card .silence.loud .silence-text {
+  color: var(--warn);
+}
+.app-card .silence button.hush:hover {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.app-card .silence button {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: 5px;
+  background: none;
+  font-size: var(--text-s);
+  color: var(--warn);
+  cursor: pointer;
+}
+.app-card .compact-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 20px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  font: 12px var(--mono);
+  color: var(--fg-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.app-card .compact-detail .added {
+  color: var(--ok);
+}
+.app-card .compact-detail .removed {
+  color: var(--error);
+}
+/* Connections' detail: the row's actions, the merge's question, GitHub's refusal; seen rows dim. */
+.conn-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.conn-acts .primary {
+  margin-top: 0;
+}
+.conn-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--fg);
+}
+.conn-confirm > span {
+  flex: 1 1 220px;
+}
+.conn-refused {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--error-text);
+}
+.conn-waiting .conn-refused { color: var(--error-text); }
+.conn-refused code { padding: 1px 5px; border-radius: 5px; background: var(--raised); color: var(--fg); font: 12px var(--mono); }
+/* Explanations keep a reading measure, not the window's width. */
+.nest-connections .nest-add-row p, .conn-waiting > p { max-width: 72ch; }
+/* The action stays beside the words it acts on, not across an empty card. */
+.nest-connections .nest-add-row { gap: 24px; }
+.nest-connections .nest-add-row p { flex: 0 1 64ch; }
+.conn-row.seen .conn-row-words strong { color: var(--fg-dim); }
+/* The prototype's GitHub view: a count on each tab (red when Actions fail), the repository filter,
+   the checks one by one, a bar while they run, and the command to copy. */
+.conn-tabs .nest-sub b {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-dim);
+}
+.conn-tabs .nest-sub b.hot {
+  background: color-mix(in srgb, var(--error-text) 12%, transparent);
+  color: var(--error-text);
+}
+.conn-repo {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  font: 13px var(--font);
+  color: var(--fg);
+}
+.conn-prog {
+  height: 4px;
+  margin: 2px 0 12px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--raised);
+}
+.conn-prog b {
+  display: block;
+  height: 100%;
+  background: var(--warn);
+}
+.conn-checks {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.conn-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-s);
+}
+.conn-check i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+}
+.conn-check.passed i {
+  background: var(--ok);
+}
+.conn-check.failed i {
+  background: var(--error-text);
+}
+.conn-check.running i {
+  background: var(--warn);
+}
+.conn-check span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conn-check span:last-child {
+  flex: none;
+  margin-left: auto;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+.conn-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-deep);
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+.conn-cmd::before {
+  content: "$";
+  color: var(--fg-muted);
+}
+.conn-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conn-cmd button {
+  flex: none;
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+.conn-cmd button:hover {
+  color: var(--fg);
+}

@@ -6,13 +6,14 @@
 //! decision to the agent's terminal.
 
 #![forbid(unsafe_code)]
-
+pub mod assignments;
 pub mod attention;
 pub mod audit;
 pub mod away;
 pub mod board;
 pub mod calendar;
 pub mod chat;
+pub mod children;
 pub mod flock;
 pub mod fspath;
 pub mod handoff;
@@ -40,6 +41,7 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 pub use attention::{AttentionItem, AttentionSource};
+pub use children::{Child, ChildState, ChildView, SubagentInfo};
 pub use safe_url::SafeUrl;
 use serde::{Deserialize, Serialize};
 pub use view::{
@@ -84,8 +86,6 @@ pub const UNSEEN_SILENT: Duration = Duration::from_secs(24 * 60 * 60);
 /// A session held open by its subagents after its main agent stopped finishes after this long
 /// with no event at all: a subagent's stop that never came must not keep the bird working.
 pub const HELD_SILENT: Duration = Duration::from_secs(30 * 60);
-/// How many subagents' latest steps a session keeps for the island.
-pub const DELEGATES_SHOWN: usize = 4;
 
 /// What an agent is doing right now; each one has its own animation clip.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -194,7 +194,6 @@ pub enum Presence {
     /// As if the app were closed: cards go to the terminal at once, connectors stop.
     Paused,
 }
-
 impl Presence {
     pub const ALL: [Presence; 4] = [
         Presence::Island,
@@ -287,6 +286,7 @@ pub struct Ask {
     pub cut: bool,
     pub added: u32,
     pub removed: u32,
+    pub diff: Option<Diff>,
 }
 
 impl Ask {
@@ -428,8 +428,8 @@ pub enum AgentEvent {
         error: Option<String>,
     },
     SessionEnded,
-    SubagentStarted,
-    SubagentStopped,
+    SubagentStarted(SubagentInfo),
+    SubagentStopped(SubagentInfo),
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -990,17 +990,11 @@ pub struct Session {
     pub step_at: VecDeque<Option<i64>>,
     /// Every step so far, not just the ones kept.
     pub step_count: u32,
-    pub subagents: u32,
     /// The main agent stopped while subagents still worked: the session stays working until
     /// the last one ends (or [`HELD_SILENT`] passes without an event).
     pub held: bool,
-    /// Subagent tool calls the main agent started that no subagent start has claimed yet, by
-    /// tool name: an agent that sends no start event (Copilot, Cursor, Droid, Kimi, OpenCode,
-    /// Antigravity) counts its subagents from them, and the call's end settles one.
-    pub delegating: Vec<String>,
-    /// Each running subagent's latest step, by its id (at most [`DELEGATES_SHOWN`]): what the
-    /// island shows under the session while it delegates.
-    pub delegates: Vec<(String, Step)>,
+    /// Its subagents, live and lately ended (`children`).
+    pub children: Vec<Child>,
     pub updated: Instant,
     /// Last actual agent event; status changes and metric reads never advance it.
     pub event_at: Instant,
@@ -1087,10 +1081,8 @@ impl Session {
             steps: VecDeque::new(),
             step_at: VecDeque::new(),
             step_count: 0,
-            subagents: 0,
             held: false,
-            delegating: Vec::new(),
-            delegates: Vec::new(),
+            children: Vec::new(),
             updated: now,
             event_at: since,
             process_gone: false,
@@ -1460,7 +1452,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         }
         Input::SessionMetrics {
             session,
-            info,
+            mut info,
             partial,
             reset_context,
             cost_usd,
@@ -1470,7 +1462,20 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             context_percent,
             context_tokens,
         } => {
+            let mut effects = Vec::new();
             if let Some(s) = state.sessions.get_mut(&session) {
+                if let Some(title) = info
+                    .title
+                    .take()
+                    .filter(|t| !t.trim().is_empty() && s.title.is_none())
+                {
+                    s.title = Some(title);
+                }
+                if let Some(alive) = info.alive.take()
+                    && children::reconcile(s, &alive, now)
+                {
+                    effects.extend(release_held(s, now));
+                }
                 s.metrics_checked_at = Some(now);
                 s.metrics_failed = false;
                 let cost = cost_usd.filter(|n| n.is_finite() && *n >= 0.0);
@@ -1524,7 +1529,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                     s.cost_failed = false;
                 }
             }
-            Vec::new()
+            effects
         }
         Input::Watched(session) => {
             state.watched = session.filter(|k| state.sessions.contains_key(k));
@@ -2060,15 +2065,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             for s in state.sessions.values_mut().filter(|s| turns::silent(s, now)) {
                 effects.extend(end_turn(s, now, false));
             }
-            for s in state
-                .sessions
-                .values_mut()
-                .filter(|s| s.held && now.saturating_duration_since(s.event_at) >= HELD_SILENT)
-            {
-                s.subagents = 0;
-                effects.extend(release_held(s, now));
-            }
             for s in state.sessions.values_mut() {
+                let silent = s.held && now.saturating_duration_since(s.event_at) >= HELD_SILENT;
+                if silent {
+                    children::close_all(s, now);
+                }
+                if children::sweep(s, now) || silent {
+                    effects.extend(release_held(s, now));
+                }
                 s.watch.level = silence::level(s, now);
             }
             // A waiting card climbs its ladder: each reminder is one more sound on the island.
@@ -2102,6 +2106,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     // Never later than now, whatever the caller's clock said.
     let since = received.map_or(now, |r| r.min(now));
     let mut effects = Vec::new();
+    let event = children::as_child(agent_id.as_deref(), event);
     away::heard(state, &key, &event);
 
     // A request id already waiting (a hook reusing one) sends both to the terminal, before any rule
@@ -2137,10 +2142,13 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                                     target.as_ref().is_none_or(|target| &p.target == target)
                                 }
                             }
+                            // A subagent that ended can no longer take its cards' answers.
+                            AgentEvent::SubagentStopped(info) => {
+                                agent_id.is_some() && info.kind.as_deref() != Some("")
+                            }
                             AgentEvent::ToolStarted(_)
                             | AgentEvent::Edited { .. }
-                            | AgentEvent::SubagentStarted
-                            | AgentEvent::SubagentStopped => false,
+                            | AgentEvent::SubagentStarted(_) => false,
                             _ => true,
                         })
         };
@@ -2210,7 +2218,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     if (agent_id.is_none() || session.cwd.is_none())
         && let Some(name) = cwd.as_deref().and_then(project_name)
     {
-        session.project = name;
+        session.project = view::project(name, &session.terminal);
         // Another folder may be another repository: the app reads it again.
         if session.cwd != cwd {
             session.repo = None;
@@ -2221,67 +2229,70 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     session.event_at = session.event_at.max(since);
     silence::heard(session, &event);
     let idle = session.turn.is_none();
-    turns::heard(session, &event, now);
+    // A subagent's steps are its child's: the session's status, steps and turn are its main agent's.
+    let child = agent_id.as_deref();
+    turns::heard(session, &event, now, child.is_some());
     // Last among the effects: an ack must leave first.
     let look = (idle && session.turn.is_some())
         .then(|| folder(session, false))
         .flatten();
     // A note belongs to the state it explains; anything that changes the state drops it. The
-    // session's own news also means the terminal's question was answered there.
-    // A held session's subagents working on keep the main agent's last words.
-    let held_work = session.held && agent_id.is_some();
-    if !matches!(event, AgentEvent::SubagentStarted | AgentEvent::SubagentStopped) && !held_work {
+    // session's own news also means the terminal's question was answered there. A subagent's
+    // news is not its main agent's: the last words stay.
+    let lifecycle = matches!(
+        event,
+        AgentEvent::SubagentStarted(_) | AgentEvent::SubagentStopped(_)
+    );
+    if child.is_none() && !lifecycle {
         session.note = None;
         session.returned = None;
     }
+    if let Some(id) = child.filter(|_| !lifecycle) {
+        children::heard(session, id, call_id.as_deref(), &event, now);
+    }
+    let by_child = child.is_some() || matches!(event, AgentEvent::SubagentStarted(_));
     match event {
         AgentEvent::SessionStarted => session.status = Status::Idle,
         AgentEvent::PromptSubmitted => {
             session.held = false;
             session.status = Status::Thinking;
             session.activity = Some(Activity::Think);
+            children::prompt(session);
         }
-        AgentEvent::ToolStarted(step) => {
+        AgentEvent::ToolStarted(step) if child.is_none() => {
             session.status = Status::Working;
             session.activity = Some(step.activity);
-            if let Some(id) = agent_id.as_deref() {
-                session.delegates.retain(|(d, _)| d != id);
-                session.delegates.push((id.to_string(), step.clone()));
-                if session.delegates.len() > DELEGATES_SHOWN {
-                    session.delegates.remove(0);
-                }
+            if step.activity == Activity::Subagent {
+                children::spawn(session, call_id.as_deref(), &step, now);
             }
-            if step.activity == Activity::Subagent && agent_id.is_none() {
-                session.subagents += 1;
-                session.delegating.push(step.tool.clone());
-            }
-            push_step(session, step, wall, agent_id.as_deref(), call_id.as_deref());
+            push_step(session, step, wall, None, call_id.as_deref());
         }
+        AgentEvent::ToolStarted(_) => {}
         AgentEvent::Edited { step, diff } => {
-            if !state.pending.iter().any(|p| p.session == key) {
-                session.status = Status::Working;
+            if child.is_none() {
+                if !state.pending.iter().any(|p| p.session == key) {
+                    session.status = Status::Working;
+                }
+                session.activity = Some(Activity::Edit);
+                push_step(session, step, wall, None, call_id.as_deref());
             }
-            session.activity = Some(Activity::Edit);
-            push_step(session, step, wall, agent_id.as_deref(), call_id.as_deref());
-            attach(session, diff, agent_id.as_deref(), call_id.as_deref());
+            attach(session, diff, child, call_id.as_deref());
         }
         // A parallel call may still wait for its answer: its card stays only while the session
         // says it needs approval.
         AgentEvent::ToolFinished { failed, diff, target } => {
-            if !state.pending.iter().any(|p| p.session == key) {
-                session.status = Status::Working;
-            }
-            // A subagent call the agent never announced a start for ends with its own call.
-            let tool = target.as_deref().map(|t| t.split(" · ").next().unwrap_or(t));
-            if agent_id.is_none()
-                && let Some(i) = tool.and_then(|tool| session.delegating.iter().position(|d| d == tool))
-            {
-                session.delegating.remove(i);
-                session.subagents = session.subagents.saturating_sub(1);
-                effects.extend(release_held(session, now));
+            if child.is_none() {
+                if !state.pending.iter().any(|p| p.session == key) {
+                    session.status = Status::Working;
+                }
+                // A spawn nothing claimed ends with its own call.
+                let tool = target.as_deref().map(|t| t.split(" · ").next().unwrap_or(t));
+                if children::call_ended(session, call_id.as_deref(), tool, now) {
+                    effects.extend(release_held(session, now));
+                }
             }
             if let Some(diff) = diff.filter(|_| !failed) {
-                attach(session, diff, agent_id.as_deref(), call_id.as_deref());
+                attach(session, diff, child, call_id.as_deref());
             }
         }
         AgentEvent::PermissionRequested {
@@ -2440,16 +2451,15 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         AgentEvent::Stopped { message } => {
             effects.extend(end_turn(session, now, false));
             session.note = message.and_then(note);
-            if session.subagents > 0 {
+            if session.subagents() > 0 {
                 // Its subagents still work (background agents): delegating, not finished.
+                children::main_stopped(session);
                 session.held = true;
                 session.status = Status::Working;
                 session.activity = Some(Activity::Subagent);
             } else {
                 session.status = Status::Finished;
                 session.activity = None;
-                session.delegating.clear();
-                session.delegates.clear();
             }
         }
         AgentEvent::StopFailed { error } => {
@@ -2457,9 +2467,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             session.status = Status::Failed;
             session.activity = None;
             session.held = false;
-            session.subagents = 0;
-            session.delegating.clear();
-            session.delegates.clear();
+            children::close_all(session, now);
             session.note = error.and_then(note);
         }
         AgentEvent::SessionEnded => {
@@ -2481,54 +2489,41 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 );
             }
         }
-        // A start the main agent's subagent call already counted claims that call instead.
-        AgentEvent::SubagentStarted => {
-            if session.delegating.is_empty() {
-                session.subagents += 1;
-            } else {
-                session.delegating.remove(0);
+        AgentEvent::SubagentStarted(info) => children::started(session, child, call_id.as_deref(), info, now),
+        AgentEvent::SubagentStopped(info) => {
+            if children::stopped(session, child, info, now) {
+                effects.extend(release_held(session, now));
             }
-        }
-        AgentEvent::SubagentStopped => {
-            session.subagents = session.subagents.saturating_sub(1);
-            if let Some(id) = agent_id.as_deref() {
-                session.delegates.retain(|(d, _)| d != id);
-            }
-            if session.subagents == 0 {
-                session.delegating.clear();
-                session.delegates.clear();
-            }
-            effects.extend(release_held(session, now));
         }
     }
-    if let Some(pending) = state.pending.iter().find(|p| p.session == key)
-        && let Some(session) = state.sessions.get_mut(&key)
-    {
-        session.status = if pending.questions.is_empty() {
-            Status::Approval
-        } else {
-            Status::Question
-        };
+    if let Some(session) = state.sessions.get_mut(&key) {
+        if by_child {
+            children::delegating(session);
+        }
+        if let Some(pending) = state.pending.iter().find(|p| p.session == key) {
+            session.status = if pending.questions.is_empty() {
+                Status::Approval
+            } else {
+                Status::Question
+            };
+        }
     }
     effects.extend(look);
     effects
 }
 
-/// Ends the session's turn, if one runs: its line for the history, and a last look at its folder.
 /// A held session whose last subagent ended finishes now, with the main agent's last words.
 fn release_held(session: &mut Session, now: Instant) -> Vec<Effect> {
-    if !session.held || session.subagents > 0 {
+    if !session.held || session.subagents() > 0 {
         return Vec::new();
     }
     session.held = false;
     session.status = Status::Finished;
     session.activity = None;
-    session.delegating.clear();
-    session.delegates.clear();
-    // The subagents' own steps opened a turn of their own after the stop.
     end_turn(session, now, false)
 }
 
+/// Ends the session's turn, if one runs: its line for the history, and a last look at its folder.
 fn end_turn(session: &mut Session, now: Instant, failed: bool) -> Vec<Effect> {
     let Some(turn) = turns::end(session, now, failed) else {
         return Vec::new();

@@ -1,7 +1,10 @@
 import { connectQuestions } from "../question-bridge";
 import { applyTheme } from "../theme";
+import { watchChatTextSize } from "../chat/text-size";
 // The island window: Tauri in, DOM out.
 import { Bridge, type Place } from "../bridge";
+import { actorChat, sharedChat } from "../chat/shared-backend";
+import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
 import { resting, setNestHolds, setNestOpen } from "./fsm";
@@ -15,6 +18,7 @@ import { savedTransition } from "../surfaces/nest/close";
 import { dictationStatus } from "./dictation";
 
 Dock.restorePlace();
+watchChatTextSize();
 const island = createIsland(document.getElementById("island")!, {
   textQuestionDepart: () => questions.depart(),
   decide: (request, decision) => void Bridge.decide(request, decision),
@@ -51,11 +55,13 @@ const island = createIsland(document.getElementById("island")!, {
     void changeView(() => Bridge.openNest("week"));
     void Bridge.recapDismiss();
   },
+  openRoutine: (taskId) => void changeView(() => Bridge.openNest(`flock-routine:${taskId}`)),
+  openSpecialists: () => void changeView(() => Bridge.openNest("specialists")),
   stepDiff: (agent, id, step, machine) => Bridge.stepDiff({ agent, id, machine }, step).catch(() => null),
   openSettings: (page) => void Bridge.openSettings(page),
   setSize: (size, tab) => void changeView(() => Bridge.setSize(size, tab)),
   quickSettings: () =>
-    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, zeca: s.zeca, flock: s.flock })),
+    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, zeca: s.zeca, sounds: s.sounds, flock: s.flock })),
   setHistory: (on) => Bridge.setHistory(on),
   setFlock: (f) => Bridge.setFlock(f),
   setZecaSetting: (on) => Bridge.setZeca(on),
@@ -77,25 +83,20 @@ const island = createIsland(document.getElementById("island")!, {
   mergeRow: (connector, item) => void Bridge.boardMerge(connector, item).catch(() => island.merged(connector, item, t("The app did not take it."))),
   connectorStatus: (id) => Bridge.connectorsStatus().then((all) => all.find((c) => c.id === id) ?? null),
   chat: {
+    ...sharedChat,
+    ...actorChat({ kind: "zeca" }),
+    remove: async (id) => (await Bridge.conversationDelete({ kind: "zeca" }, id)).current,
     draft: Bridge.chatDraft,
-    current: Bridge.chatCurrent,
-    saveDraft: Bridge.chatDraftSet,
+    current: () => Bridge.conversationCurrent({ kind: "zeca" }),
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
     prepareZeca: Bridge.chatPrepareZeca,
-    send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
-    decide: (id, answer) => void Bridge.chatDecide(id, answer),
-    stop: () => void Bridge.chatStop(),
-    steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
-    reset: (provider, generation) => Bridge.chatReset(provider, generation),
-    models: (provider, folder) => Bridge.chatModels(provider, folder),
-    conversations: () => Bridge.chatConversations(),
-    open: (id, generation) => Bridge.chatOpen(id, generation),
-    rename: (id, title) => Bridge.chatRename(id, title),
-    remove: (id) => Bridge.chatDelete(id),
+    send: (text, files, folder, mentions, generation, planMode) => Bridge.conversationSend({ kind: "zeca" }, text, files, folder, mentions, generation, planMode),
+    savePlan: Bridge.chatSavePlan,
+    reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation),
+    conversations: () => Bridge.conversationList({ kind: "zeca" }),
     mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),
     openFlock: () => void changeView(() => Bridge.openNest("flock")),
-    pickFiles: (title) => Bridge.chatPickFiles(title),
     memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
     handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
     pick: (folder) => Bridge.chatPick(folder),
@@ -106,21 +107,9 @@ const island = createIsland(document.getElementById("island")!, {
     resumeCancel: () => Bridge.chatResumeCancel(),
     keyboard: (on, exclusive) => void Bridge.islandKeyboard(on, exclusive),
     setAccess: (access) => Bridge.setChatAccess(access),
-    openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
-    continueNew: (generation) => Bridge.chatContinue(generation),
-    signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
-    paths: (folder, query) => Bridge.chatPaths(folder, query),
-    paste: (name, bytes) => Bridge.chatPaste(name, bytes),
-    reply: (id, text) => Bridge.chatReply(id, text),
-    pickFolder: (title) => Bridge.chatPickFolder(title),
-    checkFolder: (path) => Bridge.chatCheckFolder(path),
-    recentFolders: () => Bridge.chatRecentFolders(),
-    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
-    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
     skills: (folder) => Bridge.chatSkills(folder),
-    engines: (folder) => Bridge.chatEngines(folder),
     voice: {
       start: (tap, generation) => Bridge.voiceStart(tap, generation),
       stop: () => Bridge.voiceStop(),
@@ -130,20 +119,7 @@ const island = createIsland(document.getElementById("island")!, {
   // A specialist in Quick runs through the Nest's own commands (UX8-QS).
   profiles: Bridge.agentProfiles,
   profileAccess: Bridge.setSpecialistChatAccess,
-  profileChat: {
-    current: Bridge.specialistChatCurrent,
-    choice: Bridge.specialistChatChoiceSet,
-    pickFiles: Bridge.specialistChatPickFiles,
-    conversations: Bridge.specialistChatConversations,
-    send: Bridge.specialistChatSend,
-    open: Bridge.specialistChatOpen,
-    reset: Bridge.specialistChatReset,
-    stop: Bridge.specialistChatStop,
-    decide: Bridge.specialistChatDecide,
-    saveDraft: Bridge.specialistChatDraftSet,
-    rename: Bridge.specialistChatRename,
-    remove: Bridge.specialistChatDelete,
-  },
+  profileChat: specialistChatApi,
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });
 let dictationViewReady = false;
@@ -169,10 +145,7 @@ const place = (p: Place) => {
   island.setPresence(p.presence);
   island.render(island.last());
 };
-const placed = Bridge.islandPlace().then(
-  (p) => (place(p), p),
-  () => null,
-);
+void Bridge.islandPlace().then(place, () => {});
 Bridge.onPlace(place);
 // The Nest open is the same surface grown larger (ADR 0006): the island steps aside, and its
 // region with it, until the Nest closes, goes back to Quick or is minimized.
@@ -194,12 +167,8 @@ const nestHolds = (holds: boolean) => {
 };
 Bridge.onNestHolds(nestHolds);
 void Bridge.nestHoldsCards().then(nestHolds, () => {});
-// After the settings too: with Zeca off there is no hello at all.
+// No hello at start: an empty wire stays calm, and Zeca is met in his chat.
 const settings = Bridge.appSettings().then(s => { applyTheme(s.theme, true); return s; });
-void Promise.all([placed, settings.catch(() => null)]).then(([p, s]) => {
-  if ((p && p.presence !== "island") || s?.zeca === false) return;
-  Bridge.firstName().then(island.greet, () => island.greet(null));
-});
 Bridge.onView((view) => {
   // A card waiting in any of Quick's chats keeps dictation away, shown or not.
   dictation.context(view, island.chats().some(chat => chat.hasWaitingApproval()));
@@ -210,7 +179,7 @@ Bridge.onView((view) => {
 // Zeca's stream is his chat's, whichever recipient Quick shows; a specialist's goes to its own.
 Bridge.onChat((d) => island.companion.receive(d));
 Bridge.onChatSync((s) => island.companion.sync(s));
-Bridge.onChatResume(() => island.companion.refreshResume());
+Bridge.onChatResume(() => { for (const chat of island.chats()) chat.refreshResume(); });
 Bridge.onSpecialistChat((e) => island.receiveSpecialist(e.profile, e.delta));
 Bridge.onSpecialistChatSync((e) => island.syncSpecialist(e.profile, e.sync));
 // Every page hears it; the island takes its own drop and paperclip, and the Nest's files when the
@@ -257,6 +226,7 @@ void settings.then((s) => {
   island.companion.setNative(s.nativeChat);
   island.companion.setFallback(s.chatFallback ?? null);
   island.companion.setAccess(s.chatAccess);
+  island.setWorkLog(s.chatWorkLog ?? "all");
   island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });
@@ -286,6 +256,7 @@ Bridge.onSettings((s) => {
   if (s.nativeChat !== undefined) island.companion.setNative(s.nativeChat);
   if (s.chatFallback !== undefined) island.companion.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) island.companion.setAccess(s.chatAccess);
+  if (s.chatWorkLog !== undefined) island.setWorkLog(s.chatWorkLog);
   if (s.zecaLook !== undefined) island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });

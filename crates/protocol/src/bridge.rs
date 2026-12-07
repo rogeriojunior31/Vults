@@ -8,10 +8,8 @@
 //!   the bridge speaks, so the app skips lines until a [`Hello`] that carries [`MAGIC`];
 //! * the bridge stops when its input closes and also when the app's [`Frame::Ping`] stops coming.
 //!
-//! Versions: see [`negotiate`]. The frames of version 1 are the base and never change shape.
-//! A later version adds frame types (an older side drops a type it does not know) and request
-//! kinds ([`Frame::Req`], each with its own number; an unknown one is answered
-//! [`ERR_UNSUPPORTED`]).
+//! Versions: see [`negotiate`]. Version 1 frames never change shape; later versions add frame
+//! types (an older side drops unknown types) and [`Frame::Req`] kinds (unknown -> [`ERR_UNSUPPORTED`]).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -22,6 +20,8 @@ use serde_json::Value;
 /// Tells a bridge's hello from whatever else reaches the stream.
 pub const MAGIC: &str = "vults-bridge";
 
+pub mod checkpoint;
+pub mod codex_home;
 pub mod ops;
 
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
@@ -37,10 +37,10 @@ pub mod ops;
 /// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
 /// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
 /// instructions file there (`roost.share.*`); 13 a process started with nothing inherited
-/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 the
-/// marks of the accounts signed in there (`account.marks`). The number is how the app tells a
-/// bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 14;
+/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 `account.marks`;
+/// 15 hidden-ref Git checkpoints (`repo.checkpoint.*`). The number is how the app tells a bridge
+/// left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 15;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

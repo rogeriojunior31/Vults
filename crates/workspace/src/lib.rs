@@ -12,6 +12,8 @@
 //! Reads run no hook, no filter and no fsmonitor and never write the index; the two writes
 //! (commit, push) and the worktree commands run only what the caller's click asked for.
 
+pub mod checkpoint;
+pub mod diff_opts;
 pub mod git;
 pub mod paths;
 pub mod repo;
@@ -19,5 +21,10 @@ pub mod share;
 pub mod wire;
 pub mod words;
 
+pub use checkpoint::{
+    Checkpoint, CheckpointPreview, CheckpointStage, RestoreSafety, SkipReason, SkippedPath,
+    check_restore_safety, checkpoint_capture, checkpoint_delete_conversation, checkpoint_diff,
+    checkpoint_restore_files, checkpoint_undo_ref, preview_mark,
+};
 pub use git::*;
 pub use repo::Repo;

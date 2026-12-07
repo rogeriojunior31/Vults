@@ -53,7 +53,7 @@ class Element {
 
 const events = {}, timers = new Map(); let timer = 0;
 globalThis.document = { body: new Element('body'), documentElement: new Element('html'), hidden: false,
- createElement: tag => new Element(tag), createTextNode: text => { const n = new Element('text'); n.textContent = text; return n; },
+ createElement: tag => new Element(tag), createElementNS: (_ns, tag) => new Element(tag), createTextNode: text => { const n = new Element('text'); n.textContent = text; return n; },
  addEventListener: (name, fn) => (events[name] ??= []).push(fn) };
 globalThis.window = { setInterval: fn => { timers.set(++timer, fn); return timer; }, addEventListener: (name, fn) => (events[name] ??= []).push(fn) };
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };

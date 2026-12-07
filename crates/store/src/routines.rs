@@ -63,6 +63,12 @@ pub struct NewTask {
     pub schedule: Schedule,
     /// How long a card waits for a person before the run stops, in minutes.
     pub card_wait_min: u32,
+    /// Optional species override for the scheduled run's bird; None uses the specialist's bird.
+    pub species: Option<String>,
+    /// Optional accessory override for the scheduled run's bird; None uses the specialist's look.
+    pub look: Option<String>,
+    /// `"new"` (each run starts a conversation) or `"continue"` (reuse the previous run's).
+    pub run_mode: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,10 +82,21 @@ pub struct Task {
     pub enabled: bool,
     pub full_access: bool,
     pub card_wait_min: u32,
+    pub species: Option<String>,
+    pub look: Option<String>,
+    pub run_mode: String,
     pub anchor_ms: i64,
     pub next_ms: Option<i64>,
     pub last_ms: Option<i64>,
     pub last_outcome: Option<Outcome>,
+}
+
+/// Which scheduled task created a conversation (S11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleOrigin {
+    pub task_id: i64,
+    pub task_name: String,
+    pub schedule: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,11 +112,12 @@ pub struct Run {
 }
 
 const TASK_COLUMNS: &str = "id, name, profile, prompt, folder, schedule, enabled, full_access,
-    card_wait_min, anchor_ms, next_ms, last_ms, last_outcome";
+    card_wait_min, species, look, run_mode, anchor_ms, next_ms, last_ms, last_outcome";
 
 fn task(r: &Row<'_>) -> rusqlite::Result<Task> {
     let schedule: String = r.get(5)?;
-    let outcome: Option<String> = r.get(12)?;
+    let run_mode: String = r.get(11)?;
+    let outcome: Option<String> = r.get(15)?;
     Ok(Task {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -111,9 +129,16 @@ fn task(r: &Row<'_>) -> rusqlite::Result<Task> {
         enabled: r.get(6)?,
         full_access: r.get(7)?,
         card_wait_min: r.get(8)?,
-        anchor_ms: r.get(9)?,
-        next_ms: r.get(10)?,
-        last_ms: r.get(11)?,
+        species: r.get(9)?,
+        look: r.get(10)?,
+        run_mode: if run_mode == "continue" {
+            "continue".into()
+        } else {
+            "new".into()
+        },
+        anchor_ms: r.get(12)?,
+        next_ms: r.get(13)?,
+        last_ms: r.get(14)?,
         last_outcome: outcome.as_deref().and_then(Outcome::of),
     })
 }
@@ -163,8 +188,25 @@ impl NewTask {
         if self.folder.as_ref().is_some_and(|f| f.len() > 4096) {
             return Err(Error::Invalid("That folder path is too long."));
         }
+        if !matches!(self.run_mode.as_str(), "new" | "continue") {
+            return Err(Error::Invalid(
+                "Choose whether each run starts a new conversation or continues the last one.",
+            ));
+        }
+        for v in [self.species.as_deref(), self.look.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if v.len() > 64 || v.chars().any(char::is_control) {
+                return Err(Error::Invalid("Choose an available species and accessory."));
+            }
+        }
         Ok(())
     }
+}
+
+fn clean_opt(s: Option<&str>) -> Option<&str> {
+    s.map(str::trim).filter(|v| !v.is_empty())
 }
 
 impl Store {
@@ -173,20 +215,66 @@ impl Store {
         task.check()?;
         self.conn.execute(
             "INSERT INTO scheduled_tasks (name, profile, prompt, folder, schedule, card_wait_min,
-                anchor_ms, next_ms, created_ms, updated_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?7, ?7)",
+                species, look, run_mode, anchor_ms, next_ms, created_ms, updated_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?10, ?10)",
             params![
                 task.name.trim(),
                 task.profile.trim(),
                 task.prompt.trim(),
-                task.folder.as_deref().map(str::trim).filter(|f| !f.is_empty()),
+                clean_opt(task.folder.as_deref()),
                 task.schedule.text(),
                 task.card_wait_min,
+                clean_opt(task.species.as_deref()),
+                clean_opt(task.look.as_deref()),
+                task.run_mode,
                 now_ms,
                 next_ms
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Updates a task's settings. Resets `full_access` to off if the specialist changed; never turns
+    /// `full_access` on here.
+    pub fn scheduled_task_update(
+        &mut self,
+        id: i64,
+        task: &NewTask,
+        now_ms: i64,
+        next_ms: Option<i64>,
+    ) -> Result<bool, Error> {
+        task.check()?;
+        Ok(self.conn.execute(
+            "UPDATE scheduled_tasks
+             SET name = ?2,
+                 profile = ?3,
+                 prompt = ?4,
+                 folder = ?5,
+                 schedule = ?6,
+                 card_wait_min = ?7,
+                 species = ?8,
+                 look = ?9,
+                 run_mode = ?10,
+                 full_access = CASE WHEN profile != ?3 THEN 0 ELSE full_access END,
+                 anchor_ms = ?11,
+                 next_ms = CASE WHEN enabled = 1 THEN ?12 ELSE NULL END,
+                 updated_ms = ?11
+             WHERE id = ?1",
+            params![
+                id,
+                task.name.trim(),
+                task.profile.trim(),
+                task.prompt.trim(),
+                clean_opt(task.folder.as_deref()),
+                task.schedule.text(),
+                task.card_wait_min,
+                clean_opt(task.species.as_deref()),
+                clean_opt(task.look.as_deref()),
+                task.run_mode,
+                now_ms,
+                next_ms,
+            ],
+        )? == 1)
     }
 
     /// Every task, by name.
@@ -290,6 +378,16 @@ impl Store {
         Ok(id)
     }
 
+    /// Binds a running run's conversation id as soon as it is known so open windows see its
+    /// *Scheduled* origin immediately.
+    pub fn scheduled_run_conversation(&mut self, run: i64, conversation: i64) -> Result<(), Error> {
+        self.conn.execute(
+            "UPDATE scheduled_runs SET conversation = ?2 WHERE id = ?1",
+            params![run, conversation],
+        )?;
+        Ok(())
+    }
+
     /// A run ended: how, why (redacted, cut) and its conversation.
     pub fn scheduled_run_end(
         &mut self,
@@ -340,6 +438,58 @@ impl Store {
         tx.commit()?;
         Ok(n)
     }
+
+    /// The scheduled task that sent `conversation`, if any.
+    pub fn conversation_schedule_origin(&self, conversation: i64) -> Result<Option<ScheduleOrigin>, Error> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT t.id, t.name, t.schedule
+                 FROM scheduled_runs r
+                 JOIN scheduled_tasks t ON t.id = r.task
+                 WHERE r.conversation = ?1
+                 ORDER BY r.id DESC
+                 LIMIT 1",
+                [conversation],
+                |r| {
+                    Ok(ScheduleOrigin {
+                        task_id: r.get(0)?,
+                        task_name: r.get(1)?,
+                        schedule: r.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Every conversation created by a scheduled task, mapped by conversation id.
+    pub fn scheduled_conversation_origins(
+        &self,
+    ) -> Result<std::collections::HashMap<i64, ScheduleOrigin>, Error> {
+        let mut q = self.conn.prepare(
+            "SELECT r.conversation, t.id, t.name, t.schedule
+             FROM scheduled_runs r
+             JOIN scheduled_tasks t ON t.id = r.task
+             WHERE r.conversation IS NOT NULL
+             ORDER BY r.id ASC",
+        )?;
+        let rows = q.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                ScheduleOrigin {
+                    task_id: r.get(1)?,
+                    task_name: r.get(2)?,
+                    schedule: r.get(3)?,
+                },
+            ))
+        })?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (id, origin) = row?;
+            out.insert(id, origin);
+        }
+        Ok(out)
+    }
 }
 
 #[cfg(test)]
@@ -355,6 +505,9 @@ mod tests {
             folder: Some("/home/me/vults".into()),
             schedule: Schedule::Daily { minute: 18 * 60 },
             card_wait_min: 15,
+            species: None,
+            look: None,
+            run_mode: "new".into(),
         }
     }
 
@@ -454,5 +607,80 @@ mod tests {
         let runs = s.scheduled_runs(id, 1_000).unwrap();
         assert_eq!(runs.len() as i64, KEEP_RUNS);
         assert_eq!(runs[0].started_ms, KEEP_RUNS + 4);
+    }
+
+    #[test]
+    fn update_preserves_or_resets_full_access_and_links_conversation_origin() {
+        let mut s = Store::open(&crate::temp("routines-update-origin")).unwrap();
+        let id = s
+            .scheduled_task_add(
+                &NewTask {
+                    species: Some("papa".into()),
+                    look: Some("crown".into()),
+                    run_mode: "continue".into(),
+                    ..new("Morning check")
+                },
+                1_000,
+                5_000,
+            )
+            .unwrap();
+        let t = s.scheduled_task(id).unwrap().unwrap();
+        assert_eq!(t.species.as_deref(), Some("papa"));
+        assert_eq!(t.look.as_deref(), Some("crown"));
+        assert_eq!(t.run_mode, "continue");
+
+        s.scheduled_task_full_access(id, true, 2_000).unwrap();
+        // Same specialist keeps full_access; editing updates schedule, vulture and prompt.
+        let same_profile = NewTask {
+            name: "Morning check 2".into(),
+            species: Some("aura".into()),
+            look: None,
+            run_mode: "new".into(),
+            card_wait_min: 30,
+            ..new("Morning check")
+        };
+        assert!(
+            s.scheduled_task_update(id, &same_profile, 3_000, Some(9_000))
+                .unwrap()
+        );
+        let t = s.scheduled_task(id).unwrap().unwrap();
+        assert!(t.full_access);
+        assert_eq!(t.name, "Morning check 2");
+        assert_eq!(t.species.as_deref(), Some("aura"));
+        assert_eq!(t.look, None);
+        assert_eq!(t.run_mode, "new");
+        assert_eq!(t.card_wait_min, 30);
+        assert_eq!(t.next_ms, Some(9_000));
+
+        // Changing specialist resets full_access to false.
+        let other_profile = NewTask {
+            profile: "custom-2".into(),
+            ..same_profile
+        };
+        assert!(
+            s.scheduled_task_update(id, &other_profile, 4_000, Some(10_000))
+                .unwrap()
+        );
+        assert!(!s.scheduled_task(id).unwrap().unwrap().full_access);
+
+        // Conversation origin joins scheduled_runs and scheduled_tasks.
+        let run = s.scheduled_run_start(id, Some(10_000), 10_001).unwrap();
+        s.scheduled_run_conversation(run, 42).unwrap();
+        s.scheduled_run_end(run, 10_500, Outcome::Done, None, Some(42))
+            .unwrap();
+        let origin = s.conversation_schedule_origin(42).unwrap().unwrap();
+        assert_eq!(
+            origin,
+            ScheduleOrigin {
+                task_id: id,
+                task_name: "Morning check 2".into(),
+                schedule: "daily 18:00".into(),
+            }
+        );
+        assert_eq!(
+            s.scheduled_conversation_origins().unwrap().get(&42),
+            Some(&origin)
+        );
+        assert_eq!(s.conversation_schedule_origin(999).unwrap(), None);
     }
 }

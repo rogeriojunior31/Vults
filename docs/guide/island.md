@@ -46,7 +46,9 @@ beside it: in the look you pick, in his own feathers on Auto) keeps one look all
 island to pick one in place: he wears whatever the pointer rests on, a click keeps it, Escape leaves
 him as he was. Only Zeca wears them.
 
-![Settings, Flock & Zeca: where the flock's species come from, rare visitors, Zeca on or off, his look, and the vultures of the Americas to choose his species](../assets/settings-flock.png)
+![Settings, Zeca: Zeca on or off, what he wears, when he speaks unasked, and the vultures of the Americas to choose his species](../assets/settings-zeca.png)
+
+![Settings, Flock: where the flock's species come from, rare visitors, and the twenty-one species of the whole world](../assets/settings-flock.png)
 
 ![Zeca's looks: the four seasonal ones, sunglasses, and the fourteen outfits with hats, shades, grills and chains](../assets/zeca-looks.png)
 
@@ -120,7 +122,7 @@ Two things keep it open until you are done:
 With nobody on the wire for a minute, the island **hides**. Move the pointer to the middle of the top
 edge of the screen to bring it back.
 
-**Settings > Appearance > Mini and Quick width**, also available in Quick's gear
+**Settings > Island > Mini and Quick width**, also available in Quick's gear
 under **General**, offers 560, 680 or 760 logical pixels. Both controls edit the same preference;
 a change in one is reflected in the other. The flock wire, bird positions, labels and
 session targets follow the measured content width together, keeping the sprites at their original scale.
@@ -261,7 +263,7 @@ bring any deferred card back by its request. Cards keep their original deadline 
 **Activity** and **Connections** at the bottom of Now open the full views in the
 [Nest](nest.md). Returning from those views to Quick opens Now; Chat returns to Chat.
 The chips of sessions that need you stay under the tabs over Chat and Settings.
-The song and your plans' usage take a line under the tabs.
+The song takes a line under the tabs, and a plan joins it only when a window passes 80% used. Every plan window is listed under **Plans** in **Now**, and in the Nest.
 Below, the island's whole width (about 500 px on screen, the presentation menu's **Quick**):
 
 - **at rest, the flock**: every session's vult on one wire, twice its size, its project's name under
@@ -291,7 +293,10 @@ list_prs*.
 A session whose agent stops while its subagents still work (Claude Code's background agents, for
 one) stays *Working*, delegating, and finishes with the agent's last reply when the last subagent
 ends; after 30 minutes with no event at all it finishes anyway. OpenCode's subagents, child
-sessions, are counted on their parent rather than shown as birds of their own.
+sessions, are counted on their parent rather than shown as birds of their own, and so are
+Antigravity's. A subagent's steps never take over its session's status, steps or turn: each one has a
+line of its own (*Explore · Reading main.rs*), and one silent for 30 minutes is no longer counted. A
+card a subagent asks for says which one, and its stop withdraws its waiting cards to the terminal.
 
 A finished edit shows the lines it added and removed (*Editing main.rs* **+4 −2**). Click them to see
 the diff in place of the card, with line numbers when the agent sends them (Claude Code does;
@@ -302,11 +307,10 @@ session's last 32 edits, up to 400 lines each; a longer one says it stops short.
 
 **OK** says you have seen it: the session shows as idle. For a successful completion, the original
 rest deadline still holds. With nobody on the wire,
-the card offers **Ask Zeca**.
+the card offers **Ask Zeca**, with no bird of its own: Zeca is met in his chat.
 
 Zeca notices you: he looks toward the pointer, preens if you rest it on him, and startles at a click.
-At start he says hello, by your first name when your user account has a full name (never taken from
-the network).
+The island starts quietly, with no hello.
 
 ## Now playing
 
@@ -329,8 +333,14 @@ the same answers also carry: a model's own weekly allowance (*Opus, weekly*), Cl
 when extra usage is on, a Free or Go plan's monthly Codex window and Codex's *Monthly credit limit*. When Codex has banked
 resets of its limit, Records says how many are left and when the next expires; Vults only shows them.
 
-- **Codex**: with **Settings → General → Codex usage** on, asked every 5 minutes, read-only, never
+- **Codex**: with **Settings → Agents → Codex usage** on, asked every 5 minutes, read-only, never
   while the screen is locked. It reaches OpenAI through your codex, so it is off on a new install.
+- **Antigravity**: with **Settings → Agents → Antigravity usage** on, `agy usage` is asked every few
+  minutes, never while the screen is locked. It reaches Google through your agy, so it is off on a new
+  install; an update keeps it on where agy was installed, as earlier versions read it.
+- **Grok Build**: with **Settings → Agents → Grok usage** on, `grok usage` is asked every few minutes,
+  never while the screen is locked, for the plan's weekly limit. Grok asks its own service, so it is
+  off until you turn it on.
 - **Claude Code** (Pro or Max): it reports usage only to a status line, so installing the hooks adds
   one of ours, which runs yours if you have one ([how](../reference/settings.md#agent-configs-vults-edits)).
   The numbers arrive after a session's first reply.
@@ -377,7 +387,9 @@ on the clipboard.
 
 When there is nothing to bring forward, the card says so. A session started in VS Code's or Cursor's
 terminal carries a **VS Code** or **Cursor** tag, and its button raises that editor instead, on KDE
-and in X11 sessions.
+and in X11 sessions. Claude Desktop runs a Claude Code of its own for each conversation, so each
+conversation is a session in the flock: it carries a **Claude Desktop** tag, and one opened with no
+folder is named *Claude Desktop* rather than after the app's scratch folder.
 
 Global shortcuts work from any window:
 

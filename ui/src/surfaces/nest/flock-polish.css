@@ -1,0 +1,392 @@
+/* Design & Interactivity Pack #1: Living Flock Stage, Two-Way Hover Sync, Tabular Metrics & Interactive Steps. */
+
+/* 1. Cohesive Perch Stage & Agent-Identity Presence on the Wire */
+.nest-flock-tab .flock-stage {
+  background: color-mix(in srgb, var(--panel) 58%, var(--bg));
+  border-bottom: 1px solid var(--border);
+}
+
+.nest-flock-tab .habitat-sky {
+  position: relative;
+}
+
+.nest-flock-tab .habitat-sky .habitat-bird {
+  border: 0;
+  border-radius: 14px;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+
+/* Soft radial agent-identity spotlight behind the bird canvas (never a tight box that clips the beak). */
+.nest-flock-tab .habitat-sky .habitat-bird:is(.working, .attention) {
+  background: radial-gradient(
+    ellipse 76% 62% at 50% 58%,
+    color-mix(in srgb, var(--bird-color, var(--agent-other)) 18%, transparent),
+    transparent 78%
+  );
+}
+
+.nest-flock-tab .habitat-sky .habitat-bird.front {
+  background: radial-gradient(
+    ellipse 84% 70% at 50% 56%,
+    color-mix(in srgb, var(--bird-color, var(--mark)) 22%, transparent),
+    transparent 80%
+  );
+}
+
+/* Crisp active perch pill centered under the selected session's bird on the wire. */
+.nest-flock-tab .habitat-sky .habitat-bird::after {
+  left: 50%;
+  right: auto;
+  bottom: 1px;
+  width: 30px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1.5px solid var(--mark);
+  background: var(--panel);
+  transition: opacity var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .habitat-sky .habitat-bird.front::after {
+  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 75%, var(--mark));
+  opacity: 1;
+}
+
+/* 2. Two-Way Hover Sync (Wire <-> Session List) & Floating Bird Tooltip Chip */
+.nest-flock-tab .habitat-sky .habitat-bird:hover,
+.nest-flock-tab .habitat-sky .habitat-bird.highlighted {
+  background: radial-gradient(
+    ellipse 86% 74% at 50% 56%,
+    color-mix(in srgb, var(--bird-color, var(--mark)) 26%, transparent),
+    transparent 82%
+  );
+}
+
+.nest-flock-tab .habitat-sky .habitat-bird:hover .bird-name,
+.nest-flock-tab .habitat-sky .habitat-bird.highlighted .bird-name,
+.nest-flock-tab .habitat-sky .habitat-bird.front .bird-name {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.nest-flock-tab .habitat-sky .habitat-hover-chip {
+  position: absolute;
+  top: 6px;
+  z-index: 4;
+  max-width: min(320px, calc(100% - 16px));
+  padding: 4px 10px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  background: var(--float);
+  color: var(--fg);
+  font: 500 12px/1.3 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bg) 60%, transparent);
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .habitat-sky .habitat-hover-chip[hidden] {
+  display: none;
+}
+
+/* Replace one-sided left accent bar with full border + subtle surface tint (craft-floor). */
+.nest-flock-tab .roost-card[aria-pressed="true"]::before {
+  display: none;
+}
+
+.nest-flock-tab .roost-card[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 46%, var(--border-hover));
+  background: color-mix(in srgb, var(--bird-color, var(--raised)) 9%, var(--raised));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
+.nest-flock-tab .roost-card.highlighted,
+.nest-flock-tab .roost-card:hover {
+  border-color: color-mix(in srgb, var(--bird-color, var(--border-hover)) 36%, var(--border));
+  background: color-mix(in srgb, var(--bird-color, var(--float)) 8%, var(--float));
+}
+
+/* 3. Compact Session Filters, Balanced Session Header, Dashboard Metric Cards & Tabular Numerals */
+.nest-flock-tab .app-card {
+  min-width: 0;
+  overflow: hidden;
+}
+.nest-flock-tab .app-card .command,
+.nest-flock-tab .app-card .code {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 720px) {
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 16px;
+  }
+
+  /* Every child has its place: name and head on the left with the actions beside them, then
+     each other part (ticker, servers, silence, changes) a full-width row below, in DOM order.
+     Auto-placed, they zigzagged into the narrow right column. */
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > * {
+    grid-column: 1 / -1;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .card-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-head {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    align-self: center;
+  }
+}
+
+.nest-flock-tab .flock-tools {
+  gap: 5px;
+}
+
+.nest-flock-tab .attention-filter {
+  min-height: 26px;
+  padding: 3px 8px;
+  gap: 5px;
+  font-size: 11.5px;
+  border-radius: 999px;
+}
+
+.nest-flock-tab .attention-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+
+.nest-flock-tab .session-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.nest-flock-tab .session-metric {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  transition: border-color var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .session-metric:hover {
+  border-color: var(--border-hover);
+}
+
+.nest-flock-tab .session-metric dt {
+  font-size: 11.5px;
+  color: var(--fg-dim);
+}
+
+.nest-flock-tab .session-metric dd {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--fg-bright);
+}
+
+@media (max-width: 640px) {
+  .nest-flock-tab .session-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.nest-flock-tab .habitat-summary,
+.nest-flock-tab .attention-count,
+.nest-flock-tab .roost-agent,
+.nest-flock-tab .card-verb,
+.nest-flock-tab .session-metric dd,
+.nest-flock-tab .context-dl dd,
+.nest-flock-tab .detail-count,
+.nest-flock-tab .compact-detail,
+.nest-flock-tab .touched-counts,
+.nest-flock-tab .activity-row time,
+.nest-flock-tab .activity-step-diff,
+.nest-flock-tab .activity-step-meta,
+.nest-flock-tab .meter,
+.nest-flock-tab .deadline,
+.nest-flock-tab .habitat-more {
+  font-variant-numeric: tabular-nums;
+}
+
+.nest-flock-tab .session-context-meter::-webkit-meter-optimum-value {
+  transition: width var(--motion-enter) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .session-context-meter.warn::-webkit-meter-optimum-value {
+  background: var(--warn);
+}
+
+.nest-flock-tab .session-context-meter.critical::-webkit-meter-optimum-value {
+  background: var(--error);
+}
+
+@keyframes flock-dot-breathe {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.36;
+  }
+}
+
+.nest-flock-tab .roost-sub.running::before,
+.nest-flock-tab .agent-dot.running {
+  animation: flock-dot-breathe 2.2s ease-in-out infinite;
+}
+
+/* 4. Interactive Recent Steps & Expandable Disclosure */
+.nest-flock-tab .activity-item {
+  border-bottom: 1px solid var(--border);
+}
+
+.nest-flock-tab .detail-content .activity-row.activity-step {
+  display: grid;
+  width: 100%;
+  align-items: start;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px 8px;
+  margin: 2px 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .detail-content .activity-row.activity-step:hover,
+.nest-flock-tab .detail-content .activity-row.activity-step[aria-expanded="true"] {
+  background: var(--raised);
+  border-color: var(--border);
+}
+
+.nest-flock-tab .detail-content .activity-row.activity-step:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+
+.nest-flock-tab .activity-step-title {
+  min-width: 0;
+}
+
+.nest-flock-tab .activity-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--fg-dim);
+}
+
+.nest-flock-tab .activity-step-diff {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.nest-flock-tab .activity-step-diff .added {
+  color: var(--ok);
+}
+
+.nest-flock-tab .activity-step-diff .removed {
+  color: var(--error-text);
+}
+
+.nest-flock-tab .step-status.done {
+  color: var(--ok);
+}
+
+.nest-flock-tab .step-status.running {
+  color: var(--warn);
+}
+
+.nest-flock-tab .step-status.failed {
+  color: var(--error-text);
+}
+
+.nest-flock-tab .step-chevron {
+  color: var(--fg-dim);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.nest-flock-tab .activity-step-detail {
+  margin: 0 8px 10px 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--float);
+}
+
+.nest-flock-tab .activity-step-meta {
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.nest-flock-tab .activity-step-full {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+  line-height: 1.5;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.nest-flock-tab .activity-step-diff-preview {
+  margin-top: 8px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.nest-flock-tab .activity-step-open-diff {
+  margin-top: 8px;
+  min-height: 28px;
+  font-size: 12px;
+}
+
+/* Respect reduced motion and manual pause everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  .nest-flock-tab .roost-sub.running::before,
+  .nest-flock-tab .agent-dot.running,
+  .nest-flock-tab .session-context-meter::-webkit-meter-optimum-value,
+  .nest-flock-tab .habitat-sky .habitat-bird,
+  .nest-flock-tab .habitat-sky .habitat-bird::after,
+  .nest-flock-tab .habitat-sky .habitat-hover-chip,
+  .nest-flock-tab .detail-content .activity-row.activity-step,
+  .nest-flock-tab .step-chevron {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+body.still .nest-flock-tab .roost-sub.running::before,
+body.still .nest-flock-tab .agent-dot.running,
+body.still .nest-flock-tab .session-context-meter::-webkit-meter-optimum-value,
+body.still .nest-flock-tab .habitat-sky .habitat-bird,
+body.still .nest-flock-tab .habitat-sky .habitat-bird::after,
+body.still .nest-flock-tab .habitat-sky .habitat-hover-chip,
+body.still .nest-flock-tab .detail-content .activity-row.activity-step,
+body.still .nest-flock-tab .step-chevron {
+  animation: none !important;
+  transition: none !important;
+}

@@ -3,46 +3,24 @@
 // older*. Read-only; every write stays a prepared, clicked, audited one. The item's text is the
 // author's, untrusted: Markdown becomes DOM (`renderFull`), never HTML.
 
+import type { IssueAct, ItemDetail, LineComment, MergeMethod, PrAct, ReviewEvent, TimelineEvent } from "../../contracts";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { ago } from "../../island/board";
 import { renderFull } from "../../island/markdown";
 import { createCode, type ReadFiles } from "./connections-code";
 
+export type { IssueAct, ItemDetail, MergeMethod, PrAct, ReviewEvent, TimelineEvent };
 type Text = { text: string; cut: boolean };
 type Label = { name: string; color: string | null };
-type Ref = { number: number; title: string; url: string; state: string | null; repository: string };
-export type TimelineEvent = {
-  kind: string; at: string; actor: string | null;
-  body?: Text; state?: string | null; label?: Label; who?: string | null;
-  from?: string; to?: string; source?: Ref; oid?: string; headline?: string;
-};
-export type ItemDetail = {
-  kind: "issue" | "pr"; repository: string; number: number; title: string; url: string;
-  state: string; draft: boolean; author: string | null; createdAt: string | null; updatedAt: string | null;
-  body: Text; labels: Label[]; assignees: string[]; reactions: { content: string; count: number }[];
-  linked: Ref[]; timeline: { total: number; events: TimelineEvent[]; older: string | null };
-  pr?: {
-    base: string; head: string; headOid: string | null; additions: number; deletions: number; changedFiles: number;
-    reviewDecision: string | null; threadsTotal: number;
-    threads: { id?: string | null; path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
-      comments: { actor: string | null; at: string; body: Text; url: string }[] }[];
-  } | null;
-};
 export type ReadItem = (repository: string, number: number, before: string | null) => Promise<ItemDetail>;
-/** An issue action the Nest proposes (C4, C5); the app reads GitHub before anything is written. */
-export type IssueAct =
-  | { operation: "comment"; repository: string; number: number; body: string }
-  | { operation: "close" | "reopen"; repository: string; number: number }
-  | { operation: "add_labels" | "remove_labels"; repository: string; number: number; labels: string[] }
-  | { operation: "set_assignees"; repository: string; number: number; assignees: string[] };
 export type IssueActs = {
   propose: (act: IssueAct) => Promise<{ id: number; login: string | null }>;
   confirm: (id: number) => Promise<unknown>;
   cancel: (id: number) => Promise<void> | void;
   labels: (repository: string) => Promise<Label[]>;
   /** A pull request's review (C7): proposed like an issue action; the preview names the commit. */
-  review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: import("./connections-code").LineComment[] }) =>
+  review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: LineComment[] }) =>
     Promise<{ id: number; login: string | null; head: string | null }>;
   /** Ready or draft, or a merge with its method (C11), bound to the head the person saw. */
   pr: (act: PrAct) => Promise<{ id: number; login: string | null; head: string | null }>;
@@ -51,11 +29,6 @@ export type IssueActs = {
   /** Resolving or reopening a review thread: proposed, previewed, confirmed by a click. */
   thread: (id: string, resolve: boolean) => Promise<{ id: number; login: string | null; path: string | null; line: number | null }>;
 };
-export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
-export type MergeMethod = "squash" | "merge" | "rebase";
-export type PrAct =
-  | { operation: "ready" | "draft"; repository: string; number: number }
-  | { operation: "merge"; repository: string; number: number; head_sha: string; method: MergeMethod };
 
 /** `pr:owner/repo#12` (the board's key) → the repository and number the read takes. */
 export function itemRef(item: string): { repository: string; number: number } | null {

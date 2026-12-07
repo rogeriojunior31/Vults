@@ -1,7 +1,7 @@
 # Outros agentes
-<!-- source: 58af1090a146 -->
+<!-- source: 5a0aac5844db -->
 
-Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid e Kimi Code já vêm integrados (**Settings →
+Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid, Kimi Code e Grok Build já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
 comando nos seus eventos e mandar o JSON de hook do Claude Code pelo stdin (o formato que a maioria
 das ferramentas de agente copia). Para ferramentas que rodam plugins em vez disso (Pi), um plugin
@@ -18,7 +18,7 @@ Aponte os hooks da ferramenta para o relay, com um nome à sua escolha (no Windo
   tipo (`claude`, `codex`, `copilot`, `opencode`, `qwen` e `other`), nem `gemini`: o fio não tem mais
   um tipo para ele, mas os hooks antigos do Gemini CLI podem continuar instalados, então o nome
   segue reservado e eles não mandam nada. Os integrados que o
-  Vults manda por nome (`antigravity`, `hermes`, `cursor`, `droid`, `kimi`) usam esses nomes eles mesmos, então
+  Vults manda por nome (`antigravity`, `hermes`, `cursor`, `droid`, `kimi`, `grok`) usam esses nomes eles mesmos, então
   não ficam reservados; uma ferramenta com qualquer nome não ganha card, inclusive um integrado
   mandado por nome. Com um nome que quebra essas regras, o hook não manda nada e sai na hora.
 - O nome do evento vem de `hook_event_name` no JSON, ou do último argumento. Os nomes de evento do
@@ -47,11 +47,11 @@ aparece). **Check again** pergunta de novo; a resposta fica guardada por dez min
 procura, depois do seu `PATH`, nas pastas de CLIs por usuário que existirem, então uma CLI que só o
 perfil do seu shell adiciona (`mise activate`) é encontrada quando o Vults abre pelo atalho, pela
 bandeja ou pelo menu Iniciar. No Windows: `%USERPROFILE%\.local\bin` (o instalador do Claude Code),
-`%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, os `shims` do mise (em
+`%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, `%USERPROFILE%\.grok\bin`, os `shims` do mise (em
 `%MISE_DATA_DIR%` ou `%LOCALAPPDATA%\mise`), os `shims` do Scoop, `%USERPROFILE%\.cargo\bin` e os
 `Links` do winget, e o PATH que o Windows salvou desde que você entrou. No Linux: `~/.local/bin`, os
 `shims` do mise (em `$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise` ou `~/.local/share/mise`),
-`~/.bun/bin`, `~/.cargo/bin` e `~/.npm-global/bin`. Uma CLI instalada com o Vults aberto aparece
+`~/.bun/bin`, `~/.cargo/bin`, `~/.npm-global/bin` e `~/.grok/bin`. Uma CLI instalada com o Vults aberto aparece
 depois de reiniciá-lo.
 
 | | Permissões | Perguntas | Diffs | Parar um turno | Sandbox | Iniciado pelo Vults |
@@ -66,6 +66,7 @@ depois de reiniciá-lo.
 | Cursor | o terminal dele | o terminal dele | linhas | não pelo Vults | nenhum | não |
 | Factory Droid | o terminal dele | o terminal dele | linhas | não pelo Vults | nenhum | não |
 | Kimi Code | o terminal dele | o terminal dele | linhas | não pelo Vults | nenhum | não |
+| Grok Build | o terminal dele | o terminal dele | linhas | não pelo Vults | nenhum | não |
 
 O Vults para apenas os próprios turnos do Chat ou uma sessão que retomou pelo `/continue`
 ([Chat](chat.md#continuing-a-session)). Uma sessão observada no terminal continua sob seu controle.
@@ -144,6 +145,41 @@ dele aparecem como `kimi` (conferido com o Kimi Code 2.1.1).
 A ilha mostra cada passo, as linhas de uma edição, um comando que falhou e quando um turno para. O
 Kimi avisa o hook `PermissionRequest` sobre uma permissão sem esperar resposta, então a ilha mostra
 que ela espera no terminal do Kimi e o Kimi pergunta ele mesmo ([Aprovando](approvals.md#agents-that-ask-in-their-own-prompt)).
+
+## Grok Build
+
+**Settings → Agents → Grok Build** grava os hooks dele num arquivo só deles,
+`~/.grok/hooks/vults.json` (`GROK_HOME` o move), no formato do Claude Code que o Grok lê ali: o seu
+`config.toml` e os seus outros arquivos de hooks nunca são tocados. O Grok só roda esses hooks numa
+pasta em que você confiou (`/hooks-trust`). Reinicie o Grok depois. As sessões dele aparecem como
+`grok` (escrito a partir do guia de hooks do Grok Build 2.0.13; ainda não conferido numa sessão de
+verdade).
+
+A ilha mostra cada passo quando começa e quando termina, as linhas de uma edição e quando um turno
+para ou é interrompido. Um subagente aparece dentro da sessão de quem o chamou. O `PreToolUse` do
+Grok roda antes de toda ferramenta, pergunte ele ou não, e um allow ali não aprova uma chamada sobre
+a qual o Grok perguntaria, então o Grok pergunta as permissões ele mesmo
+([Aprovando](approvals.md#agents-that-ask-in-their-own-prompt)); enquanto uma espera, o pássaro dele
+mostra que ela espera no terminal do Grok.
+
+O Grok também roda os hooks do Claude Code (`~/.claude/settings.json`) e os do Cursor
+(`~/.cursor/hooks.json`) por padrão. Dentro de uma sessão do Grok o relay ignora essas cópias, então
+uma sessão nunca aparece duas vezes, uma delas como Claude Code ou Cursor.
+
+Entrar na conta é com você: rode `grok login` num terminal, que abre o seu navegador. O Settings diz
+se o Grok está conectado pelo `grok whoami`. **Settings → Labs → Grok Build in the chat** oferece o
+Grok como motor do chat do Zeca, pelo Agent Client Protocol: o Vults o inicia no modo em que ele
+pergunta, seja qual for o `permission_mode` do seu `config.toml`, então cada escrita ou comando
+sobre o qual ele pergunta vira um card. Um turno, o card de um comando e um especialista foram conferidos com o Grok Build 2.0.13.
+
+**Grok usage**, no Status do Grok Build em **Settings → Agents** (desligado até você ligar), mostra o
+limite semanal do seu plano em **Activity → Plans** e na ilha: o Vults roda `grok usage --json` a cada
+poucos minutos, nunca com a tela bloqueada, e o Grok pergunta ao serviço dele com a conta dele.
+**Activity → Cost** conta o que cada sessão do Grok gastou neste computador, lido do `usage.json` que o
+Grok guarda ao lado de cada sessão em `~/.grok/agent-host/sessions`, pelos preços de API da xAI. Com o
+mesmo Lab ligado, o Grok Build também é motor de um especialista, como o Antigravity: as instruções do
+especialista vão na primeira mensagem e as ferramentas do Zeca nunca são oferecidas; os outros agentes
+que o Vults roda pelo Agent Client Protocol não são.
 
 ## OpenCode
 

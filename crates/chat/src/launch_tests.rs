@@ -123,7 +123,7 @@ async fn claude_in_a_distro_is_asked_for_by_name_with_linux_forms_and_plays_a_wh
     let turn = Input {
         text: "run it".into(),
         files: vec![PathBuf::from("/home/ana/.vults/inbox/c7/shot.png")],
-        context: None,
+        ..Input::default()
     };
     driver.send(&turn, &heard).await.unwrap();
 
@@ -266,7 +266,7 @@ async fn codex_in_a_distro_runs_its_app_server_there_in_the_distros_folder() {
     let turn = Input {
         text: "say ok".into(),
         files: vec![PathBuf::from("/home/ana/.vults/inbox/c7/shot.png")],
-        context: None,
+        ..Input::default()
     };
     driver.send(&turn, &heard).await.unwrap();
     let asked = &fake.asked()[0];

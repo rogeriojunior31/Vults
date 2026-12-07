@@ -16,9 +16,11 @@ import { icon as islandIcon, type IconName } from "../../island/icons";
 const icon = (name: IconName, size: number) => islandIcon(name, size, 1.6);
 import { sizeMenu } from "../../sizes";
 
-export type NestTab = "flock" | "chat" | "activity" | "connections" | "dictation";
+export type NestTab = "flock" | "chat" | "specialists" | "activity" | "connections" | "dictation";
+// Specialists is its own place: the Flock watches sessions, this tab manages who you talk to.
 export const NEST_TABS: NestTab[] = [
   "flock",
+  "specialists",
   "chat",
   "dictation",
   "connections",
@@ -26,11 +28,12 @@ export const NEST_TABS: NestTab[] = [
 ];
 
 const TAB_ICONS: Record<NestTab | "settings", IconName> = {
-  flock: "flock",
-  chat: "chat",
-  activity: "list",
-  connections: "plug",
-  dictation: "mic",
+  flock: "birds",
+  chat: "messages",
+  specialists: "specialist",
+  activity: "pulse",
+  connections: "plugZap",
+  dictation: "voice",
   settings: "gear",
 };
 
@@ -197,6 +200,7 @@ export function createNestHead(on: NestHeadActions): NestHead {
     const words: Record<NestTab, string> = {
       flock: t("Flock"),
       chat: t("Chat"),
+      specialists: t("Specialists"),
       activity: t("Activity"),
       connections: t("Connections"),
       dictation: t("Dictation"),
@@ -334,10 +338,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
   let species = "atratus";
   const canvas = el("canvas", { class: "zeca-mark" });
   canvas.setAttribute("aria-hidden", "true");
-  const zecaButton = el("button", {
-    class: "nest-zeca",
-    onclick: () => on.zeca(!zeca),
-  });
   const lookButton = el("button", { class: "zeca-look", onclick: on.look });
   const terminal = el("button", {
     class: "open-terminal",
@@ -347,10 +347,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
   terminal.disabled = true;
   const island = el("button", { class: "foot-island", onclick: on.island });
   const relabel = () => {
-    zecaButton.textContent = zeca ? t("Zeca on") : t("Zeca off");
-    // The switch says what a click does; Zeca is optional, which the title says.
-    zecaButton.title = zeca ? t("Zeca is optional: a click turns him off. The flock keeps working.") : t("Turn Zeca on");
-    zecaButton.setAttribute("aria-pressed", String(zeca));
     lookButton.replaceChildren(icon("pencil", 14));
     lookButton.title = t("Zeca's look");
     lookButton.setAttribute("aria-label", t("Zeca's look"));
@@ -377,7 +373,7 @@ export function createNestFoot(on: NestFootActions): NestFoot {
     element: el(
       "footer",
       { class: "app-footer" },
-      el("span", { class: "companion" }, canvas, zecaButton, lookButton),
+      el("span", { class: "companion" }, canvas, lookButton),
       el("span", { class: "footer-actions" }, terminal, island),
     ),
     setZeca: (z) => {
@@ -414,7 +410,7 @@ export function tabByKey(e: KeyboardEvent, zeca: boolean): NestTab | undefined {
     e.metaKey
   )
     return undefined;
-  const n = /^Digit([1-5])$/.exec(e.code);
+  const n = /^Digit([1-6])$/.exec(e.code);
   return n
     ? NEST_TABS.filter((id) => id !== "chat" || zeca)[Number(n[1]) - 1]
     : undefined;

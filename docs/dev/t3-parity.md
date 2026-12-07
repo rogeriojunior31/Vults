@@ -6,8 +6,8 @@ a request only through `app/src/gate.rs` for a feature the user turned on, secre
 keyring, a permission answered only by a human or by what they chose beforehand, every sentence in
 four languages, docs in English and Brazilian Portuguese in the same PR.
 
-The order of work is the roadmap's *t3code first* section ([ROADMAP.md](ROADMAP.md)); section 0 below
-is how each step is built.
+The order of work is in [ROADMAP.md](ROADMAP.md) (Chat, Settings v2 and Agents) and in
+[agents-ui-roadmap.md](agents-ui-roadmap.md); section 0 below is how each step is built.
 
 ## 0. How every step here is built
 
@@ -512,7 +512,7 @@ CLI owns it), telemetry export (no telemetry), Mermaid and HTML render (heavy fo
 | U7 | **Settings → History and budget**: how long usage is kept, a price override per model, model aliases | `settings/budget.ts`, `app/src/settings.rs` | M | none |
 | U8 | Docs (guide and safety in both languages), checks for the scan, the math and the format | `docs/`, `scripts/` | M | none |
 
-To decide: **U9**, Claude's reset credits and *Redeem*. They need the CLI's OAuth token and a direct call to Anthropic, so an ADR first. One option: ask the CLI for them if a future `get_usage` returns them, and show nothing until then.
+Decided and built: **U9**, Claude's reset credits and *Redeem*, in [ADR 0007](../adr/0007-plan-resets.md).
 
 ## 12. Connections: issues and pull requests you read, review and approve
 

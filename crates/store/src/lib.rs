@@ -4,8 +4,11 @@
 //! ([`consents`]), traces ([`traces`]), Zeca's conversations ([`conversations`]) and the
 //! text-only dictation history API ([`dictations`]).
 
+pub mod assignments;
 pub mod audit;
+pub mod checkpoints;
 pub mod consents;
+mod conversation_pick;
 pub mod conversations;
 pub mod devices;
 pub mod dictations;
@@ -20,6 +23,7 @@ pub mod recall;
 pub mod requests;
 mod retired_tasks;
 pub mod routines;
+pub mod skills;
 pub mod sleep;
 pub mod spend;
 pub mod styles;
@@ -190,6 +194,20 @@ const MIGRATIONS: &[&str] = &[
     projects::FIELDS,
     // 40: scheduled tasks and their runs (section 5, S3).
     routines::TABLE,
+    // 41: per-turn hidden-ref Git checkpoints (CHAT-1).
+    checkpoints::TABLE,
+    // 42: typed agent assignments and restart-recovery state (SPEC-1).
+    assignments::TABLE,
+    // 43: real agent name for AgentKind::Other turns (e.g. antigravity, cursor).
+    "ALTER TABLE turns ADD COLUMN agent_name TEXT;",
+    // 44: the engine each line was said with, so a reply keeps its own after a switch.
+    "ALTER TABLE chat_messages ADD COLUMN engine TEXT;",
+    // 45: the user's own skills, which a profile pins a copy of (SPEC-7b).
+    skills::TABLE,
+    // 46: community skill packs and the reference files beside a skill (SPEC-7c).
+    skills::PACKS,
+    // 47: a pack's skills named with the pack first, so two packs can share a name.
+    skills::QUALIFIED,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
@@ -356,10 +374,10 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(
             "DELETE FROM turns; DELETE FROM days; DELETE FROM traces;
-             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversations;
-             DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors;
-             DELETE FROM meetings; DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
-             DELETE FROM scheduled_runs;",
+             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints;
+             DELETE FROM conversations; DELETE FROM journal; DELETE FROM journal_days;
+             DELETE FROM recall_vectors; DELETE FROM meetings; DELETE FROM memory_proposals;
+             DELETE FROM sleep_runs; DELETE FROM dictations; DELETE FROM scheduled_runs;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;
@@ -478,6 +496,9 @@ mod tests {
             folder: None,
             schedule: vults_core::routines::Schedule::EveryHours { hours: 2 },
             card_wait_min: 15,
+            species: None,
+            look: None,
+            run_mode: "new".into(),
         };
         let id = store.scheduled_task_add(&task, 1, 2).unwrap();
         assert_eq!(store.scheduled_task(id).unwrap().unwrap().name, "Review");

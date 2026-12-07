@@ -10,11 +10,10 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec};
-
-use crate::drivers::Stop;
+use crate::drivers::{Stop, TakeSteers};
 use crate::launch::{Launcher, Os, Pipes};
 use crate::{Turn, Usage, file_dirs, full, prompt, target};
+use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec, SteerOutcome};
 
 /// After an interrupt, how long Claude Code may take to end the turn before its process is ended.
 const INTERRUPT_GRACE: Duration = Duration::from_secs(4);
@@ -40,6 +39,8 @@ pub(crate) enum Line {
         input: Value,
         detail: String,
     },
+    /// An MCP server asked the user to fill a form (`elicitation`): Claude Code waits for the answer.
+    Elicitation(String),
     /// Tools that began (`tool_use` in an assistant message) or ended (`tool_result`).
     Tools(Vec<Event>),
     /// Work that may outlive the turn began: a subagent (`local_agent`) or a background command.
@@ -110,8 +111,7 @@ pub(crate) fn command_on(
         "--verbose",
     ])
     .arg("--include-partial-messages")
-    // Each message the user sent comes back once Claude Code read it: words sent mid-turn (X7)
-    // are known to have reached it, or still to come.
+    // Each message comes back once Claude Code read it: words sent mid-turn (X7) are known read.
     .arg("--replay-user-messages")
     .args(["--permission-prompt-tool", "stdio"]);
     // Flag settings beat the user's: one `--settings` with all of ours.
@@ -148,13 +148,19 @@ pub(crate) fn command_on(
         cmd.arg("--settings")
             .arg(serde_json::Value::Object(flags).to_string());
     }
-    if spec.full_access {
+    if turn.plan_mode {
+        cmd.args(["--permission-mode", "plan"]);
+    } else if spec.full_access {
         // The user chose to be asked nothing: Claude Code's own mode, so no request is made. The
         // prompt tool stays: a question (AskUserQuestion) still reaches the user.
         cmd.args(["--permission-mode", "bypassPermissions"]);
+    } else if spec.accept_edits {
+        // Never Claude Code's own `acceptEdits`: its edits would skip the prompt tool, so no policy
+        // (a deny beats an allow) and no audit line. Vults' Accept edits tier answers them instead.
+        cmd.args(["--permission-mode", "default"]);
     } else if spec.settings != Settings::Isolated {
         // The user's rules and MCPs, as in their terminal; but a `defaultMode` that skips the
-        // cards (`acceptEdits`, `bypassPermissions`) never applies unless they chose full access.
+        // cards (`acceptEdits`, `bypassPermissions`) never applies unless chosen.
         cmd.args(["--permission-mode", "default"]);
     }
     if let Some(mcp) = &spec.mcp_config {
@@ -174,6 +180,7 @@ pub(crate) fn command_on(
     if let Some(effort) = spec.effort {
         cmd.args(["--effort", effort.name()]);
     }
+    cmd.args(crate::skills::plugin_args(spec));
     for d in spec.add_dirs.iter().cloned().chain(file_dirs(turn)) {
         cmd.arg("--add-dir").arg(d);
     }
@@ -328,6 +335,9 @@ pub(crate) fn parse(raw: &str) -> Line {
                 input,
                 detail,
             }
+        }
+        Some("control_request") if v["request"]["subtype"] == "elicitation" => {
+            Line::Elicitation(v["request_id"].as_str().unwrap_or_default().to_string())
         }
         // Whole messages: the tools the assistant called, and their results coming back.
         Some("assistant") | Some("user") => {
@@ -563,6 +573,28 @@ pub(crate) fn decision(id: &str, allow: bool, input: &Value, words: Option<&str>
     json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": response } })
 }
 
+pub(crate) fn decision_for(id: &str, tool: &str, answer: Option<&Answer>, input: &Value) -> Value {
+    let mut v = decision(
+        id,
+        answer.is_some_and(Answer::allows),
+        input,
+        answer.and_then(Answer::words),
+    );
+    // Leaving the plan goes back to `default`, never Claude Code's `acceptEdits`: the edits that
+    // follow still reach the prompt tool, where Vults' session Accept edits answers them under the
+    // user's policies and audits each one.
+    if tool == "ExitPlanMode" && matches!(answer, Some(Answer::AllowAcceptingEdits)) {
+        v["response"]["response"]["updatedPermissions"] =
+            json!([{"type": "setMode", "mode": "default", "destination": "session"}]);
+    }
+    v
+}
+
+/// The answer to an MCP elicitation Vults can't show: declined.
+pub(crate) fn elicitation_declined(id: &str) -> Value {
+    json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": { "action": "decline" } } })
+}
+
 /// An interrupt, as Claude Code's control channel takes it.
 fn interrupt_request() -> Value {
     json!({ "type": "control_request", "request_id": "vults-interrupt", "request": { "subtype": "interrupt" } })
@@ -606,6 +638,8 @@ async fn run(
     let fresh = id.is_none();
     // Where the CLI is a Windows program the instructions go in a file; anywhere else, a CLI in
     // a WSL distro included, on its command line. By the machine it runs on, not this build's.
+    let skills = crate::skills::on_demand(launcher.is_local(), spec)?;
+    let spec = skills.as_ref().map_or(spec, |(_, turn)| turn);
     let instructions = prompt_file(launcher, spec)?;
     let mut cmd = command_on(
         launcher,
@@ -645,15 +679,13 @@ async fn run(
     // it lives in this process, so the process stays until it ends.
     // Each with its own row's id, for background ones (`task:<the call that launched it>`).
     let mut tasks = std::collections::HashMap::<String, Option<String>>::new();
-    // The turn's result came while tasks still ran: their end brings a turn Claude Code starts on
-    // its own, read as more of this reply.
+    // A result while tasks still ran: their end starts a turn of its own, more of this reply.
     let mut waiting = false;
     // After the last task ended, how long that turn may take to start.
     let mut wake: Option<tokio::time::Instant> = None;
     // That turn's first words open a paragraph of their own.
     let mut woke = false;
-    // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
-    // own turn comes after it.
+    // Words sent mid-turn (X7) not read back yet: a result before them is not the end.
     let mut unread = std::collections::HashMap::<String, String>::new();
     // When those words stop being waited for (see [`STEER_GRACE`]).
     let mut unread_wait: Option<tokio::time::Instant> = None;
@@ -663,12 +695,13 @@ async fn run(
         |tasks: &std::collections::HashMap<String, Option<String>>| tasks.values().any(Option::is_some);
     let mut sent = 0u32;
     let mut cut = false;
-    stop.take_steers(true);
+    let _steers = TakeSteers::new(stop);
     let end = loop {
         let next = tokio::select! {
             biased;
             () = stop.wait(), if deadline.is_none() => {
                 // A process already gone can't take it: the turn ends all the same.
+                stop.refuse_pending_steers();
                 let _ = write(&mut stdin, &interrupt_request()).await;
                 deadline = Some(tokio::time::Instant::now() + INTERRUPT_GRACE);
                 continue;
@@ -676,18 +709,17 @@ async fn run(
             () = sleep_until(deadline) => break EndReason::Interrupted,
             () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
             () = sleep_until(unread_wait), if deadline.is_none() => break EndReason::Done,
-            text = stop.next_steer(), if deadline.is_none() => {
+            req = stop.next_steer(), if deadline.is_none() => {
                 sent += 1;
                 let id = format!("00000000-0000-4000-8000-{sent:012}");
                 let message = json!({ "type": "user", "uuid": id, "priority": "next",
-                    "message": { "role": "user", "content": text } });
-                if write(&mut stdin, &message).await.is_ok() {
-                    unread.insert(id, text);
-                    // A reply that had ended waits for this one's turn, for a while.
+                    "message": { "role": "user", "content": req.text } });
+                let ok = write(&mut stdin, &message).await.is_ok();
+                let _ = req.reply.send(if ok { SteerOutcome::Steered } else { SteerOutcome::Indeterminate });
+                if ok {
+                    unread.insert(id, req.text);
                     wake = None;
-                    if waiting && !background(&tasks) {
-                        unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE);
-                    }
+                    if waiting && !background(&tasks) { unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE); }
                 }
                 continue;
             }
@@ -782,6 +814,11 @@ async fn run(
                     sink.event(e).await;
                 }
             }
+            // No form for it yet: declined at once, so the MCP tool gets its answer instead of
+            // the turn hanging until the server gives up.
+            Line::Elicitation(req) => {
+                let _ = write(&mut stdin, &elicitation_declined(&req)).await;
+            }
             Line::Permission {
                 id: req,
                 tool,
@@ -789,6 +826,7 @@ async fn run(
                 detail,
             } => {
                 // After Stop no card is shown: a request already on its way is a no.
+                let is_exit_plan = tool == "ExitPlanMode";
                 let answer = if deadline.is_some() {
                     None
                 } else {
@@ -806,9 +844,13 @@ async fn run(
                         answer = sink.ask(ask) => Some(answer),
                     }
                 };
-                let allow = answer.as_ref().is_some_and(Answer::allows);
-                let words = answer.as_ref().and_then(Answer::words);
-                let written = write(&mut stdin, &decision(&req, allow, &input, words)).await;
+                let reply = decision_for(
+                    &req,
+                    if is_exit_plan { "ExitPlanMode" } else { "" },
+                    answer.as_ref(),
+                    &input,
+                );
+                let written = write(&mut stdin, &reply).await;
                 if answer.is_none() {
                     if deadline.is_none() {
                         let _ = write(&mut stdin, &interrupt_request()).await;
@@ -860,7 +902,7 @@ async fn run(
             Line::Other => {}
         }
     };
-    stop.take_steers(false);
+    drop(_steers);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
     let exit = tokio::time::timeout(EXIT_GRACE, child.wait()).await;
@@ -928,6 +970,10 @@ async fn write(stdin: &mut crate::launch::Stdin, msg: &Value) -> Result<(), Stri
         .map_err(|e| e.to_string())?;
     stdin.flush().await.map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+#[path = "claude_line_tests.rs"]
+mod line_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1083,39 +1129,6 @@ mod tests {
                 target: "Read · /w/a.rs".into(),
                 detail: "/w/a.rs".into()
             }])
-        );
-    }
-
-    #[test]
-    fn stream_lines() {
-        assert_eq!(
-            parse(r#"{"type":"system","subtype":"init","session_id":"fb2e2e41-1"}"#),
-            Line::Session("fb2e2e41-1".into())
-        );
-        assert_eq!(
-            parse(
-                r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}}"#
-            ),
-            Line::Text("hi".into())
-        );
-        assert_eq!(
-            parse(
-                r#"{"type":"control_request","request_id":"fc62","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"touch perm-test.txt","description":"Create it"},"description":"Create it"}}"#
-            ),
-            Line::Permission {
-                id: "fc62".into(),
-                tool: "Bash".into(),
-                input: json!({ "command": "touch perm-test.txt", "description": "Create it" }),
-                detail: "touch perm-test.txt".into(),
-            }
-        );
-        assert_eq!(
-            parse(r#"{"type":"result","subtype":"success","is_error":false,"result":"ok"}"#),
-            Line::Done(None)
-        );
-        assert_eq!(
-            parse(r#"{"type":"result","is_error":true,"result":"Credit balance is too low"}"#),
-            Line::Failed("Credit balance is too low".into())
         );
     }
 
@@ -1377,34 +1390,6 @@ mod tests {
         };
         assert_eq!(system(None), system(Some("abc")));
         assert!(system(None).ends_with("\n\n# Your memory"));
-    }
-
-    #[test]
-    fn full_access_is_claude_codes_own_mode_and_questions_still_come() {
-        let mode = |full_access, settings| {
-            let spec = Spec {
-                full_access,
-                settings,
-                ..Spec::in_dir("/w".into())
-            };
-            let args: Vec<String> = command(&spec, &Turn::default(), None)
-                .as_std()
-                .get_args()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            assert!(
-                args.windows(2)
-                    .any(|w| w == ["--permission-prompt-tool", "stdio"])
-            );
-            args.windows(2)
-                .find(|w| w[0] == "--permission-mode")
-                .map(|w| w[1].clone())
-        };
-        for settings in [Settings::Isolated, Settings::User, Settings::Project] {
-            assert_eq!(mode(true, settings).as_deref(), Some("bypassPermissions"));
-        }
-        assert_eq!(mode(false, Settings::User).as_deref(), Some("default"));
-        assert_eq!(mode(false, Settings::Isolated), None);
     }
 
     #[test]

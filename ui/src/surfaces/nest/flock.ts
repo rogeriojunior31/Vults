@@ -1,7 +1,7 @@
 // Flock keeps core's selected session and permission owner across its wire, list and details.
 import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
-import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
+import type { ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
 import { askKey, askedBy, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
 import { distroFailure } from "../../machine-errors";
@@ -12,11 +12,15 @@ import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
-import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
-import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
+import { agentName, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { isArmed, renderNestDecision, shortPath } from "../../cards/decision-card";
+import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
+import { brandTile } from "../../brands";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
+import { createSessionStatusHolds } from "../../chat/status-hold";
+import { ageLabel, contextUsed, fetchStepDiff, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -28,6 +32,8 @@ export interface FlockActions {
   focus: (s: SessionView | null) => void;
   /** A specialist's run: its bird opens that profile's chat instead (S8). */
   openSpecialist?: (s: SessionView) => void;
+  /** The Specialists tab, on the profile this run belongs to. */
+  openProfile?: (s: SessionView) => void;
   /** Its terminal, where `raise` says it can be brought forward. */
   jump: (s: SessionView) => void;
   /** The Flock, on the card this session waits on. */
@@ -38,6 +44,8 @@ export interface FlockActions {
   decideAlways: (request: string) => void;
   /** A Claude Code plan allowed, its session accepting edits (ADR 0002). */
   decidePlan: (request: string) => void;
+  /** A Claude Code plan sent back with what to change (ADR 0002). */
+  revisePlan?: (request: string, feedback: string) => void;
   /** The replies to a question card, one per question. */
   answer: (request: string, answers: Answer[]) => void;
   /** "Reply in the terminal": the card goes, the agent's terminal asks. */
@@ -81,19 +89,10 @@ export { needsYou };
 const named = (s: SessionView): string => s.named || s.title || sessionName(s);
 const said = (s: SessionView) => [s.project, s.title, s.roost, s.branch, agentName(s), statusText(s), s.step].filter(Boolean).join(" ").toLowerCase();
 
-const AGENT_COLOR: Record<AgentKind, string> = {
-  claude: "var(--agent-claude)",
-  codex: "var(--agent-codex)",
-  opencode: "var(--agent-opencode)",
-  qwen: "var(--agent-qwen)",
-  copilot: "var(--agent-copilot)",
-  other: "var(--agent-other)",
-};
-const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
 /** A session's color: its agent, or the other tool it is by name, as its bird's band. */
 const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
-const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
+const PLAN_NAME: Partial<Record<UsageWindow["agent"], string>> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity", grok: "Grok" };
 
 /** What the session has cost at API prices, once it is a cent or more (the island's chip). */
 /** A session's local servers, each a button that opens it in the browser. One that does not
@@ -129,78 +128,6 @@ function costChip(s: SessionView): HTMLElement | null {
   const span = el("span", { class: "card-verb cost", text: `≈$${s.cost_usd < 100 ? s.cost_usd.toFixed(2) : Math.round(s.cost_usd)}` });
   span.title = t("What this session's tokens would cost at API prices. A subscription is not charged this.");
   return span;
-}
-
-const isHermes = (s: SessionView): boolean => s.agent === "other" && s.agent_name === "hermes";
-const responseTime = (s: SessionView): boolean => s.metric_info?.time_kind === "model-response" || ["opencode","qwen","copilot"].includes(s.agent) || isHermes(s);
-
-function runningTime(s: SessionView): string {
-  if (s.elapsed_ms == null) return t("Not reported");
-  const seconds = Math.floor(s.elapsed_ms / 1000);
-  return seconds < 60 ? t("{n} s", { n: seconds }) : t("{n} min", { n: Math.floor(seconds / 60) });
-}
-
-function contextUsed(s: SessionView): string {
-  if (s.context_percent != null) return `${Math.round(s.context_percent)}%`;
-  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens });
-}
-
-function sessionCost(s: SessionView): string {
-  if (s.cost_usd == null) return s.cost_estimated ? t("Price unavailable") : t("Not reported");
-  const value = s.cost_usd;
-  return `≈$${value > 0 && value < 0.01 ? value < 0.0001 ? "<0.0001" : value.toFixed(4) : value.toFixed(2)}`;
-}
-
-function ageLabel(seconds: number | null | undefined): string {
-  if (seconds == null) return t("Not received yet");
-  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds) }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
-}
-
-function metricsHealth(s: SessionView): string {
-  if (!isHermes(s) && !["claude", "codex", "opencode", "qwen", "copilot"].includes(s.agent) && !["kimi","droid","cursor","antigravity"].includes(s.agent_name ?? "")) return t("Metrics are not available for this agent yet.");
-  if (s.cost_failed) return t("The local cost could not be read. Context and time retain their last reports.");
-  if (s.metrics_failed) return t("Local session metrics could not be read. Check Settings → Agents.");
-  // Asking in its terminal, it reports nothing new: that is no fault of its status line.
-  const busy = !s.returned && (s.status === "working" || s.status === "thinking");
-  if (s.agent === "claude" && busy && (s.metrics_checked_age_secs ?? s.event_age_secs ?? 0) > 30)
-    return t("No recent metrics. Check the Claude status line in Settings → Agents.");
-  if (!["hermes","cursor","antigravity"].includes(s.agent_name ?? "") && s.agent !== "claude" && (s.metrics_checked_age_secs ?? 0) > 15)
-    return t("Metrics checks are delayed. The last readings are shown.");
-  if (s.metrics_age_secs == null) return t("Waiting for the first metrics report.");
-  return t("Metrics read {age}.", { age: ageLabel(s.metrics_age_secs) });
-}
-
-function metricSource(s: SessionView): string {
-  if (isHermes(s)) return t("Hermes plugin and local cost database");
-  if (s.agent_name === "kimi") return t("Local Kimi usage records");
-  if (s.agent_name === "droid") return t("Local Droid session summary");
-  if (s.agent_name === "cursor") return t("Cursor context before compaction");
-  if (s.agent_name === "antigravity") return t("Antigravity CLI status line");
-  switch (s.agent) {
-    case "copilot": return t("Local Copilot shutdown ledger");
-    case "claude": return t("Claude status line");
-    case "codex": return t("Local Codex session log");
-    case "opencode": return t("Local OpenCode database");
-    case "qwen": return t("Local Qwen chat log");
-    default: return t("Not reported");
-  }
-}
-
-function integrationLimits(s: SessionView): string[] {
-  const limits: string[] = [];
-  if (s.agent === "opencode") limits.push(t("In OpenCode 2, answer questions in its terminal."));
-  else if (s.agent !== "claude") limits.push(t("Answer questions in the agent's terminal."));
-  limits.push(s.agent === "claude" || s.agent === "codex"
-    ? t("Only turns started by Vults can be interrupted here.")
-    : t("Stopping this agent from Flock is not supported yet."));
-  if (s.agent === "qwen") limits.push(t("Qwen response time comes from its local usage ledger. API cost requires an unambiguous model price."));
-  if (s.agent === "opencode") limits.push(t("Response time counts completed model responses, excluding gaps and tool execution."));
-  if (s.agent === "copilot") limits.push(t("Copilot persists these totals at session shutdown. Premium requests are credits, not US dollars."));
-  if (s.agent_name === "droid") limits.push(t("Droid reports cumulative tokens. Its summary does not report current context or execution time."));
-  if (s.agent_name === "kimi") limits.push(t("Kimi usage covers the main agent wire records. Missing API duration stays unknown."));
-  if (s.agent_name === "cursor") limits.push(t("Cursor reports context before compaction. These hooks do not provide session cost or execution time."));
-  if (s.agent_name === "antigravity") limits.push(t("Antigravity metrics require its CLI status line. Desktop and IDE hooks alone do not report these numbers."));
-  return limits;
 }
 
 const inStatus = (s: SessionView, status: FlockPlace["status"]) =>
@@ -273,6 +200,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
   setKeys: (keys: Record<string, string>) => void;
   /** Allow or Deny's key: answers the permission card on screen, if one is. */
   shortcut: (allow: boolean) => boolean;
+  /** Disposes live status-hold and polling timers. */
+  destroy: () => void;
 } {
   const scene = new Scene(NEST_HABITAT_SCENE);
   // Opening the Nest finds the flock already perched; only a session that starts later flies in.
@@ -281,7 +210,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
   // its temper says, and a pointer resting on it pets it, as on the island.
   const touch = birdTouch(scene, PET_AFTER_MS);
   const badges = el("div", { class: "badges" });
-  const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges);
+  const hoverChip = el("div", { class: "habitat-hover-chip" });
+  hoverChip.hidden = true;
+  hoverChip.setAttribute("aria-hidden", "true");
+  const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges, hoverChip);
   const heading = el("strong");
   const roosts = el("div", { class: "roost-cards" });
   // The count by the heading: how many sessions, and how many work.
@@ -364,7 +296,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
   // session moves on, so a tab opened later says the same. A note dismissed here stays dismissed.
   const dismissed = new Set<string>();
   const returnedKey = (s: SessionView) => s.returned ? `${key(s)}:${s.returned.tool}:${s.returned.target}` : "";
-  const stateText = (s: SessionView): string => statusText(s);
+  const statusHolds = createSessionStatusHolds(5000, () => draw());
+  const stateText = (s: SessionView): string => statusHolds.get(key(s)) ?? statusText(s);
   const expiredBox = el("section", { class: "expired-notes" });
   expiredBox.hidden = true;
   const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts);
@@ -538,6 +471,11 @@ export function createFlock(on: FlockActions & FlockAsk): {
   /** Keep policy disclosure state on the request, independently of lane/card redraws. */
   let policyRequest: string | null = null;
   const policyOpen = new Set<string>();
+  const diffOpen = new Set<string>();
+  const expandedSteps = new Set<string>();
+  const stepDiffCache: StepDiffCache = new Map();
+  let hoveredWireKey: string | null = null;
+  let hoveredListKey: string | null = null;
   /** Reuse feedback nodes while session updates redraw the decision around them. */
   const copyButtons = new Map<string, { text: string; action: string; name: string; button: HTMLButtonElement }>();
   const copyButton = (text: string, className: string, name: string, id: string, action = t("Copy")) => {
@@ -661,6 +599,27 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return v.sessions.filter((s) => (!onlyNeeds || needsYou(s)) && inStatus(s, status) && (!q || said(s).includes(q)));
   };
 
+  const syncHighlight = () => {
+    for (const cardNode of roosts.querySelectorAll<HTMLElement>(".session-card")) {
+      const k = cardNode.dataset?.sessionKey;
+      cardNode.classList?.toggle("highlighted", !!k && k === hoveredWireKey);
+    }
+    for (const birdNode of badges.querySelectorAll<HTMLElement>(".habitat-bird")) {
+      const k = birdNode.dataset?.sessionKey;
+      birdNode.classList?.toggle("highlighted", !!k && k === hoveredListKey);
+    }
+    const hovered = hoveredWireKey && view ? view.sessions.find((s) => key(s) === hoveredWireKey) : null;
+    const slot = hoveredWireKey ? scene.slots().find((s) => s.key === hoveredWireKey) : null;
+    if (hovered && slot) {
+      hoverChip.textContent = [named(hovered), agentName(hovered), stateText(hovered)].join(" · ");
+      const skyW = sky.clientWidth || 440;
+      const center = Math.max(72, Math.min(skyW - 72, Math.round(slot.x + slot.width / 2)));
+      hoverChip.style.left = `${center}px`;
+      hoverChip.hidden = false;
+    } else hoverChip.hidden = true;
+  };
+  scene.onHoverSession = (k) => { hoveredWireKey = k; syncHighlight(); };
+
   /** Over each vult a button (its name and state on hover and for a screen reader; a click puts it
    *  in front) and its badge when its state asks for one. */
   const drawSky = () => {
@@ -680,8 +639,20 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const ask = (v.waiting ?? []).find(w => askedBy(w, s)) ?? (v.approval && askedBy(v.approval, s) ? v.approval : null);
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
+        const activeWork = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+        const attention = waits(s);
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
-        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
+        const b = fid(el("button", {
+          class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}${activeWork ? " working" : ""}${attention ? " attention" : ""}${hoveredListKey === slot.key ? " highlighted" : ""}`,
+          onclick: () => {
+            if (s.specialist && on.openSpecialist) { on.openSpecialist(s); return; }
+            on.focus(s);
+            const target = [...roosts.querySelectorAll<HTMLElement>(".session-card")].find((node) => node.dataset?.sessionKey === slot.key);
+            target?.scrollIntoView?.({ block: "nearest", behavior: calmNow() ? "auto" : "smooth" });
+          },
+        }), `bird:${slot.key}`);
+        b.dataset.sessionKey = slot.key;
+        b.style.setProperty("--bird-color", sessionColor(s));
         menuOn(b, s);
         touch.wire(b, slot.key);
         b.style.left = `${slot.x - 4}px`;
@@ -708,6 +679,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         ? [el("span", { class: `habitat-more${v.sessions.slice(columns).some(needsYou) ? " needs" : ""}`, text: `+${v.sessions.length - columns}` })]
         : []),
     );
+    syncHighlight();
   };
 
   /** One column per bird the pane has room for, up to the habitat's eight; a bird over each card. */
@@ -739,9 +711,18 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return chip;
   };
   const roost = (s: SessionView, front: boolean) => {
-    const b = fid(el("button", { class: "roost-card", onclick: () => {
+    const k = key(s);
+    const isRunning = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+    const b = fid(el("button", { class: `roost-card session-card${hoveredWireKey === k ? " highlighted" : ""}`, onclick: () => {
       choosing = false; element.classList.remove("choosing-session"); back.focus(); on.focus(s);
-    } }), `roost:${key(s)}`);
+    } }), `roost:${k}`);
+    b.dataset.sessionKey = k;
+    const enter = () => { hoveredListKey = k; scene.setHighlightedSession(k); syncHighlight(); };
+    const leave = () => { if (hoveredListKey === k) { hoveredListKey = null; scene.setHighlightedSession(null); syncHighlight(); } };
+    b.addEventListener("pointerenter", (e) => { if ((e as PointerEvent).pointerType !== "touch") enter(); });
+    b.addEventListener("pointerleave", leave);
+    b.addEventListener("focus", enter);
+    b.addEventListener("blur", leave);
     menuOn(b, s);
     b.style.setProperty("--bird-color", sessionColor(s));
     b.setAttribute("aria-pressed", String(front));
@@ -757,7 +738,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
           : s.context_percent == null ? contextUsed(s) : t("Context used: {percent}%", { percent: Math.round(s.context_percent) })]
         .filter(Boolean).join(" · ");
     b.append(
-      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
+      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}${isRunning ? " running" : ""}`.trim(), text: stateText(s) }), marker(needsYou(s))),
       el("div", { class: "roost-agent", text: (s.named || s.title) && s.project ? `${s.project} · ${done}` : done }),
     );
     const meter = contextMeter(s);
@@ -872,22 +853,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
     on.skip(request);
   }
 
+  const noop = () => {};
   const questionActions = {
-    skip: skipCard,
-    review: (s: SessionView) => on.focus(s),
-    keys: {},
-    decide: () => {},
-    decideAlways: () => {},
-    decidePlan: () => {},
-    revisePlan: () => {},
+    skip: skipCard, review: (s: SessionView) => on.focus(s), keys: {},
+    decide: noop, decideAlways: noop, decidePlan: noop, revisePlan: noop,
     answer: (request: string, answers: Answer[]) => on.answer(request, answers),
     release: (request: string) => on.release(request),
-    keyboard: () => {},
-    relayout: () => {},
-    jump: () => {},
-    dismiss: () => {},
-    hush: () => {},
-    openChat: () => {},
+    keyboard: noop, relayout: noop, jump: noop, dismiss: noop, hush: noop, openChat: noop,
   };
 
   /** The question on screen, kept across views: drawn anew, its *Other…* field would lose what is
@@ -895,79 +867,34 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let asked: { request: string; node: HTMLElement } | null = null;
   const questionNode = (s: SessionView, question: NonNullable<ViewModel["approval"]>): HTMLElement => {
     if (asked?.request !== question.request)
-      asked = { request: question.request, node: el("div", { class: "nest-question" }, ...questionBody(s, question, questionActions)) };
+      asked = { request: question.request, node: el("div", { class: "nest-question" }, ...questionBody(s, question, questionActions, "nest")) };
     const skip = asked.node.querySelector<HTMLElement>(".card-skip");
     if (skip) skip.dataset.fid = "act:skip";
     return asked.node;
   };
 
-  /** Deny, Allow and Always on the permission in front, as the island draws them (ADR 0002:
-   *  destructive makes Deny the bright one and offers no Always). */
-  const permissionActions = (s: SessionView, ask: NonNullable<ViewModel["approval"]>, at = "act"): HTMLElement => {
-    onScreen = ask.request;
-    const answer = (d: "allow" | "deny" | "always" | "plan") => () => {
-      if (sent === ask.request) return;
-      sent = ask.request;
-      if (d === "plan") on.decidePlan(ask.request);
-      else if (d === "always") on.decideAlways(ask.request);
-      else on.decide(ask.request, d);
-    };
-    const kbd = (k: string | undefined) => (k ? el("span", { class: "kbd", text: k }) : null);
-    const destructive = ask.why === "destructive";
-    if (policyRequest !== ask.request) { policyRequest = ask.request; policyOpen.clear(); }
-    let always: HTMLDetailsElement | null = null;
-    if (approvalRuleFolder(s, ask) && !ask.cut && !destructive) {
-      const summary = fid(el("summary", { text: t("Always allow…") }), `${at}:always-options`);
-      always = el("details", { class: "decision-policy" }, summary,
-        el("div", { class: "decision-policy-body" },
-          el("p", { text: t("Allow this exact {tool} call in {project} from now on, without asking", { tool: ask.tool, project: approvalFolder(s, ask) || t("this folder") }) }),
-          fid(el("button", { class: "outline", text: t("Always allow"), onclick: answer("always") }), `${at}:always`)));
-      always.open = policyOpen.has(at);
-      always.addEventListener("toggle", () => {
-        if (always?.isConnected && policyRequest === ask.request) {
-          if (always.open) policyOpen.add(at); else policyOpen.delete(at);
-        }
-      });
-    }
-    // In a short window the reason and folder ride in the fixed bar, so the scope is in view with Deny and
-    // Allow; elsewhere these copies are display:none and the card's own lines are the ones read.
-    const folder = approvalFolder(s, ask);
-    const scope = folder ? Object.assign(el("span", { class: "decision-scope", text: t("Working folder: {path}", { path: shortPath(folder) }) }), { title: folder }) : null;
-    const why = destructive ? el("span", { class: "decision-why" }, icon("warning", 13, 2), el("span", { text: t("Destructive: no policy ever allows it") })) : null;
-    return el(
-      "div",
-      { class: "app-card-actions decision-actions" },
-      why,
-      scope,
-      fid(el("button", { class: destructive ? "primary" : "outline", onclick: answer("deny") }, el("span", { text: t("Deny") }), kbd(keys.deny)), `${at}:deny`),
-      fid(el("button", { class: destructive ? "outline danger allow-by-click" : "primary", onclick: answer("allow") }, el("span", { text: t("Allow") }), destructive ? clickOnly() : kbd(keys.allow)), `${at}:allow`),
-      isPlan(s, ask)
-        ? fid(Object.assign(el("button", { class: "outline", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), { title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards.") }), `${at}:plan`)
-        : null,
-      always,
-    );
-  };
-
   /** What a permission asks and its answers, the same in the card and in the line's row in front
    *  (DESIGN.md: the command, folder and scope before the answer). */
   const decision = (s: SessionView, permission: ApprovalView, at: string): (HTMLElement | null)[] => {
-    const command = permission.full ? `${permission.tool} · ${permission.full}` : permission.target;
-    const folder = approvalFolder(s, permission);
-    return [
-      el("div", { class: "command" },
-        el("code", { text: command }),
-        copyButton(command, "outline", t("Copy command"), `${at}:copy`)),
-      permission.why
-        ? el("p", { class: `ask-why ${permission.why}` },
-            permission.why === "destructive" ? icon("warning", 13, 2) : null,
-            el("span", { text: permission.why === "destructive" ? t("Destructive: no policy ever allows it") : t("Your policy asks first for this") }))
-        : null,
-      Object.assign(el("p", { class: "rule-scope", text: t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) }), { title: folder ?? "" }),
-      // Where the command will run, when it is not this computer.
-      machineSentence(permission) ? el("p", { class: "rule-scope ask-machine", text: machineSentence(permission)! }) : null,
-      ...riskLines(permission, "p"),
-      permissionActions(s, permission, at),
-    ];
+    onScreen = permission.request;
+    return renderNestDecision({
+      s,
+      permission,
+      at,
+      keys,
+      policyOpen,
+      diffOpen,
+      getPolicyRequest: () => policyRequest,
+      setPolicyRequest: (request) => { policyRequest = request; },
+      isSent: (request) => sent === request,
+      markSent: (request) => { sent = request; },
+      copyCommand: (command, fidId) => copyButton(command, "outline", t("Copy command"), fidId),
+      onDecide: (request, d) => on.decide(request, d),
+      onDecideAlways: (request) => on.decideAlways(request),
+      onDecidePlan: (request) => on.decidePlan(request),
+      onRevisePlan: on.revisePlan,
+      onRepaint: draw,
+    });
   };
 
   /** A request nobody answered in time stays on its session's card until the next step: what the
@@ -1000,13 +927,14 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // A finished or failed turn says how it ended (its last reply, its error), as the island does.
     const ended = s.status === "finished" || s.status === "failed";
     const ticker = ask || detail === "session" ? null : tickerOf(s);
-    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : (s.step ?? statusText(s)));
+    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : stateText(s));
     const question = ask && ask.questions.length ? ask : null;
     const permission = ask && !question ? ask : null;
     // With two or more waiting, the line answers the one in front; on a narrow window, where the
     // line is out of sight beside the card, the card keeps it (CSS shows one of the two).
     const laneOwns = !!permission && laneDecides === permission.request;
-    const tag = el("span", { class: "agent-tag" }, el("span", { class: "agent-dot" }), el("span", { text: agentName(s) }));
+    const isRunning = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+    const tag = el("span", { class: "agent-tag" }, el("span", { class: `agent-dot${isRunning ? " running" : ""}` }), el("span", { text: agentName(s) }));
     tag.style.color = sessionColor(s);
     tag.title = agentName(s);
     return el(
@@ -1024,8 +952,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
         s.status === "working" && s.subagents > 0
           ? (() => {
               const chip = el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) });
-              // What each one does now, on hover and for screen readers.
-              const doing = s.delegates ?? [];
+              // What each one does now ("Explore · Reading main.rs"), on hover and for screen readers.
+              const doing = childLines(s);
               if (doing.length) {
                 chip.title = doing.join(" · ");
                 chip.setAttribute("aria-label", `${chip.textContent}: ${doing.join(", ")}`);
@@ -1057,6 +985,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         s.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(s) }), "act:jump") : null,
         // While a decision waits the card offers only its answers; asking Zeca stays in the Zeca tab.
         zeca && !permission && !question ? fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), "act:ask") : null,
+        s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
       // No card for it: it asks in its terminal (its card expired or went there, or it has none).
       s.skipped && s.waiting ? el("div", { class: "skipped-card" },
@@ -1159,32 +1088,27 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return out;
   };
 
-  const activity = (s: SessionView): HTMLElement[] => {
-    const steps = tickerSteps(s);
-    if (!steps.length) return [el("p", { class: "detail-footnote", text: t("No steps yet.") })];
-    const first = s.step_count - s.steps.length + 1;
-    const latest = steps.at(-1)?.n;
-    return steps
-      .slice(-8)
-      .reverse()
-      .map((step) => {
-        // The wall-clock time it started, as the prototype writes it (14:21); its number before
-        // the app said the time.
-        const at = s.step_at?.[step.n - first] ?? null;
-        const time = el("time", { text: at === null ? `#${step.n}` : clock(at) });
-        if (at !== null) {
-          time.dateTime = new Date(at * 1000).toISOString();
-          time.title = `#${step.n}`;
+  const activity = (s: SessionView): HTMLElement[] =>
+    renderActivitySteps(s, {
+      steps: tickerSteps(s),
+      expanded: expandedSteps,
+      diffCache: stepDiffCache,
+      diffRows,
+      clock,
+      onOpenDiff: (step) => showChange(s, step),
+      onRetryDiff: (step) => fetchStepDiff(stepDiffCache, `${key(s)}:${step}`, () => on.diff(s, step), draw),
+      onToggle: (step, expand) => {
+        const stepKey = `${key(s)}:${step.n}`;
+        if (expand) expandedSteps.add(stepKey);
+        else expandedSteps.delete(stepKey);
+        if (expand && step.diff && (!stepDiffCache.has(stepKey) || stepDiffCache.get(stepKey) === STEP_DIFF_FAILED)) fetchStepDiff(stepDiffCache, stepKey, () => on.diff(s, step.n), draw);
+        draw();
+        if (expand) {
+          const btn = element.querySelector<HTMLElement>(`[data-fid="act:step:${step.n}"]`);
+          btn?.parentElement?.querySelector?.(".activity-step-detail")?.scrollIntoView?.({ block: "nearest", behavior: calmNow() ? "auto" : "smooth" });
         }
-        // Its mark: what it changed, else the latest while the session is still at it (working, or
-        // waiting on a card), else done.
-        const busy = s.status === "working" || s.status === "approval" || s.status === "question";
-        // Its change, else whether it still runs or is done, as an icon with words for a reader.
-        const mark = step.diff ? el("span", { text: `+${step.diff.added}` })
-          : (() => { const running = step.n === latest && busy; const m = icon(running ? "chevron" : "check", 13, 2); m.setAttribute("role", "img"); m.setAttribute("aria-label", running ? t("Running") : t("Done")); return m; })();
-        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), mark);
-      });
-  };
+      },
+    });
 
   const context = (s: SessionView): HTMLElement[] => {
     const entry = AGENTS.find(a => a.id === (s.agent === "other" ? s.agent_name : s.agent));
@@ -1231,10 +1155,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   function contextMeter(s: SessionView): HTMLElement | null {
     if (s.context_percent == null) return null;
-    const meter = el("meter", { class: "session-context-meter" });
+    const pct = s.context_percent;
+    const level = pct >= 90 ? " critical" : pct >= 70 ? " warn" : "";
+    const meter = el("meter", { class: `session-context-meter${level}` });
     meter.setAttribute("min", "0"); meter.setAttribute("max", "100");
-    meter.setAttribute("value", String(s.context_percent));
-    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(s.context_percent) }));
+    meter.setAttribute("value", String(pct));
+    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(pct) }));
     return meter;
   }
 
@@ -1403,13 +1329,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
     if (!full) return;
     void on.usage().then(
       (windows) => {
-        const byAgent = new Map<AgentKind, UsageWindow[]>();
+        const byAgent = new Map<UsageWindow["agent"], UsageWindow[]>();
         for (const w of windows) byAgent.set(w.agent, [...(byAgent.get(w.agent) ?? []), w]);
         const span = (m: number) => (m >= 10080 ? t("7d") : t("5h"));
         usage.replaceChildren(
           ...[...byAgent].map(([agent, ws]) => {
-            const dot = el("span", { class: "agent-dot" });
-            dot.style.color = colorOf(agent);
+            const dot = brandTile(agent, PLAN_NAME[agent] ?? agent, 20);
             return el(
               "div",
               { class: "plan" },
@@ -1418,10 +1343,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
               ...ws.map((w) => {
                 const level = usageLevel(w.used_percent);
                 const tone = level === "critical" ? " red" : level === "warning" ? " amber" : "";
-                return el("span", {
-                  class: `meter${tone}`,
-                  text: `${span(w.minutes)} ${Math.round(w.used_percent)}% · ${usageLabel(w.used_percent)}`,
-                });
+                const prefix = w.scope ? `${w.scope === "Claude & GPT" ? "Claude/GPT" : w.scope.split(" ")[0]} ` : "";
+                return el("span", { class: `meter${tone}`, text: `${prefix}${span(w.minutes)} ${Math.round(w.used_percent)}% · ${usageLabel(w.used_percent)}` });
               }),
             );
           }),
@@ -1630,6 +1553,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       const ask = view?.approval;
       if (!active || !element.isConnected || element.offsetParent === null || focusBlock.offsetParent === null || !ask || ask.request !== onScreen || ask.questions.length) return false;
       if (sent === ask.request) return true;
+      if (!isArmed(ask.request, "nest")) return true; // a key in the card's first moments is no answer (rule 2)
       if (allow && !allowsByKey(ask)) { refuseAllowKey(element); return true; }
       sent = ask.request;
       on.decide(ask.request, allow ? "allow" : "deny");
@@ -1644,13 +1568,21 @@ export function createFlock(on: FlockActions & FlockAsk): {
         if (v.approval) { choosing = false; selected.scrollTop = 0; }
       }
       view = v;
+      statusHolds.sync(v.sessions.map((s) => ({ key: key(s), phrase: statusText(s), busy: (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting, hold: !!(s.step || s.silent) })));
       relabel();
       draw();
     },
-    setZeca: (shown) => {
-      zeca = shown;
-      draw();
+    destroy: () => {
+      if (ticking !== null) { clearInterval(ticking); ticking = null; }
+      window.clearTimeout(workspaceTimer);
+      workspaceTimer = undefined;
+      hoveredWireKey = null;
+      hoveredListKey = null;
+      expandedSteps.clear();
+      stepDiffCache.clear();
+      statusHolds.dispose();
     },
+    setZeca: (shown) => { zeca = shown; draw(); },
     setActive: (shown) => {
       if (!shown) closeMenu(false);
       active = shown;

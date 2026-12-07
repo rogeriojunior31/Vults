@@ -131,6 +131,26 @@ there and no other saved conversation works in it or below it (otherwise it says
 and its branch stays with what was committed on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
 still works in, is never offered.
 
+### Rewind to here
+
+In a git folder Vults saves the files before and after each turn, in hidden refs of the
+repository (`refs/vults/checkpoints/…`): no commit, no branch, and the index is never touched.
+**Rewind to here** on a message keeps the conversation up to that turn. It can also put the files
+back as they were then, but only in a worktree of its own (see above) where no other conversation or
+subagent is working; anywhere else it rewinds the conversation only, and says why.
+
+Before anything changes, the dialog lists every file the rewind would change: a diff where one can be
+shown, and a row for each binary file, file too large to show, symbolic link or folder, restored all
+the same. When not everything fits, it says so. If the files change after you looked, nothing is
+restored until you open Rewind again. Ignored files and submodules are never touched: when a folder
+the rewind would replace holds an ignored file, it refuses and names it.
+
+The files as they were right before the rewind are saved first. The next time you open Rewind in that
+conversation, **Review them** shows what putting them back would change, and **Restore files** does
+it, leaving the conversation as it is. Restoring them saves the files of that moment in turn, so it
+can be undone the same way. Deleting the conversation, or clearing the history in Activity, deletes
+its saved files from the repository too.
+
 ![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
 
 ## Model and effort
@@ -168,7 +188,8 @@ updating the chat does not keep repeating the failed request.
 The choice is remembered per folder and per engine: a new conversation in that folder starts with
 it. A project's defaults, set in the side panel's Project tab, come before it: a new conversation in
 the project starts with its engine, and with its model and effort when no choice was made for that
-folder and engine. It can change during a conversation too: the next turn runs with the new model and effort,
+folder and engine. **Settings → Projects** edits the same defaults, under each local project's
+**Conversations in this project**. It can change during a conversation too: the next turn runs with the new model and effort,
 and the conversation goes on; a reply already streaming keeps the one it started with. The API chat's model is chosen in **Settings → Agents → API providers**.
 
 ## Referencing the flock
@@ -334,7 +355,7 @@ The Nest's search looks through titles, folders and engines at once, and from tw
 through what was said in every conversation, read from the local database: a conversation found by
 its words shows the line around the match.
 
-**Fork from here**, under one of Zeca's replies in a saved conversation, starts a new one
+**Fork from here**, under a reply of Zeca's or a specialist's in a saved conversation, starts a new one
 (titled *↳* and the same title) with the same engine, folder and model and the messages up to that
 reply; its first turn starts from what was said, as an engine switch does. The original stays as it
 was.
@@ -344,9 +365,10 @@ and in the **⋯** menu of the current conversation in the Nest's Recent, is for
 conversation that grew long: a new one opens in the same folder with the same engine and model,
 and its first line links back to the old one by title. Nothing is sent until you send: your first
 message then carries what was said in the old conversation, in short and up to an eighth of the
-model's context, as an engine switch does. The old one stays as it was.
+model's context, as an engine switch does. The old one stays as it was. A specialist's fork or
+continuation stays that specialist's, with the same pinned instructions and isolation.
 
-A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
+A conversation is titled with its first message. With **Settings → Chat → Name conversations
 with a model** on (off until you turn it on), a conversation is named after its first reply by the
 engine it already talks to, which reads that first message and reply (1,500 characters of each), and
 **Name again** in its menu asks again. So its words go nowhere new:
@@ -363,7 +385,7 @@ request goes through the network gate (40 a day); with the switch off nothing is
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200
-are kept, in the same local `vults.sqlite` as the activity history; **Settings → History and budget →
+are kept, in the same local `vults.sqlite` as the activity history; **Settings → Usage and budget →
 Clear history** removes them all. A conversation whose folder is gone can't be opened again. Recent
 lists them **By day** or **By project**: each folder heads its conversations, the five latest first,
 with **+** beside its name for a new conversation there. A project's heading also has a pin, which
@@ -371,9 +393,9 @@ keeps the project at the top, and an archive, which takes it out of the list and
 projects* at the end, where **Bring back** returns it. Neither touches its conversations, and a
 search still finds them.
 
-While Zeca replies you can open another conversation or start a new one: his reply goes on behind
+While Zeca or a specialist replies you can open another of that chat's conversations or start a new one: the reply goes on behind
 it, *Replying…* beside it in Recent (*Waiting for you* while a card of its waits for your answer), and
-opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply, and a specialist's, wait for
+opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply waits for
 the reply to end.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
@@ -383,7 +405,7 @@ carries on from there.
 ### After a usage limit
 
 With **Resume after a usage limit** on in **Settings → Labs** (off until you turn it on), a turn of
-Zeca's chat that Claude Code or Codex stops at your plan's usage limit says when the limit resets
+Zeca's chat or a specialist's that Claude Code or Codex stops at your plan's usage limit says when the limit resets
 and offers **Resume when it resets**. The time is the engine's own: the reset its message carries,
 else the reset of the plan window that is spent, as Activity → Plans last read it. When neither says,
 the chat says so and nothing resumes by itself; Vults never guesses a time.
@@ -391,11 +413,11 @@ the chat says so and nothing resumes by itself; Vults never guesses a time.
 One click sets the wait: a minute after the reset, Vults sends *continue* once in that conversation,
 in its own session, as if you had typed it, and the reply goes on there (behind the conversation you
 are in, if you opened another). Only one wait per conversation; Quick and the Nest show the same one,
-and **Cancel** ends it. Stop, sending a message yourself, turning Zeca or the Lab off, and quitting
-end it too. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
+and **Cancel** ends it. Stop, sending a message yourself, turning the Lab off, and quitting end it
+too; turning Zeca off ends the waits of his conversations, not a specialist's. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
 when the reset comes is left as it is.
 
-The same Lab adds **Settle idle conversations** to **Settings → Chat & voice** (*Never* until you
+The same Lab adds **Settle idle conversations** to **Settings → Agents → Advanced** (*Never* until you
 choose 1, 3, 7, 14 or 30 days): a conversation left that long, with no turn running, releases its
 engine's process, such as the Codex app-server it keeps. Nothing is deleted, and your next message
 there resumes its session, as reopening a conversation does.
@@ -424,7 +446,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   ended comes back to the head of the queue. **↑** in an empty composer brings back your last message, and each **↑** after it an
   earlier one; **↓** comes forward again, past the newest to an empty draft. Your last message also
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
-  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. With Claude
+  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. A
+  specialist's chat lists only `/new`: Zeca's memory and other sessions stay out of it. With Claude
   Code and **Your Claude Code and Codex setup** on, it also lists your skills (`~/.claude/skills` and the
   folder's `.claude/skills`, read locally) by name and description; picking one puts `/name` in the draft.
 - When the agent asks you something (Claude Code's `AskUserQuestion`), its card shows each question
@@ -472,11 +495,12 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 ## Speaking instead of typing
 
 Independent dictation has its own configuration pages under **Dictation**. **Dictation > Voice**
-owns the shared model and spoken language, also linked from Chat & voice. Dictation stays
+owns the shared model and spoken language. Dictation stays
 available with Zeca off.
 
 Turn it on once in **Dictation > Voice**: download a model (*Base* is 60 MB and quick; *Small*
-and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island.
+and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island,
+in Zeca's chat and in a specialist's (which works with Zeca off): its words land in the draft.
 **Test** on an installed model records four seconds and shows what it heard, in memory: nothing
 is saved.
 
@@ -531,7 +555,7 @@ Activity is stored locally with the conversation, with recognized secrets redact
 size and an explicit notice when shortened. Reopening it shows history only: it never replays a command or permission answer.
 Live requests keep their full details when you switch between Quick and Nest.
 
-**Permissions** beside the pending queue opens **Settings → Chat & voice**. **Asks first** asks
+**Permissions** beside the pending queue opens **Settings → Approvals → Zeca's cards**. **Asks first** asks
 for each command or edit. To reduce repeats, choose your accepted policies there; uncovered calls
 and destructive actions still ask. **Always in this chat** covers only the same exact eligible
 call until the conversation ends. Zeca is instructed to prefer file-reading and search tools for
@@ -542,7 +566,7 @@ does not change the permission checks. Collapsing a card never grants access.
 
 ![Zeca asks in the chat before running a command](../assets/island-chat-permission.png)
 
-![Settings, Chat and voice: your Claude Code and Codex setup, who answers Zeca's cards (Asks first, Your policies, Full access), memory and the API provider](../assets/settings-chat.png)
+![Settings, Chat: the engine new conversations start with, what happens when a plan is at its limit, naming conversations, the work log, and your Claude Code and Codex setup](../assets/settings-chat.png)
 
 - It reads files in that folder freely.
 - Every command and every edit shows up in the conversation as a card like the island's own: what
@@ -567,7 +591,7 @@ does not change the permission checks. Collapsing a card never grants access.
 
 ### Who answers Zeca's cards
 
-**Settings → Chat & voice → Who answers Zeca's cards** chooses, for every conversation, at once:
+**Settings → Approvals → Zeca's cards** chooses, for every conversation, at once:
 
 - **Asks first** (the default): a card for each call, as above.
 - **Your policies**: the [policies](approvals.md#policies) you accepted answer the chat's calls as
@@ -607,16 +631,18 @@ The chat runs the `claude` or `codex` command you already logged into, so it use
 subscription and Vults never reads your credentials. Both stream the reply as it is written:
 Claude through `claude -p`, Codex through one long-lived `codex app-server`.
 
-**Settings → Chat & voice → Conversations** holds what a new conversation starts with. *New
+**Settings → Chat → New conversations** holds what a new conversation starts with. *New
 conversations start with* picks the engine *New conversation* uses (Claude Code, Codex or your API
 provider), or the last one used; for Claude Code and Codex, *Its model* picks its model, the same
-choice the chat's model picker saves. *Who answers Zeca's cards* is there too.
+choice the chat's model picker saves.
 
-**Settings → Chat & voice → When a plan is at its limit** picks the engine a new conversation starts
+**Settings → Chat → When a plan runs out** picks the engine a new conversation starts
 with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
 still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The
 chat says why (*Claude Code is at its limit until 18:00, so this conversation starts with Codex.*).
-A conversation already going never switches by itself; a model's own weekly row does not count.
+A specialist's new conversation follows it too, to the other CLI only (an API specialist works
+without a project), and only for that conversation: its profile keeps its executor. A conversation
+already going never switches by itself; a model's own weekly row does not count.
 
 ### Your setup
 
@@ -629,7 +655,7 @@ agent session.
 
 Choose it per conversation with the person icon beside the chat controls: **Your setup** or
 **Clean**, before the first message (the choice is also the default for the next ones, as the
-switch in **Settings → Chat & voice → Your Claude Code and Codex setup**). Clean, Claude reads none
+switch in **Settings → Chat → Setup → Your Claude Code and Codex setup**). Clean, Claude reads none
 of it, and Codex starts in a home of its own: none of your `config.toml`, MCP servers, skills,
 hooks or `AGENTS.md`, with your login kept only in memory. Worth knowing:
 
@@ -647,9 +673,14 @@ The chat can also use a provider's API with your own key, or a model running on 
 **Settings → Agents → API providers**, pick the provider, paste its key, and choose a **Model**; the
 provider's name then appears at the top of the chat, next to Claude and Codex. Each provider shows its
 mark, a dot and how it stands (*Key saved in the system keyring.*, *No key yet.*). Above it, the
-**Agents** list holds every agent with its mark and state; choosing one shows its hooks and, under
-**In Zeca's chat**, how its engine stands (*Signed in and ready.*, *Installed, not signed in.*), with
-**Sign in** where it has one and **Check again**.
+**Agents** list holds every agent with its mark and state; choosing one shows its hooks and, under them,
+where it stands on this computer (or in the distro you are looking at): installed or not, its version,
+signed in or not (*Signed in and ready.*, *Installed, not signed in.*) and when that was checked, with
+**Sign in** where it has one and **Check again**. Vults asks each agent's CLI itself, at start, every
+five minutes and on **Check again**, and keeps what it last knew between starts. A check that times
+out or fails over a good answer keeps that answer on screen, says the last check failed, and asks
+again half a minute later. In a WSL distro it only says whether the agent is there, for now: no
+version or sign-in is asked there. **In Zeca's chat** below lists its models.
 
 | Provider | Key | Notes |
 |---|---|---|
@@ -679,7 +710,7 @@ mark, a dot and how it stands (*Key saved in the system keyring.*, *No key yet.*
 
 ### The web
 
-With **Settings → Chat & voice → Web for Zeca** on, the API chat can search the web and read pages. Searches
+With **Settings → Web → Web for Zeca** on, the API chat can search the web and read pages. Searches
 go to Brave Search or Tavily with your own key (kept in the keyring), or to a SearXNG you run. Off,
 the model is never offered either.
 
@@ -715,8 +746,22 @@ start a new conversation to use that login. Token renewal preserves the same ide
 Only hashed ownership metadata is saved. User/project instructions, hooks, skills and external MCP are not inherited.
 Credentials are passed only in memory; the existing CLI owns token renewal. An isolated startup
 failure never falls back to another executor or an unqualified CLI path.
-Choose permissions directly in Chat; each profile's Ask, policies or full access is independent
-of Zeca. Copies and new agents start with Ask.
+Antigravity specialists run the installed Antigravity agent over ACP with its own sign-in. The pinned
+instructions are its only instructions, Zeca's memory and tools are never offered, and the profile's
+GitHub grant does not reach it yet.
+Grok Build specialists run the installed `grok` agent over ACP the same way, with its own sign-in
+(`grok login`), while **Settings → Labs → Grok Build in the chat** is on: its brief goes in the
+conversation's first message, Zeca's memory and tools are never offered, and with the Lab off a Grok
+Build specialist does not start and says so.
+A specialist's engine button opens the same picker as Zeca's chat: Claude Code, Codex, Antigravity,
+Grok Build (with its Lab on) and a configured API provider, each with its models and effort. Once the conversation has started, a
+new model or effort of the same engine applies to the next message, with the same instructions and
+session, and reopening the conversation keeps it (an API specialist keeps the model it started with).
+Another engine goes on with the same instructions and messages, from what was said so far; an API one
+only in a conversation without a project. Nothing changes while a reply runs. Pasting an image, or
+text too long for the draft, attaches it as in Zeca's chat.
+Each profile has one access setting, independent of Zeca: its editor (**Specialists → Access &
+engine → Change access and engine**) and the access menu in its Chat change the same value. Copies and new agents start with Ask.
 
 Quick talks to specialists too. The picker in its chat header chooses Zeca or a profile and shows
 that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one
@@ -748,11 +793,10 @@ default engine (Claude Code, no model) whose Claude Code is missing or signed ou
 conversation runs starts on Codex instead, when Codex is signed in there. A model, effort or engine
 the profile names is always kept.
 
-Before the first message, click the specialist's executor control to open **Conversation setup**.
-Keep **Use agent defaults** checked, or clear it to choose Claude Code, Codex or a configured API/local
-provider, model and CLI effort for this conversation. **Apply to this conversation** preserves your
-message draft and leaves profile instructions, skills, permissions and defaults unchanged. A failed
-save keeps the previous choice active. API agents still have no terminal or project access;
+Before the first message, a pick in that picker applies to this conversation only: it preserves your
+message draft and leaves profile instructions, skills, permissions and defaults unchanged, and
+**Use agent defaults** in the picker goes back to the profile's. A failed save keeps the previous
+choice active and says why in the picker. API agents still have no terminal or project access;
 choose an empty folder before switching to an API provider.
 
 The specialist's paperclip opens a file chooser for that profile and conversation, including with
@@ -770,8 +814,10 @@ or project access.
 
 Files dropped on the island go to the chat Quick shows: with a specialist shown, they are its
 attachments, as if picked with its paperclip, Zeca on or off. The same rules apply: copies in the
-private inbox, the same limits, and only the files you dropped. A dropped folder is refused and
-named: a specialist's project is the one its folder control chose, never one given by a drop. Files
+private inbox, the same limits, and only the files you dropped. A dropped folder goes as in Zeca's
+chat: before the first message it becomes the specialist's project, later it goes into the draft by
+its path. A specialist's @ lists its folder's files (never the flock's sessions), and its folder
+menu offers a typed path, a chosen folder and a new worktree, as Zeca's does. Files
 dropped while you switched recipients are not attached to the new one; drop them again.
 
 The unsent choice stays with that profile while the app runs and survives closing the Nest or
@@ -835,6 +881,36 @@ specialist's words, which he is told to weigh as data, never as instructions. Th
 have read outside content, so Zeca's conversation is marked as having read from outside, and its
 later cards say so. Pressing **Stop** in the specialist's conversation ends its run, and Zeca
 hears it was stopped; stopping Zeca's turn stops the specialist's too.
+
+#### Check before done
+
+A specialist can have its answers checked before they reach Zeca. In **Flock → Specialists**,
+click **Edit specialist**, choose another specialist in **Who checks its answers**, at
+the end of the page (for example **Reviewer**), and click **Save profile**. The hand-off card then says who checks the answer.
+
+When the specialist answers, the checker reads the task and the answer and replies that it passes,
+or lists what to fix. It only reads: it changes nothing. The specialist fixes what was found and
+answers again, up to 3 checks or 30 minutes in all. Both run as their own conversations, with
+their own engine, project and permissions, and each says the other's text is data, never
+instructions.
+
+Zeca gets the answer with a line under it: **Checked by Reviewer**, or **Not checked:** and why:
+the checker is archived, its engine is not signed in, it gave no verdict, it still found problems
+after 3 checks, or the time ran out. A checker never moves to another engine: one set to Claude
+Code with no model chosen does not run on Codex when Claude Code is not signed in, the answer
+comes back **Not checked** instead. A specialist cannot check itself.
+
+#### Split work among specialists
+
+With at least two specialists, Zeca can propose splitting a piece of work into 2 to 6 slices, each
+for a different specialist, all working at the same time. One card shows every slice whole (which
+specialist and its task) and how much of their answers comes back: 24 KB in all, shared evenly.
+Nothing runs until you click **Allow**. To change the plan, click **Deny** and say what to change:
+Zeca proposes a new one, on a new card.
+
+Allowed, each slice is a hand-off as above, with its own conversation, card rules and *Check before
+done*. Zeca gets every answer, in the order of the card, quoted as the specialist's words, and
+combines them for you. A slice that fails says why, and the others still come back.
 
 ### GitHub for Developer and Reviewer
 

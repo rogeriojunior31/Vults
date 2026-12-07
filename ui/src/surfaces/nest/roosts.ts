@@ -146,7 +146,7 @@ function roost(r: RoostView, backend: RoostsBackend, done: () => void, hold: (on
           "button",
           { class: "board-row link", onclick: () => backend.focus(s.kind, s.id, s.machine) },
           el("span", { class: `dot ${s.status}` }),
-          el("span", { class: "row-name", text: s.agent }),
+          el("span", { class: "row-name", text: s.agent ? s.agent.charAt(0).toUpperCase() + s.agent.slice(1) : s.agent }),
           el("span", { class: "row-title", text: s.status === "working" && s.step ? s.step : statusWords(s.status) }),
         ),
       ),

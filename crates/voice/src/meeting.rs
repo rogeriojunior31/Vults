@@ -11,7 +11,9 @@ mod wav;
 use std::io::{Read, Seek};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::{SAMPLE_RATE, Transcriber, WHISPER, gate};
+use crate::{SAMPLE_RATE, Transcriber};
+#[cfg(feature = "whisper")]
+use crate::{WHISPER, gate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
@@ -128,12 +130,14 @@ fn place(mut segment: Segment, offset: u64, end: u64, previous: Option<&Segment>
     (segment.start_ms < segment.end_ms && !segment.text.is_empty()).then_some(segment)
 }
 
+#[cfg(any(feature = "whisper", test))]
 struct Abort<'a> {
     stop: &'a AtomicBool,
     scheduler: &'a crate::scheduler::Scheduler,
     yielded: AtomicBool,
 }
 
+#[cfg(any(feature = "whisper", test))]
 unsafe extern "C" fn abort(data: *mut std::ffi::c_void) -> bool {
     // SAFETY: borrowed only during `full`, before its caller drops the Abort.
     let request = unsafe { &*data.cast::<Abort<'_>>() };
@@ -154,96 +158,108 @@ fn decode(
     stop: &AtomicBool,
     words: bool,
 ) -> Result<Option<Vec<Segment>>, String> {
-    let audible = speech_range(pcm);
-    if audible.len() < SAMPLE_RATE as usize / 2 {
-        return Ok(Some(Vec::new()));
-    }
-    // Whisper can anchor its first segment at zero despite leading silence. Trim only the
-    // outer silence, retaining its offset; internal pauses stay on the original timeline.
-    let offset = millis(audible.start as u64);
-    let pcm = &pcm[audible];
-    loop {
-        let Some(_busy) = WHISPER.background(stop) else {
-            return Ok(None);
-        };
-        let mut state = transcriber.ctx.create_state().map_err(|e| e.to_string())?;
-        let mut params = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-        params.set_language(Some(language.unwrap_or("auto")));
-        params.set_n_threads(crate::threads());
-        params.set_no_context(true);
-        params.set_no_timestamps(false);
-        params.set_token_timestamps(words);
-        params.set_suppress_blank(true);
-        params.set_no_speech_thold(crate::NO_SPEECH);
-        params.set_print_special(false);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        let request = Abort {
-            stop,
-            scheduler: &WHISPER,
-            yielded: AtomicBool::new(false),
-        };
-        // The safe setter's trampoline has a pointer-type mismatch; share the raw callback used
-        // by interactive decoding, with this request borrowed until `full` returns.
-        unsafe {
-            params.set_abort_callback(Some(abort));
-            params.set_abort_callback_user_data(std::ptr::from_ref(&request).cast_mut().cast());
+    #[cfg(feature = "whisper")]
+    {
+        let audible = speech_range(pcm);
+        if audible.len() < SAMPLE_RATE as usize / 2 {
+            return Ok(Some(Vec::new()));
         }
-        let result = state.full(params, pcm);
+        // Whisper can anchor its first segment at zero despite leading silence. Trim only the
+        // outer silence, retaining its offset; internal pauses stay on the original timeline.
+        let offset = millis(audible.start as u64);
+        let pcm = &pcm[audible];
+        loop {
+            let Some(_busy) = WHISPER.background(stop) else {
+                return Ok(None);
+            };
+            let mut state = transcriber.ctx.create_state().map_err(|e| e.to_string())?;
+            let mut params = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
+            params.set_language(Some(language.unwrap_or("auto")));
+            params.set_n_threads(crate::threads());
+            params.set_no_context(true);
+            params.set_no_timestamps(false);
+            params.set_token_timestamps(words);
+            params.set_suppress_blank(true);
+            params.set_no_speech_thold(crate::NO_SPEECH);
+            params.set_print_special(false);
+            params.set_print_progress(false);
+            params.set_print_realtime(false);
+            params.set_print_timestamps(false);
+            let request = Abort {
+                stop,
+                scheduler: &WHISPER,
+                yielded: AtomicBool::new(false),
+            };
+            // The safe setter's trampoline has a pointer-type mismatch; share the raw callback used
+            // by interactive decoding, with this request borrowed until `full` returns.
+            unsafe {
+                params.set_abort_callback(Some(abort));
+                params.set_abort_callback_user_data(std::ptr::from_ref(&request).cast_mut().cast());
+            }
+            let result = state.full(params, pcm);
+            if stop.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            if request.yielded.load(Ordering::SeqCst) {
+                // Retry this same chunk, never publishing the interrupted model's partial segments.
+                continue;
+            }
+            result.map_err(|e| format!("meeting transcription failed: {e}"))?;
+            let mut segments = Vec::new();
+            for segment in state
+                .as_iter()
+                .filter(|segment| segment.no_speech_probability() < crate::NO_SPEECH)
+            {
+                let (Some(start), Some(end)) = (
+                    u64::try_from(segment.start_timestamp())
+                        .ok()
+                        .and_then(|t| t.checked_mul(10)),
+                    u64::try_from(segment.end_timestamp())
+                        .ok()
+                        .and_then(|t| t.checked_mul(10)),
+                ) else {
+                    continue;
+                };
+                let text = segment
+                    .to_str_lossy()
+                    .map_err(|e| format!("could not read meeting text: {e}"))?;
+                let decoded = Segment {
+                    start_ms: offset.saturating_add(start),
+                    end_ms: offset.saturating_add(end),
+                    text: gate::measured(&text, true).text,
+                };
+                if words {
+                    let tokens = (0..segment.n_tokens()).filter_map(|at| {
+                        let token = segment.get_token(at)?;
+                        if token.token_id() >= transcriber.ctx.token_eot() {
+                            return None;
+                        }
+                        let data = token.token_data();
+                        Some((
+                            transcriber.ctx.token_to_bytes(token.token_id()).ok()?.to_vec(),
+                            data.t0,
+                            data.t1,
+                        ))
+                    });
+                    segments.extend(timed_words(decoded, offset, tokens));
+                } else {
+                    segments.push(decoded);
+                }
+            }
+            return Ok(Some(segments));
+        }
+    }
+    #[cfg(not(feature = "whisper"))]
+    {
+        let _ = (transcriber, pcm, language, words);
         if stop.load(Ordering::SeqCst) {
             return Ok(None);
         }
-        if request.yielded.load(Ordering::SeqCst) {
-            // Retry this same chunk, never publishing the interrupted model's partial segments.
-            continue;
-        }
-        result.map_err(|e| format!("meeting transcription failed: {e}"))?;
-        let mut segments = Vec::new();
-        for segment in state
-            .as_iter()
-            .filter(|segment| segment.no_speech_probability() < crate::NO_SPEECH)
-        {
-            let (Some(start), Some(end)) = (
-                u64::try_from(segment.start_timestamp())
-                    .ok()
-                    .and_then(|t| t.checked_mul(10)),
-                u64::try_from(segment.end_timestamp())
-                    .ok()
-                    .and_then(|t| t.checked_mul(10)),
-            ) else {
-                continue;
-            };
-            let text = segment
-                .to_str_lossy()
-                .map_err(|e| format!("could not read meeting text: {e}"))?;
-            let decoded = Segment {
-                start_ms: offset.saturating_add(start),
-                end_ms: offset.saturating_add(end),
-                text: gate::measured(&text, true).text,
-            };
-            if words {
-                let tokens = (0..segment.n_tokens()).filter_map(|at| {
-                    let token = segment.get_token(at)?;
-                    if token.token_id() >= transcriber.ctx.token_eot() {
-                        return None;
-                    }
-                    let data = token.token_data();
-                    Some((
-                        transcriber.ctx.token_to_bytes(token.token_id()).ok()?.to_vec(),
-                        data.t0,
-                        data.t1,
-                    ))
-                });
-                segments.extend(timed_words(decoded, offset, tokens));
-            } else {
-                segments.push(decoded);
-            }
-        }
-        return Ok(Some(segments));
+        Err(crate::NO_WHISPER.into())
     }
 }
 
+#[cfg(any(feature = "whisper", test))]
 fn timed_words(
     segment: Segment,
     offset: u64,
@@ -302,6 +318,7 @@ fn timed_words(
     split().unwrap_or_else(|| vec![segment])
 }
 
+#[cfg(any(feature = "whisper", test))]
 fn speech_range(pcm: &[f32]) -> std::ops::Range<usize> {
     const FRAME: usize = SAMPLE_RATE as usize / 50;
     const MARGIN: usize = SAMPLE_RATE as usize / 4;

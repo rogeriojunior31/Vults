@@ -1,0 +1,291 @@
+//! Specialist conversation Tauri commands and view builders.
+
+use tauri::{AppHandle, Manager};
+use vults_chat::{Chat, Provider};
+use vults_store::conversations::{self, ConversationId};
+
+use super::actor::{ActorId, ChatState, Draft, DraftView, SpecialistChatState};
+use super::drop_ops::Dropped;
+use super::engine_ops::{engine_label, engine_provider};
+use super::history_ops::Opened;
+use super::specialist_defaults::{
+    check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
+    specialist_project, specialist_route, specialist_runtime, turn_profile,
+};
+
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleOriginView {
+    pub(crate) task_id: i64,
+    pub(crate) task_name: String,
+    pub(crate) schedule: String,
+}
+
+impl From<vults_store::routines::ScheduleOrigin> for ScheduleOriginView {
+    fn from(o: vults_store::routines::ScheduleOrigin) -> Self {
+        Self {
+            task_id: o.task_id,
+            task_name: o.task_name,
+            schedule: o.schedule,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpecialistConversationView {
+    pub(crate) id: i64,
+    pub(crate) current: bool,
+    pub(crate) title: String,
+    pub(crate) provider: Provider,
+    pub(crate) label: String,
+    pub(crate) folder: Option<String>,
+    pub(crate) updated_ms: i64,
+    pub(crate) profile_title: String,
+    pub(crate) profile_revision: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) schedule: Option<ScheduleOriginView>,
+    /// Replying behind the one shown, and whether a card waits on it there.
+    pub(crate) running: bool,
+    pub(crate) waiting: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct SpecialistCurrent {
+    pub(crate) generation: u32,
+    pub(crate) choice: Option<vults_store::profiles::ExecutionDefaults>,
+    pub(crate) conversation: Option<Opened>,
+    #[serde(rename = "profileTitle")]
+    pub(crate) profile_title: String,
+    #[serde(rename = "profileRevision")]
+    pub(crate) profile_revision: u32,
+    #[serde(rename = "profileSpecies")]
+    pub(crate) profile_species: String,
+    #[serde(rename = "profileLook")]
+    pub(crate) profile_look: String,
+    pub(crate) draft: DraftView,
+}
+
+#[derive(serde::Serialize)]
+pub struct SpecialistDeleted {
+    pub(crate) current: bool,
+    pub(crate) reset: Option<SpecialistReset>,
+}
+
+#[derive(serde::Serialize)]
+pub struct SpecialistReset {
+    pub(crate) provider: Provider,
+    #[serde(flatten)]
+    pub(crate) current: SpecialistCurrent,
+}
+
+#[derive(serde::Serialize)]
+pub struct SpecialistFiles {
+    pub(crate) generation: u32,
+    #[serde(flatten)]
+    pub(crate) files: Dropped,
+}
+
+pub(crate) fn specialist_conversation_view(
+    conversation: conversations::Conversation,
+    profile: &str,
+) -> Option<SpecialistConversationView> {
+    let bound = conversation.profile.as_ref()?;
+    if profile_access_key(bound) != profile {
+        return None;
+    }
+    Some(SpecialistConversationView {
+        current: false,
+        provider: engine_provider(&conversation.engine)?,
+        label: engine_label(&conversation.engine),
+        id: conversation.id.0,
+        title: conversation.title,
+        folder: (!conversation.folder.is_empty()).then_some(conversation.folder),
+        updated_ms: conversation.updated_ms,
+        profile_title: bound.title.clone(),
+        profile_revision: match &bound.source {
+            vults_store::profiles::Source::Preset { revision, .. }
+            | vults_store::profiles::Source::Custom { revision, .. } => *revision,
+        },
+        schedule: None,
+        running: false,
+        waiting: false,
+    })
+}
+
+/// Specialist history is read only where its chat shows, and only for the selected profile.
+pub(crate) async fn specialist_conversations(
+    app: AppHandle,
+    profile: String,
+) -> Result<Vec<SpecialistConversationView>, String> {
+    let preset = vults_zeca::profiles::PRESETS
+        .iter()
+        .any(|entry| entry.id == profile);
+    let custom_id = profile
+        .strip_prefix("custom-")
+        .and_then(|id| id.parse::<i64>().ok())
+        .filter(|id| *id > 0 && format!("custom-{id}") == profile);
+    if !preset && custom_id.is_none() {
+        return Err("That profile is unavailable.".into());
+    }
+    let profile_key = profile.clone();
+    let (known_custom, conversations, origins) = super::store(move |s| {
+        let conversations = s.conversations(vults_store::conversations::KEEP as u32)?;
+        let retained = custom_id.is_some_and(|_| {
+            conversations.iter().any(|conversation| {
+                conversation
+                    .profile
+                    .as_ref()
+                    .is_some_and(|snapshot| profile_access_key(snapshot) == profile_key)
+            })
+        });
+        let current = if let Some(id) = custom_id {
+            s.agent_profiles()?.iter().any(|entry| entry.id == id)
+        } else {
+            false
+        };
+        let origins = s.scheduled_conversation_origins()?;
+        Ok((retained || current, conversations, origins))
+    })
+    .await?;
+    if !preset && !known_custom {
+        return Err("That profile is unavailable.".into());
+    }
+    let specialists = app.state::<SpecialistChatState>();
+    let current = specialists.existing(&profile)?.and_then(|state| state.current());
+    let behind = specialists.behind(&profile);
+    Ok(conversations
+        .into_iter()
+        .filter_map(|conversation| specialist_conversation_view(conversation, &profile))
+        .map(|mut view| {
+            view.current = current == Some(ConversationId(view.id));
+            let back = behind.iter().find(|(id, _)| id.0 == view.id);
+            (view.running, view.waiting) = (back.is_some(), back.is_some_and(|(_, waiting)| *waiting));
+            view.schedule = origins.get(&view.id).cloned().map(ScheduleOriginView::from);
+            view
+        })
+        .collect())
+}
+
+pub(crate) fn specialist_current_view(
+    state: &ChatState,
+    conversation: Option<Opened>,
+) -> Result<SpecialistCurrent, String> {
+    state.read_slot(|slot| {
+        let profile = slot
+            .profile
+            .as_ref()
+            .ok_or_else(|| "The conversation recipient is unavailable.".to_string())?;
+        Ok(SpecialistCurrent {
+            generation: slot.generation,
+            choice: slot.specialist_choice.clone(),
+            draft: DraftView {
+                draft: slot.draft.clone(),
+                generation: slot.generation,
+            },
+            profile_title: profile.title.clone(),
+            profile_revision: snapshot_revision(profile),
+            profile_species: profile.species.clone(),
+            profile_look: profile.look.clone(),
+            conversation,
+        })
+    })?
+}
+
+pub(crate) fn choice_editable(state: &ChatState, chat: &Chat, generation: u32) -> Result<(), String> {
+    state.read_slot(|slot| {
+        slot.check_generation(generation)?;
+        if slot.profile.is_none() || !chat.is_specialist() {
+            return Err("The conversation recipient does not match its runtime.".into());
+        }
+        if slot.current.is_some() || chat.started() {
+            return Err("Start a new conversation before changing its executor or model.".into());
+        }
+        Ok(())
+    })?
+}
+
+pub(crate) fn install_specialist_choice(
+    state: &ChatState,
+    chat: &mut Chat,
+    fresh: Chat,
+    choice: Option<vults_store::profiles::ExecutionDefaults>,
+    generation: u32,
+) -> Result<(), String> {
+    let provider = fresh.provider();
+    state.try_mutate_slot(|slot| {
+        slot.check_generation(generation)?;
+        let Some(snapshot) = slot.profile.as_ref() else {
+            return Err("The conversation recipient is unavailable.".into());
+        };
+        if !chat.is_specialist() {
+            return Err("The conversation recipient does not match its runtime.".into());
+        }
+        if slot.current.is_some() || chat.started() {
+            return Err("Start a new conversation before changing its executor or model.".into());
+        }
+        turn_profile(&fresh, None, Some(snapshot))?;
+        *chat = fresh;
+        slot.specialist_choice = choice;
+        slot.draft.provider = Some(provider);
+        slot.generation = slot.generation.saturating_add(1);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub async fn specialist_chat_choice_set(
+    app: AppHandle,
+    window: tauri::Webview,
+    profile: String,
+    generation: u32,
+    choice: Option<vults_store::profiles::ExecutionDefaults>,
+) -> Result<SpecialistCurrent, String> {
+    specialist_route(&window)?;
+    if let Some(choice) = &choice {
+        crate::profiles::validate_defaults(choice)?;
+    }
+    let state = specialist_runtime(&app, &profile).await?;
+    let mut chat = state.chat.try_lock().map_err(|_| "Chat is busy.")?;
+    choice_editable(&state, &chat, generation)?;
+    let key = profile.clone();
+    let mut preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
+    if let Some(choice) = &choice {
+        preferences.defaults = choice.clone();
+    }
+    check_specialist_state(&preferences)?;
+    let (snapshot, folder) = state.read_slot(|slot| {
+        let snapshot = slot
+            .profile
+            .clone()
+            .ok_or_else(|| "The conversation recipient is unavailable.".to_string())?;
+        Ok::<_, String>((snapshot, slot.draft.folder.clone()))
+    })??;
+    let dir = specialist_project(folder.as_deref(), &preferences.defaults, false, chat.folder())?;
+    let fresh = if choice.is_some() {
+        new_specialist(&app, &snapshot, &preferences.defaults, dir)?
+    } else {
+        Chat::specialist(
+            vults_agents::driver::Spec::in_dir(dir),
+            None,
+            specialist_brief(&snapshot),
+        )?
+    };
+    install_specialist_choice(&state, &mut chat, fresh, choice, generation)?;
+    specialist_current_view(&state, None)
+}
+
+/// Makes `state`'s conversation the saved one `id` of `profile`, as it was, and tells its windows;
+/// with `draft`, that unsent draft stays (else it is cleared).
+pub(crate) async fn specialist_load(
+    app: &AppHandle,
+    state: &ChatState,
+    chat: &mut Chat,
+    profile: &str,
+    id: ConversationId,
+    from: &str,
+    draft: Option<Draft>,
+) -> Result<Opened, String> {
+    let actor = ActorId::Specialist(profile.to_owned());
+    super::load_ops::load(app, &actor, state, chat, id, from, draft).await
+}

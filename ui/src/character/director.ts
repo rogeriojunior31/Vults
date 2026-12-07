@@ -352,21 +352,21 @@ export class Bird {
     this.settle(now);
   }
 
-  shot(now: number): Shot {
+  shot(now: number, extraBlink = false): Shot {
     this.settle(now);
     // Every flight frame, soaring or on a sortie (take-off, cruise, the way home), molts alike.
     if (this.soaring) return molted(this.set, this.soarShot(now));
     if (this.sortie) return molted(this.set, this.sortieAt(now - this.sortie.start));
     let frame = frameAt(this.set.clips[this.clip], now - this.since);
-    if (this.clip === "idle") frame = this.looking(frame, now);
+    if (this.clip === "idle") frame = this.looking(frame, now, extraBlink);
     return { frame, x: this.perch.x, y: this.perch.wireY - this.perch.height, flip: false };
   }
 
   /** The resting head turned where he looks: at you (front) or over his shoulder (left). */
-  private looking(frame: Frame, now: number): Frame {
+  private looking(frame: Frame, now: number, extraBlink = false): Frame {
     const resting = frame.layers.findIndex(([part]) => part === "head" || part === "head:blink");
-    if (resting < 0 || (!this.look && now >= this.blinkUntil)) return frame;
-    const blink = now < this.blinkUntil || frame.layers[resting][0].endsWith(":blink");
+    if (resting < 0 || (!this.look && !extraBlink && now >= this.blinkUntil)) return frame;
+    const blink = extraBlink || now < this.blinkUntil || frame.layers[resting][0].endsWith(":blink");
     const pose = this.look === "front" ? "head_front" : this.look === "left" ? "head_back" : "head";
     // Offsets from the side head's socket, as the idle and hello clips place these heads.
     const [dx, dy] = this.look === "front" ? [-2, -1] : this.look === "left" ? [-5, -1] : [0, 0];

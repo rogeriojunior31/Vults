@@ -96,6 +96,48 @@ pub fn outside(root: Option<&str>, cwd: Option<&str>, tool: &str, target: &str, 
     cwd.filter(|c| out(c)).map(str::to_owned)
 }
 
+/// Whether `tool` is a non-destructive file-edit tool acting strictly inside `folder` (never
+/// outside-folder, never under `.git`, never climbing `..`), eligible for `ChatAccess::AcceptEdits`.
+pub fn is_safe_project_edit(
+    folder: &str,
+    tool: &str,
+    input_path: Option<&str>,
+    target: &str,
+    ask: &Ask,
+) -> bool {
+    if !matches!(tool, "Edit" | "MultiEdit" | "Write" | "NotebookEdit") {
+        return false;
+    }
+    if crate::policies::destructive(tool, target, ask) {
+        return false;
+    }
+    let Some(root) = fspath::key(folder).filter(|r| !fspath::is_top(r)) else {
+        return false;
+    };
+    let Some(raw) = input_path.map(str::trim).filter(|p| !p.is_empty()) else {
+        return false;
+    };
+    if raw.starts_with('~') {
+        return false;
+    }
+    if raw
+        .split(['/', '\\'])
+        .any(|c| c == ".." || c.eq_ignore_ascii_case(".git"))
+    {
+        return false;
+    }
+    let windows = fspath::is_windows(&root);
+    let resolved = match fspath::key(raw) {
+        Some(abs) => abs,
+        None if windows => format!("{root}/{}", raw.replace('\\', "/").to_lowercase()),
+        None => format!("{root}/{raw}"),
+    };
+    let Some(resolved) = fspath::key(&resolved) else {
+        return false;
+    };
+    fspath::inside(&resolved, &root) && outside(Some(folder), Some(folder), tool, target, ask).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

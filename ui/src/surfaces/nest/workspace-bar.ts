@@ -3,15 +3,14 @@
 // changes and *Chat here*. It reads only; *New worktree…* hands over to the chat, which says where
 // one would go and makes it on a click (section 4, step 8). The folder's project actions sit at its
 // end, each run only after its confirmation (step 7).
+import type { Workspace, WorktreeRow } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
 import { distroFailure } from "../../machine-errors";
 
-/** `ahead`: commits on the branch its upstream lacks; null with no upstream. */
-export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null; /** The WSL distro the folder is in; none on this computer. */ distro?: string | null };
-export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
+export type { Workspace, WorktreeRow };
 
 export type WorkspaceBarBackend = {
   read: (folder: string | null) => Promise<Workspace | null>;
@@ -35,6 +34,8 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   actions?: ReturnType<typeof import("./project-actions").createActionBar>;
   /** GitHub for this branch (W4, W5), told each read. */
   forge?: { element: HTMLElement; update: (w: Workspace | null) => void };
+  /** Called whenever workspace state updates. */
+  onWorkspace?: (w: Workspace | null) => void;
 }): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void; github: () => boolean } {
   const element = el("div", { class: "workspace-bar" });
   element.hidden = true;
@@ -149,11 +150,11 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     at = Date.now();
     opts.actions?.refresh(now, force);
     const mine = ++asked;
-    if (!now) { shown = null; unreachable = null; opts.forge?.update(null); paint(); return; }
+    if (!now) { shown = null; unreachable = null; opts.forge?.update(null); opts.onWorkspace?.(null); paint(); return; }
     backend.read(now).then(w => {
       if (mine !== asked) return;
-      shown = w; unreachable = null; opts.forge?.update(w); paint();
-    }, (error) => { if (mine === asked) { shown = null; unreachable = distroFailure(error); opts.forge?.update(null); paint(); } });
+      shown = w; unreachable = null; opts.forge?.update(w); opts.onWorkspace?.(w); paint();
+    }, (error) => { if (mine === asked) { shown = null; unreachable = distroFailure(error); opts.forge?.update(null); opts.onWorkspace?.(null); paint(); } });
   };
 
   opts.actions?.listen(paint);

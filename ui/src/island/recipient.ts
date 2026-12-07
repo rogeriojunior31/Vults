@@ -22,6 +22,8 @@ export interface QuickRecipientDeps {
   zecaOn: () => boolean;
   /** The profiles were read: the window may offer the chat now (Zeca off). */
   loaded?: () => void;
+  /** Opens the Nest's Specialists tab; the picker ends with it when given. */
+  manage?: () => void;
 }
 
 export interface QuickRecipients {
@@ -68,11 +70,13 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     const zeca = deps.zecaOn() || !activeId ? [el("option", { text: "Zeca" })] : [];
     for (const option of zeca) { option.value = "zeca"; option.disabled = !deps.zecaOn(); }
     const rows = usable();
+    const manage = deps.manage ? [el("option", { text: t("Manage specialists…") })] : [];
+    for (const option of manage) option.value = "manage";
     picker.replaceChildren(...zeca, ...rows.map(p => {
       const option = el("option", { text: p.built_in ? t(p.title) : p.title });
       option.value = p.id;
       return option;
-    }));
+    }), ...manage);
     picker.value = activeId ?? "zeca";
   };
 
@@ -122,6 +126,9 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     }
     say(null);
     picker.disabled = true;
+    // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
+    const leaving = active;
+    leaving.element.inert = true;
     try {
       if (!id && !deps.zecaOn()) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
       await active.flushDraft();
@@ -154,12 +161,15 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
       }
       return false;
     } finally {
-      if (mine === request) picker.disabled = false;
+      if (mine === request) { picker.disabled = false; leaving.element.inert = false; }
     }
   }
 
   picker.addEventListener("focus", () => { void load(); });
-  picker.addEventListener("change", () => { void select(picker.value === "zeca" ? null : picker.value); });
+  picker.addEventListener("change", () => {
+    if (picker.value === "manage") { picker.value = activeId ?? "zeca"; deps.manage?.(); return; }
+    void select(picker.value === "zeca" ? null : picker.value);
+  });
   fill();
   place();
 

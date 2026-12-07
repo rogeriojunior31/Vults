@@ -33,7 +33,7 @@ impl Store {
     pub fn turns(&self) -> Result<Vec<Entry>, Error> {
         let mut stmt = self.conn.prepare(
             "SELECT v, end_unix, day, secs, agent, project, steps, commands, files, added, removed,
-                    allowed, denied, answered, questions, failed, machine
+                    allowed, denied, answered, questions, failed, machine, agent_name
              FROM turns ORDER BY end_unix, id",
         )?;
         let rows = stmt.query_map([], entry)?;
@@ -211,8 +211,8 @@ fn modified(path: &Path) -> i64 {
 fn insert_turn(tx: &Transaction, e: &Entry) -> Result<(), Error> {
     tx.execute(
         "INSERT INTO turns (v, end_unix, day, secs, agent, project, steps, commands, files, added,
-                            removed, allowed, denied, answered, questions, failed, machine)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                            removed, allowed, denied, answered, questions, failed, machine, agent_name)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             e.v,
             e.end,
@@ -231,6 +231,7 @@ fn insert_turn(tx: &Transaction, e: &Entry) -> Result<(), Error> {
             e.questions,
             e.failed,
             e.machine.to_string(),
+            e.agent_name,
         ],
     )?;
     Ok(())
@@ -256,6 +257,7 @@ fn entry(r: &Row) -> rusqlite::Result<Option<Entry>> {
         day: r.get(2)?,
         secs: u64::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
         agent,
+        agent_name: r.get(17)?,
         project: r.get(5)?,
         steps: r.get(6)?,
         commands: r.get(7)?,
@@ -305,6 +307,7 @@ mod tests {
     fn turn(secs: u64) -> Turn {
         Turn {
             agent: AgentKind::Claude,
+            agent_name: None,
             project: "site".into(),
             secs,
             ago: Duration::ZERO,
@@ -617,5 +620,62 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn other_agent_names_round_trip_and_group_in_week_view() {
+        let mut s = Store::open(&temp("h-agent-name")).unwrap();
+        let named = |name: &str, secs: u64, at: i64| {
+            Entry::new(
+                &Turn {
+                    agent: AgentKind::Other,
+                    agent_name: Some(name.into()),
+                    ..turn(secs)
+                },
+                at,
+                0,
+            )
+        };
+        let agy_1 = named("antigravity", 60, NOON);
+        let agy_2 = named("antigravity", 30, NOON + 120);
+        let cursor = named("cursor", 45, NOON + 240);
+        let legacy = Entry::new(
+            &Turn {
+                agent: AgentKind::Other,
+                agent_name: None,
+                ..turn(15)
+            },
+            NOON + 300,
+            0,
+        );
+        for e in [&agy_1, &agy_2, &cursor, &legacy] {
+            s.append_turn(e).unwrap();
+        }
+        let read = s.turns().unwrap();
+        assert_eq!(read, vec![agy_1, agy_2, cursor, legacy]);
+
+        let week = vults_core::recap::week(vults_core::i18n::Lang::En, &read, Date::new(2026, 10, 9));
+        assert_eq!(week.top_agent, Some(AgentKind::Other));
+        assert_eq!(week.top_agent_name.as_deref(), Some("antigravity"));
+        assert_eq!(
+            week.agents,
+            [
+                vults_core::recap::AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: None,
+                    turns: 1,
+                },
+                vults_core::recap::AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: Some("antigravity".into()),
+                    turns: 2,
+                },
+                vults_core::recap::AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: Some("cursor".into()),
+                    turns: 1,
+                },
+            ]
+        );
     }
 }

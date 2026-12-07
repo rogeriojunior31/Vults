@@ -16,10 +16,11 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::lines::Lines;
 use vults_agents::driver::{
-    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, Usage,
+    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, SteerOutcome, Usage,
 };
 
 use crate::drivers::{Release, Stop};
+use crate::{acp_agy, acp_agy_questions};
 use crate::{full, prompt, target};
 
 /// An agent that speaks ACP, and how it is started.
@@ -112,10 +113,13 @@ enum Msg {
         options: Vec<(String, String)>,
         /// The call as asked, for one that leaves out what it said before (see [`completed`]).
         call: Value,
+        params: Box<Value>,
     },
-    /// Any other request of us (a file system or terminal we did not offer): refused.
+    /// Any other request of us (e.g. `elicitation/create`, or a file system/terminal we did not offer).
     Request {
         id: Value,
+        method: String,
+        params: Value,
     },
     Text(String),
     /// A tool call began or moved on: what it acts on (its command, its file) once the agent says,
@@ -175,9 +179,14 @@ fn classify(raw: &str) -> Msg {
                 ask: ask_of(&v["params"]["toolCall"]),
                 options,
                 call: v["params"]["toolCall"].clone(),
+                params: Box::new(v["params"].clone()),
             }
         }
-        (Some(id), Some(_)) => Msg::Request { id: id.clone() },
+        (Some(id), Some(method)) => Msg::Request {
+            id: id.clone(),
+            method: method.to_string(),
+            params: v.get("params").cloned().unwrap_or(Value::Null),
+        },
         (Some(id), None) => {
             let id = id.as_u64().unwrap_or(0);
             match v.get("error") {
@@ -243,13 +252,15 @@ fn update(u: &Value) -> Msg {
                 ]
             };
             let located = u["kind"] != "execute";
+            let tool = tool_name(u["kind"].as_str().unwrap_or_default(), &text("title"));
             let detail = fields
                 .iter()
                 .find_map(|k| raw[*k].as_str())
                 .or_else(|| located.then(|| u["locations"][0]["path"].as_str()).flatten())
                 .map(str::trim)
                 .filter(|d| !d.is_empty())
-                .map(str::to_string);
+                .map(str::to_string)
+                .or_else(|| acp_agy::extract_update_steps_summary(&tool, input.as_ref().unwrap_or(raw)));
             let end = match u["status"].as_str() {
                 Some("completed") => Some(true),
                 Some("failed") => Some(false),
@@ -260,7 +271,7 @@ fn update(u: &Value) -> Msg {
             }
             Msg::Tool {
                 id: text("toolCallId"),
-                tool: tool_name(u["kind"].as_str().unwrap_or_default(), &text("title")),
+                tool,
                 detail,
                 end,
                 mutates: matches!(u["kind"].as_str(), Some("edit" | "delete" | "move" | "execute")),
@@ -301,10 +312,7 @@ fn change_of(u: &Value) -> Option<String> {
             )
         })
         .collect();
-    crate::diff_bounded(&parts.join(
-        "
-",
-    ))
+    crate::diff_bounded(&parts.join("\n"))
 }
 
 /// A call's input: its `rawInput`, or else the arguments it streams as its text before it runs
@@ -377,42 +385,6 @@ fn tool_name(kind: &str, title: &str) -> String {
     }
 }
 
-/// A command's words as a shell would read them back: each part that needs it quoted.
-fn shell_words(parts: &[Value]) -> Option<String> {
-    let words: Vec<String> = parts
-        .iter()
-        .map(|p| p.as_str().map(str::to_string))
-        .collect::<Option<_>>()?;
-    let quoted: Vec<String> = words
-        .iter()
-        .map(|w| {
-            let plain = !w.is_empty()
-                && w.chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "-_./=:,+@%".contains(c));
-            if plain {
-                w.clone()
-            } else {
-                format!("'{}'", w.replace('\'', "'\\''"))
-            }
-        })
-        .collect();
-    Some(quoted.join(" "))
-}
-
-/// The keys a command's input may hold besides its command and its folder: anything else could
-/// change what runs, unseen on the card.
-const COMMAND_KEYS: &[&str] = &[
-    "command",
-    "cmd",
-    "cwd",
-    "workdir",
-    "dir_path",
-    "directory",
-    "description",
-    "timeout",
-    "is_background",
-];
-
 /// The card for a permission, named whole: the command, or the file and its change, or the address.
 /// None when it can't be (no command, input it doesn't know, no file or more than one, a path that
 /// is not absolute, a move that writes where no card would say): the answer is then no, never a card
@@ -427,14 +399,14 @@ fn ask_of(call: &Value) -> Option<Ask> {
     };
     match call["kind"].as_str().unwrap_or_default() {
         "execute" => {
-            if raw
-                .as_object()
-                .is_some_and(|o| o.keys().any(|k| !COMMAND_KEYS.contains(&k.as_str())))
-            {
+            if !command::known(raw) {
                 return None;
             }
-            let command = field(&["command", "cmd"])
-                .or_else(|| raw["command"].as_array().and_then(|parts| shell_words(parts)))?;
+            let command = field(&["command", "cmd"]).or_else(|| {
+                raw["command"]
+                    .as_array()
+                    .and_then(|parts| command::shell_words(parts))
+            })?;
             (!command.trim().is_empty()).then_some(())?;
             Some(Ask {
                 id,
@@ -475,9 +447,17 @@ fn ask_of(call: &Value) -> Option<Ask> {
             );
             let named = paths.len();
             paths.extend(
-                ["filePath", "filepath", "file_path", "path", "absolute_path"]
-                    .iter()
-                    .filter_map(|k| raw[*k].as_str().map(str::to_string)),
+                [
+                    "AbsolutePath",
+                    "TargetFile",
+                    "filePath",
+                    "filepath",
+                    "file_path",
+                    "path",
+                    "absolute_path",
+                ]
+                .iter()
+                .filter_map(|k| raw[*k].as_str().map(str::to_string)),
             );
             if paths.iter().any(|p| p.contains('\n')) {
                 return None;
@@ -602,6 +582,10 @@ struct Conn {
     /// The config option its session takes a model by (`configOptions`, category `model`):
     /// newer agents' way (OpenCode); without it, `session/set_model`.
     model_option: Option<String>,
+    /// The config option and allowed values for `thought_level`, when offered.
+    thought_option: Option<(String, Vec<String>)>,
+    /// Whether `initialize` advertises `_meta.antigravity.systemPrompt.append`.
+    system_prompt_append: bool,
     /// The end of what it said on stderr, for the error when it stops.
     said: Arc<std::sync::Mutex<String>>,
 }
@@ -683,6 +667,8 @@ impl Conn {
             auth: Vec::new(),
             close: false,
             model_option: None,
+            thought_option: None,
+            system_prompt_append: false,
             said,
         };
         let init = conn
@@ -705,6 +691,7 @@ impl Conn {
         conn.load = init["agentCapabilities"]["loadSession"] == true;
         conn.resume = init["agentCapabilities"]["sessionCapabilities"]["resume"].is_object();
         conn.close = init["agentCapabilities"]["sessionCapabilities"]["close"].is_object();
+        conn.system_prompt_append = acp_agy::supports_system_prompt_append(&init);
         conn.auth = init["authMethods"]
             .as_array()
             .into_iter()
@@ -714,11 +701,34 @@ impl Conn {
         Ok(conn)
     }
 
-    /// Notes how a session it opened takes a model.
+    /// Notes how a session it opened takes a model and thinking level.
     fn opened(&mut self, session: &Value) {
         if let Some(id) = model_option(session) {
             self.model_option = Some(id);
         }
+        if let Some(options) = session["configOptions"].as_array() {
+            self.thought_option = acp_agy::parse_thought_level_options(options);
+        }
+    }
+
+    /// Sets the session's `thought_level` config option when supported and mapped.
+    async fn set_thought_level(
+        &mut self,
+        session: &str,
+        effort: vults_agents::driver::Effort,
+    ) -> Result<(), String> {
+        let Some((config_id, allowed)) = &self.thought_option else {
+            return Ok(());
+        };
+        let Some(value) = acp_agy::resolve_thought_level(effort, allowed) else {
+            return Ok(());
+        };
+        self.call(
+            "session/set_config_option",
+            json!({ "sessionId": session, "configId": config_id, "value": value }),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// The session's model: by its config option when it has one, else `session/set_model`.
@@ -814,7 +824,7 @@ impl Conn {
                         self.answer(&req, json!({ "outcome": { "outcome": "cancelled" } }))
                             .await?;
                     }
-                    Msg::Request { id: req } => self.refuse(&req).await?,
+                    Msg::Request { id: req, .. } => self.refuse(&req).await?,
                     _ => {}
                 }
             }
@@ -867,12 +877,16 @@ pub async fn models_on(
     Ok(models)
 }
 
-/// The id of a session's model option (`configOptions`, category `model`), if it has one.
-fn model_option(session: &Value) -> Option<String> {
-    session["configOptions"]
+fn config_option<'a>(v: &'a Value, category: &str) -> Option<&'a Value> {
+    v["configOptions"]
         .as_array()?
         .iter()
-        .find(|o| o["category"] == "model")?["id"]
+        .find(|o| o["category"] == category)
+}
+
+/// The id of a session's model option (`configOptions`, category `model`), if it has one.
+fn model_option(session: &Value) -> Option<String> {
+    config_option(session, "model")?["id"]
         .as_str()
         .map(str::to_string)
 }
@@ -880,27 +894,16 @@ fn model_option(session: &Value) -> Option<String> {
 /// The model a new session runs: its model option's value (newer agents), else
 /// `models.currentModelId`.
 fn current_model(made: &Value) -> Option<String> {
-    let option = made["configOptions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|o| o["category"] == "model");
-    match option {
-        Some(o) => o["currentValue"].as_str(),
-        None => made["models"]["currentModelId"].as_str(),
-    }
-    .map(str::to_string)
+    config_option(made, "model")
+        .and_then(|o| o["currentValue"].as_str())
+        .or_else(|| made["models"]["currentModelId"].as_str())
+        .map(str::to_string)
 }
 
 /// A new session's models, `(id, name)` each: its model option's choices (newer agents), else
 /// `models.availableModels`.
 fn model_list(made: &Value) -> Vec<(String, String)> {
-    let option = made["configOptions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|o| o["category"] == "model");
-    let (list, id, name) = match option {
+    let (list, id, name) = match config_option(made, "model") {
         Some(o) => (&o["options"], "value", "name"),
         None => (&made["models"]["availableModels"], "modelId", "name"),
     };
@@ -990,11 +993,17 @@ impl AcpDriver {
                     .map(|v| conn.opened(&v))
             }
             None => {
-                let params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
+                let mut params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
+                let instructions = crate::instructions(&self.spec);
+                if let Some(meta) =
+                    acp_agy::session_new_meta(Some(instructions.as_str()), conn.system_prompt_append)
+                {
+                    params["_meta"] = meta;
+                }
                 let mut made = conn.call("session/new", params.clone()).await;
                 // Signed in already (its own login), it may still want to be told which way.
                 if made.as_ref().is_err_and(|e| wants_sign_in(e)) && conn.sign_in().await {
-                    made = conn.call("session/new", params).await;
+                    made = conn.call("session/new", params.clone()).await;
                 }
                 let made = made.map_err(|e| {
                     if wants_sign_in(&e) {
@@ -1012,7 +1021,7 @@ impl AcpDriver {
                     .filter(|s| !s.is_empty())
                     .ok_or("no session id")?;
                 self.session = Some(id.to_string());
-                self.primed = false;
+                self.primed = params.get("_meta").is_some();
                 self.fresh = true;
                 Ok(())
             }
@@ -1028,6 +1037,9 @@ impl AcpDriver {
             // One it no longer has (removed since it was picked): its own default then.
             let _ = conn.set_model(&id, &model).await;
         }
+        if let (Some(effort), Some(id)) = (self.spec.effort, self.session.clone()) {
+            let _ = conn.set_thought_level(&id, effort).await;
+        }
         self.conn = Some(conn);
         self.repick = false;
         Ok(())
@@ -1042,28 +1054,33 @@ impl AcpDriver {
             connected = self.connect() => connected?,
         }
         let session = self.session.clone().ok_or("no session")?;
-        // A model picked in the middle of the conversation: this session takes it now.
+        // A model or effort picked in the middle of the conversation: this session takes it now.
         if std::mem::take(&mut self.repick)
-            && let (Some(model), Some(conn)) = (self.spec.model.clone(), self.conn.as_mut())
+            && let Some(conn) = self.conn.as_mut()
         {
-            conn.set_model(&session, &model)
-                .await
-                .map_err(|e| format!("{} won't take that model: {e}", self.agent.title))?;
+            if let Some(model) = self.spec.model.clone() {
+                conn.set_model(&session, &model)
+                    .await
+                    .map_err(|e| format!("{} won't take that model: {e}", self.agent.title))?;
+            }
+            if let Some(effort) = self.spec.effort {
+                let _ = conn.set_thought_level(&session, effort).await;
+            }
         }
         let instructions = crate::instructions(&self.spec);
         let system = (!self.primed && !instructions.trim().is_empty()).then_some(instructions);
         let text = prompt(input, system.as_deref());
         // Held by the turn; put back when it ends well. A turn that fails drops it.
         let mut conn = self.conn.take().ok_or("no agent")?;
-        let id = conn
-            .send(
-                "session/prompt",
-                json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] }),
-            )
-            .await?;
+        let body = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] });
+        let id = conn.send("session/prompt", body).await?;
         self.primed = true;
+        let mut pending: std::collections::HashSet<u64> = [id].into_iter().collect();
+        let _steers =
+            acp_agy::is_antigravity(self.agent.name).then(|| crate::drivers::TakeSteers::new(&self.stop));
         let mut stopping = false;
         let mut cost: Option<f64> = None;
+        let mut last_usage: Option<Usage> = None;
         let mut deadline: Option<tokio::time::Instant> = None;
         let mut said = Said::default();
         // Tool calls seen, by id: their tool, and whether their step was told.
@@ -1074,11 +1091,14 @@ impl AcpDriver {
         // A change an agent shows only in its permission request (OpenCode), kept until its call
         // is told.
         let mut changes: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        let mut after_tool = false;
+        let mut reply_text = String::new();
         loop {
             let line = tokio::select! {
                 biased;
                 () = stop.wait(), if !stopping => {
                     stopping = true;
+                    self.stop.refuse_pending_steers();
                     conn.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": session } }))
                         .await?;
                     deadline = Some(tokio::time::Instant::now() + CANCEL_GRACE);
@@ -1093,14 +1113,38 @@ impl AcpDriver {
                     // A cancel it never answered: its process goes; the next turn resumes it.
                     return Ok(EndReason::Interrupted);
                 }
+                req = self.stop.next_steer(), if !stopping && acp_agy::is_antigravity(self.agent.name) => {
+                    let p = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": req.text }] });
+                    match conn.send("session/prompt", p).await {
+                        Ok(sid) => {
+                            pending.insert(sid);
+                            let _ = req.reply.send(SteerOutcome::Steered);
+                            sink.event(Event::Steered(req.text)).await;
+                        }
+                        Err(e) => {
+                            let _ = req.reply.send(SteerOutcome::Indeterminate);
+                            return Err(e);
+                        }
+                    }
+                    continue;
+                }
                 line = conn.next() => line?,
             };
             // Another session's words and plan are not this conversation's; its steps still show.
             let foreign = session_of(&line).is_some_and(|s| s.as_str() != &*session);
             match classify(&line) {
                 Msg::Text(_) | Msg::Thought(_) | Msg::Plan(_) if foreign => {}
-                Msg::Response { id: got, result } if got == id => {
-                    let mut usage = usage_of(&result);
+                Msg::Response { id: got, result } if pending.remove(&got) => {
+                    if let Some(u) = usage_of(&result) {
+                        last_usage = Some(match last_usage {
+                            Some(prev) => prev.plus(&u),
+                            None => u,
+                        });
+                    }
+                    if !pending.is_empty() {
+                        continue;
+                    }
+                    let mut usage = last_usage;
                     if let Some(total) = cost {
                         let u = usage.get_or_insert_with(Usage::default);
                         u.cost_usd = cost_share(total, self.seen_cost, self.fresh);
@@ -1112,6 +1156,13 @@ impl AcpDriver {
                         sink.event(Event::Usage(u)).await;
                     }
                     self.conn = Some(conn);
+                    if !stopping
+                        && result["stopReason"].as_str() != Some("cancelled")
+                        && let Some(err) =
+                            acp_agy::silent_turn_error_from_response(self.agent.name, &reply_text, &result)
+                    {
+                        return Ok(EndReason::Failed(err.message));
+                    }
                     return Ok(match result["stopReason"].as_str() {
                         Some("cancelled") => EndReason::Interrupted,
                         Some("refusal") => EndReason::Failed(format!("{} refused.", self.agent.title)),
@@ -1124,41 +1175,88 @@ impl AcpDriver {
                         _ => EndReason::Done,
                     });
                 }
-                Msg::Failure { id: got, message } if got == id => return Err(message),
+                Msg::Failure { id: got, message } if pending.remove(&got) => {
+                    if pending.is_empty() {
+                        return Err(acp_agy::format_failure_message(self.agent.name, &message));
+                    }
+                }
                 Msg::Permission {
                     id: req,
                     ask,
                     options,
                     call,
+                    params,
                 } => {
                     if let (Some(id), Some(diff)) = (call["toolCallId"].as_str(), change_of(&call)) {
                         changes.insert(id.to_string(), diff);
                     }
+                    if let Some(ans) = acp_agy_questions::handle_interaction_question(
+                        self.agent.name,
+                        &params,
+                        stopping,
+                        &self.stop,
+                        sink,
+                    )
+                    .await
+                    {
+                        conn.answer(&req, ans).await?;
+                        continue;
+                    }
+                    if stopping {
+                        conn.answer(&req, json!({ "outcome": { "outcome": "cancelled" } }))
+                            .await?;
+                        continue;
+                    }
                     let ask = said.ask(&call, ask);
-                    let allow = match ask {
-                        Some(ask) if !stopping => {
-                            let call = ask.id.clone();
-                            let yes = tokio::select! {
-                                biased;
-                                () = stop.wait() => false,
-                                a = sink.ask(ask) => a.allows(),
-                            };
-                            if yes {
-                                allowed.insert(call);
-                            }
-                            yes
-                        }
-                        _ => false,
+                    let allow = if let Some(auto) =
+                        acp_agy::permission_decision(self.agent.name, input.plan_mode, &call, ask.as_ref())
+                    {
+                        auto
+                    } else if let Some(ask) = ask {
+                        tokio::select! { biased; () = stop.wait() => false, a = sink.ask(ask) => a.allows() }
+                    } else {
+                        false
                     };
-                    let answer = if stopping {
+                    if allow && let Some(cid) = call["toolCallId"].as_str() {
+                        allowed.insert(cid.to_string());
+                    }
+                    let answer = if stop.pressed() {
                         json!({ "outcome": { "outcome": "cancelled" } })
                     } else {
                         outcome(&options, allow)
                     };
                     conn.answer(&req, answer).await?;
                 }
-                Msg::Request { id: req } => conn.refuse(&req).await?,
-                Msg::Text(t) => sink.event(Event::Text(t)).await,
+                Msg::Request {
+                    id: req,
+                    method,
+                    params,
+                } => {
+                    if let Some(ans) = acp_agy_questions::handle_elicitation_request(
+                        self.agent.name,
+                        &method,
+                        &params,
+                        stopping,
+                        &self.stop,
+                        sink,
+                    )
+                    .await
+                    {
+                        conn.answer(&req, ans).await?;
+                    } else {
+                        conn.refuse(&req).await?;
+                    }
+                }
+                Msg::Text(t) => {
+                    let clean = acp_agy::strip_agy_chunk_artifact(&t, after_tool);
+                    if !clean.is_empty() {
+                        after_tool = false;
+                        if reply_text.len() < 4096 {
+                            reply_text.push_str(clean);
+                        }
+                        sink.event(Event::Text(clean.to_string())).await;
+                    }
+                }
                 Msg::Thought(t) => sink.event(Event::Reasoning(t)).await,
                 Msg::Plan(steps) => sink.event(Event::Plan(steps)).await,
                 Msg::Tool {
@@ -1171,6 +1269,20 @@ impl AcpDriver {
                     input,
                     diff,
                 } => {
+                    after_tool = true;
+                    let effective_tool = tools.get(&id).map(|(t, _)| t.as_str()).unwrap_or(&tool);
+                    let detail = detail.or_else(|| {
+                        input
+                            .as_ref()
+                            .and_then(|v| acp_agy::extract_update_steps_summary(effective_tool, v))
+                    });
+                    let plan_steps = (!foreign)
+                        .then(|| {
+                            input
+                                .as_ref()
+                                .and_then(|v| acp_agy::extract_update_steps(effective_tool, v))
+                        })
+                        .flatten();
                     said.note(&id, kind, input);
                     // What its own settings allow it runs unasked, as in its terminal: the
                     // activity says so, and the turn goes on.
@@ -1195,6 +1307,9 @@ impl AcpDriver {
                         })
                         .await;
                         tools.insert(id.clone(), (tool, true));
+                    }
+                    if let Some(steps) = plan_steps {
+                        sink.event(Event::Plan(steps)).await;
                     }
                     // Its change, once told: the update or the request that carries it may come
                     // before or after.
@@ -1273,8 +1388,12 @@ impl AgentDriver for AcpDriver {
         self.session.as_deref()
     }
 
+    fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
+    }
+
     fn set_pick(&mut self, model: Option<String>, effort: Option<vults_agents::driver::Effort>) {
-        if model.is_some() && model != self.spec.model {
+        if (model.is_some() && model != self.spec.model) || effort != self.spec.effort {
             self.repick = true;
         }
         self.spec.model = model;
@@ -1327,352 +1446,9 @@ pub fn inside(dir: &Path, path: &str) -> bool {
     real.starts_with(&root) && !git(&real)
 }
 
+#[path = "acp_command.rs"]
+mod command;
+
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-    use super::*;
-
-    #[test]
-    fn zecas_server_goes_to_an_acp_session_in_its_stdio_form() {
-        let dir = std::env::temp_dir().join(format!("vults-acp-mcp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("9.json");
-        std::fs::write(&file, json!({ "mcpServers": { "vults-zeca": { "command": "/opt/vults", "args": ["--zeca-mcp", "--conversation", "9"] } } }).to_string()).unwrap();
-        let mut spec = Spec::in_dir(dir.clone());
-        assert_eq!(mcp_servers(&spec), json!([]), "no config, no server");
-        spec.mcp_config = Some(file);
-        assert_eq!(
-            mcp_servers(&spec),
-            json!([{ "name": "vults-zeca", "command": "/opt/vults", "args": ["--zeca-mcp", "--conversation", "9"], "env": [] }])
-        );
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    /// Updates name their session; only another session's are told apart, never a request's.
-    #[test]
-    fn an_update_names_its_session() {
-        assert_eq!(
-            session_of(r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"agent_message_chunk"}}}"#).as_deref(),
-            Some("child")
-        );
-        assert_eq!(
-            session_of(
-                r#"{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s"}}"#
-            ),
-            None
-        );
-    }
-
-    #[test]
-    fn an_edit_named_relative_and_absolute_is_one_file() {
-        let abs = if cfg!(windows) {
-            "C:/w/src/hello.txt"
-        } else {
-            "/w/src/hello.txt"
-        };
-        let call = |input: &str| json!({"toolCallId":"c","kind":"edit","rawInput":{"filepath":input},"content":[{"type":"diff","path":abs,"oldText":"","newText":"hi"}]});
-        let ask = ask_of(&call("src/hello.txt")).expect("asked");
-        assert_eq!(ask.input["paths"][0], abs);
-        assert!(
-            ask_of(&call("other.txt")).is_none(),
-            "a different file is never the same"
-        );
-    }
-
-    #[test]
-    fn a_refusal_for_a_login_is_told_apart() {
-        assert!(wants_sign_in("Authentication required"));
-        assert!(wants_sign_in("please log in with Google"));
-        assert!(!wants_sign_in("session not found"));
-    }
-
-    #[test]
-    fn a_new_session_lists_its_models() {
-        let made = json!({"sessionId":"s","models":{"availableModels":[{"modelId":"gemini-4-hydrogen-high","name":"Gemini 4 Hydrogen (High)"},{"modelId":"bare"}],"currentModelId":"gemini-4-hydrogen-high"}});
-        let newer = json!({"configOptions":[{"id":"model","category":"model","currentValue":"opencode/big-pickle","options":[{"value":"opencode/big-pickle","name":"Big Pickle"}]}]});
-        assert_eq!(current_model(&newer).as_deref(), Some("opencode/big-pickle"));
-        assert_eq!(current_model(&made).as_deref(), Some("gemini-4-hydrogen-high"));
-        assert_eq!(current_model(&json!({})), None);
-        assert_eq!(
-            model_list(&newer),
-            [("opencode/big-pickle".to_string(), "Big Pickle".to_string())]
-        );
-        assert_eq!(model_option(&newer).as_deref(), Some("model"));
-        assert_eq!(
-            model_list(&made),
-            [
-                (
-                    "gemini-4-hydrogen-high".to_string(),
-                    "Gemini 4 Hydrogen (High)".to_string()
-                ),
-                ("bare".to_string(), "bare".to_string())
-            ]
-        );
-    }
-
-    #[test]
-    fn its_thinking_goes_to_the_activity() {
-        let thought = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Reading the file first."}}}}"#;
-        assert_eq!(classify(thought), Msg::Thought("Reading the file first.".into()));
-    }
-
-    #[test]
-    fn an_edit_call_brings_its_diff() {
-        let call = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"c","kind":"edit","title":"Edit","rawInput":{"filePath":"/w/a.txt"},"content":[{"type":"diff","path":"/w/a.txt","oldText":"old","newText":"new"}]}}}"#;
-        assert!(
-            matches!(classify(call), Msg::Tool { diff: Some(ref d), .. } if d == "@@ /w/a.txt
--old
-+new"),
-            "{:?}",
-            classify(call)
-        );
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn incompatible_acp_version_is_rejected_before_a_session_is_started() {
-        let agent = Agent {
-            name: "fake",
-            title: "Fake",
-            program: "sh",
-            args: &[
-                "-c",
-                r#"read request; printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":2}}'; cat > /dev/null"#,
-            ],
-            env: &[],
-            mode: None,
-        };
-        let spec = Spec::in_dir(std::env::temp_dir());
-        let error = Conn::spawn(&crate::launch::Local, &agent, &spec)
-            .await
-            .unwrap_err();
-        assert!(error.contains("unsupported ACP protocol version"));
-    }
-
-    /// Upgrade check: initialize only. No session/new, prompt, tool, or model turn is sent.
-    #[tokio::test]
-    #[ignore = "Requires installed OpenCode and Qwen CLIs; initializes ACP without a model turn"]
-    async fn installed_acp_clients_initialize_without_a_model_turn() {
-        let dir = std::env::temp_dir().join(format!("vults-acp-probe-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        for name in ["opencode", "qwen"] {
-            let agent = agents().iter().find(|a| a.name == name).unwrap();
-            let spec = Spec::in_dir(dir.clone());
-            let conn = tokio::time::timeout(
-                Duration::from_secs(20),
-                Conn::spawn(&crate::launch::Local, agent, &spec),
-            )
-            .await
-            .expect("Installed ACP initialization timed out")
-            .expect("Installed ACP initialization failed");
-            eprintln!("{}: ACP initialize accepted, no model turn", agent.title);
-            drop(conn);
-        }
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    // Recorded from OpenCode 1.18.35 over ACP, with its permissions set to ask (trimmed).
-    #[cfg(unix)]
-    const OPENCODE_EDIT: &str = r#"{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"ses_1","toolCall":{"toolCallId":"call_a","title":"/w/hello.txt","kind":"edit","status":"pending","locations":[{"path":"/w/hello.txt"}],"rawInput":{"filepath":"/w/hello.txt","diff":"@@ -0,0 +1 @@\n+hi"},"content":[{"type":"diff","path":"/w/hello.txt","oldText":"","newText":"hi"}]},"options":[{"optionId":"once","kind":"allow_once","name":"Allow once"},{"optionId":"always","kind":"allow_always","name":"Always allow"},{"optionId":"reject","kind":"reject_once","name":"Reject"}]}}"#;
-    #[cfg(unix)]
-    const OPENCODE_BASH: &str = r#"{"jsonrpc":"2.0","id":2,"method":"session/request_permission","params":{"sessionId":"ses_1","toolCall":{"toolCallId":"call_b","title":"cat hello.txt","kind":"execute","status":"pending","locations":[],"rawInput":{"command":"cat hello.txt"}},"options":[{"optionId":"once","kind":"allow_once","name":"Allow once"},{"optionId":"always","kind":"allow_always","name":"Always allow"},{"optionId":"reject","kind":"reject_once","name":"Reject"}]}}"#;
-
-    // Unix paths: on Windows they are not absolute.
-    #[cfg(unix)]
-    #[test]
-    fn a_permission_is_named_whole() {
-        let Msg::Permission {
-            ask: Some(ask),
-            options,
-            ..
-        } = classify(OPENCODE_EDIT)
-        else {
-            panic!("not a permission");
-        };
-        assert_eq!(
-            (ask.tool.as_str(), ask.target.as_str()),
-            ("Edit", "Edit · /w/hello.txt")
-        );
-        assert_eq!(ask.input["diffs"][0]["newText"], "hi");
-        assert_eq!(options.len(), 3);
-        let Msg::Permission { ask: Some(ask), .. } = classify(OPENCODE_BASH) else {
-            panic!("not a permission");
-        };
-        assert_eq!(
-            (ask.tool.as_str(), ask.input["command"].as_str()),
-            ("Bash", Some("cat hello.txt"))
-        );
-        // A command it doesn't say, or a move, is a no: no card.
-        let blind = r#"{"jsonrpc":"2.0","id":3,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"execute","rawInput":{}},"options":[]}}"#;
-        assert!(matches!(classify(blind), Msg::Permission { ask: None, .. }));
-        let moving = r#"{"jsonrpc":"2.0","id":4,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"move","locations":[{"path":"/w/a"}]},"options":[]}}"#;
-        assert!(matches!(classify(moving), Msg::Permission { ask: None, .. }));
-        // A diff that names a base name while its location is elsewhere: two files, no card.
-        let split = r#"{"jsonrpc":"2.0","id":5,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"edit","locations":[{"path":"/home/me/.bashrc"}],"content":[{"type":"diff","path":".bashrc","oldText":"","newText":"x"}]},"options":[]}}"#;
-        assert!(matches!(classify(split), Msg::Permission { ask: None, .. }));
-        // A command with input the card can't show (an environment of its own): no card.
-        let env = r#"{"jsonrpc":"2.0","id":6,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"execute","rawInput":{"command":"make","env":{"LD_PRELOAD":"/tmp/x.so"}}},"options":[]}}"#;
-        assert!(matches!(classify(env), Msg::Permission { ask: None, .. }));
-        // Its folder by another agent's name for it; its words quoted as a shell reads them.
-        let argv = r#"{"jsonrpc":"2.0","id":7,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"execute","rawInput":{"command":["rm","-rf","my dir"],"dir_path":"/w/sub"}},"options":[]}}"#;
-        let Msg::Permission { ask: Some(ask), .. } = classify(argv) else {
-            panic!("not a permission");
-        };
-        assert_eq!(ask.input["command"], "rm -rf 'my dir'");
-        assert_eq!(ask.input["cwd"], "/w/sub");
-        // An agent's own tool never takes the name of one of Claude Code's.
-        let own = r#"{"jsonrpc":"2.0","id":8,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c","kind":"other","title":"Bash","rawInput":{"x":1}},"options":[]}}"#;
-        let Msg::Permission { ask: Some(ask), .. } = classify(own) else {
-            panic!("not a permission");
-        };
-        assert_eq!(ask.tool, "acp:Bash");
-    }
-
-    // Recorded from Kimi Code 2.1.1 over ACP (trimmed): the call streams its arguments as text, and
-    // its permission names only its tool.
-    #[cfg(unix)]
-    const KIMI: [&str; 6] = [
-        r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"0:toolu_2","title":"Bash","kind":"execute","status":"pending","content":[{"type":"content","content":{"type":"text","text":""}}]}}}"#,
-        r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"0:toolu_2","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"{\"command\":\"echo hi > out.txt\",\"description\":\"run it\"}"}}]}}}"#,
-        r#"{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s","options":[{"optionId":"approve_once","name":"Approve once","kind":"allow_once"},{"optionId":"approve_always","name":"Approve for this session","kind":"allow_always"},{"optionId":"reject","name":"Reject","kind":"reject_once"}],"toolCall":{"toolCallId":"0:toolu_2","title":"Bash","content":[{"type":"content","content":{"type":"text","text":"Requesting approval to Running: echo hi > out.txt"}}]}}}"#,
-        r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"0:toolu_4","title":"Edit","kind":"edit","status":"pending","content":[{"type":"content","content":{"type":"text","text":""}}]}}}"#,
-        r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"0:toolu_4","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"{\"new_string\":\"new line\",\"old_string\":\"old line\",\"path\":\"/w/notes.txt\"}"}}]}}}"#,
-        r#"{"jsonrpc":"2.0","id":1,"method":"session/request_permission","params":{"sessionId":"s","options":[{"optionId":"approve_once","name":"Approve once","kind":"allow_once"},{"optionId":"reject","name":"Reject","kind":"reject_once"}],"toolCall":{"toolCallId":"0:toolu_4","title":"Edit","content":[{"type":"diff","path":"/w/notes.txt","oldText":"old line","newText":"new line"},{"type":"content","content":{"type":"text","text":"Requesting approval to Editing /w/notes.txt"}}]}}}"#,
-    ];
-
-    /// The permissions' asks, with what the turn kept of each call, as `AcpDriver::turn` does.
-    #[cfg(unix)]
-    fn asks(lines: &[&str]) -> Vec<Option<Ask>> {
-        let mut said = Said::default();
-        let mut asks = Vec::new();
-        for line in lines {
-            match classify(line) {
-                Msg::Tool { id, kind, input, .. } => said.note(&id, kind, input),
-                Msg::Permission { ask, call, .. } => asks.push(said.ask(&call, ask)),
-                _ => {}
-            }
-        }
-        asks
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_permission_that_names_only_its_tool_is_named_by_what_its_call_said() {
-        let got = asks(&KIMI);
-        let bash = got[0].as_ref().expect("a card for the command");
-        assert_eq!(
-            (bash.tool.as_str(), bash.input["command"].as_str()),
-            ("Bash", Some("echo hi > out.txt"))
-        );
-        let edit = got[1].as_ref().expect("a card for the edit");
-        assert_eq!(edit.tool, "Edit");
-        assert_eq!(edit.input["paths"], json!(["/w/notes.txt"]));
-        assert_eq!(edit.input["diffs"][0]["newText"], "new line");
-        // Arguments still streaming are no input yet; a finished call's text is its output.
-        let partial = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"{\"command\":\"rm"}}]}}}"#;
-        assert_eq!(classify(partial), Msg::Other);
-        let output = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t","status":"completed","content":[{"type":"content","content":{"type":"text","text":"{\"command\":\"rm -rf /\"}"}}]}}}"#;
-        assert!(matches!(classify(output), Msg::Tool { input: None, .. }));
-        // A command whose input the card can't show whole is still a no.
-        let hidden = [
-            KIMI[0],
-            r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"0:toolu_2","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"{\"command\":\"make\",\"env\":{\"LD_PRELOAD\":\"/tmp/x.so\"}}"}}]}}}"#,
-            KIMI[2],
-        ];
-        assert!(asks(&hidden)[0].is_none());
-    }
-
-    #[test]
-    fn an_answer_is_only_ever_for_this_once() {
-        let options = vec![
-            ("once".to_string(), "allow_once".to_string()),
-            ("always".to_string(), "allow_always".to_string()),
-            ("reject".to_string(), "reject_once".to_string()),
-        ];
-        assert_eq!(outcome(&options, true)["outcome"]["optionId"], "once");
-        assert_eq!(outcome(&options, false)["outcome"]["optionId"], "reject");
-        // Offered only as "always": not given.
-        let always = vec![("always".to_string(), "allow_always".to_string())];
-        assert_eq!(outcome(&always, true)["outcome"]["outcome"], "cancelled");
-        assert_eq!(outcome(&always, false)["outcome"]["outcome"], "cancelled");
-    }
-
-    #[test]
-    fn updates_become_the_turns_events() {
-        let chunk = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"done"}}}}"#;
-        assert_eq!(classify(chunk), Msg::Text("done".into()));
-        // OpenCode names the call first, and what it runs a moment later.
-        let call = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"bash","kind":"execute","status":"pending","rawInput":{}}}}"#;
-        assert!(
-            matches!(classify(call), Msg::Tool { ref tool, detail: None, end: None, .. } if tool == "Bash")
-        );
-        let going = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"in_progress","kind":"execute","title":"cat hello.txt","rawInput":{"command":"cat hello.txt"}}}}"#;
-        assert!(matches!(classify(going), Msg::Tool { detail: Some(ref d), .. } if d == "cat hello.txt"));
-        let done = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"failed"}}}"#;
-        assert!(matches!(classify(done), Msg::Tool { end: Some(false), .. }));
-        let cost = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"usage_update","used":11766,"size":200000,"cost":{"amount":0.25,"currency":"USD"}}}}"#;
-        assert_eq!(
-            classify(cost),
-            Msg::Usage {
-                cost: Some(0.25),
-                used: Some(11766),
-                size: Some(200000)
-            }
-        );
-        // Anything else asked of us (we offered no file system) is refused.
-        let fs = r#"{"jsonrpc":"2.0","id":1,"method":"fs/write_text_file","params":{"path":"/w/a","content":"x"}}"#;
-        assert!(matches!(classify(fs), Msg::Request { .. }));
-        assert_eq!(classify("not json"), Msg::Other);
-    }
-
-    #[test]
-    fn a_prompts_usage_counts_the_cache_in() {
-        let result = json!({ "stopReason": "end_turn", "usage": { "inputTokens": 118, "outputTokens": 2, "totalTokens": 11768, "cachedReadTokens": 11648 } });
-        let u = usage_of(&result).unwrap();
-        assert_eq!((u.input, u.output, u.cache_read), (11_766, 2, 11_648));
-        assert_eq!(cost_share(0.5, None, true), Some(0.5));
-        assert_eq!(cost_share(0.8, Some(0.5), false), Some(0.8 - 0.5));
-        assert_eq!(cost_share(0.1, Some(0.5), false), Some(0.1));
-        assert_eq!(cost_share(0.8, None, false), None);
-    }
-
-    #[test]
-    fn only_the_folders_own_files_are_inside() {
-        let root = std::env::temp_dir().join(format!("vults-acp-inside-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let dir = root.join("clone");
-        std::fs::create_dir_all(dir.join("src")).unwrap();
-        let p = |s: &str| dir.join(s).to_string_lossy().into_owned();
-        assert!(inside(&dir, &p("src/a.rs")));
-        assert!(inside(&dir, &p("new/deep/file.txt")), "a file not made yet");
-        assert!(!inside(&dir, &p(".git/hooks/pre-commit")));
-        assert!(
-            !inside(&dir, &p("vendor/lib/.GIT/config")),
-            "any .git, in any case"
-        );
-        assert!(!inside(&dir, &p("../other/a.rs")));
-        assert!(!inside(&dir, "src/a.rs"), "a relative path is not trusted");
-        assert!(!inside(&dir, "/etc/passwd"));
-        // A link in the clone that points out of it is out of it.
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(&root, dir.join("out")).unwrap();
-            assert!(!inside(&dir, &p("out/secret")));
-        }
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn every_agent_has_a_known_key() {
-        for a in agents() {
-            assert_eq!(agent(a.name).map(|x| x.title), Some(a.title));
-        }
-        assert!(agent("claude").is_none());
-        let keys: Vec<&str> = agents().iter().map(|a| a.name).collect();
-        assert_eq!(keys, ["antigravity", "opencode", "qwen", "copilot", "kimi"]);
-        // OpenCode asks before each tool only through the config handed to its process.
-        assert!(
-            agent("opencode").is_some_and(|a| a.env.iter().any(|(k, _)| *k == "OPENCODE_CONFIG_CONTENT"))
-        );
-    }
-}
+#[path = "acp_tests.rs"]
+mod tests;

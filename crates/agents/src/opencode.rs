@@ -526,7 +526,7 @@ mod recorded {
             (start.session.session_id.as_str(), start.agent_id.as_deref()),
             ("main", Some("kid"))
         );
-        assert_eq!(start.event, AgentEvent::SubagentStarted);
+        assert_eq!(start.event, AgentEvent::SubagentStarted(Default::default()));
         let step = crate::parse(&event(
             "PreToolUse",
             r#"{"session_id":"main","agent_id":"kid","tool_name":"read","tool_input":{"file_path":"/w/a.ts"}}"#,
@@ -538,7 +538,7 @@ mod recorded {
             r#"{"session_id":"main","agent_id":"kid"}"#,
         ))
         .unwrap();
-        assert_eq!(stop.event, AgentEvent::SubagentStopped);
+        assert_eq!(stop.event, AgentEvent::SubagentStopped(Default::default()));
     }
 
     #[test]

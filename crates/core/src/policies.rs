@@ -639,14 +639,7 @@ mod tests {
     }
 
     fn whole() -> Ask {
-        Ask {
-            workdir: None,
-            description: None,
-            full: None,
-            cut: false,
-            added: 0,
-            removed: 0,
-        }
+        Ask::default()
     }
 
     fn call<'a>(tool: &'a str, target: &'a str, ask: &'a Ask) -> Call<'a> {

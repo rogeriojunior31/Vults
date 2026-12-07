@@ -1,0 +1,109 @@
+/* The specialist editor: the bird and its name lead, then one column of chapters (personality,
+   skills, the folded engine, what it may do). Rules separate the chapters; nothing is a card in a
+   card. */
+/* The whole page takes the column's width, so the title, the chapters and the save bar line up. */
+section.agent-preview:not(.is-roster) { max-width: 760px; }
+section.agent-preview .note { text-wrap: pretty; }
+section.agent-preview .specialist-editor-flow { display: grid; min-width: 0; }
+
+section.agent-preview .specialist-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding-bottom: 24px; }
+section.agent-preview .specialist-identity-body { display: grid; gap: 12px; min-width: 0; }
+section.agent-preview .specialist-identity-name input { font: 600 20px/1.3 var(--font); padding: 6px 10px; margin-left: -10px; border: 1px solid transparent; border-bottom-color: var(--control-border); border-radius: var(--radius-control); background: transparent; color: var(--fg); transition: border-color 160ms ease-out, background 160ms ease-out; }
+section.agent-preview .specialist-identity-name input:hover { border-color: var(--border); }
+section.agent-preview .specialist-identity-name input:focus { border-color: var(--control-border); background: var(--float); }
+section.agent-preview .specialist-identity-name input::placeholder { color: var(--fg-muted); font-weight: 400; }
+section.agent-preview .specialist-identity-title { margin: 0; font: 600 20px/1.3 var(--font); }
+section.agent-preview .specialist-identity-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 240px)); gap: 12px; }
+
+section.agent-preview .specialist-chapter { display: grid; gap: 12px; padding: 24px 0; border-top: 1px solid var(--border); min-width: 0; }
+section.agent-preview .specialist-chapter-title { margin: 0; font-size: var(--text-l); }
+section.agent-preview .specialist-chapter > .note { margin-top: -4px; }
+section.agent-preview .specialist-editor-flow textarea { min-height: 160px; resize: vertical; }
+section.agent-preview .specialist-editor-flow > .specialist-trust { padding: 24px 0; }
+
+/* Tone, length and language read as part of the instructions, not as a box of their own. */
+section.agent-preview .specialist-editor-flow .specialist-style-chips { padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* Skills: one row each, split by rules; a pinned one is marked by its check and a --mark edge,
+   never repeated as a pill above the list. The room left is one thin line, not a box. */
+section.agent-preview .specialist-budget-meter { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: var(--fg-dim); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+section.agent-preview .specialist-budget-meter > span:first-child { flex: none; }
+section.agent-preview .specialist-budget-meter .specialist-budget-track { flex: 1; height: 3px; background: var(--border); }
+section.agent-preview .agent-preview-skill-list { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; border-top: 1px solid var(--border); }
+section.agent-preview .specialist-skill-item { display: grid; gap: 2px; padding: 10px 12px 10px 10px; border-bottom: 1px solid var(--border); border-left: 2px solid transparent; transition: background-color 160ms ease-out; }
+section.agent-preview .specialist-skill-item:hover { background: var(--float); }
+section.agent-preview .specialist-skill-item.is-selected { border-left-color: var(--mark); }
+section.agent-preview .specialist-skill-item > label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+section.agent-preview .specialist-skill-item input[type="checkbox"] { flex: none; margin: 2px 0 0; accent-color: var(--mark); }
+section.agent-preview .specialist-skill-text { display: grid; gap: 2px; min-width: 0; }
+section.agent-preview .specialist-skill-item details { margin-left: 26px; font-size: var(--text-s); color: var(--fg-dim); }
+section.agent-preview .specialist-skill-item summary { cursor: pointer; width: max-content; }
+section.agent-preview .specialist-skill-item details > :is(p, pre) { margin: 6px 0 0; max-height: 220px; overflow-y: auto; white-space: pre-wrap; color: var(--fg); line-height: 1.5; }
+section.agent-preview .agent-preview-skill-list > .note { padding: 12px 0; }
+
+section.agent-preview .specialist-engine > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; list-style: none; cursor: pointer; color: var(--fg); }
+section.agent-preview .specialist-engine > summary::-webkit-details-marker { display: none; }
+section.agent-preview .specialist-engine > summary > svg { flex: none; color: var(--fg-dim); transition: transform 160ms ease-out; }
+section.agent-preview .specialist-engine[open] > summary > svg { transform: rotate(90deg); }
+section.agent-preview .specialist-engine-line { min-width: 0; overflow-wrap: anywhere; color: var(--fg-dim); font-size: var(--text-s); }
+section.agent-preview .specialist-engine-fields { display: grid; gap: 12px; max-width: 720px; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
+
+@media (max-width: 760px) {
+  section.agent-preview .specialist-identity { gap: 16px; padding-bottom: 16px; }
+  section.agent-preview .specialist-identity .agent-preview-hero { width: 96px; height: 88px; }
+  /* The scene sizes its canvas inline; half its 4x drawing keeps 2 px per sprite pixel. */
+  section.agent-preview .specialist-identity .agent-preview-hero canvas { width: 96px !important; height: 88px !important; }
+  section.agent-preview .specialist-identity-looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  section.agent-preview .specialist-chapter, section.agent-preview .specialist-editor-flow > .specialist-trust { padding: 20px 0; }
+}
+@media (max-width: 480px) {
+  section.agent-preview .specialist-identity-looks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  section.agent-preview .specialist-identity-name input, section.agent-preview .specialist-engine > summary > svg, section.agent-preview .specialist-skill-item { transition: none; }
+}
+
+/* A field's own problem, said under it. */
+section.agent-preview .specialist-field-error { margin: 6px 0 0; color: var(--error-text); font-size: var(--text-s); }
+section.agent-preview .specialist-editor-flow [aria-invalid="true"] { border-color: var(--error-text); }
+
+/* The defaults page: one compact row, the bird beside the template's name and what this page sets. */
+section.agent-preview .specialist-identity.is-compact { gap: 16px; padding-bottom: 16px; }
+section.agent-preview .specialist-identity.is-compact .agent-preview-hero { width: 96px; height: 88px; }
+section.agent-preview .specialist-identity.is-compact .agent-preview-hero canvas { width: 96px !important; height: 88px !important; }
+section.agent-preview .specialist-identity.is-compact .specialist-identity-body { gap: 4px; }
+/* A draft that differs from what opened says so beside Save. */
+section.agent-preview .specialist-unsaved { color: var(--fg-dim); font-size: var(--text-s); }
+section.agent-preview .specialist-unsaved[hidden] { display: none; }
+/* "Read full skill" opens with the same chevron as the engine chapter, not the browser's triangle. */
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::-webkit-details-marker { display: none; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::before { content: ""; width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-45deg); transition: transform 160ms ease-out; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) details[open] > summary::before { transform: rotate(45deg); }
+
+/* The user's own skills (SPEC-7b): search with New and Import beside it, a Yours tag, an Edit button. */
+section.agent-preview .specialist-skill-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+section.agent-preview .specialist-skill-bar > input[type="search"] { flex: 1 1 220px; min-width: 0; }
+section.agent-preview .specialist-skill-tools { display: flex; gap: 6px; }
+section.agent-preview .specialist-skill-text strong { display: inline-flex; align-items: center; gap: 8px; }
+section.agent-preview .specialist-skill-own {
+  padding: 1px 7px; border: 1px solid var(--border-hover); border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; color: var(--fg-dim);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+section.agent-preview .specialist-skill-own:has(.brand-tile) { padding-left: 2px; }
+section.agent-preview .specialist-skill-own .brand-tile { border-radius: 50%;
+}
+section.agent-preview .specialist-skill-more { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+section.agent-preview .specialist-skill-more > details { flex: 1; min-width: 0; }
+
+/* The engine and the provider: one card each, its brand's mark and name, the chosen one marked. */
+section.agent-preview .engine-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+section.agent-preview .engine-choices > legend { grid-column: 1 / -1; padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+section.agent-preview .engine-choice { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); cursor: pointer; font-size: 13px; font-weight: 550; transition: border-color .15s, background .15s; }
+section.agent-preview .engine-choice:hover { border-color: var(--border-hover); }
+section.agent-preview .engine-choice input { position: absolute; opacity: 0; pointer-events: none; }
+section.agent-preview .engine-choice:has(input:checked) { border-color: var(--fg); background: var(--raised); }
+section.agent-preview .engine-choice:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--focus); }
+section.agent-preview .specialist-engine-line { display: inline-flex; align-items: center; gap: 8px; }
+section.agent-preview .agent-preview-select[hidden] { display: none; }

@@ -1,0 +1,692 @@
+/* Tab panes, the Chat's Memory, AGENTS.md sharing and the Flock's cards. Part of nest.css, which imports the parts in cascade order. */
+/* The tab owner outranks each pane's flex/grid layout, regardless of source order. */
+#nest > [role="tabpanel"][hidden],
+.nest-pane[hidden],
+.nest-part[hidden],
+.nest-chat[hidden],
+.nest-activity[hidden] {
+  display: none;
+}
+/* The Week is drawn with the settings pages' look, in its own shadow root; it brings its padding. */
+.nest-week-part {
+  padding: 0;
+}
+.roosts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.roost {
+  padding: 18px 20px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+.roost-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.roost-head .row-tag.link:hover {
+  text-decoration: underline;
+}
+.roost-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-bright);
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.roost-tree {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  background: var(--float);
+  font: 12px/1.5 var(--mono);
+  color: var(--fg-dim);
+}
+.roost-path { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.roost-branch { min-width: 0; color: var(--fg); overflow-wrap: anywhere; }
+.roost-part h4 {
+  margin: 10px 0 2px;
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.roost .dot.working,
+.roost .dot.thinking {
+  background: var(--ok);
+}
+.roost .dot.approval,
+.roost .dot.question,
+.roost .dot.ratelimited {
+  background: var(--warn);
+}
+.roost .dot.failed {
+  background: var(--error);
+}
+.roost .dot.idle,
+.roost .dot.finished {
+  background: var(--fg-muted);
+}
+.roost-memory {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--fg);
+}
+/* The Chat's Memory, beside the conversation: proposals as cards with a diff, the files, the history. */
+.nest-memory {
+  flex: none;
+  width: min(340px, 45%);
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  border-left: 1px solid var(--border);
+}
+.nest-memory[hidden] {
+  display: none;
+}
+/* Proposals lead; saved facts and history disclose their own detail. */
+.memory { display: flex; flex-direction: column; gap: 20px; }
+.memory-heading-group { display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.memory-heading { margin: 0; font-size: 18px; font-weight: 600; color: var(--fg); }
+.memory-heading-group p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--fg-dim); }
+.memory-part { min-width: 0; }
+.memory-part h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--fg); }
+.memory-count { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--raised); font: 12px/1.5 var(--mono); color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.memory-proposals > h4 .memory-count { color: var(--warn); }
+.memory-state:empty { display: none; }
+.memory-state p { margin: 0 0 8px; font-size: 12px; line-height: 1.6; }
+.memory-empty { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
+.memory .proposal { margin-bottom: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
+.memory .proposal-head { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.memory .proposal-place { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
+.memory .proposal-source { color: var(--fg-dim); font-size: var(--text-s); }
+.memory-folder { margin: 8px 0; color: var(--fg-dim); font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+.memory .proposal-diff { display: grid; gap: 12px; margin: 16px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.memory-change-label { display: block; font: 12px/1.5 var(--font); color: var(--fg-dim); margin-bottom: 4px; }
+.memory-change p { margin: 0; padding-left: 10px; border-left: 2px solid currentColor; font: 12px/1.6 var(--font); }
+.memory .diff-old { color: var(--error-text); }
+.memory .diff-new { color: var(--ok); }
+.memory .proposal-reason { margin: 0 0 12px; color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
+.memory .proposal-actions { flex-wrap: wrap; }
+.memory .btn { min-height: 32px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: var(--raised); font-size: 12px; }
+.memory .btn.primary { background: var(--accent); color: var(--on-accent); }
+.memory .btn:disabled { opacity: 0.5; cursor: wait; }
+.memory :is(button, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.memory-file { margin: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
+.memory-file-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; cursor: pointer; font-size: 12px; color: var(--fg); }
+.memory-file-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.memory-file-body { padding: 0 12px 12px; }
+.memory-progress { appearance: none; width: 100%; height: 4px; border: 0; border-radius: 999px; overflow: hidden; background: var(--raised); }
+.memory-progress::-webkit-progress-bar { background: var(--raised); }
+.memory-progress::-webkit-progress-value { background: var(--mark-fill); }
+.memory-progress::-moz-progress-bar { background: var(--mark-fill); }
+.memory-progress.warning::-webkit-progress-value { background: var(--warn); }
+.memory-progress.critical::-webkit-progress-value { background: var(--error-text); }
+.memory-progress.warning::-moz-progress-bar { background: var(--warn); }
+.memory-progress.critical::-moz-progress-bar { background: var(--error-text); }
+.memory :is(.memory-history, .memory-night) { border-top: 1px solid var(--border); padding-top: 12px; }
+.memory :is(.memory-history, .memory-night) > summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.memory-commit-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.memory .memory-commit-msg { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+}
+.memory-debrief {
+  margin: 0 0 4px;
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+.memory-night-line,
+.memory-rate,
+.memory-note {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.memory-note {
+  color: var(--error-text);
+}
+.memory-used { color: var(--fg-dim); font-size: var(--text-s); font-variant-numeric: tabular-nums; margin: 0 0 8px; }
+.memory-file ul { margin: 12px 0 0; padding-left: 18px; color: var(--fg); font-size: 12px; line-height: 1.6; }
+.memory-file li + li { margin-top: 8px; }
+.memory-commit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.memory-commit-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.memory-commit-by {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+}
+/* Sharing AGENTS.md with Claude Code: the diff shown before the click. */
+.roost-share {
+  margin-top: 8px;
+}
+.roost-diff {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  font-family: var(--mono, monospace);
+  font-size: var(--text-s);
+  white-space: pre;
+}
+.roost-cost { margin: 2px 0; font-size: 12px; color: var(--fg-muted); }
+/* Records share a reading order: operation and result, context, then time and counts. */
+.nest-activity .nest-part:not(.nest-week-part) { padding: 20px 24px 24px; }
+@media (max-width: 600px) {
+  .nest-subs { max-width: calc(100% - 32px); margin: 16px 16px 0; }
+  .nest-activity .nest-part:not(.nest-week-part) { padding: 16px; }
+  .nest-pane:not(.nest-flock-pane) { padding: 16px; }
+  .cost-today, .conn-detail, .conn-waiting, .nest-connections .nest-add { padding: 16px; }
+}
+/* The size switch, between the tabs and the gear. */
+/* The Flock (ADR 0006), with the Living Flock prototype's Panel measures: the stage edge to edge,
+   then Session details, the card at the left and its details at the right. */
+.nest-pane.nest-flock-pane {
+  padding: 0;
+}
+.nest-flock-tab {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.flock-stage {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.habitat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 19px 0;
+  color: var(--fg-dim);
+  font: 12px var(--font);
+}
+.habitat-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.habitat-heading strong {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--fg);
+}
+.legend-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+/* No padding on the sky: the buttons and badges over the birds count from the canvas's corner. */
+.habitat-sky {
+  position: relative;
+  margin: 0 18px;
+}
+.habitat-sky .scene {
+  display: block;
+}
+.habitat-sky .habitat-bird {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 10px;
+  background: none;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+/* Match the card's selection without moving or scaling its bird. */
+.habitat-sky .habitat-bird::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--mark);
+  opacity: 0;
+}
+.habitat-sky .habitat-bird.front { background: color-mix(in srgb, var(--mark) 4%, transparent); }
+.habitat-sky .habitat-bird.front::after { opacity: 1; }
+.habitat-sky .habitat-bird:hover {
+  background: color-mix(in srgb, var(--mark) 7%, transparent);
+}
+.habitat-sky .badge {
+  pointer-events: none;
+}
+/* Over a bird three times its size, a state's mark is drawn larger too: about 16 px across. */
+.habitat-sky .badge:is(.approval, .question, .finished, .failed) {
+  transform: scale(1.8);
+}
+/* A waiting request's clock on its bird's perch: the lit wire shortens as its time runs out. */
+.habitat-sky .perch-clock {
+  position: absolute;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  pointer-events: none;
+}
+.habitat-sky .perch-clock > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--warn) 70%, var(--fg));
+  transition: width 1s linear;
+}
+.habitat-sky .perch-clock:is(.soon, .destructive) > i { background: var(--warn); }
+.habitat-sky .perch-clock:is(.urgent, .destructive.soon) > i { background: var(--error); }
+@media (prefers-reduced-motion: reduce) {
+  .habitat-sky .perch-clock > i { transition: none; }
+}
+/* A destructive request: the same triangle, in red, and larger, so it reads before the card. */
+.habitat-sky .badge.approval.destructive {
+  transform: scale(2.3);
+}
+.habitat-sky .badge.approval.destructive::after {
+  background: var(--error);
+}
+/* Its request went back unanswered: a small terminal by its head, where it asks now. */
+.habitat-sky .badge.returned {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--warn);
+  color: var(--bg);
+}
+.habitat-sky .habitat-more {
+  top: 6px;
+  right: 0;
+}
+.roost-cards {
+  display: grid;
+  gap: 8px;
+  padding: 0 18px 12px;
+}
+.roost-card {
+  position: relative;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.roost-card:hover {
+  background: var(--float);
+  border-color: var(--border);
+}
+.roost-card[aria-pressed="true"] {
+  border-color: var(--border-hover);
+  background: var(--raised);
+}
+.roost-card[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--mark);
+}
+.roost-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.roost-label strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 1;
+  font-size: var(--text-l);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.roost-label .marker {
+  font-size: 12px;
+  color: var(--warn);
+}
+/* The state rides beside the name: the row reads in two lines. */
+.roost-sub {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 55%;
+  overflow: hidden;
+  font-size: var(--text-s);
+  line-height: 1.4;
+  color: var(--fg-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roost-sub::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.roost-sub:is(.tone-warn, .tone-ask) { color: var(--warn); }
+.roost-sub.tone-fail { color: var(--error-text); }
+.roost-sub.tone-ok { color: var(--ok); }
+.roost-agent {
+  overflow: hidden;
+  padding-top: 4px;
+  font: 12px/1.4 var(--font);
+  color: var(--bird-color);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roost-cards.empty {
+  display: block;
+}
+.filtered-note {
+  padding: 4px 0 8px;
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+}
+.filtered-note .outline {
+  margin-top: 8px;
+}
+.flock-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.flock-toolbar h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+.flock-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.attention-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.attention-filter:hover { background: var(--raised); color: var(--fg); }
+.attention-count { min-width: 20px; padding: 2px 4px; border-radius: 999px; background: var(--raised); color: var(--fg); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.attention-filter[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+  color: var(--warn);
+}
+.app-search .nest-search {
+  width: 230px;
+  height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--fg);
+  font: 12px var(--font);
+}
+.app-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: clamp(240px, 28vw, 290px) minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 300px;
+}
+.app-body[hidden] {
+  display: none;
+}
+.app-body.details-focus {
+  grid-template-columns: 1fr;
+}
+.app-body.details-focus .focus-block {
+  display: none;
+}
+.focus-block {
+  min-width: 0;
+  padding: 16px;
+  border-right: 1px solid var(--border);
+  background: var(--float);
+}
+.focus-block:has(.tone-warn) {
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--warn) 7%, transparent), transparent 60%), var(--float);
+}
+.focus-block:has(.tone-ask) {
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--info) 6%, transparent), transparent 60%), var(--float);
+}
+.focus-block:has(.tone-ok) {
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--ok) 6%, transparent), transparent 60%), var(--float);
+}
+.focus-block:has(.tone-fail) {
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--error-text) 6%, transparent), transparent 60%), var(--float);
+}
+.app-card {
+  --tone: var(--border-hover);
+  min-width: 0;
+}
+.app-card.tone-warn {
+  --tone: var(--warn);
+}
+.app-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.agent-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agent-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.card-name {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  /* A session named by what was asked: two lines at most. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--fg);
+}
+.ed-chip {
+  padding: 1px 5px;
+  border: none;
+  border-radius: 4px;
+  background: var(--raised);
+  font: 12px var(--mono);
+  color: var(--fg-dim);
+}
+.card-verb {
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+.card-state { padding: 2px 8px; border-radius: 999px; background: var(--raised); }
+.app-card:is(.tone-warn, .tone-ask) .card-state { color: var(--warn); }
+.app-card.tone-ok .card-state { color: var(--ok); }
+.app-card.tone-fail .card-state { color: var(--error-text); }
+.card-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.q-of {
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  color: var(--tone);
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.card-words {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--fg);
+}
+.command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 13px;
+  padding: 11px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-card);
+  background: var(--input);
+}
+.command code {
+  min-width: 0;
+  font: 12px/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nest-flock-tab .command > .outline {
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 0;
+  font-size: var(--text-s);
+}
+.app-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+/* A request that went back to the terminal unanswered: what it asks there, in the card's own
+   command box, under a quiet amber heading (it is waiting on you, but not here). */
+.returned-request {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.returned-request h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.returned-request .command {
+  margin-top: 8px;
+}
+.returned-request .rule-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+.nest-flock-tab .returned-folder {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--fg);
+}
+.rule-scope {
+  margin: 10px 0 0;
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+}
+/* The prototype's two buttons: a light primary and a bordered outline. */
+.nest-flock-tab .outline {
+  min-height: 32px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.nest-flock-tab .outline:hover {
+  border-color: var(--focus-border);
+  background: var(--raised);
+}
+.nest-flock-tab .primary {
+  min-height: 32px;
+  padding: 7px 12px;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.nest-flock-tab .primary:hover {
+  background: var(--fg-bright);
+}
+/* The card's Allow / Deny carry their keys, as on the island (ADR 0006). */
+.app-card-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.app-card-actions.decision-actions button { min-height: 38px; padding-inline: 14px; }
+.decision-policy { flex: 1 0 100%; min-width: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.decision-policy > summary { width: fit-content; min-height: 32px; align-content: center; cursor: pointer; color: var(--fg); }
+.decision-policy > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.decision-policy-body { display: grid; justify-items: start; gap: 8px; padding-block: 4px 8px; }
+.decision-policy-body p { margin: 0; overflow-wrap: anywhere; }
+.returned-request .rule-scope { overflow-wrap: anywhere; }
+.nest-flock-tab .primary .kbd {
+  border-color: color-mix(in srgb, var(--on-accent) 40%, transparent);
+}

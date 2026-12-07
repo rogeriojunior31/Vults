@@ -60,11 +60,11 @@ const { ChatPanel } = await import(`data:text/javascript;base64,${Buffer.from(ch
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const sent = [], steered = [];
-let steerTakes = true;
+let steerOutcome = "steered";
 const panel = new ChatPanel({
   models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
   send: async (text) => { sent.push(text); },
-  steer: async (text) => { steered.push(text); return steerTakes; },
+  steer: async (text) => { steered.push(text); return steerOutcome; },
 }, () => {});
 await tick();
 panel.toggle(true);
@@ -94,11 +94,11 @@ assert.equal(queue().hidden, true, "nothing waits any more");
 // moves it out of the queue, and its words show where the engine read them.
 await type("Send me now");
 const now = () => nodes(queue()).find(n => n.className === "queue-now");
-steerTakes = false;
+steerOutcome = "refused";
 now().click(); await tick(); await tick();
 assert.deepEqual(steered, ["Send me now"]);
 assert.equal(nodes(queue()).filter(n => n.className === "queue-item").length, 1, "an engine that can't take it keeps it queued");
-steerTakes = true;
+steerOutcome = "steered";
 now().click(); await tick(); await tick();
 assert.equal(queue().hidden, true, "taken, it leaves the queue");
 panel.receive({ kind: "text", text: "Before" });

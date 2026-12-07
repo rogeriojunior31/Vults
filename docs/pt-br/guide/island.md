@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: b1a3b2f9dcc3 -->
+<!-- source: 102c60c791ec -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -54,7 +54,9 @@ nenhum, e acrescenta óculos escuros e catorze trajes
 sem estação. **Clique com o botão direito no Zeca** na ilha para escolher ali mesmo: ele veste o que
 estiver sob o ponteiro, um clique fica com ele, Escape o deixa como estava. Só o Zeca os usa.
 
-![Settings, Flock & Zeca: de onde vêm as espécies do bando, visitantes raros, o Zeca ligado ou desligado, o visual dele e os urubus das Américas para escolher a espécie dele](../../assets/settings-flock.png)
+![Settings, Zeca: o Zeca ligado ou desligado, o que ele veste, quando ele fala sem você pedir e os urubus das Américas para escolher a espécie dele](../../assets/settings-zeca.png)
+
+![Settings, Flock: de onde vêm as espécies do bando, visitantes raros e as vinte e uma espécies do mundo todo](../../assets/settings-flock.png)
 
 ![Os visuais do Zeca: os quatro sazonais, os óculos escuros e os catorze trajes com chapéus, óculos, grills e correntes](../../assets/zeca-looks.png)
 
@@ -133,7 +135,7 @@ Duas coisas a mantêm aberta até você terminar:
 Sem ninguém no fio por um minuto, a ilha **se esconde**. Leve o ponteiro ao meio da borda de cima da
 tela para trazê-la de volta.
 
-**Configurações > Geral > Aparência > Largura do Mini e Quick**, também disponível na engrenagem
+**Configurações > Ilha > Largura do Mini e Quick**, também disponível na engrenagem
 do Quick em **Geral**, oferece 560, 680 ou 760 pixels lógicos. Os dois controles editam a mesma
 preferência; uma alteração em um é refletida no outro. O fio do bando, as posições das aves, os
 nomes e os alvos das sessões acompanham juntos a largura medida do conteúdo, mantendo a escala original dos sprites. A escolha é compartilhada pelo Mini e todas as abas do Quick e restaurada ao reiniciar.
@@ -290,7 +292,7 @@ abrir e trazer qualquer card adiado de volta pela sua solicitação. Os cards ma
 e o rascunho da pergunta. **Activity** e **Connections** no rodapé do Now abrem as telas completas no
 [Nest](nest.md). Voltar dessas telas para o Quick abre o Now; o Chat volta para o Chat.
 Os chips das sessões que precisam de você ficam abaixo das abas sobre o Chat e as Settings.
-A música e o uso dos seus planos ficam numa linha abaixo das abas.
+A música fica numa linha abaixo das abas, e um plano só aparece ali quando uma janela passa de 80% de uso. Todas as janelas dos planos ficam em **Planos**, no **Now**, e no Nest.
 Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu de apresentação):
 
 - **em repouso, o bando**: o vult de cada sessão num fio, com o dobro do tamanho, o nome do projeto
@@ -322,7 +324,10 @@ Uma sessão cujo agente para enquanto os subagentes ainda trabalham (os agentes 
 Claude Code, por exemplo) continua *Trabalhando*, delegando, e conclui com a última resposta do
 agente quando o último subagente termina; depois de 30 minutos sem nenhum evento, ela conclui de
 qualquer jeito. Os subagentes do OpenCode, sessões filhas, são contados na sessão-mãe em vez de
-aparecerem como pássaros próprios.
+aparecerem como pássaros próprios, e os do Antigravity também. Os passos de um subagente nunca tomam
+o status, os passos ou o turno da sessão: cada um tem uma linha própria (*Explore · Reading
+main.rs*), e um que fica 30 minutos em silêncio deixa de ser contado. Um card pedido por um subagente
+diz qual foi, e a parada dele devolve ao terminal os cards que ainda esperam.
 
 Uma edição concluída mostra as linhas que acrescentou e removeu (*Editing main.rs* **+4 −2**). Clique
 nelas para ver o diff no lugar do card, com números de linha quando o agente os manda (o Claude Code
@@ -333,11 +338,10 @@ para as últimas 32 edições da sessão, até 400 linhas cada; um mais longo av
 
 **OK** diz que você viu: a sessão aparece como ociosa. Para uma conclusão bem-sucedida, o prazo
 original de repouso continua valendo. Sem ninguém no fio, o card
-oferece **Ask Zeca**.
+oferece **Ask Zeca**, sem um pássaro próprio: o Zeca é encontrado no chat dele.
 
 O Zeca repara em você: olha para o ponteiro, ajeita as penas se você o deixa sobre ele e se assusta
-com um clique. Na inicialização ele diz olá, pelo seu primeiro nome quando a sua conta de usuário tem
-um nome completo (nunca tirado da rede).
+com um clique. A ilha começa em silêncio, sem olá.
 
 <a id="now-playing"></a>
 
@@ -366,9 +370,16 @@ o *Gasto mensal* do Claude quando o uso extra está ligado, a janela mensal do C
 Go e o *Limite mensal de créditos* do Codex. Quando o Codex tem redefinições de limite guardadas,
 Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
 
-- **Codex**: com **Settings → General → Codex usage** ligado, consultado a cada 5 minutos, só
+- **Codex**: com **Settings → Agents → Codex usage** ligado, consultado a cada 5 minutos, só
   leitura, nunca com a tela bloqueada. Chega à OpenAI pelo seu codex, então fica desligado numa
   instalação nova.
+- **Antigravity**: com **Settings → Agents → Antigravity usage** ligado, o `agy usage` é consultado a
+  cada poucos minutos, nunca com a tela bloqueada. Chega ao Google pelo seu agy, então fica desligado
+  numa instalação nova; uma atualização o mantém ligado onde o agy estava instalado, como as versões
+  anteriores liam.
+- **Grok Build**: com **Settings → Agents → Grok usage** ligado, o `grok usage` é consultado a cada
+  poucos minutos, nunca com a tela bloqueada, pelo limite semanal do plano. O Grok pergunta ao serviço
+  dele, então fica desligado até você ligar.
 - **Claude Code** (Pro ou Max): ele só informa o uso a uma linha de status, então instalar os hooks
   acrescenta uma nossa, que roda a sua se você tiver uma ([como](../reference/settings.md#agent-configs-vults-edits)).
   Os números chegam depois da primeira resposta de uma sessão.
@@ -419,7 +430,9 @@ direto no WezTerm continua na área de transferência.
 
 Quando não há nada para trazer, o card avisa. Uma sessão iniciada no terminal do VS Code ou do Cursor
 leva uma etiqueta **VS Code** ou **Cursor**, e o botão dela traz esse editor, no KDE e
-em sessões X11.
+em sessões X11. O Claude Desktop roda um Claude Code próprio para cada conversa, então cada conversa
+é uma sessão no bando: ela leva uma etiqueta **Claude Desktop**, e uma aberta sem pasta se chama
+*Claude Desktop*, e não pelo nome da pasta de rascunho do app.
 
 Os atalhos globais funcionam de qualquer janela:
 

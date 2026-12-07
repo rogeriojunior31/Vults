@@ -1,0 +1,455 @@
+/* Shared tactile Decision Card, keycap, arming sweep, diff disclosure, and Proposed Plan styles. */
+
+.ask-questions { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.ask-question-text { margin: 0 0 6px; color: var(--fg); font: 600 var(--text-m)/1.4 var(--font); }
+.ask-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-hint { margin: 0; color: var(--fg-dim); font: var(--text-s)/1.4 var(--font); }
+
+.ask-option-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+/* Crisp tabular keycaps [1]–[9] on question options across Quick Island, Nest Flock, and Chat. */
+.ask-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--control-border);
+  background: var(--raised);
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.question-card .choice .ask-keycap {
+  align-self: center;
+}
+
+.choice:hover .ask-keycap,
+.choice:focus-visible .ask-keycap,
+.ask-option-row:hover .ask-keycap,
+.ask-option-row:focus-within .ask-keycap,
+.ask-keycap.is-pressed {
+  border-color: var(--mark);
+  color: var(--fg-bright);
+  background: color-mix(in srgb, var(--mark) 14%, var(--raised));
+}
+
+.choice.on .ask-keycap {
+  border-color: var(--info);
+  color: var(--info);
+  background: color-mix(in srgb, var(--info) 12%, var(--raised));
+}
+
+/* Tactile button press across decision cards and question options. */
+.ask .btn,
+.decision-actions button,
+.question-card .choice,
+.ask-options .btn,
+.proposed-plan-card button {
+  transition:
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out),
+    transform 80ms var(--ease-out);
+}
+
+.ask .btn:not(:disabled):active,
+.decision-actions button:not(:disabled):active,
+.question-card .choice:not(:disabled):active,
+.ask-options .btn:not(:disabled):active,
+.proposed-plan-card button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+/* Visual 600 ms safety arming sweep for Quick Island decision buttons. */
+.btn.armable {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn.armable.is-arming {
+  opacity: 0.84;
+  border-color: color-mix(in srgb, var(--mark) 28%, var(--control-border));
+  cursor: progress;
+}
+
+.btn.armable.is-arming::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: card-arm-sweep var(--arm-remaining, 600ms) linear forwards;
+  pointer-events: none;
+}
+
+.btn.primary.armable.is-arming::after {
+  background: color-mix(in srgb, var(--on-accent) 18%, transparent);
+}
+
+.btn.armable.is-armed {
+  opacity: 1;
+}
+
+@keyframes card-arm-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Smooth pre-approval diff-hunk disclosure. */
+.ask-diff-preview {
+  margin-top: 8px;
+}
+
+.ask-diff-preview > .ask-diff-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  background: var(--float);
+  border: 1px solid var(--border);
+  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+
+.ask-diff-preview > .ask-diff-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ask-diff-preview > .ask-diff-summary:hover {
+  background: var(--raised);
+  border-color: var(--border-hover);
+}
+
+.ask-diff-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-dim);
+  transition: transform var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.ask-diff-preview[open] > .ask-diff-summary .ask-diff-chevron {
+  transform: rotate(90deg);
+  color: var(--fg);
+}
+
+.ask-diff-title {
+  color: var(--fg);
+  font-weight: 600;
+  font-size: var(--text-s);
+}
+
+.ask-diff-file {
+  margin-left: auto;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-diff-preview > .diff-block {
+  margin-top: 6px;
+}
+
+.ask-diff-preview[open] > .diff-block {
+  max-height: min(320px, 46vh);
+  overflow: auto;
+  animation: diff-hunk-reveal var(--motion-fast) var(--ease-out);
+}
+
+@keyframes diff-hunk-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Proposed plan decision card in Chat. */
+.proposed-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proposed-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.proposed-plan-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.proposed-plan-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+  background: var(--raised);
+  color: var(--fg);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.proposed-plan-tool:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  color: var(--fg-bright);
+}
+
+.proposed-plan-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.proposed-plan-tool:focus-visible,
+.plan-expand-btn:focus-visible,
+.plan-save-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.plan-preview-wrap {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--float);
+  padding: 10px 12px;
+}
+
+.plan-body {
+  color: var(--fg);
+  font-size: var(--text-m);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.plan-body.is-collapsed {
+  max-height: 260px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.plan-body.is-expanded {
+  max-height: none;
+  mask-image: none;
+}
+
+.plan-body :first-child { margin-top: 0; }
+.plan-body :last-child { margin-bottom: 0; }
+
+.plan-expand-btn {
+  margin-top: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.plan-expand-btn:hover {
+  color: var(--fg-bright);
+  border-color: var(--border-hover);
+}
+
+.plan-save-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--float);
+}
+
+.plan-save-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-save-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+.plan-save-folder {
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+}
+
+.plan-save-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+  font-size: var(--text-s);
+}
+
+.plan-save-error {
+  color: var(--error-text);
+  font-size: var(--text-s);
+}
+
+.plan-save-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-size: var(--text-s);
+}
+
+.plan-capability-note {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+}
+
+.plan-revise-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-revise-panel .plan-revise {
+  min-height: 68px;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  color: var(--fg);
+  font: inherit;
+}
+
+/* Composer Plan mode toggle */
+.plan-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+
+.plan-mode-btn:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+.plan-mode-btn.on {
+  border-color: color-mix(in srgb, var(--mark) 55%, transparent);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  color: var(--fg-bright);
+}
+
+.plan-mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.composer-foot .place.access.accept-edits {
+  color: var(--mark);
+}
+
+.place.access-item.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.armable.is-arming::after,
+  .ask-diff-preview[open] > .diff-block {
+    animation: none;
+  }
+  .btn.armable.is-arming {
+    opacity: 0.78;
+    border-style: dashed;
+  }
+  .ask .btn:not(:disabled):active,
+  .decision-actions button:not(:disabled):active,
+  .question-card .choice:not(:disabled):active,
+  .ask-options .btn:not(:disabled):active,
+  .proposed-plan-card button:not(:disabled):active {
+    transform: none;
+  }
+}
+
+body.still .btn.armable.is-arming::after,
+body.still .ask-diff-preview[open] > .diff-block {
+  animation: none;
+}
+
+body.still .btn.armable.is-arming {
+  opacity: 0.78;
+  border-style: dashed;
+}
+
+body.still .ask .btn:not(:disabled):active,
+body.still .decision-actions button:not(:disabled):active,
+body.still .question-card .choice:not(:disabled):active,
+body.still .ask-options .btn:not(:disabled):active,
+body.still .proposed-plan-card button:not(:disabled):active {
+  transform: none;
+}
+
+/* Who asked, when a subagent did: one quiet line above the operation. */
+.ask-subagent {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 12px;
+  line-height: 1.35;
+}

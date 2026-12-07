@@ -196,8 +196,7 @@ pub struct SessionView {
     #[cfg_attr(test, ts(optional = nullable))]
     pub returned: Option<crate::Returned>,
     pub subagents: u32,
-    /// What each running subagent is doing now, as steps read (*Reading main.rs*).
-    pub delegates: Vec<String>,
+    pub children: Vec<crate::ChildView>,
     /// What it has cost so far at API prices, when its agent says: a subscription is not charged it.
     #[cfg_attr(test, ts(optional = nullable))]
     pub cost_usd: Option<f64>,
@@ -336,10 +335,15 @@ pub struct ApprovalView {
     /// Lines an edit adds and removes; both 0 when it is not an edit.
     pub added: u32,
     pub removed: u32,
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub diff: Option<Diff>,
     /// A question card's questions, in order; empty for a permission.
     pub questions: Vec<Question>,
     /// How many permissions and questions wait, this one included.
     pub queue: usize,
+    /// A subagent asked, not the main agent: its kind or label (empty when it gave none).
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub from_subagent: Option<String>,
     /// Why it asks, when there is more to say: destructive, or a policy asks first.
     #[cfg_attr(test, ts(optional = nullable))]
     pub why: Option<crate::policies::AskWhy>,
@@ -415,19 +419,17 @@ impl State {
     /// A waiting card as the surfaces draw it.
     fn approval_view(&self, p: &crate::Pending) -> ApprovalView {
         // A plan is read, not run: its card says what the plan does, not a tool's risk.
-        let risk = (p.questions.is_empty() && p.tool != "ExitPlanMode")
-            .then(|| crate::risk::of(&p.tool, &p.target, &p.ask));
+        let s = self.sessions.get(&p.session);
+        let root = s.and_then(|s| s.root.as_deref());
+        let q_empty = p.questions.is_empty();
+        let risk = (q_empty && p.tool != "ExitPlanMode").then(|| crate::risk::of(&p.tool, &p.target, &p.ask));
         ApprovalView {
             request: p.request.0.clone(),
             agent: p.session.agent,
             session: p.session.session_id.clone(),
             machine: p.session.machine.clone(),
             machine_name: p.session.machine.distro().map(str::to_owned),
-            project: self
-                .sessions
-                .get(&p.session)
-                .map(|s| s.project.clone())
-                .unwrap_or_default(),
+            project: s.map(|s| s.project.clone()).unwrap_or_default(),
             tool: p.tool.clone(),
             target: p.target.clone(),
             cwd: p.cwd.clone(),
@@ -436,19 +438,18 @@ impl State {
             cut: p.ask.cut,
             added: p.ask.added,
             removed: p.ask.removed,
+            diff: p.ask.diff.clone(),
             questions: p.questions.clone(),
             queue: self.pending.len(),
-            why: p
-                .questions
-                .is_empty()
+            from_subagent: crate::children::name(s, p),
+            why: q_empty
                 .then(|| {
-                    let s = self.sessions.get(&p.session);
                     crate::policies::why_ask(
                         &self.policies,
                         &crate::policies::Call {
                             machine: &p.machine,
                             agent: p.session.agent,
-                            root: s.and_then(|s| s.root.as_deref()),
+                            root,
                             cwd: p.cwd.as_deref(),
                             tool: &p.tool,
                             target: &p.target,
@@ -459,13 +460,8 @@ impl State {
                 .flatten(),
             risk,
             risk_line: risk.map(|r| i18n::risk(self.lang, r)),
-            outside: p
-                .questions
-                .is_empty()
-                .then(|| {
-                    let root = self.sessions.get(&p.session).and_then(|s| s.root.as_deref());
-                    crate::risk::outside(root, p.cwd.as_deref(), &p.tool, &p.target, &p.ask)
-                })
+            outside: q_empty
+                .then(|| crate::risk::outside(root, p.cwd.as_deref(), &p.tool, &p.target, &p.ask))
                 .flatten(),
             reminders: p.reminders,
             expires_at: self.clock.map(|(at, unix)| {
@@ -502,9 +498,7 @@ impl State {
                     machine: s.key.machine.clone(),
                     machine_name: s.key.machine.distro().map(str::to_owned),
                     agent: s.key.agent,
-                    agent_name: (s.key.agent == AgentKind::Other && s.specialist.is_none())
-                        .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
-                        .flatten(),
+                    agent_name: crate::turns::session_agent_name(s),
                     project: s.project.clone(),
                     title: s.title.clone(),
                     named: s.named.clone(),
@@ -548,12 +542,8 @@ impl State {
                     step_at: s.step_at.iter().copied().collect(),
                     step_count: s.step_count,
                     returned: s.returned.clone(),
-                    subagents: s.subagents,
-                    delegates: s
-                        .delegates
-                        .iter()
-                        .map(|(_, st)| i18n::step(self.lang, st.activity, &st.tool, st.detail.as_deref()))
-                        .collect(),
+                    subagents: s.subagents(),
+                    children: crate::children::view(self, s),
                     cost_usd: s.cost_usd,
                     cost_estimated: s.cost_estimated,
                     metric_info: s.metric_info.clone(),
@@ -665,26 +655,9 @@ impl State {
     }
 }
 
-/// VS Code and its forks all set `TERM_PROGRAM=vscode`; the binary behind git's askpass names the fork.
-pub(crate) fn editor(t: &Terminal) -> Option<&'static str> {
-    let env = |k: &str| t.env.get(k).map(String::as_str);
-    if env("TERM_PROGRAM") != Some("vscode") && env("VSCODE_PID").is_none() {
-        // Claude Code's VS Code extension says so itself, with no editor terminal around it.
-        return (env("CLAUDE_CODE_ENTRYPOINT") == Some("claude-vscode")).then_some("VS Code");
-    }
-    // The program's own name, on Windows too: a VS Code under a folder named after Cursor is VS Code.
-    let binary = env("VSCODE_GIT_ASKPASS_NODE")
-        .and_then(|p| p.rsplit(['/', '\\']).next())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    Some(
-        if binary.starts_with("cursor") || env("CURSOR_TRACE_ID").is_some() {
-            "Cursor"
-        } else {
-            "VS Code"
-        },
-    )
-}
+#[path = "editor.rs"]
+mod editor;
+pub(crate) use editor::{editor, project};
 
 /// What `platform::jump` can act on: a multiplexer's pane (herdr, tmux, kitty/wezterm with their
 /// sockets), or, with the agent's process known, a window on KDE or in an X11 session. Elsewhere
@@ -875,6 +848,8 @@ pub(crate) mod ts {
             crate::metrics::CostSource::decl(&cfg),
             crate::metrics::MetricInfo::decl(&cfg),
             SessionView::decl(&cfg),
+            crate::ChildView::decl(&cfg),
+            crate::ChildState::decl(&cfg),
             SpecialistView::decl(&cfg),
             DiffSummary::decl(&cfg),
             ChangeView::decl(&cfg),
@@ -888,6 +863,7 @@ pub(crate) mod ts {
             crate::risk::Risk::decl(&cfg),
             crate::away::DigestView::decl(&cfg),
             crate::recap::WeekView::decl(&cfg),
+            crate::recap::AgentTurns::decl(&cfg),
             crate::recap::ProjectWeek::decl(&cfg),
             crate::recap::GridDay::decl(&cfg),
             crate::recap::CardView::decl(&cfg),

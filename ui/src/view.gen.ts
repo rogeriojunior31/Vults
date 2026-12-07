@@ -10,7 +10,7 @@ export type Activity = "read" | "search" | "edit" | "run" | "web" | "plan" | "su
 
 export type AlertLevel = "info" | "ok" | "warn" | "error";
 
-export type Outfit = "auto" | "none" | "witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "sunglasses" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "clock-chain" | "headphones" | "shutter-shades" | "chrome-chain" | "eye-patch";
+export type Outfit = "auto" | "none" | "witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "sunglasses" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "clock-chain" | "headphones" | "shutter-shades" | "chrome-chain" | "eye-patch" | "warrior-knight" | "warrior-pyromancer" | "warrior-hunter" | "warrior-cleric" | "warrior-barbarian" | "warrior-sorcerer" | "warrior-assassin" | "warrior-vanguard" | `${"witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "headphones"}+${"sunglasses" | "clock-chain" | "shutter-shades" | "chrome-chain" | "eye-patch"}`;
 
 export type Returned = { tool: string, target: string, description: string | null, full: string | null,
 /**
@@ -197,11 +197,7 @@ step_count: number,
 /**
  * A request that went back to its terminal: the agent asks there until it moves on.
  */
-returned?: Returned | null, subagents: number,
-/**
- * What each running subagent is doing now, as steps read (*Reading main.rs*).
- */
-delegates: Array<string>,
+returned?: Returned | null, subagents: number, children: Array<ChildView>,
 /**
  * What it has cost so far at API prices, when its agent says: a subscription is not charged it.
  */
@@ -257,6 +253,22 @@ servers: Array<string>,
  */
 specialist?: SpecialistView | null, };
 
+export type ChildView = {
+/**
+ * Stable while it lives: its id, else its spawn call's, else its place.
+ */
+key: string, kind: string | null, label: string | null, state: ChildState,
+/**
+ * Its latest step as read (*Reading main.rs*), or its last words once it ended.
+ */
+doing: string | null, steps: number, background?: boolean,
+/**
+ * When it started, in Unix seconds; none before the app said the time.
+ */
+since: number | null, };
+
+export type ChildState = "spawning" | "running" | "waiting" | "done" | "failed" | "stopped";
+
 export type SpecialistView = { profile: string, name: string, look: Outfit, };
 
 export type DiffSummary = { step: number, added: number, removed: number, files: number, };
@@ -309,7 +321,7 @@ cut: boolean,
 /**
  * Lines an edit adds and removes; both 0 when it is not an edit.
  */
-added: number, removed: number,
+added: number, removed: number, diff?: Diff | null,
 /**
  * A question card's questions, in order; empty for a permission.
  */
@@ -318,6 +330,10 @@ questions: Array<Question>,
  * How many permissions and questions wait, this one included.
  */
 queue: number,
+/**
+ * A subagent asked, not the main agent: its kind or label (empty when it gave none).
+ */
+from_subagent?: string | null,
 /**
  * Why it asks, when there is more to say: destructive, or a policy asks first.
  */
@@ -385,9 +401,13 @@ active_secs: number, turns: number, steps: number, commands: number, files: numb
  */
 top_agent: AgentKind | null,
 /**
+ * When `top_agent` is `AgentKind::Other`, the tool's own name (e.g. `"antigravity"`).
+ */
+top_agent_name?: string | null,
+/**
  * Recorded turns by agent in this week.
  */
-agents: Array<[AgentKind, number]>, top_project: string | null,
+agents: Array<AgentTurns>, top_project: string | null,
 /**
  * The day with the most active time.
  */
@@ -404,6 +424,8 @@ projects: Array<ProjectWeek>,
  * The week in one sentence.
  */
 headline: string, };
+
+export type AgentTurns = { agent: AgentKind, agent_name?: string | null, turns: number, };
 
 export type ProjectWeek = { name: string, secs: number, turns: number, };
 

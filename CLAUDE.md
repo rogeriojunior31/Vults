@@ -161,7 +161,10 @@ node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a d
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it
 node scripts/check-chat-thread.mjs  # edits show their diff, the status line says what runs, ↑/↓ history, Ctrl+F, kept nodes
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
+node scripts/check-skill-import.mjs  # a SKILL.md (frontmatter, folded description) becomes a skill with a safe name
+node scripts/check-skill-packs.mjs  # skill packs: Install, Update or Remove by what the library has, one at a time, failures in words
 node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
+node scripts/check-engine-branches.mjs  # no new `=== "claude"` in the UI: ask capabilities.gen.ts or engines.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
@@ -170,6 +173,19 @@ node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's bud
 node scripts/check-scheduled-tasks.mjs  # Scheduled tasks behind their Lab: the list, add, pause, Run now, delete
 node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 node scripts/check-quick-fold.mjs  # two clicks on Quick's top fold it to the island, never over its controls or with a card waiting
+node scripts/check-contracts.mjs  # Rust-generated wire contracts and one-way bridge imports
+node scripts/check-watch.mjs  # sequenced Watched<T> snapshot-vs-delta ordering and disposal
+node scripts/check-listeners.mjs  # Tauri event listen() centralized in ui/src/watch.ts
+node scripts/check-file-size.mjs  # 800-line ceiling on new files, shrink-only floor on legacy ones
+node scripts/check-decision-card.mjs  # one decision card owner: pre-approval diffs, plan revision, 1-9 hotkeys
+node scripts/check-checkpoints.mjs  # hidden-ref Git checkpoints and isolated-worktree Rewind to here
+node scripts/check-plan-mode.mjs  # Plan mode, Accept edits capability clamping, ProposedPlanCard, tactile arming
+node scripts/check-work-log.mjs  # Work log v2 grouping, Superseded attempt, visibility modes, 5s status hold
+node scripts/check-steer.mjs  # tri-state SteerOutcome (Indeterminate never re-queues) and 1.5s double-Enter
+node scripts/check-btw-tables.mjs  # /btw tool-free side question, per-device text size, rich Markdown tables
+node scripts/check-settings-diff-v2.mjs  # SettingsRow v2, Restore defaults diff, Diff v2, Commit/push/PR guard, when shortcuts
+node scripts/check-flock-zeca-interactivity.mjs  # Zeca pointer/blink/click reactions, hat+face outfits, Flock hover sync
+node scripts/check-ui-polish.mjs  # Room empty-state Zeca perch, prompt arrows, Settings search pulse, reduced motion
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

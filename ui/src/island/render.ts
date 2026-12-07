@@ -9,6 +9,7 @@
 // overview for its card (what is open on GitHub).
 // The two layers cross-fade; the black shape springs when it grows and eases when it shrinks.
 import { birdTouch } from "./bird-touch";
+import { zecaPointerAt } from "../character/reactions";
 import { foldsOnDoubleClick } from "./fold-gesture";
 import { Clock } from "../clock";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS as EXPIRES_MS, deadlineText, paintClock, secondsLeft } from "../deadline";
@@ -29,18 +30,7 @@ import { quickRecipients, type QuickRecipientDeps } from "./recipient";
 import type { AgentProfile, ChatAccess, ChatDelta, ChatSync, Dropped } from "../bridge";
 import { IslandMachine, nestHoldsCards, nestIsOpen, presenceNow, type Mode } from "./fsm";
 import { icon, type IconName } from "./icons";
-import {
-  BIRD_W,
-  COMPACT_H,
-  COMPACT_SCENE,
-  COMPACT_W,
-  FOCUS_SCENE,
-  compactAt,
-  HABITAT_PLACES,
-  HABITAT_SCENE,
-  HABITAT_W,
-  Scene,
-} from "./scene";
+import { BIRD_W, COMPACT_H, COMPACT_SCENE, COMPACT_W, FOCUS_SCENE, compactAt, HABITAT_PLACES, HABITAT_SCENE, HABITAT_W, Scene } from "./scene";
 import { Ticker, tickerSteps } from "./ticker";
 import { Sky, type SkyBox, type SkyPerch } from "./sky";
 import { assignSpecies, setZeca as setZecaShown, setZecaLook, zecaLook, zecaShown, zecaSpecies } from "./flock";
@@ -54,6 +44,7 @@ import { sizeMenu } from "../sizes";
 import { CONNECTORS } from "../connectors";
 import { createNow, nowItems } from "./now";
 import { allowsByKey, refuseAllowKey } from "./allow-key";
+import { isArmed } from "../cards/arming";
 import { activityCard, agentName, sessionName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
 import { currentLang, t } from "../i18n";
 
@@ -111,7 +102,7 @@ export interface Actions extends UpdateActions {
   specialistSeen?(profile: string): void;
   /** The debrief on return read, or shown and folded away (absent in tests). */
   dismissDebrief?(): void;
-  openActivity?(): void;
+  openActivity?(): void; openRoutine?(taskId: number): void; openSpecialists?(): void;
   /** Ends do not disturb (the moon in the header; absent in tests). */
   endDnd?(): void;
   /** Whether VS Code is there now: asked each time the menu opens, so its words stay true. */
@@ -151,6 +142,7 @@ export interface Actions extends UpdateActions {
 /** Quick's short views (ADR 0006): this week, the gear's settings, and Connections with none on. */
 type QuickKind = "activity" | "settings" | "connections" | "now";
 
+const PLAN_LOW = 80; // % used for a plan window to show in Quick's header; all show in Now and the Nest
 /** News rows shown at once; the rest are counted. */
 const MAX_ALERTS = 3;
 /** An open connector's card asks how its polls go this often: the view carries rows, not errors,
@@ -301,6 +293,7 @@ export interface Island {
   readonly chat: ChatPanel;
   /** Zeca's own chat, whatever Quick shows: his stream and settings go to it. */
   companion: ChatPanel;
+  setWorkLog(mode: import("../bridge").ChatWorkLog): void;
   /** Every chat panel Quick holds, for what each must hear (the language). */
   chats(): ChatPanel[];
   receiveSpecialist(profile: string, delta: ChatDelta): void;
@@ -449,6 +442,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // whole (exclusive) while its keys are on, and only then.
     if (before !== `${holding.size > 0}|${holding.has("keys")}`) actions.chat.keyboard(holding.size > 0, holding.has("keys"));
   };
+  let chatWorkLog: import("../bridge").ChatWorkLog = "all";
   const companionChat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
   /** The chat shown: Zeca's or a specialist's, each its own panel (the Nest's, in Quick's size). */
   let chat = companionChat;
@@ -456,9 +450,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     companion: companionChat,
     ...(actions.profiles ? { profiles: actions.profiles } : {}),
     ...(actions.profileChat ? { api: actions.profileChat } : {}),
-    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
+    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}), ...(actions.openSpecialists ? { manage: actions.openSpecialists } : {}),
     panel: (backend, identity) => {
-      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity });
+      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity, workLog: chatWorkLog, onEditTask: taskId => actions.openRoutine?.(taskId) });
       panel.setKeys(keys);
       panel.setUsage(usage);
       return panel;
@@ -1149,8 +1143,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const mark = el("img", { class: "app-mark" });
     mark.src = "/icon.png";
     mark.alt = "";
-    // At Quick's width the song and the plans' usage get a line of their own under the tabs.
-    const meters = usageMeters(usage, Date.now() / 1000);
+    const meters = usageMeters(usage, Date.now() / 1000, PLAN_LOW); // a plan only when it runs low
     const sub = media || meters ? el("div", { class: "header-sub" }, media ? nowPlaying(media) : el("span"), meters) : null;
     return el(
       "div",
@@ -1370,7 +1363,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
 
     // A settled permission opens the island and keeps it open until it is answered, unless the
     // user is in the Nest, which answers it there (ADR 0006). Going there folds the island.
-    const here = (pending && v.approval && !nestHoldsCards()) || !!textQuestion;
+    const here = (pending && v.approval && !nestHoldsCards() && !nestIsOpen()) || !!textQuestion;
     if (here && !fsm.pinned) fsm.openPinned();
     else if (!here && fsm.pinned && !held) {
       fsm.unpin(now);
@@ -1534,7 +1527,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         }
         show(boardHost);
       } else if (quick === "now") {
-        nowPane.update(v, zecaShown());
+        nowPane.update(v, zecaShown(), usage);
         show(nowPane.element);
       } else if (paletteOpen) {
         show(paletteHost);
@@ -1569,10 +1562,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
               actions.setFlock?.(f).catch(rereadSettings);
               render(raw);
             },
-            show: (page: QuickPage) => {
-              quickPage = page;
-              render(raw);
-            },
+            setSounds: (on: boolean) => { if (quickSettings) quickSettings = { ...quickSettings, sounds: on }; actions.setSounds(on); render(raw); },
+            show: (page: QuickPage) => { quickPage = page; render(raw); },
             open: (page?: string) => actions.openSettings(page),
           };
           const active = document.activeElement as HTMLElement | null;
@@ -1917,31 +1908,26 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       petting = under;
       if (under) petTimer = window.setTimeout(() => { if (petting === under) compactScene.pet(under); }, PREEN_AFTER_MS);
     }
-    const box = fsm.mode === "open" && e ? focusScene.zecaBox() : null;
-    if (!box || !e || !focusScene.canvas.isConnected) {
-      if (overZeca || e === null) focusScene.lookAt(null);
-      overZeca = false;
-      window.clearTimeout(restTimer);
-      root.classList.remove("over-zeca");
+    const hit = fsm.mode === "open" && e ? zecaPointerAt(focusScene, e.clientX, e.clientY) : null;
+    if (!hit) {
+      if (overZeca || e === null) focusScene.zecaPerched() ? focusScene.setZecaPointer(null, false) : focusScene.lookAt(null);
+      overZeca = false; window.clearTimeout(restTimer); root.classList.remove("over-zeca");
       return;
     }
-    const r = focusScene.canvas.getBoundingClientRect();
-    // Quick shrinks the perch with a transform once the chat has messages: back to its own scale.
-    const scale = r.width / (focusScene.canvas.offsetWidth || r.width);
-    const x = (e.clientX - r.left) / scale;
-    const y = (e.clientY - r.top) / scale;
-    const over = x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
-    // His head is at the front (right) of his body: past its middle to the left, he looks back.
-    focusScene.lookAt(over ? "front" : x < box.x + box.w * 0.4 ? "left" : "right");
-    root.classList.toggle("over-zeca", over);
-    if (over && !overZeca) {
-      restTimer = window.setTimeout(() => {
-        if (!overZeca || Clock.now() - lastPreen < PREEN_EVERY_MS) return;
-        if (focusScene.react("preen")) lastPreen = Clock.now();
-      }, PREEN_AFTER_MS);
+    if (focusScene.zecaPerched()) {
+      window.clearTimeout(restTimer);
+      focusScene.setZecaPointer(hit.dir, hit.over);
+    } else {
+      focusScene.lookAt(hit.over ? "front" : hit.side);
+      if (hit.over && !overZeca) {
+        restTimer = window.setTimeout(() => {
+          if (overZeca && Clock.now() - lastPreen >= PREEN_EVERY_MS && focusScene.react("preen")) lastPreen = Clock.now();
+        }, PREEN_AFTER_MS);
+      }
+      if (!hit.over) window.clearTimeout(restTimer);
     }
-    if (!over) window.clearTimeout(restTimer);
-    overZeca = over;
+    root.classList.toggle("over-zeca", hit.over);
+    overZeca = hit.over;
   }
 
   /** A right-click on Zeca: his looks. Open, on his perch; folded, on his spot in the pill. */
@@ -1975,16 +1961,20 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     openMenu(k);
   });
 
-  /** A click on Zeca startles him; the third in a row annoys him. */
+  /** A click on Zeca ruffles him; three within 1.7s leave him briefly dizzy. */
   root.addEventListener("click", (event) => {
     if (textQuestion && !textQuestion.contains(event.target as Node)) actions.textQuestionDepart?.();
     if (fsm.mode !== "open" || !overZeca) return;
+    if ((event.target as Element | null)?.closest?.("button, input, textarea, select, a, [contenteditable]")) return;
+    if (focusScene.zecaPerched()) {
+      const kind = focusScene.clickZeca();
+      if (kind) Sound.play(kind === "dizzy" ? "hiss" : "squawk");
+      return;
+    }
     const now = Clock.now();
     clicks = [...clicks.filter((t) => now - t < CLICKS_MS), now];
-    if (clicks.length >= 3) {
-      clicks = [];
-      if (focusScene.react("fail")) Sound.play("hiss");
-    } else if (focusScene.react("startle")) Sound.play("squawk");
+    if (clicks.length >= 3) { clicks = []; if (focusScene.react("fail")) Sound.play("hiss"); }
+    else if (focusScene.react("startle")) Sound.play("squawk");
   });
 
   // ── Focus card ─────────────────────────────────────────────────────────────
@@ -2363,8 +2353,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     if (cardOnScreen && cardOnScreen.questions.length === 0) {
       if (allow && !allowsByKey(cardOnScreen)) { refuseAllowKey(card); return; }
       const { request } = cardOnScreen;
-      cardOnScreen = null;
-      cardActions.decide(request, allow ? "allow" : "deny");
+      if (!isArmed(request)) return; // a key in the card's first moments is no answer (rule 2)
+      cardOnScreen = null; cardActions.decide(request, allow ? "allow" : "deny");
     }
   };
   const setKeys = (bound: Record<string, string>) => {
@@ -2413,10 +2403,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     else if (k === "Enter" && inFront && !cardOnScreen && isLocal(inFront.machine)) actions.jump(inFront.agent, inFront.id, inFront.machine);
     else if (k === "m" && inFront) openMenu(key(inFront));
     else if (k === "y" && cardOnScreen && cardOnScreen.questions.length === 0 && !allowsByKey(cardOnScreen)) refuseAllowKey(card);
-    else if ((k === "y" || k === "n") && cardOnScreen && cardOnScreen.questions.length === 0) {
+    else if ((k === "y" || k === "n") && cardOnScreen && cardOnScreen.questions.length === 0 && isArmed(cardOnScreen.request)) {
       const { request } = cardOnScreen;
-      cardOnScreen = null;
-      cardActions.decide(request, k === "y" ? "allow" : "deny");
+      cardOnScreen = null; cardActions.decide(request, k === "y" ? "allow" : "deny");
     } else if (choice) choice.click();
     else if (k === "c" && (zecaShown() || recipients.available())) openChat();
     else return;
@@ -2503,10 +2492,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       render(raw);
     }, GREET_MS);
   };
-  const away = () => {
-    if (held) return;
-    fsm.away(Clock.now());
-  };
+  const away = () => { if (held) return; fsm.away(Clock.now()); };
+  window.addEventListener("pagehide", () => { for (const panel of recipients.all()) panel.destroy(); });
   const pointer = (inside: boolean) => {
     windowPointer = true;
     if (inside === fsm.pointerInside) return;
@@ -2574,6 +2561,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       render(raw);
     },
     render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
+    setWorkLog: (mode: import("../bridge").ChatWorkLog) => { chatWorkLog = mode; for (const p of recipients.all()) p.setWorkLog(mode); },
     chats: () => recipients.all(),
     receiveSpecialist: (profile, delta) => recipients.receive(profile, delta),
     syncSpecialist: (profile, sync) => recipients.sync(profile, sync),

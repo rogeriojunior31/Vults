@@ -5,7 +5,8 @@ import type { AttentionItem, AttentionSource, SessionView, ViewModel } from "../
 import { CHECKS, tag } from "./board";
 import { icon, type IconName } from "./icons";
 import { isSeen, markSeen, seenSig } from "./seen";
-import { agentName, sessionName, statusText } from "./views";
+import type { UsageWindow } from "../bridge";
+import { agentName, sessionName, statusText, usageMeters } from "./views";
 
 export interface NowActions {
   request(request: string, session: SessionView): void;
@@ -34,21 +35,24 @@ export function nowItems(v: ViewModel, zeca: boolean): AttentionItem[] {
 }
 
 /** This only presents core/app's inbox. Refreshing, seeing and opening never decide a card. */
-export function createNow(on: NowActions): { element: HTMLElement; update(v: ViewModel, zeca: boolean): void } {
+export function createNow(on: NowActions): { element: HTMLElement; update(v: ViewModel, zeca: boolean, usage?: UsageWindow[]): void } {
   const heading = el("h2");
   const allSeen = el("button", { class: "now-seen" });
   const feed = el("div", { class: "now-feed" });
   feed.setAttribute("role", "list");
   const activity = el("button", { class: "now-link", onclick: () => on.room("activity") });
   const connections = el("button", { class: "now-link", onclick: () => on.room("connections") });
-  const element = el("section", { class: "now-inbox" }, el("header", { class: "now-head" }, heading, allSeen), feed,
+  // Every plan window, which Quick's header shows only when one runs low.
+  const plans = el("section", { class: "now-plans" });
+  const element = el("section", { class: "now-inbox" }, el("header", { class: "now-head" }, heading, allSeen), feed, plans,
     el("footer", { class: "now-links" }, activity, connections));
+  let usage: UsageWindow[] = [];
   let rows: Row[] = [];
   let signature = "";
   let view: ViewModel;
   let enabled = true;
   const draw = () => {
-    const sig = JSON.stringify([view.inbox, view.sessions, view.boards, view.alerts, enabled, currentLang(), seenSig()]);
+    const sig = JSON.stringify([view.inbox, view.sessions, view.boards, view.alerts, usage, enabled, currentLang(), seenSig()]);
     if (sig === signature) return;
     signature = sig;
     const had = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.now : null;
@@ -124,6 +128,9 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
       return article;
     }), ...(rows.length ? [] : [el("div", { class: "now-empty" }, icon("check", 20),
       el("strong", { text: t("Nothing needs your attention") }), el("p", { text: t("Open the Nest when you want the full picture.") }))]));
+    const meters = usageMeters(usage, Date.now() / 1000);
+    plans.hidden = !meters;
+    plans.replaceChildren(...(meters ? [el("h3", { text: t("Plans") }), meters] : []));
     feed.scrollTop = top;
     if (had) {
       const same = element.querySelector<HTMLButtonElement>(`[data-now="${CSS.escape(had)}"]`);
@@ -131,5 +138,5 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
     }
   };
   allSeen.addEventListener("click", () => { rows.forEach(r => r.seen?.()); draw(); on.relayout(); });
-  return { element, update(v, zeca) { view = v; enabled = zeca; draw(); } };
+  return { element, update(v, zeca, windows = usage) { view = v; enabled = zeca; usage = windows; draw(); } };
 }

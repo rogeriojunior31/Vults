@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: bdf232ef93a3 -->
+<!-- source: 55a0e78b31b5 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -136,6 +136,27 @@ roda ali e nenhuma outra conversa salva trabalha nela ou abaixo dela (senão ele
 a branch continua com o que foi commitado nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
 ainda trabalha, nunca é oferecida.
 
+<a id="rewind-to-here"></a>
+### Voltar para cá
+
+Numa pasta git, o Vults salva os arquivos antes e depois de cada turno, em refs ocultas do
+repositório (`refs/vults/checkpoints/…`): nenhum commit, nenhuma branch, e o índice nunca é tocado.
+**Voltar para cá** numa mensagem mantém a conversa até aquele turno. Também pode devolver os arquivos
+como estavam então, mas só numa worktree própria (veja acima) onde nenhuma outra conversa ou
+subagente está trabalhando; em qualquer outro lugar, volta só a conversa e diz por quê.
+
+Antes de qualquer mudança, o diálogo lista cada arquivo que a volta mudaria: um diff quando dá para
+mostrar, e uma linha para cada arquivo binário, arquivo grande demais para mostrar, link simbólico ou
+pasta, restaurados do mesmo jeito. Quando nem tudo cabe, ele avisa. Se os arquivos mudarem depois que
+você olhou, nada é restaurado até você abrir a volta de novo. Arquivos ignorados e submódulos nunca
+são tocados: quando uma pasta que a volta substituiria tem um arquivo ignorado, ela recusa e diz qual.
+
+Os arquivos como estavam logo antes da volta são salvos primeiro. Na próxima vez que você abrir a
+volta naquela conversa, **Revisar** mostra o que devolvê-los mudaria, e **Restaurar arquivos** faz
+isso, deixando a conversa como está. Restaurá-los salva os arquivos daquele momento, então dá para
+desfazer do mesmo jeito. Excluir a conversa, ou limpar o histórico em Atividade, apaga também os
+arquivos salvos dela do repositório.
+
 ![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
 
 <a id="model-and-effort"></a>
@@ -176,7 +197,8 @@ de novo; digitar ou atualizar o chat não repete continuamente a consulta que fa
 A escolha é lembrada por pasta e por motor: uma conversa nova naquela pasta começa com ela. Os
 padrões de um projeto, definidos na aba Projeto do painel lateral, vêm antes dela: uma conversa nova
 no projeto começa com o motor dele, e com o modelo e o esforço dele quando nenhuma escolha foi feita
-para aquela pasta e aquele motor. Ela também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
+para aquela pasta e aquele motor. **Settings → Projects** edita os mesmos padrões, em
+**Conversations in this project** de cada projeto local. Ela também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
 conversa continua; uma resposta que já está chegando mantém o que começou usando. O modelo do chat por API é escolhido em **Settings → Agents → API providers**.
 
 <a id="referencing-the-flock"></a>
@@ -354,7 +376,7 @@ A busca do Ninho olha títulos, pastas e motores de uma vez e, a partir de duas 
 foi dito em todas as conversas, lido do banco local: uma conversa achada pelas palavras mostra a linha
 em volta do trecho.
 
-**Continuar daqui numa nova**, embaixo de uma resposta do Zeca numa conversa salva, começa outra
+**Continuar daqui numa nova**, embaixo de uma resposta do Zeca ou de um especialista numa conversa salva, começa outra
 (com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
 resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
 como estava.
@@ -364,9 +386,10 @@ Markdown**, e no menu **⋯** da conversa atual nas Recentes do Nest, é para um
 conversa que ficou longa: uma nova abre na mesma pasta com o mesmo motor e modelo, e a primeira
 linha dela leva de volta à antiga pelo título. Nada é enviado até você enviar: a sua primeira
 mensagem leva então o que foi dito na conversa antiga, em resumo e até um oitavo do contexto do
-modelo, como na troca de motor. A antiga continua como estava.
+modelo, como na troca de motor. A antiga continua como estava. O fork ou a continuação de um
+especialista continua dele, com as mesmas instruções fixadas e o mesmo isolamento.
 
-Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
+Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat → Nomear
 conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
 nome depois da primeira resposta, dado pelo motor com que ela já fala, que lê essa primeira mensagem
 e a resposta (1.500 caracteres de cada); **Gerar título de novo** no menu dela pede outro. Assim as
@@ -385,18 +408,18 @@ O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos qu
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e
 nunca uma regra *Always in this chat*, então uma conversa aberta de novo pergunta como uma nova
 perguntaria. As 200 mais recentes ficam guardadas, no mesmo `vults.sqlite` local do histórico de
-atividade; **Settings → History and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
+atividade; **Settings → Usage and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
 ser aberta de novo. Recentes as lista **Por dia** ou **Por projeto**: cada pasta encabeça as suas
 conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali. O título de um
 projeto também tem um alfinete, que mantém o projeto no topo, e um arquivar, que o tira da lista e o
 põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenhum dos dois mexe nas
 conversas dele, e uma busca continua achando-as.
 
-Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua
+Enquanto o Zeca ou um especialista responde, você pode abrir outra conversa daquele chat ou começar uma nova: a resposta continua
 por trás, com *Replying…* ao lado dela em Recentes (*Waiting for you* enquanto um card dela espera a sua
 resposta), e reabrir a conversa mostra a resposta enquanto ela vem, com esse card para você responder
 ali; nada o responde por você. Uma conversa com mensagens na fila para depois da
-resposta, e a de um especialista, esperam a resposta terminar.
+resposta espera a resposta terminar.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
 sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma
@@ -407,7 +430,7 @@ mensagem continua dali.
 ### Depois de um limite de uso
 
 Com **Resume after a usage limit** ligado em **Settings → Labs** (desligado até você ligar), um turno
-do chat do Zeca que o Claude Code ou o Codex para no limite de uso do seu plano diz quando o limite
+do chat do Zeca ou de um especialista que o Claude Code ou o Codex para no limite de uso do seu plano diz quando o limite
 volta e oferece **Resume when it resets**. O horário é o do próprio motor: o que a mensagem dele
 traz, senão o da janela do plano que está esgotada, como Activity → Plans a leu por último. Quando
 nenhum dos dois diz, o chat avisa e nada é retomado sozinho; o Vults nunca adivinha um horário.
@@ -415,11 +438,12 @@ nenhum dos dois diz, o chat avisa e nada é retomado sozinho; o Vults nunca adiv
 Um clique marca a espera: um minuto depois que o limite volta, o Vults envia *continue* uma vez
 naquela conversa, na sessão dela, como se você tivesse digitado, e a resposta segue ali (por trás da
 conversa em que você está, se abriu outra). Só uma espera por conversa; o Quick e o Ninho mostram a
-mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Zeca ou o Lab e
-sair do Vults também a encerram. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
+mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Lab e sair do
+Vults também a encerram; desligar o Zeca encerra as esperas das conversas dele, não as de um
+especialista. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
 conversa que estiver respondendo quando o limite voltar fica como está.
 
-O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Chat & voice** (*Never* até você
+O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Agents → Advanced** (*Never* até você
 escolher 1, 3, 7, 14 ou 30 dias): uma conversa parada por esse tempo, sem turno rodando, libera o
 processo do motor dela, como o app-server do Codex que ela mantém. Nada é apagado, e a sua próxima
 mensagem ali retoma a sessão dela, como reabrir uma conversa faz.
@@ -454,7 +478,8 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   um rascunho vazio depois da mais nova. A sua última mensagem também oferece **Edit and send
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho
   lista os comandos do chat: `/remember`, `/forget`, `/continue` e `/new`, que começa uma conversa
-  nova na hora. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista as suas
+  nova na hora. O chat de um especialista lista só `/new`: a memória do Zeca e as outras sessões
+  ficam de fora dele. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista as suas
   skills (`~/.claude/skills` e o `.claude/skills` da pasta, lidos localmente) pelo nome e descrição;
   escolher uma põe `/nome` no rascunho.
 - Quando o agente te pergunta algo (`AskUserQuestion` do Claude Code), o card mostra cada pergunta
@@ -508,12 +533,13 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 ## Falando em vez de digitar
 
 O ditado independente tem suas páginas de configuração em **Ditado**. **Ditado > Voz** reúne
-o modelo e idioma falado compartilhados, com um link em Chat e voz. O ditado continua disponível
+o modelo e idioma falado compartilhados. O ditado continua disponível
 com o Zeca desligado.
 
 Ligue uma vez em **Ditado > Voz**: baixe um modelo (*Base* tem 60 MB e é rápido; *Small*
 e *Large v3 Turbo* entendem melhor sotaques e nomes). Um microfone aparece ao lado de Enviar, à direita do rascunho,
-tanto no Nest quanto na ilha. **Test** num modelo instalado grava quatro segundos e mostra o que ele
+tanto no Nest quanto na ilha, no chat do Zeca e no de um especialista (que funciona com o Zeca
+desligado): as palavras vão para o rascunho. **Test** num modelo instalado grava quatro segundos e mostra o que ele
 ouviu, na memória: nada é salvo.
 
 - Clique no microfone e fale. Ele para sozinho depois de cerca de 1,5 s de silêncio após as suas
@@ -573,7 +599,7 @@ A atividade é salva localmente com a conversa, com segredos reconhecidos oculta
 quando reduzida. Reabrir mostra apenas o histórico: nunca repete um comando ou resposta de permissão.
 Solicitações em andamento mantêm seus detalhes completos ao alternar entre Quick e Ninho.
 
-**Permissões** ao lado da fila abre **Configurações → Chat e voz**. **Pergunta antes** pede
+**Permissões** ao lado da fila abre **Configurações → Aprovações → Cards do Zeca**. **Pergunta antes** pede
 aprovação para cada comando ou edição. Para reduzir repetições, escolha suas políticas aceitas ali;
 chamadas não cobertas e ações destrutivas continuam perguntando. **Sempre neste chat** cobre apenas
 a mesma chamada exata elegível até a conversa acabar. O Zeca recebe a orientação de preferir ferramentas
@@ -586,7 +612,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ![O Zeca pergunta no chat antes de rodar um comando](../../assets/island-chat-permission.png)
 
-![Settings, Chat & voice: a sua configuração do Claude Code e do Codex, quem responde os cards do Zeca (Asks first, Your policies, Full access), a memória e o provedor de API](../../assets/settings-chat.png)
+![Settings, Chat: o motor com que as conversas novas começam, o que acontece quando um plano chega ao limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
 
 - Ele lê arquivos daquela pasta livremente.
 - Todo comando e toda edição aparecem na conversa como um card igual ao da própria ilha: o que o Zeca
@@ -615,7 +641,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ### Quem responde os cards do Zeca
 
-**Settings → Chat & voice → Who answers Zeca's cards** escolhe, para toda conversa, na hora:
+**Settings → Approvals → Zeca's cards** escolhe, para toda conversa, na hora:
 
 - **Asks first** (o padrão): um card para cada chamada, como acima.
 - **Your policies**: as [políticas](approvals.md#policies) que você aceitou respondem as chamadas do
@@ -661,16 +687,18 @@ O chat roda o comando `claude` ou `codex` em que você já fez login, então ele
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
 
-**Settings → Chat & voice → Conversations** reúne com o que uma conversa nova começa. *New
+**Settings → Chat → New conversations** reúne com o que uma conversa nova começa. *New
 conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
 provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
-escolha que o seletor de modelos do chat salva. *Who answers Zeca's cards* também fica ali.
+escolha que o seletor de modelos do chat salva.
 
-**Settings → Chat & voice → When a plan is at its limit** escolhe o motor com que uma conversa nova
+**Settings → Chat → When a plan runs out** escolhe o motor com que uma conversa nova
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
 100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
 pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
-então esta conversa começa com Codex.*). Uma conversa já em andamento nunca troca sozinha; a cota
+então esta conversa começa com Codex.*). A conversa nova de um especialista também
+segue essa escolha, só para o outro CLI (um especialista de API trabalha sem projeto) e só naquela
+conversa: o perfil dele mantém o executor. Uma conversa já em andamento nunca troca sozinha; a cota
 semanal própria de um modelo não conta.
 
 <a id="your-setup"></a>
@@ -687,7 +715,7 @@ de agente.
 
 Escolha por conversa no ícone de pessoa junto aos controles do chat: **Your setup** ou **Clean**,
 antes da primeira mensagem (a escolha também vira o padrão das próximas, como o interruptor em
-**Settings → Chat & voice → Your Claude Code and Codex setup**). No limpo, o Claude não lê nada
+**Settings → Chat → Setup → Your Claude Code and Codex setup**). No limpo, o Claude não lê nada
 disso, e o Codex começa numa pasta própria: nada do seu `config.toml`, servidores MCP, skills, hooks
 ou `AGENTS.md`, com o seu login guardado só na memória. Bom saber:
 
@@ -710,8 +738,14 @@ máquina. Em **Settings → Agents → API providers**, escolha o provedor, cole
 **Model**; o nome do provedor então aparece no seletor de motor do chat, ao lado de Claude e Codex. Cada
 provedor mostra a sua marca, um ponto e como está (*Chave salva no chaveiro do sistema.*, *Ainda sem
 chave.*). Acima, a lista **Agents** traz cada agente com a sua marca e estado; escolher um mostra os
-hooks dele e, em **In Zeca's chat**, como está o motor (*Conectado e pronto.*, *Instalado, sem
-login.*), com **Sign in** onde houver e **Check again**.
+hooks dele e, logo abaixo, como ele está neste computador (ou no distro que você está vendo):
+instalado ou não, a versão, com login ou não (*Conectado e pronto.*, *Instalado, sem login.*) e quando
+isso foi checado, com **Sign in** onde houver e **Check again**. O Vults pergunta ao próprio CLI de
+cada agente, na abertura, a cada cinco minutos e no **Check again**, e guarda o que sabia entre uma
+abertura e outra. Uma checagem que demora demais ou falha sobre uma resposta boa mantém essa resposta
+na tela, avisa que a última checagem falhou e pergunta de novo meio minuto depois. Num distro do WSL,
+por enquanto, ele só diz se o agente está lá: nem a versão nem o login são perguntados lá. **In Zeca's
+chat**, abaixo, lista os modelos dele.
 
 | Provedor | Chave | Observações |
 |---|---|---|
@@ -744,7 +778,7 @@ login.*), com **Sign in** onde houver e **Check again**.
 
 ### A web
 
-Com **Settings → Chat & voice → Web for Zeca** ligado, o chat por API pode buscar na web e ler páginas. As
+Com **Settings → Web → Web for Zeca** ligado, o chat por API pode buscar na web e ler páginas. As
 buscas vão para o Brave Search ou o Tavily com a sua própria chave (guardada no chaveiro), ou para
 um SearXNG que você roda. Desligado, o modelo nunca recebe nenhum dos dois.
 
@@ -782,8 +816,22 @@ ChatGPT, com diretório próprio do app por perfil e conta/workspace autenticado
 recusam outro login; inicie uma nova conversa para usá-lo. A renovação do token mantém a mesma
 identidade. Apenas metadados de propriedade em hash são salvos. Não herdam instruções, hooks, skills ou MCP externo
 do usuário/projeto. Credenciais são passadas apenas em memória; a CLI existente renova os tokens.
-Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação. Escolha permissões diretamente no Chat; Ask, políticas ou acesso total de cada perfil
-são independentes do Zeca. Cópias e agentes novos começam com Ask.
+Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação.
+Especialistas Antigravity rodam o agente Antigravity instalado via ACP, com o login dele. As instruções
+fixadas são as únicas instruções, a memória e as ferramentas do Zeca nunca são oferecidas, e a autorização
+de GitHub do perfil ainda não chega a ele.
+Especialistas Grok Build rodam o agente `grok` instalado via ACP do mesmo jeito, com o login dele
+(`grok login`), enquanto **Settings → Labs → Grok Build in the chat** estiver ligado: as instruções
+vão na primeira mensagem da conversa, a memória e as ferramentas do Zeca nunca são oferecidas, e com o
+Lab desligado um especialista Grok Build não começa e diz por quê.
+O botão do motor de um especialista abre o mesmo seletor do chat do Zeca: Claude Code, Codex,
+Antigravity, Grok Build (com o Lab ligado) e um provedor API configurado, cada um com seus modelos e esforço. Depois que a conversa
+começa, um novo modelo ou esforço do mesmo motor vale para a próxima mensagem, com as mesmas instruções
+e a mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que
+começou). Outro motor continua com as mesmas instruções e mensagens, a partir do que já foi dito; um
+via API só numa conversa sem projeto. Nada muda enquanto uma resposta está em andamento. Colar uma imagem, ou um
+texto longo demais para o rascunho, vira anexo como no chat do Zeca. Cada perfil tem uma única configuração de acesso, independente do Zeca: o editor dele (**Especialistas → Acesso e motor → Alterar acesso e motor**)
+e o menu de acesso no Chat dele mudam o mesmo valor. Cópias e agentes novos começam com Ask.
 
 O Quick também conversa com especialistas. O seletor no cabeçalho do chat escolhe o Zeca ou um perfil
 e mostra a conversa, o rascunho e os cartões de aprovação desse perfil: os mesmos que o Nest mostra,
@@ -815,11 +863,10 @@ no motor padrão (Claude Code, sem modelo) cujo Claude Code não está instalado
 conversa roda começa no Codex, quando o Codex tem login ali. Modelo, esforço ou motor definidos no
 perfil são sempre mantidos.
 
-Antes da primeira mensagem, clique no controle de executor do especialista para abrir
-**Configuração da conversa**. Mantenha **Usar padrões do agente** marcado ou desmarque para escolher
-Claude Code, Codex ou um provedor API/local configurado, modelo e esforço da CLI para esta conversa.
-**Aplicar nesta conversa** preserva o rascunho da mensagem e mantém iguais as instruções, skills,
-permissões e padrões do perfil. Uma falha ao salvar mantém a escolha anterior ativa. Agentes por API
+Antes da primeira mensagem, uma escolha nesse seletor vale só para esta conversa: ela preserva o
+rascunho da mensagem e mantém iguais as instruções, skills, permissões e padrões do perfil, e
+**Usar padrões do agente** no seletor volta aos do perfil. Uma falha ao salvar mantém a escolha
+anterior ativa e diz o motivo no seletor. Agentes por API
 continuam sem acesso ao terminal ou projeto; escolha uma pasta vazia antes de mudar para um provedor API.
 
 O clipe do especialista abre um seletor de arquivos para aquele perfil e conversa, inclusive com
@@ -838,9 +885,11 @@ não habilitam ferramentas da API, GitHub ou acesso ao projeto.
 
 Arquivos soltos na ilha vão para o chat que o Quick mostra: com um especialista na tela, eles viram
 anexos dele, como se escolhidos pelo clipe, com o Zeca ligado ou não. Valem as mesmas regras: cópias
-na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta é
-recusada e nomeada: o projeto de um especialista é o que o controle de pasta dele escolheu, nunca um
-dado por um arraste. Arquivos soltos enquanto você trocava de destinatário não são anexados ao novo;
+na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta vai
+como no chat do Zeca: antes da primeira mensagem ela vira o projeto do especialista, depois entra no
+rascunho pelo caminho. O @ de um especialista lista os arquivos da pasta dele (nunca as sessões do
+bando), e o menu de pasta dele oferece um caminho digitado, uma pasta escolhida e uma nova worktree,
+como o do Zeca. Arquivos soltos enquanto você trocava de destinatário não são anexados ao novo;
 solte-os de novo.
 
 A escolha ainda não enviada permanece no perfil enquanto o app está aberto e sobrevive ao fechamento
@@ -912,6 +961,42 @@ instruções. O especialista pode ter lido conteúdo de fora, então a conversa 
 como tendo lido de fora, e os cards seguintes avisam. Apertar **Stop** na conversa do especialista
 encerra a execução dele, e o Zeca fica sabendo que ela foi parada; parar o turno do Zeca para o do
 especialista também.
+
+<a id="check-before-done"></a>
+
+#### Conferir antes de concluir
+
+As respostas de um especialista podem ser conferidas antes de chegarem ao Zeca. Em **Flock →
+Specialists**, clique em **Editar especialista**, escolha outro especialista em **Quem confere as
+respostas dele**, no fim da página (por exemplo **Revisor**) e clique em **Salvar perfil**. O card da passagem passa a
+dizer quem confere a resposta.
+
+Quando o especialista responde, o revisor lê a tarefa e a resposta e diz que ela passa, ou lista o
+que corrigir. Ele só lê: não muda nada. O especialista corrige o que foi apontado e responde de
+novo, em até 3 conferências ou 30 minutos no total. Os dois rodam em conversas próprias, com o
+próprio motor, projeto e permissões, e cada um trata o texto do outro como dados, nunca como
+instruções.
+
+O Zeca recebe a resposta com uma linha embaixo: **Checked by Reviewer**, ou **Not checked:** e o
+porquê: o revisor está arquivado, o motor dele não está conectado, ele não deu veredito, ainda
+achou problemas depois de 3 conferências, ou o tempo acabou. Um revisor nunca muda de motor: um
+configurado para o Claude Code sem modelo escolhido não roda no Codex quando o Claude Code não está
+conectado; a resposta volta **Not checked**. Um especialista não confere a si mesmo.
+
+<a id="split-work-among-specialists"></a>
+
+#### Dividir o trabalho entre especialistas
+
+Com pelo menos dois especialistas, o Zeca pode propor dividir um trabalho em 2 a 6 partes, cada uma
+para um especialista diferente, todos trabalhando ao mesmo tempo. Um card mostra cada parte inteira
+(qual especialista e a tarefa dele) e quanto das respostas volta: 24 KB no total, divididos por
+igual. Nada roda até você clicar em **Allow**. Para mudar o plano, clique em **Deny** e diga o que
+mudar: o Zeca propõe outro, num card novo.
+
+Permitida, cada parte é uma passagem como a de cima, com a própria conversa, as regras de card e o
+*Conferir antes de concluir*. O Zeca recebe todas as respostas, na ordem do card, citadas como
+palavras do especialista, e as junta para você. Uma parte que falha diz por quê, e as outras
+voltam mesmo assim.
 
 <a id="github-for-developer-and-reviewer"></a>
 

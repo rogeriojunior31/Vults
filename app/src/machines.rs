@@ -6,8 +6,7 @@
 //! distro turned on in Settings → Machines while the Lab `wsl` is on, with [`bridge::run`] as the
 //! process behind [`Action::Spawn`] and [`install`] as the copy behind [`Action::Install`].
 
-// Only a Windows build starts a bridge. Elsewhere all of it compiles and is tested, and nothing
-// calls the parts that run `wsl.exe`.
+// Only Windows starts a bridge; elsewhere everything compiles and runs tests without `wsl.exe`.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use std::time::{Duration, Instant};
@@ -20,6 +19,7 @@ pub mod bridge;
 pub mod chat;
 #[cfg(all(test, windows))]
 mod chat_real;
+pub mod checkpoint;
 pub mod doctor;
 pub mod gh;
 pub mod host;

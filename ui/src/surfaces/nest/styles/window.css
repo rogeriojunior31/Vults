@@ -1,0 +1,737 @@
+/* The window frame, the Chat's title bar and Connections' panes. Part of nest.css, which imports the parts in cascade order. */
+/* The chat panel's own ground: its code blocks and cards are drawn against it. */
+/* The window is transparent: the page draws the prototype's frame, rounded, with its border. */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  user-select: text;
+}
+body {
+  display: block;
+}
+#nest {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--chrome-line);
+  border-radius: 13px;
+  background: var(--bg);
+}
+/* Full: the whole screen, square. */
+#nest.full {
+  border: 0;
+  border-radius: 0;
+}
+body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-space); }
+.nest-close-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--error-text);
+  overflow-wrap: anywhere;
+  flex: none;
+}
+.chat-recipient-error { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; max-height: 30%; overflow: auto; font-size: var(--text-s); }
+.chat-recipient-error[hidden] { display: none; }
+.chat-recipient-error > p { flex: 1 1 220px; margin: 0; }
+.chat-recipient-error > details { flex: 1 0 100%; min-width: 0; color: var(--fg-dim); }
+.chat-recipient-error summary { cursor: pointer; }
+.chat-recipient-error summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chat-recipient-error pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); }
+.nest-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.nest-chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.nest-memory-back {
+  display: none;
+}
+/* A narrow window has no room for both: the Memory takes it while open. */
+@media (max-width: 600px) {
+  .nest-chat-body:has(> .nest-memory:not([hidden])) > .nest-chat-main {
+    display: none;
+  }
+  .nest-chat-body > .nest-memory {
+    width: auto;
+    flex: 1;
+    border-left: none;
+  }
+  .nest-memory-back {
+    display: inline-flex;
+    align-self: flex-start;
+    margin: 10px 14px 0;
+    padding: 5px 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: 12px var(--font);
+  }
+}
+.nest-chat-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* The Chat's title bar (the prototype's): the conversations' column, the title, the chat's own
+   pickers moved here from its head, and the Memory panel. */
+.chat-titlebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 16px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: var(--float);
+  color: var(--chrome-icon);
+}
+.chat-ico:hover,
+.chat-ico[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--fg);
+}
+.nest-memory-toggle[hidden] { display: none; }
+.nest-memory-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: var(--text-s);
+}
+.chat-titlebar .chat-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+/* The title bar groups the pickers; quiet fills keep their labels distinct. */
+.chat-titlebar .chat-head > * > .place,
+.chat-titlebar .chat-head > .ghost,
+.chat-titlebar .chat-head > .history-box > .ghost {
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--float);
+  font-size: 12px;
+  color: var(--fg);
+}
+.chat-titlebar .chat-head > .ghost:hover,
+.chat-titlebar .chat-head > * > .place:hover {
+  background: var(--raised);
+}
+/* Full access is never quiet in the title bar either, but it is a mode, not a failure: the
+   warning's color and icon, with an outline as its shape. */
+.chat-titlebar .chat-head > .access-box > .place.access.full {
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, var(--float));
+}
+/* With the conversations' column open, its New conversation is the one New. */
+@media (min-width: 900px) {
+  .nest-chat:not(.no-recent) .chat-titlebar .chat-head > .chat-new { display: none; }
+}
+/* At the window's right, the pickers' menus open leftwards: from their left edge they would run
+   past it. */
+.chat-titlebar .chat-head .menu {
+  right: 0;
+  left: auto;
+}
+/* One history entry point opens either the sidebar or the narrow view. */
+.chat-titlebar .history-box { display: none; }
+/* The pickers live in the composer's footer now: narrow, the head keeps to the title's line. */
+@media (max-width: 760px) {
+  .chat-titlebar .chat-head { flex-wrap: nowrap; }
+}
+@media (min-width: 900px) {
+  .nest-chat.no-recent .nest-recent { display: none; }
+  .nest-chat:not(.no-recent) .recent-toggle { display: none; }
+}
+/* The gear: Settings. */
+/* Activity: its sub-tabs, then the part chosen. */
+.nest-activity {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+/* One navigation track; narrow windows scroll it instead of adding a second header row. */
+.nest-subs {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  gap: 4px;
+  max-width: calc(100% - 48px);
+  box-sizing: border-box;
+  overflow-x: auto;
+  margin: 16px 24px 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--float);
+  scrollbar-width: thin;
+}
+.nest-sub {
+  flex: none;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  line-height: 1.2;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.nest-sub:hover {
+  color: var(--fg);
+}
+.nest-sub.on {
+  color: var(--fg);
+  background: var(--raised);
+}
+/* Workspace cards and actions share Activity's surface hierarchy. */
+.cost-today, .conn-detail, .conn-waiting, .nest-connections .nest-add {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+.nest-connections > .activity-heading { margin-bottom: 0; }
+:is(.nest-cost, .plans) .btn, .nest-connections :is(button.outline, button.primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--fg);
+  font: 500 12px/1.4 var(--font);
+  white-space: normal;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+:is(.nest-cost, .plans) .btn:hover:not(:disabled), .nest-connections .outline:hover:not(:disabled) { background: var(--border-hover); }
+.nest-connections button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.nest-connections button.primary:hover:not(:disabled) { background: var(--fg-bright); }
+:is(.nest-cost, .plans) .btn:disabled, .nest-connections :is(button.outline, button.primary):disabled { opacity: 0.5; cursor: default; }
+.conn-repo:focus-visible { border-color: var(--focus-border); box-shadow: var(--focus-shadow); outline: none; }
+
+/* Connections in three panes (the approved sketch): the rail, the rows by group, the one picked. */
+.nest-connections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.conn-count {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  font: 12px/1.5 var(--mono);
+}
+.conn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.conn-status {
+  margin: 6px 0 0;
+  font-size: var(--text-s);
+  line-height: 1.5;
+  color: var(--fg-dim);
+}
+.conn-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.conn-status.stale::before {
+  background: var(--warn);
+}
+.conn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.conn-body {
+  display: grid;
+  gap: 16px;
+}
+.conn-list {
+  min-width: 0;
+  /* A row never widens the list: long titles wrap, so no sideways scrollbar under it. */
+  overflow-x: hidden;
+}
+.conn-list .records-head:first-child {
+  margin-top: 0;
+}
+.conn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.conn-row:hover {
+  background: var(--float);
+}
+/* The picked row: a surface, and the theme's selection mark as its line (DESIGN.md: never a fill). */
+.conn-row.on {
+  background: var(--raised);
+  box-shadow: inset 2px 0 var(--mark);
+}
+/* The kind icon takes the row's state; a brand mark only names (DESIGN.md), so it keeps its own. */
+.conn-row > svg,
+.conn-detail-head > svg:not(.brand-mark) {
+  flex: none;
+  color: var(--fg-dim);
+}
+.conn-row.good > svg { color: var(--ok); }
+.conn-row.bad > svg { color: var(--error-text); }
+.conn-row.running > svg { color: var(--warn); }
+.conn-row-words {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+/* A long title takes two lines at most; the row's title attribute keeps all of it. */
+.conn-row-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.conn-row-words small {
+  font: var(--text-s)/1.6 var(--font);
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+/* State words and counts read in the interface's face, with even digits; monospace is for code. */
+.conn-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--raised);
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-dim);
+}
+.conn-tag.approved,
+.conn-tag.passing {
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+  color: var(--ok);
+}
+.conn-tag.changes,
+.conn-tag.failing {
+  background: color-mix(in srgb, var(--error-text) 8%, transparent);
+  color: var(--error-text);
+}
+.conn-tag.requested {
+  background: var(--raised);
+  color: var(--fg);
+}
+.conn-tag.latest {
+  background: var(--raised);
+  color: var(--fg);
+}
+.conn-tag.prerelease {
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  color: var(--warn);
+}
+.conn-tag.running {
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  color: var(--warn);
+}
+.conn-detail {
+  min-width: 0;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+/* A wide window gives the detail room, not longer lines. */
+.conn-detail > * { max-width: 920px; }
+.conn-technical {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.conn-technical > summary {
+  cursor: pointer;
+  min-height: 32px;
+  padding: 12px 0 4px;
+  color: var(--fg-dim);
+}
+.conn-technical .context-dl { margin-top: 12px; }
+.conn-review, .conn-check-summary {
+  margin: 8px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-dim);
+}
+.conn-check-summary { font-variant-numeric: tabular-nums; }
+.conn-technical .conn-cmd { border: none; }
+.conn-technical .conn-cmd code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.conn-cmd button { min-width: 32px; min-height: 32px; }
+/* The detail leads as the sketch: where it lives, the title, its state and facts, then actions. */
+.conn-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: var(--text-s)/1.5 var(--font);
+  color: var(--fg-dim);
+}
+.conn-detail-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-connections .conn-detail > h3 { margin: 8px 0; font-size: var(--text-xl); font-weight: 600; line-height: 1.4; letter-spacing: -.01em; }
+.conn-back { margin-bottom: 12px; }
+/* The frame stays available while the list and selected item scroll independently. */
+.nest-pane.nest-connections-pane { display: flex; overflow: hidden; }
+.nest-connections { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.conn-head, .conn-toolbar { flex: none; }
+.conn-status.pending::before { background: var(--fg-muted); }
+.conn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.conn-search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg-dim); }
+.conn-search-box:focus-within { border-color: var(--focus-border); box-shadow: var(--focus-shadow); }
+.conn-search:focus-visible { outline: none; }
+.conn-search-box > svg { flex: none; }
+.conn-search { width: 100%; min-width: 0; min-height: 34px; padding: 6px 0; box-sizing: border-box; border: 0; background: transparent; color: var(--fg); font: 13px var(--font); }
+.conn-search::placeholder { color: var(--fg-muted); }
+.conn-results { color: var(--fg-dim); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.conn-body { flex: 1 0 80px; min-height: 80px; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.conn-body:not(:has(> .conn-detail)) { grid-template-columns: minmax(0, 1fr); }
+.conn-list, .conn-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.conn-list { padding: 2px; }
+/* Group labels sit below the list's title: small and muted, no rule under them. */
+.conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px 4px; border-bottom: 0; font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); }
+.conn-list .records-head .conn-count { background: transparent; color: var(--fg-muted); }
+.conn-list > .panel-tools strong { font: 600 var(--text-l)/1.4 var(--font); color: var(--fg); }
+.conn-row { transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.conn-row > svg { margin-top: 4px; }
+.conn-row-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.conn-seen { font-size: var(--text-s); color: var(--fg-dim); }
+.conn-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
+.conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg-dim); font-size: var(--text-s); }
+.conn-check-list > summary::after { content: "+"; margin-left: auto; color: var(--fg-dim); }
+.conn-check-list[open] > summary::after { content: "−"; }
+.conn-check-list .conn-check-summary { margin: 0; color: var(--fg-dim); }
+.conn-check-list .conn-checks { border: 0; padding-top: 4px; }
+.conn-check-list .conn-check { align-items: baseline; padding-block: 4px; line-height: 1.5; }
+.conn-check-list .conn-check span:first-of-type { white-space: normal; overflow-wrap: anywhere; }
+.conn-waiting, .nest-connections .nest-add { padding: 20px; }
+.conn-waiting h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--text-m); font-weight: 600; }
+.conn-waiting p { color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
+.nest-connections :is(.conn-detail, .conn-list):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Inside a scrolling list or strip an outer ring would be clipped: it is drawn inside. */
+.nest-connections :is(.conn-row, .conn-views .nest-sub):focus-visible { outline-offset: -2px; }
+@media (max-width: 760px) {
+  .conn-head { flex-wrap: wrap; }
+  .conn-toolbar .conn-repo { flex: 1 1 150px; min-width: 0; max-width: 100%; }
+  .conn-toolbar .conn-results { margin-left: auto; }
+}
+@media (max-height: 480px) {
+  .nest-connections { gap: 6px; }
+  .nest-connections .conn-head { flex-wrap: wrap; gap: 6px 12px; }
+  .nest-connections .conn-head h2 { font-size: var(--text-l); }
+  .nest-connections .conn-status { margin-top: 2px; }
+}
+/* The whole window is the chat: none of the island's card around it. */
+.nest-chat .chat {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  padding: 8px 24px 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+/* The scene stays beside the log; its smaller perch never covers a reply or the composer. */
+.nest-chat .chat-perch {
+  position: absolute;
+  left: max(12px, calc((100% - 760px) / 2 + 12px));
+  bottom: -12px;
+  z-index: 2;
+  display: block;
+  width: 76px;
+  height: 72px;
+  min-height: 0;
+}
+.nest-chat .chat-character { position: relative; width: 76px; height: 72px; border-radius: var(--radius-control); }
+.nest-chat .chat-character .perch { left: 0; top: 0; transform: scale(calc(2 / 3)); transform-origin: top left; }
+.nest-chat .chat-character:is(:hover, :focus-visible) .scene { filter: drop-shadow(0 0 2px var(--fg-dim)); }
+.nest-chat .chat-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  gap: 6px;
+}
+.nest-chat .log-box {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: 72px;
+}
+/* The conversation reads in one column, as wide as the composer under it: a reply that runs the
+   window's whole width is hard to follow. The log itself stays wide, so its scrollbar keeps to the
+   window's edge. */
+.nest-chat .log {
+  box-sizing: border-box;
+  max-height: none;
+  height: 100%;
+  gap: 10px;
+  padding: 10px max(4px, calc((100% - 760px) / 2)) 12px;
+  font-size: 13px;
+}
+.nest-chat .msg.zeca {
+  line-height: 1.55;
+}
+.nest-chat .msg.you { padding: 6px 12px; border-radius: 12px 12px 4px 12px; }
+/* A new turn starts a little apart from the reply before it. */
+.nest-chat .msg.you:not(:first-child) {
+  margin-top: 6px;
+}
+/* A turn's reply signed: Zeca's figure, his name and the engine that wrote it. */
+.nest-chat .msg-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  line-height: 1;
+}
+.nest-chat .msg-face {
+  height: 22px;
+  image-rendering: pixelated;
+}
+.nest-chat .msg-name {
+  color: var(--fg-bright);
+  font-size: 12px;
+  font-weight: 600;
+}
+.nest-chat .msg-engine {
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+}
+/* The code's head as a bar over it: its language at the left, Copy at the right. */
+.nest-chat .codeblock {
+  overflow: hidden;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-code);
+}
+.nest-chat .code-head {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--float);
+}
+.nest-chat .code-lang {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font: 12px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nest-chat .copy {
+  margin-left: auto;
+}
+.nest-chat .codeblock pre {
+  max-height: 360px;
+  padding: 10px 12px;
+  border-radius: 0;
+}
+.nest-chat .composer-hint {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--fg-muted);
+  font: 12px var(--font);
+  text-align: center;
+}
+/* A single writing row leaves the transcript room; file cards keep their own strip. */
+.nest-chat .composer {
+  width: 100%;
+  max-width: 760px;
+  margin: 4px auto 0;
+  padding: 8px 10px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.nest-chat .composer .wave {
+  height: 32px;
+}
+.nest-chat .composer textarea {
+  min-height: 34px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+.nest-chat .composer > .composer-row > .attach { width: 32px; height: 32px; padding: 0; }
+.nest-chat .composer > .composer-row > .attach > span { display: none; }
+.nest-chat .composer-tools :is(.send, .attach, .mic) { min-height: 32px; height: 32px; }
+.nest-chat .composer-tools :is(.send, .mic) { width: 32px; }
+.nest-chat .composer .chips { display: flex; max-height: 56px; gap: 6px; box-sizing: border-box; }
+.nest-chat .composer .chips:empty { display: none; }
+.nest-chat .composer .chip { flex: 0 0 188px; max-height: 56px; box-sizing: border-box; }
+.nest-chat .file-info { max-height: 44px; overflow-y: auto; }
+.nest-chat .suggestions {
+  grid-template-columns: 1fr;
+}
+.nest-chat .suggestion {
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 10px;
+  line-height: 1.5;
+}
+.nest-chat .suggestion > svg:first-child {
+  display: none;
+}
+.nest-chat .chat-greeting {
+  font-size: 15px;
+}
+@media (max-height: 640px) {
+  .nest-chat .composer textarea { max-height: 72px; }
+  .nest-chat .composer-hint { display: none; }
+}
+/* A short Nest keeps both the message box and its footer reachable. */
+@media (max-height: 560px) {
+  .chat-titlebar {
+    gap: 6px;
+    min-height: 0;
+    padding: 4px 14px;
+  }
+  .chat-titlebar .chat-head {
+    gap: 4px;
+  }
+  .nest-chat .chat {
+    padding: 0 12px;
+  }
+  .nest-chat .chat-perch { display: none; }
+  .nest-chat .chat-main { gap: 4px; }
+  .nest-chat .composer {
+    margin-top: 0;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 12px;
+  }
+  .nest-chat .composer textarea {
+    min-height: 24px;
+    max-height: 48px;
+    padding: 0;
+  }
+  .nest-chat .composer-tools :is(.send, .attach, .mic) { min-height: 28px; height: 28px; }
+  .nest-chat .composer-tools :is(.send, .mic) { width: 28px; }
+  .nest-chat .composer > .composer-row > .attach { width: 28px; height: 28px; }
+  .nest-chat .composer .chips { display: flex; max-height: 32px; gap: 6px; padding: 0; }
+  .nest-chat .composer .chips:empty { display: none; }
+  .nest-chat .composer .chip { flex: none; width: 180px; height: 32px; box-sizing: border-box; padding: 2px 6px; align-items: center; }
+  .nest-chat .file-info { max-height: 28px; overflow-y: auto; }
+  .nest-chat .file-icon { width: 20px; height: 28px; }
+  .nest-chat .log { padding-top: 4px; padding-bottom: 4px; gap: 12px; }
+  .nest-chat .log-box { min-height: 40px; padding-bottom: 0; }
+  .nest-chat .composer .wave { height: 24px; }
+  .nest-chat .composer-hint {
+    display: none;
+  }
+}
+/* Empty chat centres its existing scene and suggestions; the draft keeps its own bottom row. */
+.nest-chat .chat-main:has(.log > .hint:first-child) .log-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: 0;
+}
+.nest-chat .chat-main:has(.log > .hint:first-child) .log {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 4px 8px 12px;
+  gap: 8px;
+}
+.nest-chat .chat:not(.has-messages) .chat-perch { position: relative; left: auto; bottom: auto; flex: none; width: 112px; height: 108px; margin: 0 auto 4px; }
+.nest-chat .chat:not(.has-messages) .chat-character { width: 112px; height: 108px; }
+.nest-chat .chat:not(.has-messages) .chat-character .perch { transform: none; }
+.nest-chat .chat .hint { text-align: center; padding: 4px; }
+@media (max-height: 400px) {
+  .nest-chat .composer textarea { max-height: 24px; }
+}
+/* The Roosts and Memory tabs: a list that scrolls inside the window. */
+/* Each tab's pane, and each of Activity's parts: a list that scrolls inside the window. */
+.nest-pane,
+.nest-part {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+}
+
+/* A brand's mark on a tile (brands.ts brandTile): usage strip, engine and provider choices. */
+.brand-tile {
+  flex: none; display: inline-grid; place-items: center;
+  border-radius: 28%; border: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 92%, #fff 8%), var(--raised));
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 30%, transparent);
+}
+.brand-tile .brand-initials { background: none; }
+.pack-tile.is-picture { overflow: hidden; }
+.pack-tile .pack-picture { width: 100%; height: 100%; object-fit: cover; }

@@ -1,5 +1,9 @@
 //! The Nest owns local profiles; saving instructions never starts an agent or changes access.
 use crate::settings;
+
+// The user's own skills live beside the profiles that pin them (SPEC-7b).
+#[path = "skill_library.rs"]
+pub(crate) mod skill_library;
 use serde::{Deserialize, Serialize};
 use vults_store::{
     Store,
@@ -17,8 +21,13 @@ pub struct View {
     instructions: String,
     built_in: bool,
     skills: Vec<SkillSnapshot>,
-    skill_catalog: Vec<vults_zeca::profiles::Skill>,
+    skill_catalog: Vec<skill_library::CatalogSkill>,
+    skill_packs: Vec<skill_library::PackView>,
+    /// A template's task to try it on; empty for a user's own profile.
+    sample: String,
     access: crate::settings::ChatAccess,
+    /// The specialist that checks this one's answers (SPEC-2); none when it is off.
+    check: Option<String>,
     state: ProfileState,
     github: crate::specialist_github::Grant,
     connector_snapshots: std::collections::BTreeMap<String, crate::specialist_snapshots::Grant>,
@@ -37,8 +46,11 @@ impl From<Profile> for View {
             instructions: p.instructions,
             built_in: false,
             skills: p.skills,
-            skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+            skill_catalog: Vec::new(),
+            skill_packs: Vec::new(),
+            sample: String::new(),
             access: crate::settings::ChatAccess::Ask,
+            check: None,
             state: ProfileState::default(),
             github: Default::default(),
             connector_snapshots: Default::default(),
@@ -76,7 +88,7 @@ pub enum Edit {
     },
 }
 
-fn page(window: &tauri::Webview) -> Result<(), String> {
+pub(crate) fn page(window: &tauri::Webview) -> Result<(), String> {
     if window.label() != crate::NEST {
         return Err("Agent profiles are available in the Nest only.".into());
     }
@@ -93,28 +105,27 @@ fn chat_page(window: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-fn skills(ids: Vec<String>) -> Result<Vec<SkillSnapshot>, String> {
-    if ids.len() > 8 {
-        return Err("invalid".into());
+fn snapshot(skill: &vults_zeca::profiles::Skill) -> SkillSnapshot {
+    SkillSnapshot {
+        id: skill.id.into(),
+        revision: skill.revision,
+        title: skill.title.into(),
+        about: skill.about.into(),
+        content: skill.content.into(),
+        files: Vec::new(),
     }
-    let mut result = Vec::with_capacity(ids.len());
-    for id in ids {
-        let skill = vults_zeca::profiles::SKILLS
-            .iter()
-            .find(|skill| skill.id == id)
-            .ok_or("invalid")?;
-        if result.iter().any(|saved: &SkillSnapshot| saved.id == skill.id) {
-            return Err("invalid".into());
-        }
-        result.push(SkillSnapshot {
-            id: skill.id.into(),
-            revision: skill.revision,
-            title: skill.title.into(),
-            content: skill.content.into(),
-        });
-    }
-    Ok(result)
 }
+
+/// The skills a template is pinned to, as a conversation with it snapshots them.
+pub(crate) fn preset_skills(preset: &vults_zeca::profiles::Profile) -> Vec<SkillSnapshot> {
+    preset
+        .skills
+        .iter()
+        .filter_map(|id| vults_zeca::profiles::skill(id))
+        .map(snapshot)
+        .collect()
+}
+
 fn error(e: vults_store::Error) -> String {
     match e {
         vults_store::Error::Invalid("Profile changed. Reload before saving.") => "conflict",
@@ -133,6 +144,8 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         let app_for_access = app.clone();
         let store = Store::open(&crate::history::dir()).map_err(error)?;
+        let catalog = skill_library::catalog(&store).map_err(error)?;
+        let packs = skill_library::packs(&store).map_err(error)?;
         let mut profiles: Vec<View> = vults_zeca::profiles::PRESETS
             .iter()
             .map(|p| View {
@@ -141,12 +154,15 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 title: p.title.into(),
                 about: p.about.into(),
                 species: p.species.into(),
-                look: "none".into(),
+                look: p.look.into(),
                 instructions: p.instructions.into(),
                 built_in: true,
-                skills: Vec::new(),
-                skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+                skills: preset_skills(p),
+                skill_catalog: Vec::new(),
+                skill_packs: Vec::new(),
+                sample: p.sample.into(),
                 access: crate::settings::specialist_chat_access(&app_for_access, p.id),
+                check: None,
                 state: ProfileState::default(),
                 github: crate::specialist_github::current(&app_for_access, p.id),
                 connector_snapshots: crate::specialist_snapshots::current_all(&app_for_access, p.id),
@@ -160,7 +176,10 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
             view
         }));
         for profile in &mut profiles {
+            profile.skill_catalog = catalog.clone();
+            profile.skill_packs = packs.clone();
             profile.state = store.agent_profile_state(&profile.id).map_err(error)?;
+            profile.check = crate::settings::specialist_check(&app_for_access, &profile.id);
             profile.github = crate::specialist_github::current(&app_for_access, &profile.id);
             profile.connector_snapshots =
                 crate::specialist_snapshots::current_all(&app_for_access, &profile.id);
@@ -179,6 +198,38 @@ pub async fn set_specialist_chat_access(
     access: crate::settings::ChatAccess,
 ) -> Result<(), String> {
     chat_page(&window)?;
+    if !known(&profile).await? {
+        return Err("invalid".into());
+    }
+    settings::save_specialist_access(&app, profile, access)
+}
+
+/// *Check before done* for `profile` (SPEC-2): which other specialist checks its answers, or none.
+#[tauri::command]
+pub async fn set_specialist_check(
+    app: tauri::AppHandle,
+    window: tauri::Webview,
+    profile: String,
+    checker: Option<String>,
+) -> Result<(), String> {
+    chat_page(&window)?;
+    // A specialist never checks itself: that would be the author's model saying it is done.
+    if checker.as_deref() == Some(profile.as_str()) {
+        return Err("invalid".into());
+    }
+    if !known(&profile).await? {
+        return Err("invalid".into());
+    }
+    if let Some(checker) = &checker
+        && !known(checker).await?
+    {
+        return Err("invalid".into());
+    }
+    settings::save_specialist_check(&app, profile, checker)
+}
+
+/// A preset's id, or `custom-<n>` of a profile in the store.
+async fn known(profile: &str) -> Result<bool, String> {
     let preset = vults_zeca::profiles::PRESETS.iter().any(|p| p.id == profile);
     let valid = if let Some(id) = profile
         .strip_prefix("custom-")
@@ -197,10 +248,7 @@ pub async fn set_specialist_chat_access(
     } else {
         preset
     };
-    if !valid {
-        return Err("invalid".into());
-    }
-    settings::save_specialist_access(&app, profile, access)
+    Ok(valid)
 }
 
 #[tauri::command]
@@ -216,6 +264,8 @@ pub async fn agent_profile_save(
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut store = Store::open(&crate::history::dir()).map_err(error)?;
+        let catalog = skill_library::catalog(&store).map_err(error)?;
+        let skills = |ids| skill_library::pin(ids, &catalog);
         let profile = match edit {
             Edit::Create {
                 title,
@@ -280,13 +330,13 @@ pub async fn agent_profile_save(
                 p.instructions = instructions;
                 p.species = species;
                 p.look = look;
-                p.skills = skills(skill_ids)?;
+                // A skill since deleted from the library stays pinned as it was saved.
+                p.skills = skill_library::pin_keeping(skill_ids, &catalog, &p.skills)?;
                 p
             }
         };
-        if crate::chat::specialist_brief(&vults_store::profiles::Snapshot::from(profile.clone())).len()
-            > 32768
-        {
+        let brief = crate::chat::specialist_brief(&vults_store::profiles::Snapshot::from(profile.clone()));
+        if brief.len() > 32768 || brief.on_demand.is_some_and(|index| index.len() > 32768) {
             return Err("brief".into());
         }
         let saved = match &preferences {
@@ -295,8 +345,11 @@ pub async fn agent_profile_save(
         }
         .map_err(error)?;
         let mut view = View::from(saved);
+        view.skill_catalog = catalog.clone();
+        view.skill_packs = skill_library::packs(&store).map_err(error)?;
         view.state = store.agent_profile_state(&view.id).map_err(error)?;
         view.access = settings::specialist_chat_access(&app, &view.id);
+        view.check = settings::specialist_check(&app, &view.id);
         Ok(view)
     })
     .await
@@ -312,7 +365,10 @@ pub struct PreferenceEdit {
 pub(crate) fn validate_defaults(defaults: &ExecutionDefaults) -> Result<(), String> {
     defaults.validate().map_err(error)?;
     let model = match defaults {
-        ExecutionDefaults::Claude { model, effort } | ExecutionDefaults::Codex { model, effort } => {
+        ExecutionDefaults::Claude { model, effort }
+        | ExecutionDefaults::Codex { model, effort }
+        | ExecutionDefaults::Antigravity { model, effort }
+        | ExecutionDefaults::Grok { model, effort } => {
             if effort
                 .as_deref()
                 .is_some_and(|e| vults_chat::Effort::parse(e).is_none())
@@ -385,6 +441,20 @@ mod tests {
                 .is_ok()
             );
         }
+        assert!(
+            validate_defaults(&ExecutionDefaults::Antigravity {
+                model: Some("gemini-3-pro".into()),
+                effort: Some("high".into()),
+            })
+            .is_ok()
+        );
+        assert!(
+            validate_defaults(&ExecutionDefaults::Grok {
+                model: Some("grok-code-fast-1".into()),
+                effort: None,
+            })
+            .is_ok()
+        );
         for defaults in [
             ExecutionDefaults::Api {
                 provider: "unknown".into(),
@@ -407,5 +477,50 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_template_brief_carries_its_pinned_skills_and_fits_the_store() {
+        for preset in vults_zeca::profiles::PRESETS {
+            let skills = preset_skills(&preset);
+            assert_eq!(skills.len(), preset.skills.len(), "{}", preset.id);
+            let snapshot = vults_store::profiles::Snapshot {
+                source: vults_store::profiles::Source::Preset {
+                    id: preset.id.into(),
+                    revision: preset.revision,
+                },
+                title: preset.title.into(),
+                about: preset.about.into(),
+                instructions: preset.instructions.into(),
+                species: preset.species.into(),
+                look: "none".into(),
+                skills: skills.clone(),
+            };
+            let brief = crate::chat::specialist_brief(&snapshot);
+            assert!(brief.text.starts_with(preset.instructions) && brief.len() <= 32768);
+            for skill in &skills {
+                assert!(
+                    brief.text.contains(&skill.content),
+                    "{} lacks {}",
+                    preset.id,
+                    skill.id
+                );
+                assert!(skill.content.len() <= 8192 && skill.title.len() <= 120);
+            }
+            // A copy keeps them: the ids round-trip through the same validation the save uses.
+            let ids = preset.skills.iter().map(|id| id.to_string()).collect();
+            let store =
+                Store::open(&std::env::temp_dir().join(format!("vults-app-presets-{}", std::process::id())))
+                    .unwrap();
+            let catalog = skill_library::catalog(&store).unwrap();
+            assert_eq!(skill_library::pin(ids, &catalog).unwrap(), skills);
+            // The on-demand index names every skill without its text, and is shorter.
+            let index = brief.on_demand.as_deref().unwrap();
+            assert!(index.len() < brief.text.len());
+            for skill in &skills {
+                assert!(index.contains(&format!("vults-specialist:{}", skill.id)));
+                assert!(!index.contains(&skill.content));
+            }
+        }
     }
 }

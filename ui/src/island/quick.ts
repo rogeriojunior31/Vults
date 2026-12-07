@@ -9,6 +9,7 @@ import { currentLang, locale, t, tk } from "../i18n";
 import type { WeekView } from "../view.gen";
 import { weekLabel } from "../surfaces/settings/activity";
 import { icon } from "./icons";
+import { PAGES as SETTINGS_PAGES } from "../surfaces/settings/pages";
 
 function foot(label: string, open: () => void): HTMLElement {
   return el(
@@ -149,19 +150,8 @@ export function weekQuick(
   );
 }
 
-/** Settings' pages, as its sidebar names them; General is drawn here, the others open in the Nest. */
-const PAGES: { id: string; label: string }[] = [
-  { id: "general", label: tk("General") },
-  { id: "chat", label: tk("Chat & voice") },
-  { id: "flock", label: tk("Flock & Zeca") },
-  { id: "agents", label: tk("Agents") },
-  { id: "approvals", label: tk("Approvals") },
-  { id: "projects", label: tk("Projects") },
-  { id: "activity", label: tk("History and budget") },
-  { id: "connectors", label: tk("Connection setup") },
-  { id: "phone", label: tk("Phone") },
-  { id: "about", label: tk("About") },
-];
+/** Settings' pages, in its sidebar's order and words; General is drawn here, the others open in the Nest. */
+const PAGES = SETTINGS_PAGES.filter((p) => !p.lab).map((p) => ({ id: p.id, label: p.label }));
 
 const PRESENCES: { value: Presence; label: string }[] = [
   { value: "island", label: tk("Island") },
@@ -178,6 +168,7 @@ export interface QuickSettings {
   /** Activity's local history. */
   history: boolean;
   zeca: boolean;
+  sounds: boolean;
   flock: Flock;
 }
 
@@ -196,6 +187,7 @@ export interface QuickSettingsActions {
   setFoldAfter(seconds: number): void;
   setHistory(on: boolean): void;
   setZeca(on: boolean): void;
+  setSounds(on: boolean): void;
   setFlock(flock: Flock): void;
   /** Another of the pages drawn here. */
   show(page: QuickPage): void;
@@ -353,7 +345,6 @@ export function settingsQuick(
       "div",
       { class: "card quick quick-settings" },
       head,
-      row("Zeca", t("Your optional companion: off, the flock and the cards work as ever."), swap(s.zeca, (v) => on.setZeca(v), "Zeca")),
       row(
         t("The flock draws from"),
         t("Real species, each with its own movements."),
@@ -374,6 +365,8 @@ export function settingsQuick(
     "div",
     { class: "card quick quick-settings" },
     head,
+    row("Zeca", t("Your optional companion: off, the flock and the cards work as ever."), swap(s.zeca, (v) => on.setZeca(v), "Zeca")),
+    row(t("Play sounds"), t("8-bit blips when a session needs you, finishes or fails."), swap(s.sounds, (v) => on.setSounds(v), t("Play sounds"))),
     width ? row(
       t("Mini and Quick width"),
       width.failed ? t("Could not save the width. Choose it again to retry.") : t("Shared width, limited to the available screen space."),

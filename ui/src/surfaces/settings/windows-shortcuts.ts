@@ -8,8 +8,8 @@ const onWindows = () => navigator.userAgent.includes("Windows");
 
 const ACTIONS = [
   ["open", tk("Open the island")], ["next", tk("Next session")], ["previous", tk("Previous session")],
-  ["mini", tk("Mini")], ["quick", tk("Quick")], ["room", tk("Room")],
-  ["allow", tk("Allow")], ["deny", tk("Deny")], ["talk-cancel", tk("Cancel voice")],
+  ["mini", tk("Open Mini, the small island")], ["quick", tk("Open Quick, the island's panel")], ["room", tk("Open the Room, the full window")],
+  ["allow", tk("Allow the waiting card")], ["deny", tk("Deny the waiting card")], ["talk-cancel", tk("Cancel voice")],
   ["talk", tk("Dictation")], ["talk-command", tk("Voice command")], ["talk-again", tk("Copy last dictation")],
 ] as const;
 const MODIFIERS = ["Ctrl+Alt", "Ctrl+Shift", "Alt+Shift", "Ctrl+Alt+Shift"];

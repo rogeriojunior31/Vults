@@ -36,6 +36,16 @@ pub struct MetricInfo {
     pub cache_write_tokens: Option<u64>,
     pub premium_requests: Option<f64>,
     pub service_credits: Option<f64>,
+    /// The agent's own title for the session, read with its numbers (Antigravity's summaries);
+    /// the reducer takes it, so it is never part of the view.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub title: Option<String>,
+    /// The subagent ids the agent's own records list as running (Antigravity): the reducer
+    /// reconciles the session's children with them.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub alive: Option<Vec<String>>,
 }
 
 impl MetricInfo {

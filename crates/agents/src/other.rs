@@ -34,6 +34,9 @@ pub(crate) fn parse(e: &Event) -> Option<AgentUpdate> {
     if name == crate::kimi::NAME {
         return crate::kimi::parse(e);
     }
+    if name == crate::grok::NAME {
+        return crate::Grok.parse(e);
+    }
     as_claude(e, name)
 }
 

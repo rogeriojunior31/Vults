@@ -25,6 +25,9 @@ pub struct Entry {
     pub day: String,
     pub secs: u64,
     pub agent: AgentKind,
+    /// Another tool's name (`AgentKind::Other`), e.g. `"antigravity"`, `"cursor"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
     pub project: String,
     pub steps: u32,
     pub commands: u32,
@@ -51,6 +54,7 @@ impl Entry {
             day: Date::of(end, offset).iso(),
             secs: turn.secs,
             agent: turn.agent,
+            agent_name: turn.agent_name.clone(),
             project: turn.project.clone(),
             steps: turn.steps,
             commands: turn.commands,
@@ -90,9 +94,12 @@ pub struct WeekView {
     /// The agent and the project with the most turns; none in an empty week.
     #[cfg_attr(test, ts(as = "Option<crate::view::ts::AgentKind>"))]
     pub top_agent: Option<AgentKind>,
+    /// When `top_agent` is `AgentKind::Other`, the tool's own name (e.g. `"antigravity"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub top_agent_name: Option<String>,
     /// Recorded turns by agent in this week.
-    #[cfg_attr(test, ts(as = "Vec<(crate::view::ts::AgentKind, u32)>"))]
-    pub agents: Vec<(AgentKind, u32)>,
+    pub agents: Vec<AgentTurns>,
     pub top_project: Option<String>,
     /// The day with the most active time.
     pub busiest_day: Option<String>,
@@ -103,6 +110,18 @@ pub struct WeekView {
     pub projects: Vec<ProjectWeek>,
     /// The week in one sentence.
     pub headline: String,
+}
+
+/// Recorded turns for one agent in a week.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct AgentTurns {
+    #[cfg_attr(test, ts(as = "crate::view::ts::AgentKind"))]
+    pub agent: AgentKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub agent_name: Option<String>,
+    pub turns: u32,
 }
 
 /// A project's share of the week.
@@ -143,13 +162,13 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
         .collect();
     let sum = |f: fn(&Entry) -> u32| mine.iter().map(|(e, _)| f(e)).fold(0u32, u32::saturating_add);
     let mut days = vec![0u64; 7];
-    let mut agents: BTreeMap<AgentKind, u32> = BTreeMap::new();
+    let mut agents: BTreeMap<(AgentKind, Option<String>), u32> = BTreeMap::new();
     // A project by its name on its machine: a WSL distro's of the same name as one here is
     // another project, named with its distro as Activity names it.
     let named = |e: &Entry| i18n::project_on(lang, &e.project, &e.machine);
     let mut projects: BTreeMap<String, u32> = BTreeMap::new();
     for (e, _) in &mine {
-        *agents.entry(e.agent).or_default() += 1;
+        *agents.entry((e.agent, e.agent_name.clone())).or_default() += 1;
         if !e.project.is_empty() {
             *projects.entry(named(e)).or_default() += 1;
         }
@@ -182,6 +201,7 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
         })
         .collect();
     by_project.sort_by(|a, b| b.secs.cmp(&a.secs).then(a.name.cmp(&b.name)));
+    let top_agent = top(&agents);
     let mut view = WeekView {
         monday: monday.iso(),
         sunday: sunday.iso(),
@@ -197,8 +217,16 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
         answered: sum(|e| e.answered),
         questions: sum(|e| e.questions),
         failed: sum(|e| u32::from(e.failed)),
-        top_agent: top(&agents),
-        agents: agents.iter().map(|(agent, turns)| (*agent, *turns)).collect(),
+        top_agent: top_agent.as_ref().map(|(agent, _)| *agent),
+        top_agent_name: top_agent.and_then(|(_, name)| name),
+        agents: agents
+            .iter()
+            .map(|((agent, agent_name), turns)| AgentTurns {
+                agent: *agent,
+                agent_name: agent_name.clone(),
+                turns: *turns,
+            })
+            .collect(),
         top_project: top(&projects),
         busiest_day: busiest.map(|i| monday.plus(i as i64).iso()),
         longest_secs: mine.iter().map(|(e, _)| e.secs).max().unwrap_or(0),
@@ -358,6 +386,7 @@ mod tests {
             day: day.into(),
             secs,
             agent,
+            agent_name: None,
             project: project.into(),
             steps: 2,
             commands: 1,
@@ -392,7 +421,8 @@ mod tests {
         assert_eq!(w.turns, 4);
         assert_eq!((w.added, w.removed, w.commands), (20, 8, 4));
         assert_eq!(w.top_agent, Some(AgentKind::Claude));
-        assert_eq!(w.agents.iter().map(|(_, turns)| turns).sum::<u32>(), w.turns);
+        assert_eq!(w.top_agent_name, None);
+        assert_eq!(w.agents.iter().map(|a| a.turns).sum::<u32>(), w.turns);
         assert_eq!(w.top_project.as_deref(), Some("site"));
         assert_eq!(w.busiest_day.as_deref(), Some("2026-10-06"));
         assert_eq!(w.longest_secs, 3600);
@@ -549,5 +579,42 @@ mod tests {
         assert_eq!(level(today.plus(-7)), 4, "800 s, the most");
         assert_eq!(level(today.plus(-3)), 2, "400 s, the second quartile");
         assert!(g.iter().all(|d| d.level <= 4));
+    }
+
+    #[test]
+    fn named_other_agents_appear_as_separate_rows_and_top_agent() {
+        let named = |end: i64, name: &str| Entry {
+            agent_name: Some(name.into()),
+            ..entry("2026-10-06", end, 60, AgentKind::Other, "vults")
+        };
+        let es = [
+            named(TUE, "antigravity"),
+            named(TUE + 120, "antigravity"),
+            named(TUE + 240, "cursor"),
+            entry("2026-10-06", TUE + 360, 60, AgentKind::Other, "vults"),
+        ];
+        let w = week(i18n::Lang::En, &es, Date::new(2026, 10, 6));
+        assert_eq!(w.top_agent, Some(AgentKind::Other));
+        assert_eq!(w.top_agent_name.as_deref(), Some("antigravity"));
+        assert_eq!(
+            w.agents,
+            [
+                AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: None,
+                    turns: 1,
+                },
+                AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: Some("antigravity".into()),
+                    turns: 2,
+                },
+                AgentTurns {
+                    agent: AgentKind::Other,
+                    agent_name: Some("cursor".into()),
+                    turns: 1,
+                },
+            ]
+        );
     }
 }

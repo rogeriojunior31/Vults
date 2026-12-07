@@ -41,7 +41,8 @@ export function spentLine(today: SpendToday, plan = true): string {
 export function usageWindowLabel(w: Pick<UsageWindow, "minutes" | "scope">): string {
   if (w.scope === "spend") return t("Monthly spend");
   if (w.scope === "credits") return t("Monthly credit limit");
-  if (w.scope) return t("{model}, weekly", { model: w.scope });
+  if (w.scope && w.minutes === 10080) return t("{model}, weekly", { model: w.scope });
+  if (w.scope) return t("{model}, {window}", { model: w.scope, window: usageWindowName(w.minutes) });
   return usageWindowName(w.minutes);
 }
 

@@ -1,0 +1,107 @@
+//! A specialist's conversations replying behind the one shown (R7, as Zeca's): opening or
+//! starting another moves a replying one behind, where its turn goes on; opening it again brings
+//! it back as it is. Locks are always taken fronts first, then behind.
+
+use vults_store::conversations::ConversationId;
+
+use super::actor::{ActorId, ChatState, SpecialistChatState};
+
+fn key(profile: &str) -> ActorId {
+    ActorId::Specialist(profile.to_owned())
+}
+
+impl SpecialistChatState {
+    /// Every live specialist state: each profile's front, then those replying behind.
+    pub(crate) fn all(&self) -> Vec<ChatState> {
+        self.0.all(|a| matches!(a, ActorId::Specialist(_)))
+    }
+
+    pub(crate) fn is_front(&self, profile: &str, state: &ChatState) -> bool {
+        self.0.is_front(&key(profile), state)
+    }
+
+    /// `profile`'s front, ready for another conversation: a fresh one keeps the pinned profile.
+    pub(crate) fn ready(&self, profile: &str, generation: u32) -> Result<ChatState, String> {
+        self.0.ready(&key(profile), generation, |front| {
+            let snapshot = front
+                .profile()?
+                .ok_or("The conversation recipient is unavailable.")?;
+            ChatState::specialist(&snapshot)
+        })
+    }
+
+    pub(crate) fn bring(&self, profile: &str, id: ConversationId) -> Option<ChatState> {
+        self.0.bring(&key(profile), id)
+    }
+
+    pub(crate) fn settle(&self, state: &ChatState) {
+        self.0.settle(state);
+    }
+
+    /// `profile`'s conversations replying behind, each with whether a card waits on it.
+    pub(crate) fn behind(&self, profile: &str) -> Vec<(ConversationId, bool)> {
+        self.0.behind(&key(profile))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use vults_store::profiles::{Snapshot, Source};
+
+    fn profile() -> Snapshot {
+        Snapshot {
+            source: Source::Preset {
+                id: "developer".into(),
+                revision: 1,
+            },
+            title: "Developer".into(),
+            about: "About".into(),
+            instructions: "PINNED".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        }
+    }
+
+    fn replying_in(state: &ChatState, id: i64) {
+        state
+            .mutate_slot(|slot| {
+                slot.set_current(Some(ConversationId(id)));
+                slot.live.busy = true;
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn a_replying_specialist_goes_behind_and_comes_back() {
+        let specialists = SpecialistChatState::default();
+        let first = specialists.runtime("developer", &profile()).unwrap();
+        // Idle, the front stays the front.
+        assert!(Arc::ptr_eq(
+            &specialists.ready("developer", first.generation()).unwrap().0,
+            &first.0
+        ));
+        replying_in(&first, 7);
+        let fresh = specialists.ready("developer", first.generation()).unwrap();
+        assert!(!Arc::ptr_eq(&fresh.0, &first.0));
+        assert!(specialists.is_front("developer", &fresh));
+        assert!(!specialists.is_front("developer", &first));
+        assert_eq!(specialists.behind("developer"), vec![(ConversationId(7), false)]);
+        assert!(specialists.behind("reviewer").is_empty());
+        assert_eq!(specialists.all().len(), 2);
+        // Opened again, it is the front; the idle fresh one goes.
+        let back = specialists.bring("developer", ConversationId(7)).unwrap();
+        assert!(Arc::ptr_eq(&back.0, &first.0));
+        assert!(specialists.behind("developer").is_empty());
+        // Behind again, its turn ends there: it goes.
+        specialists
+            .0
+            .push_behind(&key("developer"), first.clone())
+            .unwrap();
+        assert_eq!(specialists.behind("developer"), vec![(ConversationId(7), false)]);
+        specialists.settle(&first);
+        assert!(specialists.behind("developer").is_empty());
+    }
+}

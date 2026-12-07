@@ -9,6 +9,7 @@ import { createWorkspaceBar } from "./workspace-bar";
 import { createActionBar } from "./project-actions";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
+import { matchNestShortcut, type ShortcutContext } from "./shortcuts";
 import { createUsagePage } from "./usage-page";
 import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
@@ -23,25 +24,22 @@ import { sameSession, sessionKey } from "../../session-key";
 import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
-import { setZecaLook, setZecaSpecies } from "../../island/flock";
+import { wireZecaPortrait } from "../../character/reactions";
+import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
+import { handleOptionHotkey } from "../../cards/decision-card";
 import { renderFull } from "../../island/markdown";
 import type { SessionView, ViewModel } from "../../view.gen";
 import { createConnections, type ConnectionsActions } from "./connections";
 import { createFlock, needsYou, type FlockActions } from "./flock";
+import { createZecaCard } from "./zeca-card";
 import { createNestFoot, createNestHead, NEST_TABS, tabByKey, type NestTab } from "./head";
 import { spentLine } from "../../cost";
 import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
-import { createRecent } from "./recent";
-import {
-  createAudit,
-  createHistory,
-  createTraces,
-  createUsage,
-  type RecordsBackend,
-} from "./records";
+import { createRecent, shownMoved } from "./recent";
+import { createAudit, createHistory, createTraces, createUsage, type RecordsBackend } from "./records";
 import { createRoosts, type RoostsBackend } from "./roosts";
 import { createWeek, type WeekBackend } from "./week";
 
@@ -86,22 +84,25 @@ export interface Nest {
   usageChanged: () => void;
   /** The keys the desktop bound for the shortcuts, for the cards' buttons. */
   setKeys: (keys: Record<string, string>) => void;
+  setWorkLog: (mode: import("../../bridge").ChatWorkLog) => void;
   /** Allow or Deny's key while the user is in the Nest: answers the card on screen, if one is
    *  (the Chat's in its tab, the session in front's on the Flock). */
   shortcut: (id: string) => void;
   profileStateChanged: (profile: string, state: AgentProfileState) => void;
   receiveSpecialistChat: (profile: string, delta: import("../../bridge").ChatDelta) => void;
   syncSpecialistChat: (profile: string, sync: import("../../bridge").ChatSync) => void;
+  routinesChanged: () => void;
 }
 
 export interface NestBackend {
   profiles?: () => Promise<AgentProfile[]>;
-  profileSave?: typeof import("../../bridge").Bridge.agentProfileSave;
-  profileState?: typeof import("../../bridge").Bridge.agentProfileStateSet;
+  profileSave?: typeof import("../../bridge").Bridge.agentProfileSave; skillLibrary?: typeof import("../../bridge").Bridge.skillLibrary;
+  profileState?: typeof import("../../bridge").Bridge.agentProfileStateSet; profileDelete?: typeof import("../../bridge").Bridge.agentProfileDelete;
   profileGithub?: typeof import("../../bridge").Bridge.setSpecialistGithub;
-  profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
+  profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot; profileCheck?: typeof import("../../bridge").Bridge.setSpecialistCheck;
   profileAccess?: typeof import("../../bridge").Bridge.setSpecialistChatAccess;
   profileChat?: import("../../island/specialist").SpecialistChatBackend;
+  routines?: Omit<import("./routines").NestRoutinesApi, "back" | "onCount" | "labOn" | "openConversation" | "openSettings">;
   /** The Nest's chat shows this specialist (null: Zeca's), in view or not (S8-S9). */
   specialistShown?: (profile: string | null, inView: boolean) => void;
   chat: ChatBackend;
@@ -243,7 +244,7 @@ export function createNest(
     workspaceChanged();
     workspaceBar?.refresh();
     window.clearTimeout(recentTimer);
-    recentTimer = window.setTimeout(() => refreshRecent(), 400);
+    if (shownMoved(chat, chat.shownGeneration())) refreshRecent(); else recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
   let chat = new ChatPanel(backend.chat, chatChanged, {
     window: "nest",
@@ -252,6 +253,7 @@ export function createNest(
   const companionChat = chat;
   let activeProfile: AgentProfile | null = null;
   const profilePanels = new Map<string, ChatPanel>();
+  window.addEventListener("pagehide", () => { flock.destroy(); companionChat.destroy(); for (const p of profilePanels.values()) p.destroy(); });
   const panelHeads = new Map<ChatPanel, HTMLElement>();
   const recipientProfiles = new Map<string, AgentProfile>();
   const rememberProfile = (profile: AgentProfile) => {
@@ -262,12 +264,12 @@ export function createNest(
   };
   let recipientRequest = 0;
   let chatKeys: Record<string, string> = {};
+  let chatWorkLog: import("../../bridge").ChatWorkLog = "all";
   const portraitButton = el("button", { class: "chat-character", onclick: () => {
     if (chat.clip(Clock.now()) === "idle" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       && !document.body.classList.contains("still")) portrait.react("hello");
   } }, el("span", { class: "perch" }, portrait.canvas));
-  portraitButton.addEventListener("pointerenter", () => portrait.lookAt("front"));
-  portraitButton.addEventListener("pointerleave", () => portrait.lookAt(null));
+  wireZecaPortrait(portrait, portrait.canvas, portraitButton);
   portrait.canvas.setAttribute("aria-hidden", "true");
   chat.perchSlot.append(portraitButton);
   // Outside the scrolling log, the same scene introduces an empty chat and perches by its draft.
@@ -275,7 +277,7 @@ export function createNest(
   const flock = createFlock({
     ...backend.flock,
     // A specialist's bird opens its chat here, the Nest's (S8).
-    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); },
+    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); }, openProfile: (s) => { if (s.specialist) { profiles.closeRoutines(); profiles.select(s.specialist.profile); show("specialists"); } },
     setup: () => backend.settings("agents"),
     // Ask Zeca about a session: the Chat, with the question ready to finish or send.
     ask: (s) => {
@@ -329,12 +331,25 @@ export function createNest(
   const gitWork = backend.folderDiff
     ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
     : null;
+  const reviewChips = el("div", { class: "review-chips" });
+  reviewChips.hidden = true;
+  const addReviewChip = (chip: { label: string; snippet: string }) => {
+    const remove = el("button", { class: "review-chip-remove", onclick: () => { tag.remove(); reviewChips.hidden = reviewChips.children.length === 0; } }, icon("close", 11, 2));
+    remove.setAttribute("aria-label", t("Remove review chip"));
+    const tag = el("span", { class: "review-chip" }, el("span", { text: chip.label }), remove);
+    reviewChips.append(tag);
+    reviewChips.hidden = false;
+    const composer = chat.element.querySelector(".composer");
+    const rowEl = composer?.querySelector(".composer-row");
+    if (composer && rowEl && reviewChips.parentElement !== composer) composer.insertBefore(reviewChips, rowEl);
+    chat.draft(chip.snippet);
+  };
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
-    backend.projectDefaults ?? null);
+    backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
-  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
-  memoryPane.hidden = true;
+  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 240, 1120, 0.72, () => setMemory(false, true));
+  memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
   const memoryButton = el(
     "button",
@@ -395,6 +410,7 @@ export function createNest(
         title: () => chatTitle.textContent ?? "",
         files: () => chat.changes().map(c => c.path),
       }) } : {}),
+      onWorkspace: (w) => workspace.setRepoState(w ? { isRepo: true, branch: w.branch, githubRepo: w.github, ahead: w.ahead ?? 0 } : null),
     })
     : null;
   const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);
@@ -421,7 +437,7 @@ export function createNest(
   };
   const refreshRecent = () => {
     if (tab !== "chat") return;
-    refreshTitle();
+    refreshTitle(); void loadRecipients(true);
     workspaceBar?.refresh();
     if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
   };
@@ -479,32 +495,31 @@ export function createNest(
     }));
     recipientPicker.value = activeProfile?.id ?? "zeca";
   };
-  let profilesRequest = 0;
-  const loadRecipients = async () => {
-    if (!backend.profiles) return;
-    const mine = ++profilesRequest;
-    const selection = recipientRequest;
-    const returnFocus = recipientError.contains(document.activeElement);
-    recipientRetryButton.disabled = true;
-    recipientError.setAttribute("aria-busy", "true");
+  // A user's Retry and the silent preload count apart: one never orphans the other's busy state.
+  let profilesRequest = 0, silentLoad = false, profilesLoaded = false;
+  const loadRecipients = async (silent = false) => {
+    if (!backend.profiles || (silent && (profilesLoaded || silentLoad))) return;
+    const mine = silent ? profilesRequest : ++profilesRequest;
+    const selection = recipientRequest, returnFocus = !silent && recipientError.contains(document.activeElement);
+    if (silent) silentLoad = true; else { recipientRetryButton.disabled = true; recipientError.setAttribute("aria-busy", "true"); }
     try {
-      const rows = await backend.profiles();
-      if (mine !== profilesRequest || selection !== recipientRequest) return;
+      const rows = await backend.profiles(); profilesLoaded = true;
+      if (selection !== recipientRequest || (!silent && mine !== profilesRequest)) return;
       for (const profile of rows) rememberProfile(profile);
       fillRecipients();
-      clearRecipientError();
+      if (!silent || (recipientErrorKind === "load" && mine === profilesRequest)) clearRecipientError();
     } catch (error) {
-      if (mine !== profilesRequest || selection !== recipientRequest) return;
+      if (silent || mine !== profilesRequest || selection !== recipientRequest) return;
       showRecipientError("load", error, () => { void loadRecipients(); });
     } finally {
-      if (mine === profilesRequest) {
-        recipientRetryButton.disabled = false;
-        recipientError.setAttribute("aria-busy", "false");
+      if (silent) silentLoad = false;
+      else if (mine === profilesRequest) {
+        recipientRetryButton.disabled = false; recipientError.setAttribute("aria-busy", "false");
         if (selection === recipientRequest) restoreRecipientFocus(returnFocus);
       }
     }
   };
-  recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
+  recipientPicker.addEventListener("pointerenter", () => { void loadRecipients(true); }); recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
   recipientPicker.addEventListener("change", () => { void selectRecipient(recipientProfiles.get(recipientPicker.value) ?? null); });
   const companionHead = chat.element.querySelector<HTMLElement>(".chat-head")!;
   panelHeads.set(chat, companionHead);
@@ -601,7 +616,8 @@ export function createNest(
     const previous = chat;
     const returnFocus = recipientError.contains(document.activeElement);
     clearRecipientError();
-    recipientPicker.disabled = true;
+    // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
+    recipientPicker.disabled = true; previous.element.inert = true;
     try {
       if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
       await previous.flushDraft();
@@ -617,8 +633,8 @@ export function createNest(
           let panel: ChatPanel | undefined;
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
-          adapter.openSettings = () => { profilesShown = true; profiles.select(selectedProfile.id); show("flock"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity });
+          adapter.openSettings = () => { profiles.select(selectedProfile.id); show("specialists"); };
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -658,7 +674,7 @@ export function createNest(
       return false;
     } finally {
       if (mine === recipientRequest) {
-        recipientPicker.disabled = false;
+        recipientPicker.disabled = false; previous.element.inert = false;
         restoreRecipientFocus(returnFocus);
       }
     }
@@ -746,15 +762,10 @@ export function createNest(
     ...SUBS.map((id) => subPanes[id]),
   );
 
+  // True while the Specialists tab shows: the Flock's live keys and need strip read it.
   let profilesShown = false;
-  const profilesLink = el("button", { class: "btn agent-profiles-open", onclick: () => {
-    profilesShown = true; show("flock");
-  } });
-  flock.element.querySelector(".habitat-header")?.append(profilesLink);
-  const profiles = createProfiles(() => backend.profiles?.() ?? Promise.reject(), () => {
-    profilesShown = false; show("flock"); profilesLink.focus({ preventScroll: true });
-  }, backend.profileSave, backend.profileAccess, async profile => {
-    if (!await selectRecipient(profile)) throw new Error(recipientError.textContent ?? t("Could not load {name}.", { name: t("Chat") }));
+  const profiles = createProfiles(() => backend.profiles?.() ?? Promise.reject(), backend.profileSave, backend.profileAccess, async (profile, draft) => {
+    if (!await selectRecipient(profile)) throw new Error(recipientError.textContent ?? t("Could not load {name}.", { name: t("Chat") })); if (draft) chat.draft(draft);
   }, profile => {
     profile = rememberProfile(profile);
     profilePanels.get(profile.id)?.setAccess(profile.access);
@@ -764,10 +775,16 @@ export function createNest(
     profilePanels.get(profile.id)?.setProfileSnapshots(profile.connector_snapshots);
     if (activeProfile?.id === profile.id) activeProfile = profile;
     fillRecipients();
-  }, backend.profileState, backend.profileGithub, backend.profileSnapshot);
+  }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
+    ...backend.routines, openSettings: () => backend.settings("tasks"),
+    openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
+  } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete);
+  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
+    chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
-    flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element, profiles.element),
+    flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
     chat: chatPane,
+    specialists: el("div", { class: "nest-pane nest-specialists-pane" }, profiles.element),
     activity: activityPane,
     dictation: el("div", { class: "nest-pane nest-dictation-pane" }, dictationArea.element),
     connections: el("div", { class: "nest-pane nest-connections-pane" }, connections.element),
@@ -779,8 +796,8 @@ export function createNest(
   }
   const head = createNestHead({
     tab: (id) => chooseTab(id),
-    gear: () => { if (tab === "dictation") dictationArea.beforeLeave(() => backend.settings()); else backend.settings(); },
-    size: (s) => { if (s === "mini" || s === "quick") dictationArea.beforeLeave(() => backend.size(s, currentPlace())); else backend.size(s, currentPlace()); },
+    gear: () => guardLeave(() => backend.settings()),
+    size: (s) => { if (s === "mini" || s === "quick") guardLeave(() => backend.size(s, currentPlace())); else backend.size(s, currentPlace()); },
     search: () => openPalette(),
     sound: backend.sound,
     media: backend.media,
@@ -794,25 +811,27 @@ export function createNest(
   };
   const foot = createNestFoot({
     zeca: (on) => backend.setZeca(on),
-    look: () => dictationArea.beforeLeave(backend.look),
+    look: () => guardLeave(backend.look),
     terminal: () => {
       const s = front();
       if (s) backend.flock.jump(s);
     },
-    island: () => dictationArea.beforeLeave(backend.island),
+    island: () => guardLeave(backend.island),
   });
   let full = startFull;
 
   let tab: Tab = "flock";
   let last: ViewModel | null = null;
   let sub: Sub = "week";
-  const currentPlace = () => tab === "activity" ? sub : tab === "dictation" ? `dictation-${dictationArea.current()}` : tab === "flock" && profilesShown ? "flock-profiles" : tab;
+  const currentPlace = () => tab === "activity" ? sub : tab === "dictation" ? `dictation-${dictationArea.current()}` : tab;
+  /** Unsaved work in the tab shown asks first: a meeting's text, a specialist's draft. */
+  const guardLeave = (proceed: () => void) => tab === "dictation" ? dictationArea.beforeLeave(proceed) : tab === "specialists" ? profiles.beforeLeave(proceed) : proceed();
   const portraitSpace = window.matchMedia("(min-height: 561px)");
   const portraitNarrow = window.matchMedia("(max-width: 600px)");
   function paintPortrait(): void {
     const voice = tab === "dictation" ? dictationArea.character() : null;
     dictationArea.perch.hidden = !voice || !zecaOn;
-    const welcome = tab === "flock" && !profilesShown && zecaOn ? flock.element.querySelector<HTMLElement>(".flock-welcome:not([hidden]) .flock-welcome-perch") : null;
+    const welcome = tab === "flock" && zecaOn ? flock.element.querySelector<HTMLElement>(".flock-welcome:not([hidden]) .flock-welcome-perch") : null;
     const destination = voice?.element ?? welcome ?? portraitButton.querySelector(".perch")!;
     // Only the visible conversation owns this canvas; voice feedback never opens another surface.
     if (portrait.canvas.parentElement !== destination) destination.append(portrait.canvas);
@@ -860,26 +879,22 @@ export function createNest(
     rememberPlace();
   }
   function chooseTab(id: Tab): void {
-    if (id === "flock") profilesShown = false;
     if (id === "dictation" && backend.openDictation) backend.openDictation();
     else show(id);
   }
   function show(id: Tab, confirmed = false): void {
-    if (!confirmed && tab === "dictation" && id !== "dictation") { dictationArea.beforeLeave(() => show(id, true)); return; }
+    if (!confirmed && tab !== id) { guardLeave(() => show(id, true)); return; }
     if (id === "chat" && !zecaOn && !activeProfile) id = "flock";
     tab = id;
+    profilesShown = id === "specialists";
     if (id !== "chat") closeChatOptions(false);
     if (id !== "activity") rememberPlace();
     for (const k of TABS) panes[k].hidden = k !== id;
     head.set(id);
-    panes.flock.classList.toggle("show-profiles", profilesShown);
-    flock.element.hidden = id === "flock" && profilesShown;
-    profilesLink.hidden = profilesShown;
-    profiles.element.hidden = !profilesShown;
-    profiles.visible(id === "flock" && profilesShown);
+    profiles.visible(profilesShown);
     paintNeeds();
     // The habitat draws only while it is in sight.
-    flock.setActive(id === "flock" && !profilesShown && !document.hidden && !last?.locked);
+    flock.setActive(id === "flock" && !document.hidden && !last?.locked);
     if (id === "activity") showSub(sub);
     if (id === "connections") connections.refresh();
     dictationArea.setActive(id === "dictation" && !last?.locked);
@@ -900,8 +915,8 @@ export function createNest(
     optionsBody.setAttribute("aria-label", t("Conversation options"));
     optionsBody.setAttribute("role", "region");
     if (recipientErrorKind) recipientErrorMessage.textContent = recipientFailureMessage(recipientErrorKind);
-    profilesLink.textContent = t("Specialists");
     profiles.relabel();
+    zecaCard.relabel();
     const subWords: Record<Nav, string> = {
       week: t("Week"),
       "dictation-statistics": t("Dictation"),
@@ -945,6 +960,7 @@ export function createNest(
     fillRecipients();
     foot.setZeca(on);
     flock.setZeca(on);
+    zecaCard.setOn(on);
     paintPortrait();
     relabel();
     if (!on && tab === "chat" && !activeProfile) show("flock");
@@ -956,7 +972,7 @@ export function createNest(
   const paintNeeds = () => {
     // Drawn on every view: the tag that had the focus gets it back.
     const had = needStrip.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : null;
-    const wanting = tab === "flock" && !profilesShown ? [] : (last?.sessions ?? []).filter((s) => !s.skipped && (needsYou(s) || s.status === "failed" || s.attention === "failed"));
+    const wanting = tab === "flock" ? [] : (last?.sessions ?? []).filter((s) => !s.skipped && (needsYou(s) || s.status === "failed" || s.attention === "failed"));
     needStrip.hidden = !wanting.length;
     needStrip.setAttribute("aria-label", wanting.length === 1 ? t("1 session needs you") : t("{n} sessions need you", { n: wanting.length }));
     needStrip.replaceChildren(
@@ -1005,7 +1021,7 @@ export function createNest(
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) chat.cancelVoice();
     dictationArea.visible(!document.hidden);
-    flock.setActive(tab === "flock" && !profilesShown && !document.hidden && !last?.locked);
+    flock.setActive(tab === "flock" && !document.hidden && !last?.locked);
     paintPortrait();
     tellShown();
   });
@@ -1016,7 +1032,7 @@ export function createNest(
     for (const panel of profilePanels.values()) panel.setFolders(v.sessions.flatMap(s => s.cwd ? [{cwd:s.cwd,project:s.project}] : []), null);
     dictationArea.setActive(tab === "dictation" && !v.locked);
     if (v.locked) chat.cancelVoice();
-    setZecaLook(v.look ?? null);
+    if ((v.look ?? null) !== zecaLook()) { setZecaLook(v.look ?? null); zecaCard.relabel(); }
     paintPortrait();
     head.setDnd(!!v.dnd);
     head.setCounts({
@@ -1026,10 +1042,10 @@ export function createNest(
     });
     const f = front();
     foot.setTerminal(!!f && f.raise !== false);
-    flock.setActive(tab === "flock" && !profilesShown && !document.hidden && !v.locked);
+    flock.setActive(tab === "flock" && !document.hidden && !v.locked);
     flock.update(v);
     if (mounted) paintPortrait();
-    connections.update(v);
+    connections.update(v); profiles.updateSessions(v.sessions);
     paintNeeds();
     // A moving flock may move By project; it reads the repositories, so not on every view.
     if (tab !== "activity" || sub !== "projects" || waiting !== null) return;
@@ -1047,8 +1063,10 @@ export function createNest(
       parts[sub].refresh();
   };
   const open = (id: string) => {
-    if (id === "flock-profiles") { profilesShown = true; show("flock"); return; }
-    if (id === "flock") profilesShown = false;
+    // Saved before Specialists had its tab, a place under the Flock opens there.
+    if (id === "flock-routines") { show("specialists"); profiles.openRoutines(); return; }
+    if (id.startsWith("flock-routine:")) { const tid = Number(id.slice(14)); show("specialists"); if (Number.isInteger(tid) && tid > 0) profiles.openRoutines(tid); return; }
+    if (id === "flock-profiles" || id === "specialists") { profiles.closeRoutines(); show("specialists"); return; }
     if (id === "memory") {
       if (zecaOn) { void selectRecipient(null).then(() => setMemory(true)); }
       return;
@@ -1103,57 +1121,38 @@ export function createNest(
     if (zecaOn) void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
   }
   window.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
-    const key = e.key.toLowerCase();
-    if (key === "k" && !e.shiftKey) {
+    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && tab === "chat" && chat.cancelVoice()) { e.preventDefault(); return; }
+    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && paletteHost.hidden && tab === "chat" && !wide.matches && chatPane.classList.contains("recent-open")) { e.preventDefault(); setRecent(false, true); return; }
+    const targetEl = e.target as Element | null;
+    const typing = Boolean(targetEl?.closest?.("input, textarea, select, [contenteditable]"));
+    if (e.isComposing || e.defaultPrevented) return;
+    if (e.key === "Escape" && !paletteHost.hidden) { e.preventDefault(); paletteHost.hidden = true; return; }
+    if (e.key === "Escape" && !typing && tab === "chat" && !memoryPane.hidden && matchMedia("(max-width: 600px)").matches) { e.preventDefault(); setMemory(false, true); return; }
+    const scCtx: ShortcutContext = {
+      composerFocus: Boolean(targetEl?.closest?.(".composer textarea")), turnRunning: chat.isBusy(),
+      modalOpen: !paletteHost.hidden || Boolean(document.querySelector(".settings-scrim:not([hidden])")), inputFocus: typing,
+      cardPending: tab === "chat" ? chat.hasWaitingApproval() : tab === "flock" && (last?.sessions ?? []).some((s) => Boolean(s.request)),
+      chatTab: tab === "chat", flockTab: tab === "flock", zecaOn, full, sidePanelOpen: !memoryPane.hidden,
+    };
+    const matched = matchNestShortcut(e, scCtx);
+    if (matched) {
       e.preventDefault();
-      openPalette();
-    } else if (key === "n" && !e.shiftKey && zecaOn) {
-      // A new conversation in the Chat tab, wherever the focus is: /new without typing it.
-      e.preventDefault();
-      chooseTab("chat");
-      chat.newConversation();
-    } else if (key === "b" && !e.shiftKey && tab === "chat") {
-      // The Chat's side panel of conversations, as its header button folds it (X15).
-      e.preventDefault();
-      recentButton.click();
-    }
-  });
-  // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc
-  // leaves Full for the size before it. Neither while typing, composing or speaking.
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && tab === "chat" && chat.cancelVoice()) {
-      e.preventDefault();
+      if (matched.id === "palette") openPalette();
+      else if (matched.id === "new-chat") { chooseTab("chat"); chat.newConversation(); }
+      else if (matched.id === "toggle-recent") recentButton.click();
+      else if (matched.id === "toggle-changes") { workspace.show("changes"); setMemory(memoryPane.hasAttribute("hidden")); }
+      else if (matched.id === "focus-composer") chat.element.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+      else if (matched.id === "send-steer") chat.element.querySelector<HTMLButtonElement>(".composer .send")?.click();
+      else if (matched.id === "answer-allow") { if (tab === "chat") chat.answerWaiting(true); else if (tab === "flock") flock.shortcut(true); }
+      else if (matched.id === "answer-deny") { if (tab === "chat") chat.answerWaiting(false); else if (tab === "flock") flock.shortcut(false); }
+      else if (matched.id === "exit-full") backend.size("room", currentPlace());
+      else if (matched.id === "toggle-plan") chat.togglePlanMode();
       return;
     }
-    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && paletteHost.hidden && tab === "chat" && !wide.matches && chatPane.classList.contains("recent-open")) {
-      e.preventDefault();
-      setRecent(false, true);
-      return;
-    }
-    const typing = (e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
-    if (e.isComposing || e.defaultPrevented || typing) return;
-    // Esc closes an open palette first, wherever the focus went.
-    if (e.key === "Escape" && !paletteHost.hidden) {
-      e.preventDefault();
-      paletteHost.hidden = true;
-      return;
-    }
-    if (e.key === "Escape" && tab === "chat" && !memoryPane.hidden && matchMedia("(max-width: 600px)").matches) {
-      e.preventDefault();
-      setMemory(false, true);
-      return;
-    }
-    if (e.key === "Escape" && full) {
-      e.preventDefault();
-      backend.size("room", currentPlace());
-      return;
-    }
+    if (typing) return;
+    if (tab === "flock" && paletteHost.hidden && !last?.locked && handleOptionHotkey(e, flock.element)) return;
     const pick = tabByKey(e, zecaOn || !!activeProfile);
-    if (pick) {
-      e.preventDefault();
-      chooseTab(pick);
-    }
+    if (pick) { e.preventDefault(); chooseTab(pick); }
   });
   const setFull = (on: boolean) => {
     full = on;
@@ -1163,7 +1162,7 @@ export function createNest(
   };
   setFull(startFull);
   return {
-    beforeLeave: dictationArea.beforeLeave,
+    beforeLeave: (proceed: () => void) => guardLeave(proceed),
     flushState: async () => {
       chat.cancelVoice();
       await chat.flushDraft();
@@ -1187,29 +1186,13 @@ export function createNest(
     commandContextChanged: dictationArea.commandContextChanged,
     meetingsErased: dictationArea.meetingsErased,
     spendChanged,
-    setZeca,
-    setLabs: (on: Record<string, boolean>) => { labs = on; },
-    open,
-    current: currentPlace,
-    setFull,
-    setSound: head.setSound,
-    setMedia: head.setMedia,
-    setSpecies: (id) => {
-      setZecaSpecies(id);
-      foot.setSpecies(id);
-      paintPortrait();
-    },
-    usageChanged: () => {
-      flock.usageChanged();
-      if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh();
-    },
-    setKeys: (keys) => {
-      chatKeys = keys;
-      companionChat.setKeys(keys);
-      for (const panel of profilePanels.values()) panel.setKeys(keys);
-      flock.setKeys(keys);
-      dictationArea.setKeys(keys);
-    },
+    setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(on); },
+    routinesChanged: () => profiles.routinesChanged(), open, current: currentPlace,
+    setFull, setSound: head.setSound, setMedia: head.setMedia,
+    setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); zecaCard.relabel(); paintPortrait(); },
+    usageChanged: () => { flock.usageChanged(); if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh(); },
+    setKeys: (k) => { chatKeys = k; companionChat.setKeys(k); for (const p of profilePanels.values()) p.setKeys(k); flock.setKeys(k); dictationArea.setKeys(k); },
+    setWorkLog: (mode: import("../../bridge").ChatWorkLog) => { chatWorkLog = mode; companionChat.setWorkLog(mode); for (const p of profilePanels.values()) p.setWorkLog(mode); },
     shortcut: (id) => {
       if (id === "talk-cancel") {
         chat.cancelVoice();
@@ -1218,7 +1201,7 @@ export function createNest(
       if (id !== "allow" && id !== "deny") return;
       const allow = id === "allow";
       if (tab === "chat") chat.answerWaiting(allow);
-      else if (tab === "flock" && !profilesShown) flock.shortcut(allow);
+      else if (tab === "flock") flock.shortcut(allow);
     },
     profileStateChanged: (id, state) => {
       const profile = recipientProfiles.get(id);

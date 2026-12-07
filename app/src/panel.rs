@@ -201,9 +201,31 @@ fn place_on_taskbar(win: &tauri::WebviewWindow, t: &OnTaskbar) {
     let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
     // A game or a video in full screen hides the taskbar: the island goes under it too.
     let full = vults_platform::windows_displays::full_screen();
-    let _ = win.set_always_on_top(!full);
+    set_on_top(win, !full);
     if !full && let Ok(hwnd) = win.hwnd() {
         vults_platform::windows_surface::raise(hwnd.0 as isize);
+    }
+}
+
+/// tao rewrites a window's whole extended style when it changes one of these: the tool-window bit
+/// goes, and the surface's next show puts a button on the taskbar beside the tray's icon. A
+/// surface (the island, the widget) is set back to one each time.
+#[cfg(windows)]
+pub(crate) fn set_on_top(win: &tauri::WebviewWindow, on: bool) {
+    let _ = win.set_always_on_top(on);
+    off_taskbar(win);
+}
+
+#[cfg(windows)]
+pub(crate) fn set_focusable(win: &tauri::WebviewWindow, on: bool) {
+    let _ = win.set_focusable(on);
+    off_taskbar(win);
+}
+
+#[cfg(windows)]
+fn off_taskbar(win: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = win.hwnd() {
+        vults_platform::windows_surface::set_tool_window(hwnd.0 as isize);
     }
 }
 

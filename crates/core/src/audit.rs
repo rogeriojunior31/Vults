@@ -22,6 +22,9 @@ pub enum Actor {
     /// The full access the user chose for Zeca's chat (ADR 0002).
     #[serde(rename = "full-access")]
     FullAccess,
+    /// Accept-edits tier chose for Chat: non-destructive file edits inside the project folder.
+    #[serde(rename = "accept-edits")]
+    AcceptEdits,
     /// The app itself: the card's time ran out.
     System,
 }
@@ -51,6 +54,8 @@ pub enum Act {
     ConfigRemove,
     /// A Zeca chat write to an external connector, including its outcome.
     ExternalWrite,
+    /// Full access for a scheduled task changed on a diff click.
+    RoutineAccess,
     /// The user cleared the log: the first line after the gap, so the gap shows.
     AuditCleared,
 }
@@ -63,6 +68,7 @@ impl Actor {
             Self::Rule => "rule",
             Self::Policy => "policy",
             Self::FullAccess => "full-access",
+            Self::AcceptEdits => "accept-edits",
             Self::System => "system",
         }
     }
@@ -83,6 +89,7 @@ impl Act {
             Self::ConfigInstall => "config-install",
             Self::ConfigRemove => "config-remove",
             Self::ExternalWrite => "external-write",
+            Self::RoutineAccess => "routine-access",
             Self::AuditCleared => "audit-cleared",
         }
     }

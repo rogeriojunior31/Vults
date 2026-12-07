@@ -1,9 +1,8 @@
 //! The local usage scan (U4): now and then, the lines Claude Code and Codex added to their own logs
 //! on this computer, and the replies OpenCode and Antigravity added to their SQLite databases
-//! (opened read-only), are read for their token counts and added to the `usage_hours` table. Local
-//! files only, no request: nothing here needs the network gate. Only the usage fields are kept;
-//! what was said never leaves the agents' files.
-
+//! (opened read-only), and the turns Grok Build added to each session's `usage.json`, are read for
+//! their token counts and added to the `usage_hours` table. Local files only, no request: nothing
+//! here needs the network gate. Only the usage fields are kept; what was said never leaves them.
 //!
 //! A connected WSL distro's logs and databases are read the same way, inside the distro by its
 //! bridge (`vults_agents::usage_scan::step` and `usage_db` on both sides; the bridge links
@@ -18,6 +17,9 @@ use vults_agents::usage_scan::{self, Kind, Record};
 use vults_protocol::MachineId;
 use vults_protocol::bridge::ops;
 use vults_store::usage::Reading;
+
+#[path = "usage_scan_changed.rs"]
+mod changed;
 
 /// After start-up settles, then every ten minutes.
 const FIRST: Duration = Duration::from_secs(45);
@@ -309,24 +311,6 @@ fn scan_opencode(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> R
         .map_err(|e| e.to_string())
 }
 
-/// An Antigravity conversation, read again only when its modification time (kept as its offset)
-/// changed. Its replies are counted once each by their request ids.
-fn scan_antigravity(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> Result<usize, String> {
-    let here = MachineId::local();
-    let key = format!("antigravity:{}", db.to_string_lossy());
-    let last = store
-        .usage_log(&here, &key)
-        .map_err(|e| e.to_string())?
-        .map_or(0, |(o, _)| o);
-    let Some((records, modified)) = usage_db::antigravity(db, last)? else {
-        return Ok(0);
-    };
-    let readings: Vec<Reading> = records.into_iter().map(reading).collect();
-    store
-        .usage_add(&here, &key, modified, "", &readings, kept_from)
-        .map_err(|e| e.to_string())
-}
-
 /// The databases to read: OpenCode's, and one per Antigravity conversation.
 fn databases() -> (PathBuf, Vec<PathBuf>) {
     usage_db::machine_databases(&crate::paths::agent_dirs(), &crate::paths::agent_data_home())
@@ -364,12 +348,7 @@ fn pass(keep_days: u32, distros: Option<Distros>) -> Result<usize, String> {
             Err(error) => tracing::debug!(%error, "usage scan skipped OpenCode"),
         }
     }
-    for db in antigravity {
-        match scan_antigravity(&mut store, &db, kept_from) {
-            Ok(counted) => files += usize::from(counted > 0),
-            Err(error) => tracing::debug!(%error, "usage scan skipped an Antigravity conversation"),
-        }
-    }
+    files += changed::scan(&mut store, &antigravity, kept_from);
     // Each connected distro, after this computer: its own offsets, its own hours.
     if let Some((runtime, distros)) = distros {
         for distro in distros {
@@ -435,6 +414,7 @@ fn vendor<'a>(provider: &str, model: &'a str) -> (Option<&'a str>, &'a str) {
         },
         "antigravity" if model.starts_with("gemini") => (Some("google"), model),
         "antigravity" if model.starts_with("claude") => (Some("anthropic"), model),
+        "grok" => (Some("xai"), model),
         _ => (None, model),
     }
 }
@@ -602,7 +582,10 @@ mod tests {
         )
         .unwrap();
         let mut store = vults_store::Store::open(&dir.join("store")).unwrap();
-        assert_eq!(scan_antigravity(&mut store, &conversation, 0).unwrap(), 1);
+        assert_eq!(
+            changed::scan_one(&mut store, "antigravity", &conversation, 0, usage_db::antigravity).unwrap(),
+            1
+        );
 
         // Thirty days kept: the reply's hour goes, and the conversation is resumed.
         let kept_from = crate::traces::now_ms() - 30 * 86_400_000;
@@ -621,7 +604,17 @@ mod tests {
             .unwrap()
             .set_modified(later)
             .unwrap();
-        assert_eq!(scan_antigravity(&mut store, &conversation, kept_from).unwrap(), 0);
+        assert_eq!(
+            changed::scan_one(
+                &mut store,
+                "antigravity",
+                &conversation,
+                kept_from,
+                usage_db::antigravity
+            )
+            .unwrap(),
+            0
+        );
         assert!(store.usage_hours(0, i64::MAX).unwrap().is_empty());
         drop(store);
         let _ = std::fs::remove_dir_all(&dir);
@@ -958,5 +951,6 @@ mod tests {
             (Some("google"), "gemini-4-neon")
         );
         assert_eq!(vendor("antigravity", "other"), (None, "other"));
+        assert_eq!(vendor("grok", "grok-4.7"), (Some("xai"), "grok-4.7"));
     }
 }

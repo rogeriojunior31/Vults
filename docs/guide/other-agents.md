@@ -1,6 +1,6 @@
 # Other agents
 
-Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid and Kimi Code are built in (**Settings →
+Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid, Kimi Code and Grok Build are built in (**Settings →
 Agents**). Any other tool can put its sessions on the wire too, if it runs a command on its events
 and sends Claude Code's hook JSON on stdin (the format most agent tools copy). For tools that run
 plugins instead (Pi), a short plugin does the same; recipes are below.
@@ -16,7 +16,7 @@ Point the tool's hooks at the relay with a name of your choice (on Windows the r
   (`claude`, `codex`, `copilot`, `opencode`, `qwen` and `other`), nor `gemini`: the wire has no kind
   for it any more, but Gemini CLI's old hooks may still be installed, so the name stays taken and
   they send nothing. The built-ins Vults sends
-  by name (`antigravity`, `hermes`, `cursor`, `droid`, `kimi`) use those names themselves, so they are not
+  by name (`antigravity`, `hermes`, `cursor`, `droid`, `kimi`, `grok`) use those names themselves, so they are not
   reserved; a tool by any name gets no card, a built-in sent by name included. With a name that
   breaks these rules the hook sends nothing and exits at once.
 - The event name comes from `hook_event_name` in the JSON, or from the last argument. Claude Code's
@@ -43,11 +43,11 @@ clear stays out of the chat's picker on this computer (the one a conversation us
 per-user CLI folders that exist, after your `PATH`, so a CLI that only your shell profile adds
 (`mise activate`) is found when Vults starts from its shortcut, the tray or the Start menu. On
 Windows: `%USERPROFILE%\.local\bin` (Claude Code's installer), `%APPDATA%\npm`,
-`%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, mise's `shims` (in `%MISE_DATA_DIR%` or
+`%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, `%USERPROFILE%\.grok\bin`, mise's `shims` (in `%MISE_DATA_DIR%` or
 `%LOCALAPPDATA%\mise`), Scoop's `shims`, `%USERPROFILE%\.cargo\bin` and winget's `Links`, and the
 PATH Windows saved since you signed in. On Linux: `~/.local/bin`, mise's `shims` (in
-`$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise` or `~/.local/share/mise`), `~/.bun/bin`, `~/.cargo/bin` and
-`~/.npm-global/bin`. A CLI installed while Vults runs is found after a restart.
+`$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise` or `~/.local/share/mise`), `~/.bun/bin`, `~/.cargo/bin`,
+`~/.npm-global/bin` and `~/.grok/bin`. A CLI installed while Vults runs is found after a restart.
 
 | | Permissions | Questions | Diffs | Stopping a turn | Sandbox | Started from Vults |
 |---|---|---|---|---|---|---|
@@ -61,6 +61,7 @@ PATH Windows saved since you signed in. On Linux: `~/.local/bin`, mise's `shims`
 | Cursor | its terminal | its terminal | lines | not from Vults | none | no |
 | Factory Droid | its terminal | its terminal | lines | not from Vults | none | no |
 | Kimi Code | its terminal | its terminal | lines | not from Vults | none | no |
+| Grok Build | its terminal | its terminal | lines | not from Vults | none | no |
 
 Vults stops only its own Chat turns or a session it resumed through `/continue`
 ([Chat](chat.md#continuing-a-session)). A watched terminal session stays under your control.
@@ -135,6 +136,39 @@ tools' hooks are kept. Restart Kimi after. Its sessions show as `kimi` (checked 
 The island shows each step, an edit's lines, a failed command and when a turn stops. Kimi tells its
 `PermissionRequest` hook about a permission without waiting for an answer, so the island shows it
 waiting in Kimi's terminal and Kimi asks itself ([Approving](approvals.md#agents-that-ask-in-their-own-prompt)).
+
+## Grok Build
+
+**Settings → Agents → Grok Build** writes its hooks to a file of their own,
+`~/.grok/hooks/vults.json` (`GROK_HOME` moves it), in the Claude Code format Grok reads there: your
+`config.toml` and your other hook files are never touched. Grok runs these hooks only in a folder
+you trusted (`/hooks-trust`). Restart Grok after. Its sessions show as `grok` (written from Grok
+Build 2.0.13's hooks guide; not yet checked with a live session).
+
+The island shows each step as it starts and ends, an edit's lines, and when a turn stops or is
+interrupted. A subagent shows inside its parent's session. Grok's `PreToolUse` runs before every
+tool, whether it would ask or not, and an allow there does not approve a call Grok would ask about,
+so Grok asks its permissions itself ([Approving](approvals.md#agents-that-ask-in-their-own-prompt));
+while one waits, its bird shows it waiting in Grok's terminal.
+
+Grok also runs Claude Code's hooks (`~/.claude/settings.json`) and Cursor's (`~/.cursor/hooks.json`)
+by default. Inside a Grok session the relay ignores those copies, so a session never shows twice,
+once as Claude Code or Cursor.
+
+Signing in is yours: run `grok login` in a terminal, which opens your browser. Settings tells
+whether Grok is signed in from `grok whoami`. **Settings → Labs → Grok Build in the chat** offers
+Grok as an engine of Zeca's chat, over the Agent Client Protocol: Vults starts it in its ask mode,
+whatever `permission_mode` your `config.toml` sets, so each write or command it asks about is a
+card. A turn, a command's card and a specialist were checked with Grok Build 2.0.13.
+
+**Grok usage**, in Grok Build's Status on **Settings → Agents** (off until you turn it on), shows your
+plan's weekly limit in **Activity → Plans** and on the island: Vults runs `grok usage --json` every few
+minutes, never while the screen is locked, and Grok asks its own service with its own sign-in.
+**Activity → Cost** counts what each Grok session spent on this computer, read from the `usage.json`
+Grok keeps beside each session in `~/.grok/agent-host/sessions`, at xAI's API prices. With the same Lab on,
+Grok Build is also a specialist's engine, as Antigravity is: the specialist's brief goes in its first
+message and Zeca's tools are never offered; the other agents Vults runs over the Agent Client Protocol
+are not.
 
 ## OpenCode
 

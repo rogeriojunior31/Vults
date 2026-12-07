@@ -10,8 +10,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+#[path = "antigravity_usage.rs"]
+pub(crate) mod antigravity_usage;
+#[path = "grok_usage.rs"]
+pub(crate) mod grok_usage;
+
 use tauri::{AppHandle, Emitter, Manager};
-use vults_agents::usage::{Credits, Window};
+use vults_agents::usage::{Credits, PlanAgent, Window};
 use vults_protocol::{AgentKind, MachineId};
 
 use crate::paths;
@@ -23,7 +28,7 @@ const MAX_WAIT: Duration = Duration::from_secs(60 * 60);
 
 /// A plan is an account's, and an account lives where its CLI is signed in: this computer, or a
 /// WSL distro (docs/dev/wsl.md, F5). Each machine's is read there and kept apart.
-type Account = (MachineId, AgentKind);
+type Account = (MachineId, PlanAgent);
 
 fn here() -> MachineId {
     MachineId::local()
@@ -77,35 +82,44 @@ static SAME: Mutex<std::collections::BTreeSet<Account>> = Mutex::new(std::collec
 
 /// Whether `machine`'s `agent` is signed in to this computer's account.
 pub(crate) fn same_account(machine: &MachineId, agent: AgentKind) -> bool {
+    let Some(pa) = PlanAgent::from_kind(agent) else {
+        return false;
+    };
     SAME.lock()
         .unwrap_or_else(|e| e.into_inner())
-        .contains(&(machine.clone(), agent))
+        .contains(&(machine.clone(), pa))
 }
 
 /// Keeps what the marks said; true when `agent` on `machine` just became this computer's account.
 fn mark_same(machine: &MachineId, agent: AgentKind, same: bool) -> bool {
+    let Some(pa) = PlanAgent::from_kind(agent) else {
+        return false;
+    };
     let mut set = SAME.lock().unwrap_or_else(|e| e.into_inner());
     if same {
-        set.insert((machine.clone(), agent))
+        set.insert((machine.clone(), pa))
     } else {
-        set.remove(&(machine.clone(), agent));
+        set.remove(&(machine.clone(), pa));
         false
     }
 }
 
 /// What the marks said of `machine`'s `agent`. The same account drops what was read of it there.
 pub(crate) fn set_same_account(app: &AppHandle, machine: &MachineId, agent: AgentKind, same: bool) {
+    let Some(pa) = PlanAgent::from_kind(agent) else {
+        return;
+    };
     if !mark_same(machine, agent, same) {
         return;
     }
     SEEN.lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(&(machine.clone(), agent));
+        .remove(&(machine.clone(), pa));
     app.state::<UsageState>()
         .0
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(&(machine.clone(), agent));
+        .remove(&(machine.clone(), pa));
     match agent {
         AgentKind::Codex => set_credits_on(machine, None),
         AgentKind::Claude => crate::resets::keep_claude(machine, None),
@@ -115,14 +129,14 @@ pub(crate) fn set_same_account(app: &AppHandle, machine: &MachineId, agent: Agen
 
 /// The account read (`account`) or a session's statusLine (`statusline`) answered, for this
 /// computer's account.
-pub fn note_read(agent: AgentKind, via: &'static str, plan: Option<String>, unsupported: bool) {
+pub fn note_read(agent: PlanAgent, via: &'static str, plan: Option<String>, unsupported: bool) {
     note_read_on(&here(), agent, via, plan, unsupported);
 }
 
 /// [`note_read`], for the account on `machine`.
 pub fn note_read_on(
     machine: &MachineId,
-    agent: AgentKind,
+    agent: PlanAgent,
     via: &'static str,
     plan: Option<String>,
     unsupported: bool,
@@ -133,25 +147,25 @@ pub fn note_read_on(
         .read(via, plan, unsupported, epoch_now());
 }
 
-pub(crate) fn note_failed_on(machine: &MachineId, agent: AgentKind, unsupported: bool) {
+pub(crate) fn note_failed_on(machine: &MachineId, agent: PlanAgent, unsupported: bool) {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     seen.entry((machine.clone(), agent))
         .or_default()
         .failed(unsupported, epoch_now());
 }
 
-fn note_failed(agent: AgentKind, unsupported: bool) {
+fn note_failed(agent: PlanAgent, unsupported: bool) {
     note_failed_on(&here(), agent, unsupported);
 }
 
-pub(crate) fn known_plan_on(machine: &MachineId, agent: AgentKind) -> bool {
+pub(crate) fn known_plan_on(machine: &MachineId, agent: PlanAgent) -> bool {
     SEEN.lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(&(machine.clone(), agent))
         .is_some_and(|s| s.plan.is_some())
 }
 
-fn known_plan(agent: AgentKind) -> bool {
+fn known_plan(agent: PlanAgent) -> bool {
     known_plan_on(&here(), agent)
 }
 
@@ -185,7 +199,7 @@ pub(crate) fn forget_machine(app: &AppHandle, machine: &MachineId) {
 /// stays unknown (none), never zero.
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct PlanSource {
-    pub agent: AgentKind,
+    pub agent: PlanAgent,
     /// The read's switch in Settings > General.
     pub on: bool,
     pub plan: Option<String>,
@@ -254,30 +268,48 @@ pub fn machines(app: &AppHandle) -> Vec<MachinePlans> {
 pub fn plans_on(app: &AppHandle, machine: &MachineId) -> Vec<PlanSource> {
     let seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let codex = crate::settings::codex_usage(app);
-    [
+    let mut list = vec![
         (
-            AgentKind::Claude,
+            PlanAgent::Claude,
             crate::settings::claude_usage(app),
             crate::settings::claude_resets(app),
         ),
-        (AgentKind::Codex, codex, codex),
-    ]
-    .into_iter()
-    .filter(|(agent, _, _)| machine.is_local() || !same_account(machine, *agent))
-    .map(|(agent, on, resets)| {
-        let s = seen.get(&(machine.clone(), agent)).cloned().unwrap_or_default();
-        PlanSource {
-            agent,
-            on,
-            plan: s.plan,
-            read_at: s.read_at,
-            via: s.via,
-            failed_at: s.failed_at,
-            unsupported: s.unsupported,
-            resets,
-        }
-    })
-    .collect()
+        (PlanAgent::Codex, codex, codex),
+    ];
+    if machine.is_local()
+        && (antigravity_usage::agy_installed()
+            || seen.contains_key(&(machine.clone(), PlanAgent::Antigravity)))
+    {
+        list.push((PlanAgent::Antigravity, true, false));
+    }
+    if machine.is_local()
+        && (grok_usage::grok_installed() || seen.contains_key(&(machine.clone(), PlanAgent::Grok)))
+    {
+        list.push((PlanAgent::Grok, crate::settings::grok_usage(app), false));
+    }
+    list.into_iter()
+        .filter(|(agent, _, _)| {
+            machine.is_local()
+                || match agent {
+                    PlanAgent::Claude => !same_account(machine, AgentKind::Claude),
+                    PlanAgent::Codex => !same_account(machine, AgentKind::Codex),
+                    PlanAgent::Antigravity | PlanAgent::Grok => false,
+                }
+        })
+        .map(|(agent, on, resets)| {
+            let s = seen.get(&(machine.clone(), agent)).cloned().unwrap_or_default();
+            PlanSource {
+                agent,
+                on,
+                plan: s.plan,
+                read_at: s.read_at,
+                via: s.via,
+                failed_at: s.failed_at,
+                unsupported: s.unsupported,
+                resets,
+            }
+        })
+        .collect()
 }
 
 /// The banked resets last read (Codex's with its usage, Claude's with its own switch), for the
@@ -321,12 +353,12 @@ pub fn epoch_now() -> i64 {
 
 /// An agent's latest windows; none clears them (the switch went off). Every surface hears only of
 /// a change: Claude Code runs its statusLine on every redraw.
-pub fn set(app: &AppHandle, agent: AgentKind, windows: Vec<Window>) {
+pub fn set(app: &AppHandle, agent: PlanAgent, windows: Vec<Window>) {
     set_on(app, &here(), agent, windows);
 }
 
 /// [`set`], for the account on `machine`. Only this computer's windows are sent to the island.
-pub fn set_on(app: &AppHandle, machine: &MachineId, agent: AgentKind, windows: Vec<Window>) {
+pub fn set_on(app: &AppHandle, machine: &MachineId, agent: PlanAgent, windows: Vec<Window>) {
     let state = app.state::<UsageState>();
     {
         let account = (machine.clone(), agent);
@@ -386,15 +418,23 @@ fn merge(old: &[Window], new: Vec<Window>, now: i64) -> Vec<Window> {
 /// Wakes the read loop: the switch just changed, so it need not wait out its sleep.
 static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static CLAUDE_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static ANTIGRAVITY_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static GROK_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 pub fn wake() {
     WAKE.notify_one();
     CLAUDE_WAKE.notify_one();
+    ANTIGRAVITY_WAKE.notify_one();
+    GROK_WAKE.notify_one();
     crate::usage_machines::wake();
 }
 
 pub fn start(app: &AppHandle) {
+    // Where each agent stands comes first: the plan reads below ask installed ones.
+    crate::chat::provider_status::start(app);
     start_claude(app);
+    start_antigravity(app);
+    start_grok(app);
     crate::usage_machines::start(app);
     let app = app.clone();
     let gate = crate::gate::shared(&app);
@@ -404,8 +444,8 @@ pub fn start(app: &AppHandle) {
             let _ = std::fs::create_dir_all(&dir);
             let read = vults_chat::codex_usage(&dir).await;
             match &read {
-                Ok(u) => note_read(AgentKind::Codex, "account", u.plan.clone(), u.windows.is_empty()),
-                Err(_) => note_failed(AgentKind::Codex, false),
+                Ok(u) => note_read(PlanAgent::Codex, "account", u.plan.clone(), u.windows.is_empty()),
+                Err(_) => note_failed(PlanAgent::Codex, false),
             }
             let read = read?;
             set_credits_on(&here(), read.credits);
@@ -415,12 +455,64 @@ pub fn start(app: &AppHandle) {
         // A read that lands after the switch went off is dropped: off means no meters.
         let keep = |w| {
             if crate::settings::codex_usage(&a) {
-                set(&a, AgentKind::Codex, w);
+                set(&a, PlanAgent::Codex, w);
             } else {
                 set_credits_on(&here(), None);
             }
         };
         run(&*gate, crate::gate::USAGE, || locked(&app), read, keep, &WAKE).await;
+    });
+}
+
+fn start_antigravity(app: &AppHandle) {
+    let app = app.clone();
+    let gate = crate::gate::shared(&app);
+    tauri::async_runtime::spawn(async move {
+        let read = || async {
+            let read = antigravity_usage::read().await;
+            match &read {
+                Ok(_) => note_read(PlanAgent::Antigravity, "account", None, false),
+                Err(_) => note_failed(PlanAgent::Antigravity, false),
+            }
+            read
+        };
+        let keep = |windows| set(&app, PlanAgent::Antigravity, windows);
+        let skip = || {
+            locked(&app) || !crate::settings::antigravity_usage(&app) || !antigravity_usage::agy_installed()
+        };
+        run(
+            &*gate,
+            crate::gate::ANTIGRAVITY_USAGE,
+            skip,
+            read,
+            keep,
+            &ANTIGRAVITY_WAKE,
+        )
+        .await;
+    });
+}
+
+/// Grok Build's plan, behind **Grok usage**: `grok usage` asks Grok's own service.
+fn start_grok(app: &AppHandle) {
+    let app = app.clone();
+    let gate = crate::gate::shared(&app);
+    tauri::async_runtime::spawn(async move {
+        let read = || async {
+            let read = grok_usage::read().await;
+            match &read {
+                Ok(plan) => note_read(PlanAgent::Grok, "account", plan.name.clone(), false),
+                Err(_) => note_failed(PlanAgent::Grok, false),
+            }
+            read.map(|plan| plan.windows)
+        };
+        // A read that lands after the switch went off is dropped: off means no meters.
+        let keep = |windows| {
+            if crate::settings::grok_usage(&app) {
+                set(&app, PlanAgent::Grok, windows);
+            }
+        };
+        let skip = || locked(&app) || !crate::settings::grok_usage(&app) || !grok_usage::grok_installed();
+        run(&*gate, crate::gate::GROK_USAGE, skip, read, keep, &GROK_WAKE).await;
     });
 }
 
@@ -436,20 +528,20 @@ fn start_claude(app: &AppHandle) {
                 Ok(_) => {
                     // The plan's name comes from Claude Code's own `initialize`, asked once a run.
                     let plan =
-                        if known_plan(AgentKind::Claude) || CLAUDE_PLAN_ASKED.swap(true, Ordering::Relaxed) {
+                        if known_plan(PlanAgent::Claude) || CLAUDE_PLAN_ASKED.swap(true, Ordering::Relaxed) {
                             None
                         } else {
                             vults_chat::claude_plan(&dir).await
                         };
-                    note_read(AgentKind::Claude, "account", plan, false);
+                    note_read(PlanAgent::Claude, "account", plan, false);
                 }
-                Err(e) => note_failed(AgentKind::Claude, e == vults_chat::NO_ALLOWANCE),
+                Err(e) => note_failed(PlanAgent::Claude, e == vults_chat::NO_ALLOWANCE),
             }
             read
         };
         let keep = |windows| {
             if crate::settings::claude_usage(&app) {
-                set(&app, AgentKind::Claude, windows);
+                set(&app, PlanAgent::Claude, windows);
             }
         };
         run(
@@ -540,6 +632,7 @@ pub(crate) fn locked(app: &AppHandle) -> bool {
 
 /// How much of `agent`'s plan is in use: its fullest window not yet reset; none when unknown (W8).
 pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
+    let agent = PlanAgent::from_kind(agent)?;
     let state = app.state::<UsageState>();
     let by_agent = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = epoch_now();
@@ -555,6 +648,9 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
 /// `agent`'s plan windows on this computer as last read (used percent, reset), its whole plan's
 /// only: what a limit's reset is read from (T7). Never asked of the provider here.
 pub(crate) fn plan_windows(app: &AppHandle, agent: AgentKind) -> Vec<(u8, Option<i64>)> {
+    let Some(agent) = PlanAgent::from_kind(agent) else {
+        return Vec::new();
+    };
     let state = app.state::<UsageState>();
     let by_agent = state.0.lock().unwrap_or_else(|e| e.into_inner());
     by_agent
@@ -611,140 +707,5 @@ pub fn usage(app: AppHandle) -> Vec<Window> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn window(resets_at: Option<i64>) -> Window {
-        Window {
-            agent: AgentKind::Codex,
-            minutes: 300,
-            used_percent: 40,
-            resets_at,
-            scope: None,
-        }
-    }
-
-    #[test]
-    fn a_distro_signed_in_to_this_computers_account_is_marked_once_per_account() {
-        let distro = MachineId::wsl("SameAccountTest").unwrap();
-        assert!(!same_account(&distro, AgentKind::Claude));
-        // The first match drops what was read there; the next ones change nothing.
-        assert!(mark_same(&distro, AgentKind::Claude, true));
-        assert!(!mark_same(&distro, AgentKind::Claude, true));
-        assert!(same_account(&distro, AgentKind::Claude));
-        assert!(!same_account(&distro, AgentKind::Codex), "each agent on its own");
-        // Signed in to another account later: read and shown again.
-        assert!(!mark_same(&distro, AgentKind::Claude, false));
-        assert!(!same_account(&distro, AgentKind::Claude));
-    }
-
-    #[test]
-    fn a_reset_before_the_next_read_brings_the_read_forward() {
-        let now = 1_790_000_000;
-        assert_eq!(after_read(&[], now), EVERY);
-        // Resets in 2 minutes: read 30 s after it.
-        let soon = [window(Some(now + 3600)), window(Some(now + 120)), window(None)];
-        assert_eq!(after_read(&soon, now), Duration::from_secs(150));
-        // Further out than the usual wait, or already past: the usual wait.
-        assert_eq!(after_read(&[window(Some(now + 3600))], now), EVERY);
-        assert_eq!(after_read(&[window(Some(now - 10)), window(None)], now), EVERY);
-        // Resetting this second: just the half minute.
-        assert_eq!(after_read(&[window(Some(now + 1))], now), Duration::from_secs(31));
-    }
-
-    #[test]
-    fn a_read_with_one_window_keeps_the_other_until_its_reset() {
-        let now = 1_790_000_000;
-        let w = |minutes, used_percent, resets_at| Window {
-            agent: AgentKind::Claude,
-            minutes,
-            used_percent,
-            resets_at,
-            scope: None,
-        };
-        let both = merge(
-            &[],
-            vec![w(10080, 20, Some(now + 9000)), w(300, 40, Some(now + 600))],
-            now,
-        );
-        assert_eq!(
-            both,
-            [w(300, 40, Some(now + 600)), w(10080, 20, Some(now + 9000))]
-        );
-        // The statusLine only carried the 5-hour window: the week stays.
-        let five = merge(&both, vec![w(300, 45, Some(now + 600))], now);
-        assert_eq!(
-            five,
-            [w(300, 45, Some(now + 600)), w(10080, 20, Some(now + 9000))]
-        );
-        // Past its reset, a window not reported again goes; with no reset time, it stays.
-        let later = now + 10_000;
-        assert_eq!(
-            merge(&five, vec![w(300, 1, Some(later + 600))], later),
-            [w(300, 1, Some(later + 600))]
-        );
-        assert_eq!(
-            merge(&[w(10080, 20, None)], vec![w(300, 1, None)], now),
-            [w(300, 1, None), w(10080, 20, None)]
-        );
-        // An idle session's older copy never moves a meter back: same reset and less used, an
-        // earlier reset, or no reset at all against a live one.
-        assert_eq!(
-            merge(&five, vec![w(300, 40, Some(now + 600))], now)[0],
-            w(300, 45, Some(now + 600))
-        );
-        assert_eq!(
-            merge(&five, vec![w(300, 90, Some(now - 60))], now)[0],
-            w(300, 45, Some(now + 600))
-        );
-        assert_eq!(
-            merge(&five, vec![w(300, 0, None)], now)[0],
-            w(300, 45, Some(now + 600))
-        );
-        // A newer window replaces it, past its reset anything does.
-        assert_eq!(
-            merge(&five, vec![w(300, 2, Some(now + 900))], now)[0],
-            w(300, 2, Some(now + 900))
-        );
-        assert_eq!(
-            merge(&five, vec![w(300, 50, Some(now + 600))], now)[0],
-            w(300, 50, Some(now + 600))
-        );
-        // Nothing reported clears: the switch went off.
-        assert!(merge(&five, Vec::new(), now).is_empty());
-    }
-
-    #[test]
-    fn only_the_two_plans_have_a_usage_page() {
-        assert!(plan_page("claude").is_some_and(|u| u.starts_with("https://claude.ai/")));
-        assert!(plan_page("codex").is_some_and(|u| u.starts_with("https://chatgpt.com/")));
-        assert_eq!(plan_page("https://evil.example"), None);
-        assert_eq!(plan_page("opencode"), None);
-    }
-
-    #[test]
-    fn a_failed_read_keeps_the_last_good_one_and_says_so() {
-        let mut seen = Seen::default();
-        seen.read("account", Some("Pro".into()), false, 100);
-        seen.failed(false, 400);
-        assert_eq!(
-            seen.read_at,
-            Some(100),
-            "the figures stay, marked stale by the failure"
-        );
-        assert_eq!(seen.failed_at, Some(400));
-        assert_eq!(seen.plan.as_deref(), Some("Pro"));
-        // A read with no plan name keeps the one already known.
-        seen.read("statusline", None, false, 500);
-        assert_eq!(
-            (seen.read_at, seen.failed_at, seen.via),
-            (Some(500), None, Some("statusline"))
-        );
-        assert_eq!(seen.plan.as_deref(), Some("Pro"));
-        seen.failed(true, 600);
-        assert!(
-            seen.unsupported,
-            "an API key has no plan limits: said, not retried as a failure"
-        );
-    }
-}
+#[path = "usage_tests.rs"]
+mod tests;

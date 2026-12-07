@@ -44,7 +44,7 @@ export function readActivity(text: string): ChatActivity {
     }
     if (Array.isArray(data.plan)) applyActivity(result, { type: "plan", steps: data.plan.filter((s: { text?: unknown; status?: unknown }) => typeof s?.text === "string" && typeof s?.status === "string") });
     if (Array.isArray(data.decisions)) for (const d of data.decisions.slice(0, 128)) {
-      if ([d.tool, d.target, d.answer, d.by].every(value => typeof value === "string") && ["allow", "deny", "always"].includes(d.answer) && ["human", "policy", "full-access", "conversation", "agent"].includes(d.by)) applyActivity(result, { type: "decision", tool: d.tool, target: d.target, answer: d.answer, by: d.by });
+      if ([d.tool, d.target, d.answer, d.by].every(value => typeof value === "string") && ["allow", "deny", "always"].includes(d.answer) && ["human", "policy", "accept-edits", "full-access", "conversation", "agent"].includes(d.by)) applyActivity(result, { type: "decision", tool: d.tool, target: d.target, answer: d.answer, by: d.by });
     }
     result.truncated ||= data.truncated === true;
   } catch { result.truncated = true; }

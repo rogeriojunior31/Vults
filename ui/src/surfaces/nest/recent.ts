@@ -6,6 +6,7 @@ import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
 import { failure } from "../../errors";
+import { scheduledBadge } from "../../chat/scheduled-mark";
 
 export interface RecentActions {
   list: () => Promise<ConversationView[]>;
@@ -46,6 +47,15 @@ const QUERY = "vults.recent-query";
 /** By day or by project, as the user last chose. */
 const GROUPING = "vults.recent-grouping";
 
+let shown: [unknown, number | undefined] | null = null;
+/** Another conversation is shown (or another recipient's): Recent and the title follow at once.
+ *  Otherwise they wait a moment, so a reply streaming in does not repaint the list on every word. */
+export function shownMoved(panel: unknown, generation: number | undefined): boolean {
+  const moved = !shown || shown[0] !== panel || shown[1] !== generation;
+  shown = [panel, generation];
+  return moved;
+}
+
 export function createRecent(on: RecentActions): { element: HTMLElement; refresh: () => void; clear: () => void } {
   const back = on.close ? el("button", { class: "nest-recent-back", onclick: on.close }) : null;
   const fresh = el("button", { class: "outline nest-new-chat", onclick: () => { if (!on.busy()) on.fresh(); } });
@@ -66,9 +76,39 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   const status = el("div", { class: "nest-recent-status" });
   status.setAttribute("role", "status");
   const list = el("div", { class: "nest-recent-list" });
+  list.addEventListener("scroll", () => placeMenu(), { passive: true });
   const element = el("aside", { class: "nest-recent" }, el("div", { class: "nest-recent-actions" }, back, fresh), busyNotice, search, grouping, head, status, list);
   let asked = 0;
   let rows: ConversationView[] | null = null;
+  // The open row menu floats over the list, beside its button: opening it never moves the rows
+  // or the scroll, and by the last row it opens upwards.
+  let floating: [HTMLElement, HTMLElement] | null = null;
+  const placeMenu = () => {
+    if (!floating?.[0].isConnected) return;
+    const [menu, anchor] = floating;
+    const a = anchor.getBoundingClientRect();
+    const h = menu.offsetHeight, w = menu.offsetWidth;
+    const below = a.bottom + 4;
+    const top = below + h <= window.innerHeight - 8 ? below : Math.max(8, a.top - h - 4);
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(a.right - w, window.innerWidth - w - 8)))}px`;
+  };
+  window.addEventListener("resize", placeMenu);
+  document.addEventListener("click", e => {
+    if (!floating?.[0].isConnected || acting || floating.some(n => n.contains(e.target as Node))) return;
+    menuFor = null; confirming = null; paint(false);
+  }, true);
+  // The last row clicked while another conversation was still opening: it opens once that one
+  // has, so clicking down the list never loses a click. A click older than 3 s is let go.
+  let wanted: { id: number; at: number } | null = null;
+  const chase = () => {
+    if (!wanted) return;
+    if (Date.now() - wanted.at > 3000) { wanted = null; refresh(); return; }
+    if (on.busy()) { window.setTimeout(chase, 40); return; }
+    const id = wanted.id;
+    wanted = null;
+    on.open(id);
+  };
   let failed = false;
   let expanded = false;
   let loading = false;
@@ -122,7 +162,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       else { menuFor = null; renaming = null; confirming = null; withWorktree = false; }
     } catch (error) {
       actError = String(error).includes("off")
-        ? t("Turn on Name conversations with a model in Settings → Chat & voice.")
+        ? t("Turn on Name conversations with a model in Settings → Chat.")
         : t("Could not save this change. Try again.");
     } finally {
       acting = false;
@@ -340,6 +380,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       queueMicrotask(() => { if (document.activeElement !== input) input.focus(); });
       return el("div", { class: "nest-recent-item editing" }, input);
     }
+    let asking: HTMLElement | null = null;
     if (confirming === c.id) {
       // Its worktree only when Vults made it and no other conversation works there.
       const tree = c.worktree && c.folder && on.removeWorktree && !(rows ?? []).some(r => r.id !== c.id && r.folder === c.folder) ? c.folder : null;
@@ -382,11 +423,19 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); confirming = null; returning = `menu:${c.id}`; paint(); } });
       // The safe answer is the default: Enter on a confirmation never deletes by accident.
       queueMicrotask(() => { if (!box.contains(document.activeElement)) no.focus(); });
-      return box;
+      asking = box;
     }
     const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
-    const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
+    const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => {
+      if (c.current && !wanted) return;
+      // Marked at once: the list follows what was clicked, not the reply that confirms it.
+      if (rows) { rows = rows.map(r => ({ ...r, current: r.id === c.id })); paint(); }
+      const first = !wanted;
+      wanted = { id: c.id, at: Date.now() };
+      if (first) chase();
+    } },
       el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name),
+        c.schedule ? scheduledBadge(c.schedule) : null,
         // Still replying behind the one shown (R7): opening it shows the reply as it goes, and a
         // card it waits on, answerable there (a card behind is never answered for the user).
         c.waiting ? el("span", { class: "nest-recent-running waiting", text: t("Waiting for you") })
@@ -399,7 +448,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     button.dataset.conversation = String(c.id);
     button.dataset.recentFocus = `conversation:${c.id}`;
     if (c.current) button.setAttribute("aria-current", "true");
-    button.disabled = busy && !c.current;
+    // Never disabled: a click while another conversation opens waits its turn (`wanted`).
+    if (busy && !c.current) button.setAttribute("aria-disabled", "true");
     button.title = [name, c.folder, c.label].filter(Boolean).join("\n");
     if (!on.mark && !on.rename && !on.remove) return button;
     const open = menuFor === c.id;
@@ -431,7 +481,9 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; withWorktree = false; menuFor = null; paint(); }, "delete", true) : null,
     ) : null;
     menu?.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); menuFor = null; returning = `menu:${c.id}`; paint(); } });
-    return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${open ? " open" : ""}` }, button, more, menu);
+    const pop = menu ?? asking;
+    if (pop) { floating = [pop, more]; queueMicrotask(placeMenu); }
+    return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${pop ? " open" : ""}` }, button, more, pop);
   };
   search.addEventListener("input", () => { rememberQuery(); expanded = false; paint(); list.scrollTop = 0; askText(); });
   search.addEventListener("keydown", e => {
@@ -451,7 +503,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     paint();
     readMarks();
     void on.list().then(
-      next => { if (mine === asked) { rows = next; failed = false; } },
+      next => { if (mine === asked) { rows = wanted ? next.map(r => ({ ...r, current: r.id === wanted!.id })) : next; failed = false; } },
       () => { if (mine === asked) failed = true; },
     ).finally(() => { if (mine === asked) { loading = false; paint(); } });
   };

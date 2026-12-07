@@ -1,0 +1,24 @@
+/* The modal (dialog.ts) and a wizard's step strip (wizard.ts), in the theme's roles. */
+.modal { width: min(640px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel, var(--chrome)); color: var(--fg); box-shadow: 0 24px 64px rgb(0 0 0 / .45); overflow: hidden; }
+.modal[open] { display: flex; flex-direction: column; animation: modal-in var(--motion-enter, 220ms) var(--ease-out, ease-out); }
+.modal::backdrop { background: rgb(0 0 0 / .55); }
+@keyframes modal-in { from { opacity: 0; transform: scale(.98); } }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-6) var(--space-6) var(--space-3); }
+.modal-title { margin: 0; font: 600 var(--text-l, 17px)/1.3 var(--font); }
+.modal-about { margin: var(--space-1) 0 0; color: var(--fg-muted); font-size: var(--text-s); }
+.modal-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); cursor: pointer; }
+.modal-close:hover { background: var(--raised); color: var(--fg); }
+.modal-body { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; padding: var(--space-4) var(--space-6); overflow-y: auto; }
+.modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border); }
+.modal-actions > .modal-spacer { margin-right: auto; }
+.modal :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.steps { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: var(--space-1); margin: 0 var(--space-6); padding: var(--space-1); border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); list-style: none; }
+.step { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3); border-radius: 8px; color: var(--fg-dim); font-size: var(--text-s); }
+.step.current { background: var(--raised); color: var(--fg); font-weight: 600; }
+.step-mark { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 11px; }
+.step.done .step-mark { background: var(--mark-fill, var(--accent)); box-shadow: none; color: var(--on-accent, var(--fg)); }
+.step.done { color: var(--fg-muted); }
+.step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { .step-label { display: none; } .step.current .step-label { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .modal[open] { animation: none; } }

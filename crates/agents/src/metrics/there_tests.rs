@@ -50,6 +50,8 @@ fn a_distro_s_sessions_are_read_there_for_the_same_agents_as_here() {
         machine: machine.clone(),
     };
     for (agent, id) in [
+        // Claude Code's consumption, from its transcript where it runs.
+        (AgentKind::Claude, "s1"),
         (AgentKind::Codex, "t1"),
         (AgentKind::Qwen, "q1"),
         (AgentKind::Copilot, "c1"),
@@ -66,8 +68,6 @@ fn a_distro_s_sessions_are_read_there_for_the_same_agents_as_here() {
         );
         assert!(!readable_there(&key(agent, id, &vults_core::MachineId::local())));
     }
-    // Their numbers come in their hooks' own payloads.
-    for (agent, id) in [(AgentKind::Claude, "s1"), (AgentKind::Other, "other/x")] {
-        assert!(!readable_there(&key(agent, id, &distro)), "{id}");
-    }
+    // Its numbers come in its hooks' own payloads.
+    assert!(!readable_there(&key(AgentKind::Other, "other/x", &distro)));
 }

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -21,6 +21,8 @@ pub struct Input {
     /// What the app tells the model before the words, each turn (M2's `<today>`, `<flock>`,
     /// `<memories>`): never shown as the user's.
     pub context: Option<String>,
+    /// Run this turn in read-only plan mode when the driver supports it (`ChatCaps::plan_mode`).
+    pub plan_mode: bool,
 }
 
 /// What a turn cost, as the agent reported it: a field it did not report stays 0 (or none).
@@ -166,6 +168,20 @@ pub struct McpServer {
     pub args: Vec<String>,
 }
 
+/// A pinned skill an engine may load on demand (SPEC-7b): `name` is lowercase, digits and `-`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SkillDoc {
+    pub name: String,
+    /// When to use it, as the model reads it to decide.
+    pub description: String,
+    pub content: String,
+    /// Reference files beside its text, `(file name, text)`: a plain `.md` name each.
+    pub files: Vec<(String, String)>,
+    /// The library's folder of this skill, when it has one: a turn links to it instead of copying,
+    /// so the skill lives in one place and an update reaches every specialist that pinned it.
+    pub linked: Option<PathBuf>,
+}
+
 /// What an agent runs with: given when the driver is made, fixed for its conversation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spec {
@@ -194,6 +210,16 @@ pub struct Spec {
     /// The user chose full access: the agent runs in its own mode that asks nothing (Claude Code's
     /// `bypassPermissions`, Codex's `never` with no sandbox), so no request reaches a card.
     pub full_access: bool,
+    /// The user chose Accept edits (`ChatAccess::AcceptEdits`): non-destructive file-edit tools
+    /// inside the project folder run without asking when no deny/ask policy covers them.
+    pub accept_edits: bool,
+    /// A specialist's pinned skills, for an engine that loads them on demand (Claude Code on this
+    /// computer); empty otherwise. `system_append` still holds them in full for every other.
+    pub skills: Vec<SkillDoc>,
+    /// The brief with an index of `skills` in place of their text, used where they load on demand.
+    pub skills_brief: Option<String>,
+    /// A plugin folder for this turn alone, of `skills` (Claude Code's `--plugin-dir`).
+    pub plugin_dir: Option<PathBuf>,
 }
 
 impl Spec {
@@ -290,6 +316,8 @@ pub enum Answer {
     /// Allow, and the same whole command again in this conversation (Z2): bound to `full` (or
     /// `target` when nothing was cut), gone when the conversation ends.
     AllowInConversation,
+    /// Allow a proposed plan (`ExitPlanMode`), and switch the session to accept file edits.
+    AllowAcceptingEdits,
     /// No, with the user's own words for the agent: why not, or what they chose for a question
     /// it asked. An agent that takes no words reads it as a plain no.
     Reply(String),
@@ -297,7 +325,10 @@ pub enum Answer {
 
 impl Answer {
     pub fn allows(&self) -> bool {
-        matches!(self, Self::Allow | Self::AllowInConversation)
+        matches!(
+            self,
+            Self::Allow | Self::AllowInConversation | Self::AllowAcceptingEdits
+        )
     }
 
     /// The user's words that go with a no, if any.
@@ -316,15 +347,31 @@ pub trait Sink: Send + Sync {
     fn ask(&self, ask: Ask) -> BoxFuture<'_, Answer>;
 }
 
+/// Outcome of attempting to steer a message into an active turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SteerOutcome {
+    /// The running driver confirmed/accepted the message into the active turn.
+    Steered,
+    /// No turn is running, the driver does not support mid-turn steer, or the turn cleanly
+    /// rejected steering before any bytes were sent (safe to keep or re-queue).
+    Refused,
+    /// Bytes were written or a steer request was in flight when the pipe closed or the turn
+    /// completed in a race: cannot prove whether the engine processed it (must never re-queue).
+    Indeterminate,
+}
+
 /// Interrupts a driver's turn from outside it.
 pub trait Interrupter: Send + Sync {
     /// Safe to call while a turn runs, and when none does; the driver stays usable, and the next
     /// turn resumes the same conversation. The turn ends with [`EndReason::Interrupted`].
     fn interrupt(&self) -> BoxFuture<'_, Result<(), String>>;
     /// More words for the turn running now, which the agent reads before its next step (X7).
-    /// False when this agent can't take them mid-turn, or no turn runs: they wait for the next.
-    fn steer(&self, _text: String) -> bool {
-        false
+    /// Returns [`SteerOutcome::Refused`] when this agent can't take them mid-turn or no turn runs,
+    /// [`SteerOutcome::Steered`] when accepted, or [`SteerOutcome::Indeterminate`] if the request
+    /// raced with pipe closure or turn completion.
+    fn steer(&self, _text: String) -> BoxFuture<'_, SteerOutcome> {
+        Box::pin(async { SteerOutcome::Refused })
     }
 }
 
@@ -344,6 +391,8 @@ pub trait AgentDriver: Send + std::fmt::Debug {
     fn spec(&self) -> &Spec;
     /// Full access turned on or off: it takes effect from the next turn, the conversation going on.
     fn set_full_access(&mut self, _on: bool) {}
+    /// Accept-edits turned on or off: takes effect from the next turn.
+    fn set_accept_edits(&mut self, _on: bool) {}
     /// Another model or effort: from the next turn, the conversation going on.
     fn set_pick(&mut self, _model: Option<String>, _effort: Option<Effort>) {}
     /// A handle that can stop this driver's turns while `send` holds the driver.
@@ -362,6 +411,22 @@ pub trait AgentDriver: Send + std::fmt::Debug {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steer_outcome_serializes_in_kebab_case() {
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Steered).unwrap(),
+            "\"steered\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Refused).unwrap(),
+            "\"refused\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Indeterminate).unwrap(),
+            "\"indeterminate\""
+        );
+    }
 
     #[test]
     fn an_effort_reads_back_its_name() {

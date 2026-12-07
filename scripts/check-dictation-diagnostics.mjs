@@ -17,7 +17,7 @@ class Element {
   focus() { document.activeElement = this; }
   click() { if (!this.disabled) this.listeners.click?.(); }
 }
-globalThis.document = { createElement: tag => new Element(tag), documentElement: {} };
+globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_ns, tag) => new Element(tag), documentElement: {} };
 const scheduled = new Map(); let timer = 0;
 globalThis.setTimeout = callback => { scheduled.set(++timer, callback); return timer; };
 globalThis.clearTimeout = id => scheduled.delete(id);

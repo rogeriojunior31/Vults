@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 7baf77358c8a -->
+<!-- source: 3b0cff91c391 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -59,18 +59,17 @@ mantendo os controles do cabeçalho e o rodapé acessíveis.
 Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de você fica no badge da aba **Flock**) e traz a música que o seu player está tocando
 (com o Now playing ligado; anterior, tocar/pausar e próxima ao lado), a lua enquanto o não perturbe
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
-o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz cinco abas nesta ordem: **Bando**, **Chat**, **Ditado**,
+o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz seis abas nesta ordem: **Bando**, **Especialistas**, **Chat**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
 **Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
 fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
-volta a ele (**Alt+1** a **5** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
+volta a ele (**Alt+1** a **6** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
 de você (ou que falhou); um clique abre **Flock** com ela na frente (um card que espera vem
 primeiro ali), onde você o responde. As Configurações continuam uma página própria, na janela delas: são a única que muda a
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.
-**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, **Zeca on** / **Zeca off** liga e
-desliga o Zeca (como **Settings → Zeca → Zeca**), o lápis (**Zeca's look**) abre a página dele nas
+**Alt+1** a **Alt+6** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, o lápis (**Zeca's look**) abre a página dele nas
 Configurações, **Open terminal** traz o terminal da sessão da frente e **Back to the island** traz a
 ilha.
 
@@ -86,8 +85,8 @@ cada página das Configurações. Ela nunca responde um card: uma sessão que es
 
 As Configurações usam um título por página e agrupam os controles relacionados de
 forma consistente. A referência de atalhos em Geral e o diagnóstico de capacidades
-em Agentes abrem sob demanda. Chat e voz mantém as explicações extensas de setup,
-acesso e API junto dos controles em **Mais**. Explicações abertas e a posição de
+em Agentes abrem sob demanda. Chat mantém as explicações extensas de setup
+e API junto dos controles em **Mais**. Explicações abertas e a posição de
 rolagem sobrevivem a atualizações; um campo focado mantém o texto ainda não salvo
 e sua seleção durante uma atualização não relacionada.
 
@@ -149,7 +148,7 @@ As métricas separam contexto atual, consumo acumulado e o tempo que cada agente
 
 | Agente | Fonte numérica e limites |
 | --- | --- |
-| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado. |
+| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado: o **Consumo da sessão** (tokens de entrada, saída e cache, cada mensagem contada uma vez) e o modelo vêm do próprio transcript da sessão, na pasta `projects` do Claude Code, lido onde a sessão roda, inclusive numa distro WSL. Uma sessão sem transcript ali (a de uma IDE, outra pasta de configuração) mostra só os números da linha de status. |
 | Codex | Índice e rollout incremental da sessão conhecida: duração dos turnos, contexto recente, tokens acumulados informados e estimativa pelos preços atuais de API. Exclui intervalos entre turnos. |
 | OpenCode | Banco local somente leitura: custo nativo, tempo de respostas concluídas, contexto recente e consumo acumulado dessas respostas. |
 | Hermes CLI/Desktop | Hooks de API fornecem tokens da entrada mais recente e tempo de respostas observadas desde o carregamento do plugin. O banco local fornece custo informado/estimado e consumo acumulado. Exclui ferramentas e intervalos ociosos. |
@@ -238,7 +237,7 @@ recusa. Um resultado atrasado preserva a digitação mais recente. Trocar de con
 microfone do chat e descarta transcrições atrasadas; o encaminhamento de um comando de voz não
 pode assumir uma conversa vazia criada depois.
 
-![O Chat no Nest: a saudação do Zeca com perguntas sugeridas, a lista de conversas e os seletores de modelo, acesso e pasta acima do campo de mensagem](../../assets/nest-chat.png)
+![O Chat no Nest: a saudação do Zeca com perguntas sugeridas, as conversas por dia e os seletores de motor, pasta e acesso no campo de mensagem](../../assets/nest-chat.png)
 
 As ações **Perguntar ao Zeca** no Bando, nas Conexões e na paleta de comandos conferem o
 destinatário atual antes de acrescentar uma pergunta. Elas preservam o texto do rascunho, os
@@ -296,7 +295,7 @@ O que este computador guarda, só lido aqui:
 - **Registro → Agentes**: cada turno terminado dos seus agentes, só contagens. Busque nos registros
   carregados por projeto, agente ou estado; **Limpar filtros** restaura a lista.
 - **Cost**: quanto os agentes custaram hoje e o **orçamento diário** definido em
-  **Settings → History and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
+  **Settings → Usage and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
   frente a esse orçamento, e por roost. **Configurar orçamento** abre o editor do orçamento
   ([Custo e orçamento diário](activity.md#cost-and-a-daily-budget)).
 - **Registro → Zeca**: o trabalho do próprio Zeca, cada turno do chat com o modelo, os tokens e o custo, e
@@ -363,20 +362,105 @@ abrem o único lugar que liga um conector ([Conectores](connectors.md)).
 <a id="agent-profiles"></a>
 ## Perfis de agentes
 
-Abra **Bando > Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
-Pesquisador. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
+Abra a aba **Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
+Pesquisador. Ela é uma lista e seu detalhe, como o Bando: a lista à esquerda, o escolhido à direita.
+O Zeca é a primeira linha da lista; escolha-o para ligar ou desligar, ou abrir o chat, o visual, a
+memória ou a página dele nas Configurações. Depois vêm os seus especialistas e os modelos prontos,
+primeiro os que esperam por você, depois os que estão trabalhando, cada um com seu estado escrito;
+**Arquivados** abre os arquivados.
+
+![A aba Especialistas: o Zeca primeiro, os seus especialistas e depois os modelos Developer, Reviewer e Researcher; o detalhe do Developer com as instruções, a atividade ao vivo e as skills fixadas](../../assets/nest-specialists.png)
+
+A busca filtra a lista, e ↑/↓ andam por ela. Numa janela estreita
+o detalhe fica abaixo da lista. Sair de um especialista com mudanças não salvas
+(Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
+**Continuar editando**.
+Uma execução que falhou aparece como **Falhou**, nunca como **Concluído hoje**. **Mais** reúne
+**Ver prompt**, **Exportar** e, nos seus especialistas, **Arquivar especialista** e **Apagar especialista**.
+Arquivar esconde o especialista e mantém o que ele fez; apagar pergunta antes e depois o remove de vez,
+com as conversas, as tarefas agendadas e o acesso a conectores que você deu a ele (nunca enquanto ele
+trabalha ou espera um card). **Verificar configuração** no editor confere o rascunho antes
+de salvar. Os chips de tom, tamanho e idioma do editor escrevem uma linha `Style:` no fim das
+instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha uma linha para ler suas instruções e a revisão explícita. **Criar especialista**, acima da lista, abre
 um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
 integrado. **Criar uma cópia** continua disponível nos perfis integrados e preenche o mesmo editor
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e
 skills opcionais ao lado numa janela larga e abaixo numa janela estreita. **Salvar perfil** cria um
 perfil personalizado com acesso Ask por padrão; escolha outro nível de acesso depois de salvar.
-**Editar perfil** salva uma nova revisão. Os perfis integrados permanecem inalterados.
-Em **Aparência**, escolha uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do bando.
-Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais.
+**Editar perfil** salva uma nova revisão, com o acesso junto: o editor de um especialista seu e os
+**Padrões de conversa** de um modelo pronto mostram o acesso e o salvam com o resto. Os perfis
+integrados permanecem inalterados: as instruções, as skills e a aparência de um modelo pronto ficam
+como estão, e **Criar uma cópia** é o jeito de mudá-las, enquanto o acesso, o motor e as conexões
+você define. O espaço que as instruções e as skills fixadas ocupam aparece em porcentagem. Um
+especialista trabalhando mostra **Mostrar no Bando** em **Atividade ao vivo**, e o cartão da sessão
+dele no Bando oferece **Perfil do especialista**, de volta a esta aba.
+Em **Aparência**, **Type** escolhe **Vults** ou **Vults Warriors**. Um Vult é um pássaro: escolha
+uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do bando. Os acessórios são
+escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais. Um Warrior é uma figura própria, não
+uma espécie nem um acessório: são oito, cada um de uma espécie real de urubu (o Cavaleiro do
+urubu-de-cabeça-preta, o Piromante do quebra-ossos, o Caçador do urubu-de-cabeça-vermelha, o Clérigo
+do urubu-rei, o Bárbaro do condor-dos-andes, o Feiticeiro do abutre-do-egito, o Assassino do
+abutre-real, a Vanguarda do grifo). Ele fica onde um pássaro pousa, um pouco mais alto que o Zeca:
+no fio da ilha, no Bando, no chat dele e no cartão. Os integrados Developer, Reviewer e Researcher
+são o Cavaleiro, o Piromante e o Caçador.
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills
-integradas e consulte seu conteúdo literal e sua revisão. Cada salvamento mantém o conteúdo
-selecionado nessa revisão imutável, e uma conversa futura vinculada poderá reter o mesmo snapshot.
-Skills fixadas não habilitam ferramentas.
+integradas e consulte seu conteúdo literal e sua revisão. Uma skill integrada fica como foi salva, com
+a revisão dela. Uma skill da sua biblioteca (sua ou de um pacote) existe num lugar só, uma pasta por
+skill nos dados do Vults, e o especialista a usa de lá: neste computador o Claude Code chega a ela
+por um link (um link simbólico, ou no Windows uma junction), então editar sua skill ou atualizar o
+pacote dela chega a todo especialista que a fixou, no próximo turno. O perfil também salva uma
+cópia, que ele continua usando se a skill sair da biblioteca.
+Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha de skill e na aba
+**Skills** de um especialista, abre a skill num diálogo para ler antes de fixá-la: quando usá-la, de
+onde ela vem (integrada, sua, de um pacote, uma cópia mantida), o texto formatado ou como texto puro,
+os documentos de referência que a skill de um pacote traz como abas ao lado dele, e **Copiar**. Em
+**Motor**, o motor é uma escolha de cartões, cada um com o logo de quem o faz (Claude Code, Codex,
+Antigravity, Grok Build enquanto o Lab dele estiver ligado, API, Modelo local), e com API ou um modelo local cada provedor também é um cartão com o
+logo dele.
+
+Os três modelos prontos já vêm prontos para trabalhar: **Desenvolvedor** planeja, mantém as mudanças
+focadas, as verifica e encontra a causa raiz de uma falha; **Revisor** relata só os defeitos que
+sustenta com um local e um caminho de falha, percorre os caminhos arriscados e ordena os achados por
+gravidade; **Pesquisador** cita fontes primárias, separa fatos de suposições e começa pela resposta.
+Cada skill é um documento curto de passos e um critério de pronto, fixado no modelo que a usa e
+mantido por **Criar uma cópia**. A linha de uma skill diz quando usá-la; o texto completo é o que o
+modelo lê, em inglês, como foi escrito. **Testar**, ao lado de **Abrir chat do especialista**, abre o
+chat com uma tarefa de exemplo na caixa (seus próprios especialistas recebem um pedido para se
+apresentar e apresentar suas skills); nada é enviado até você enviar, então escolha antes a pasta do
+projeto.
+
+Você também pode escrever suas próprias skills. Em **Skills fixadas**, no editor, **Nova skill** pede
+um título, um nome (letras minúsculas, dígitos e hífens, fixo depois de salvo), quando usá-la e o
+texto, até 8 KB; **Importar SKILL.md** preenche o mesmo formulário a partir de um arquivo de skill
+como os pacotes de skills o distribuem (seu `name` e `description`, depois o texto). Só o texto
+entra: scripts, hooks e outros arquivos ao lado dele nunca. Uma skill nova fica fixada no
+especialista que você está editando; as suas levam a etiqueta **Sua** e um botão **Editar**, e
+apagar uma pede um segundo clique. Um perfil guarda a cópia que salvou: editar ou apagar uma skill
+não muda nenhum perfil salvo até você salvá-lo de novo, e uma skill fixada que foi apagada continua
+na lista como **Cópia mantida**.
+
+Com o Claude Code neste computador, um especialista carrega as skills sob demanda: o brief lista
+cada uma pelo momento de usá-la, e o Claude Code só abre o texto de uma skill quando a tarefa pede,
+a partir de uma pasta criada só para aquele turno e removida quando ele termina. Suas próprias
+skills e configurações do Claude Code nunca são lidas. Os outros motores, e o Claude Code numa
+distro WSL, leem todas as skills fixadas por inteiro.
+
+**Pacotes de skills** traz skills conhecidas da comunidade: Ponytail, as skills de Matt Pocock,
+Superpowers, Caveman e pstack, cada um com o próprio logo (um pacote sem logo mostra um ícone de pacote). Cada pacote fica preso a uma versão, e cada arquivo que ele traz é conferido
+contra o hash que esta versão do Vults espera, então o que se instala é exatamente o que foi
+revisado. O download só acontece quando você clica em **Instalar** (uma requisição por arquivo pelo
+portão de rede, com limite diário). Só entra texto: o texto da skill e os documentos de referência
+ao lado dele, nunca os scripts, hooks ou configurações de plugin do pacote, e as skills que precisam
+disso ficam de fora. As skills de um pacote levam o nome e o logo dele como etiqueta e são fixadas
+como as suas; dois pacotes podem ter cada um uma skill de mesmo nome, porque a skill de um pacote
+leva o nome dele na frente (`pstack-tdd`, `mattpocock-tdd`); não se editam uma a uma. Cada pacote mostra autor e licença, e depois de instalado **Ler a
+licença** mostra a licença (e o NOTICE) guardada com ele. Quando uma versão mais nova do Vults fixa
+uma versão mais nova de um pacote, ele mostra **Atualização disponível**.
+**Atualizar** baixa a versão nova e mostra o que muda, arquivo por arquivo, como um diff; nada muda
+até **Aplicar atualização** (**Cancelar** deixa o pacote como estava).
+**Remover** tira as skills dele da biblioteca; um especialista que fixou uma mantém a cópia dele. Os
+documentos de referência só carregam onde as skills carregam sob demanda (o Claude Code neste
+computador); nos outros casos o brief cita os nomes deles.
 
 O catálogo mantém as aves numa lista compacta ao lado do perfil selecionado. A ave animada
 cumprimenta ao clicar e acompanha as escolhas de aparência no editor; páginas ocultas param a
@@ -399,7 +483,8 @@ turno termina, ela aparece como concluída por alguns segundos e sai, ou fica co
 você abrir o chat dela ou dispensar. Clicar nela abre o chat daquele especialista aqui; a página Chat
 deste guia diz mais.
 
-Cada perfil tem sua própria opção **Acesso deste perfil**: **Pergunta antes** é o padrão, **Suas
+Cada perfil tem seu próprio nível de acesso, escolhido no editor dele (**Alterar acesso e motor** na
+aba **Acesso e motor**, que mostra o atual): **Pergunta antes** é o padrão, **Suas
 políticas** aplica as políticas aceitas, e **Acesso total** responde o que as políticas deixam em
 aberto. As recusas das políticas bloqueiam a chamada. Comandos destrutivos, perguntas das políticas e ações
 depois de ler conteúdo externo ainda mostram um cartão de aprovação. Escolha qualquer nível de acesso diretamente no seletor do Chat ou no perfil, sem abrir as configurações.

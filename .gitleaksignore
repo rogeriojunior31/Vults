@@ -37,3 +37,4 @@ c7863fb8fe27e1e94ee2a799baf6db96bf52eb80:ui/src/surfaces/settings/main.ts:generi
 3b06e9fc78cdc3658306c72508c490d44cc4b388:crates/chat/src/lib.rs:github-pat:1847
 3b06e9fc78cdc3658306c72508c490d44cc4b388:ui/src/surfaces/settings/main.ts:generic-api-key:1577
 497677d34a2b2ef75590930452896ba0a7bac4e8:crates/connectors/src/github/diagnose.rs:github-pat:301
+93688371839d02e3de60c251c39a92279585b270:ui/src/surfaces/settings/pages/shortcuts.ts:generic-api-key:106

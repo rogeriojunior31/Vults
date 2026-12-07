@@ -37,6 +37,7 @@ const ACTOR: Record<string, string> = {
   phone: tk("Your phone"),
   rule: tk("An Always rule"),
   policy: tk("A policy"),
+  "accept-edits": tk("Accept edits"),
   "full-access": tk("Full access"),
   system: tk("Vults"),
 };
@@ -55,6 +56,7 @@ const ACT: Record<string, string> = {
   "config-install": tk("Hooks installed"),
   "config-remove": tk("Hooks removed"),
   "external-write": tk("External change attempted"),
+  "routine-access": tk("Scheduled task full access changed"),
   "audit-cleared": tk("The log was cleared"),
 };
 

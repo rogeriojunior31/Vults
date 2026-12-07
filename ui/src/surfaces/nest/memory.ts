@@ -183,7 +183,7 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
       parts.push(pending(loaded), files(loaded));
       if (overnight) parts.push(keep("night", overnight));
       if (changes) parts.push(changes);
-    } else if (loaded) parts.push(viewState("empty", t("Zeca's memory is off. Turn it on in Settings, Chat & voice, Memory."), undefined,
+    } else if (loaded) parts.push(viewState("empty", t("Zeca's memory is off. Turn it on in Settings, Memory."), undefined,
       settings ? action("memory-settings", t("Open memory settings"), settings, true, false) : null));
     element.setAttribute("aria-busy", String(acting || loading));
     element.replaceChildren(...parts);

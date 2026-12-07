@@ -19,6 +19,7 @@ const MARGIN: i32 = 12;
 /// The screen corner the widget sits in.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Corner {
     TopLeft,
     TopRight,

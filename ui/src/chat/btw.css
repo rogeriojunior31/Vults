@@ -1,0 +1,183 @@
+.btw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 6px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--float);
+  color: var(--fg);
+  box-shadow: 0 8px 22px color-mix(in srgb, #000 28%, transparent);
+}
+
+.btw-card[hidden] {
+  display: none;
+}
+
+.btw-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btw-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-bright);
+}
+
+.btw-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.btw-engine {
+  color: var(--fg-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btw-close {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--fg-dim);
+}
+
+.btw-close:hover {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+.btw-question {
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: var(--chat-text-size, 13px);
+  line-height: var(--chat-line-height, 1.5);
+  overflow-wrap: anywhere;
+}
+
+.btw-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+}
+
+.btw-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.btw-dots > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg-dim);
+  animation: btw-pulse 1.2s ease-in-out infinite;
+}
+
+.btw-dots > span:nth-child(2) { animation-delay: 0.2s; }
+.btw-dots > span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes btw-pulse {
+  0%, 80%, 100% { opacity: 0.3; }
+  40% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btw-dots > span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+.btw-answer {
+  max-height: min(240px, 38vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: var(--fg);
+  font-size: var(--chat-text-size, 13px);
+  line-height: var(--chat-line-height, 1.5);
+  overflow-wrap: anywhere;
+}
+
+.btw-answer p { margin: 0; }
+.btw-answer p + p,
+.btw-answer p + ul,
+.btw-answer ul + p,
+.btw-answer .codeblock + p { margin-top: 6px; }
+
+.btw-error {
+  margin: 0;
+  color: var(--error-text);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.btw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 12px;
+}
+
+.btw-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  color: var(--fg-bright);
+}
+
+.btw-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btw-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.btw-btn.primary:hover:not(:disabled) {
+  color: var(--on-accent);
+  opacity: 0.92;
+}

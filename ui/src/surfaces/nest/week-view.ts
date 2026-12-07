@@ -1,7 +1,7 @@
 // Weekly figures use only recorded activity on this computer.
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
-import { AGENT, duration, gridCard, weekday, weekdays, weekLabel, type Activity, type ActivityActions, type ActivityView } from "../settings/activity";
+import { agentDisplayName, duration, gridCard, weekday, weekdays, weekLabel, type Activity, type ActivityActions, type ActivityView } from "../settings/activity";
 import { button } from "../settings/pieces";
 import { viewState } from "./view-state";
 
@@ -19,9 +19,9 @@ export const WEEK_CSS = `
 .day-column { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; padding: 6px 4px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); cursor: pointer; font: inherit; transition: background-color var(--motion-fast) var(--ease-out); }
 .day-column:hover, .day-column[aria-pressed="true"] { background: var(--raised); }
 /* An empty day is a baseline, not a grey bar that reads as data. */
-.bar-track { display: flex; align-items: flex-end; flex: 1; width: 100%; max-width: 28px; min-height: 0; border-radius: 6px; box-shadow: inset 0 -2px 0 var(--raised); }
-.bar-fill { width: 100%; border-radius: 6px; background: var(--fg-muted); transition: height var(--motion-enter) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
-.day-column:hover .bar-fill, .day-column[aria-pressed="true"] .bar-fill { background: var(--mark-fill); }
+.bar-track { display: flex; align-items: flex-end; flex: 1; width: 100%; max-width: 30px; min-height: 0; border-radius: 7px; box-shadow: inset 0 -2px 0 var(--raised); }
+.bar-fill { width: 100%; border-radius: 7px; background: linear-gradient(180deg, color-mix(in srgb, var(--mark) 68%, var(--fg-dim)), color-mix(in srgb, var(--mark) 36%, var(--raised))); transition: height var(--motion-enter) var(--ease-out), background var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.day-column:hover .bar-fill, .day-column[aria-pressed="true"] .bar-fill { background: linear-gradient(180deg, var(--mark), color-mix(in srgb, var(--mark) 72%, var(--panel))); box-shadow: 0 4px 14px color-mix(in srgb, var(--mark) 28%, transparent); }
 .day-column span { font-size: 11px; font-variant-numeric: tabular-nums; }
 .day-column .day-total { font: 11px var(--mono); white-space: nowrap; }
 .day-column[aria-pressed="true"] span { color: var(--fg); }
@@ -124,11 +124,12 @@ export function nestWeek(a: Activity | null, view: ActivityView, on: Pick<Activi
   );
   chart.setAttribute("role", "group");
   chart.setAttribute("aria-label", t("Time with the flock"));
+  const topAgent = w.top_agent ? agentDisplayName(w.top_agent, w.top_agent_name) : null;
   const most = [
-    w.top_agent
+    topAgent
       ? w.top_project
-        ? t("Most turns: {agent} on {project}", { agent: t(AGENT[w.top_agent]), project: w.top_project })
-        : t("Most turns: {agent}", { agent: t(AGENT[w.top_agent]) })
+        ? t("Most turns: {agent} on {project}", { agent: topAgent, project: w.top_project })
+        : t("Most turns: {agent}", { agent: topAgent })
       : null,
     w.busiest_day ? t("Busiest: {day}", { day: weekday(w.busiest_day) }) : null,
     t("Longest turn: {time}", { time: duration(w.longest_secs) }),
@@ -184,10 +185,11 @@ export function nestWeek(a: Activity | null, view: ActivityView, on: Pick<Activi
     ),
     el("section", { class: "activity-card agent-turns" },
       el("h3", { text: t("Turns by agent") }),
-      ...(w.agents ?? []).map(([agent, count]) => {
-        const progress = el("progress"); progress.max = w.turns; progress.value = count;
-        progress.setAttribute("aria-label", t(AGENT[agent]));
-        return el("div", { class: "agent-turn" }, el("span", { text: t(AGENT[agent]) }), progress, el("strong", { text: String(count) }));
+      ...(w.agents ?? []).map((row) => {
+        const label = agentDisplayName(row.agent, row.agent_name);
+        const progress = el("progress"); progress.max = w.turns; progress.value = row.turns;
+        progress.setAttribute("aria-label", label);
+        return el("div", { class: "agent-turn" }, el("span", { text: label }), progress, el("strong", { text: String(row.turns) }));
       })),
     gridCard(a, view, on),
     lede,

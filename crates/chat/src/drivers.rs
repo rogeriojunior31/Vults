@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::Notify;
-use vults_agents::driver::{AgentDriver, BoxFuture, Input, Interrupter, Sink, Spec};
+use vults_agents::driver::{AgentDriver, BoxFuture, Input, Interrupter, Sink, Spec, SteerOutcome};
 
 use crate::launch::{self, Launcher};
 use crate::{claude, codex, codex_server};
@@ -53,6 +53,9 @@ pub fn resumed_on(
     }
 }
 
+/// The ACP agents a specialist may run on.
+pub(crate) const SPECIALIST_ACP: [&str; 2] = ["antigravity", "grok"];
+
 /// A driver for an ACP agent by its key (`opencode`, `qwen`…; W10), going on with `session`
 /// when there is one.
 pub fn acp(name: &str, spec: Spec, session: Option<String>) -> Option<Box<dyn AgentDriver>> {
@@ -66,13 +69,57 @@ pub fn acp_on(
     spec: Spec,
     session: Option<String>,
 ) -> Option<Box<dyn AgentDriver>> {
-    if spec.role == vults_agents::driver::Role::Specialist {
+    let agent = crate::acp::agent(name)?;
+    // A specialist runs only where its isolation was checked: Antigravity (brief appended, or sent
+    // with the first prompt) and Grok Build (no append capability: the brief goes in the first
+    // prompt) take the brief, and `mcp_servers` hands neither Zeca's tools for a specialist; the
+    // other ACP agents are not vetted.
+    if spec.role == vults_agents::driver::Role::Specialist && !SPECIALIST_ACP.contains(&agent.name) {
         return None;
     }
-    let agent = crate::acp::agent(name)?;
     Some(Box::new(crate::acp::AcpDriver::on(
         launcher, agent, spec, session,
     )))
+}
+
+#[derive(Debug)]
+pub(crate) struct SteerRequest {
+    pub(crate) text: String,
+    pub(crate) reply: tokio::sync::oneshot::Sender<SteerOutcome>,
+}
+
+/// A steer request sent over JSON-RPC whose response is still awaited.
+pub(crate) struct InFlightSteer {
+    id: u64,
+    text: String,
+    reply: tokio::sync::oneshot::Sender<SteerOutcome>,
+}
+
+impl InFlightSteer {
+    pub(crate) fn new(id: u64, req: SteerRequest) -> Self {
+        Self {
+            id,
+            text: req.text,
+            reply: req.reply,
+        }
+    }
+
+    pub(crate) fn matches(&self, id: u64) -> bool {
+        self.id == id
+    }
+
+    pub(crate) fn accept(self) -> String {
+        let _ = self.reply.send(SteerOutcome::Steered);
+        self.text
+    }
+
+    pub(crate) fn refuse(self) {
+        let _ = self.reply.send(SteerOutcome::Refused);
+    }
+
+    pub(crate) fn indeterminate(self) {
+        let _ = self.reply.send(SteerOutcome::Indeterminate);
+    }
 }
 
 /// A press on Stop, shared between whoever holds the [`Interrupter`] and the running turn. It
@@ -82,9 +129,9 @@ pub fn acp_on(
 pub struct Stop {
     pressed: AtomicBool,
     wake: Notify,
-    /// A turn that takes words mid-turn runs now (Claude's): `steer` queues them for it.
+    /// A turn that takes words mid-turn runs now: `steer` queues requests for it.
     steerable: AtomicBool,
-    steers: std::sync::Mutex<std::collections::VecDeque<String>>,
+    steers: std::sync::Mutex<std::collections::VecDeque<SteerRequest>>,
     steered: Notify,
 }
 
@@ -106,37 +153,56 @@ impl Stop {
         }
     }
 
+    /// Rejects any queued steer requests before bytes are written (safe to re-queue).
+    pub(crate) fn refuse_pending_steers(&self) {
+        if let Ok(mut q) = self.steers.lock() {
+            for req in q.drain(..) {
+                let _ = req.reply.send(SteerOutcome::Refused);
+            }
+        }
+    }
+
     /// The turn is over: the next one starts unpressed.
     pub(crate) fn release(&self) {
         self.pressed.store(false, Ordering::SeqCst);
         self.steerable.store(false, Ordering::SeqCst);
-        if let Ok(mut q) = self.steers.lock() {
-            q.clear();
-        }
+        self.refuse_pending_steers();
     }
 
     /// The running turn takes words mid-turn from now (true) or no longer (false). Words queued
     /// for a turn that could not take them stay with the app, which sends them after it.
     pub(crate) fn take_steers(&self, on: bool) {
         self.steerable.store(on, Ordering::SeqCst);
-        // Words accepted for a turn that ended before sending them never go into the next one:
-        // the app, which saw no echo of them, hands them back to the draft.
-        if let Ok(mut q) = self.steers.lock() {
-            q.clear();
-        }
+        self.refuse_pending_steers();
     }
 
     /// The next words sent mid-turn; pending until some come.
-    pub(crate) async fn next_steer(&self) -> String {
+    pub(crate) async fn next_steer(&self) -> SteerRequest {
         loop {
             let woken = self.steered.notified();
             tokio::pin!(woken);
             woken.as_mut().enable();
-            if let Some(text) = self.steers.lock().ok().and_then(|mut q| q.pop_front()) {
-                return text;
+            if let Some(req) = self.steers.lock().ok().and_then(|mut q| q.pop_front()) {
+                return req;
             }
             woken.await;
         }
+    }
+}
+
+/// Enables mid-turn steers for the scope of a running turn and refuses unpopped requests on drop.
+pub(crate) struct TakeSteers<'a>(pub(crate) &'a Stop);
+
+impl<'a> TakeSteers<'a> {
+    pub(crate) fn new(stop: &'a Stop) -> Self {
+        stop.take_steers(true);
+        Self(stop)
+    }
+}
+
+impl Drop for TakeSteers<'_> {
+    fn drop(&mut self) {
+        self.0.take_steers(false);
     }
 }
 
@@ -153,20 +219,31 @@ impl Drop for Release {
 impl Interrupter for Stop {
     fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> {
         self.pressed.store(true, Ordering::SeqCst);
+        self.refuse_pending_steers();
         self.wake.notify_waiters();
         Box::pin(async { Ok(()) })
     }
 
-    fn steer(&self, text: String) -> bool {
-        if !self.steerable.load(Ordering::SeqCst) || self.pressed() {
-            return false;
-        }
-        let Ok(mut q) = self.steers.lock() else {
-            return false;
-        };
-        q.push_back(text);
-        self.steered.notify_one();
-        true
+    fn steer(&self, text: String) -> BoxFuture<'_, SteerOutcome> {
+        Box::pin(async move {
+            if !self.steerable.load(Ordering::SeqCst) || self.pressed() {
+                return SteerOutcome::Refused;
+            }
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            {
+                let Ok(mut q) = self.steers.lock() else {
+                    return SteerOutcome::Refused;
+                };
+                if !self.steerable.load(Ordering::SeqCst) || self.pressed() {
+                    return SteerOutcome::Refused;
+                }
+                q.push_back(SteerRequest { text, reply: tx });
+            }
+            self.steered.notify_one();
+            // If the turn dropped the request mid-flight without replying, we cannot prove
+            // whether the engine processed it: return Indeterminate so it never re-queues.
+            rx.await.unwrap_or(SteerOutcome::Indeterminate)
+        })
     }
 }
 
@@ -206,6 +283,9 @@ impl AgentDriver for ClaudeDriver {
     // Each turn is its own process: the next one starts in the new mode and resumes the session.
     fn set_full_access(&mut self, on: bool) {
         self.spec.full_access = on;
+    }
+    fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
     }
     fn set_pick(&mut self, model: Option<String>, effort: Option<vults_agents::driver::Effort>) {
         self.spec.model = model;
@@ -390,5 +470,60 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    #[test]
+    fn a_specialist_runs_on_antigravity_or_grok_and_no_other_acp_agent() {
+        let spec = |brief: Option<&str>| Spec {
+            role: vults_agents::driver::Role::Specialist,
+            system_append: brief.map(str::to_owned),
+            ..Spec::in_dir(std::env::temp_dir())
+        };
+        for name in super::SPECIALIST_ACP {
+            let agent = crate::acp::agent(name).expect("a specialist's ACP engine is an ACP agent");
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(agent.name),
+                    spec(Some("Review it.")),
+                    None
+                )
+                .is_some(),
+                "{name} runs specialists"
+            );
+            // No brief, no specialist: it would run as a bare agent.
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(agent.name),
+                    spec(None),
+                    None
+                )
+                .is_none()
+            );
+        }
+        let refused: Vec<_> = crate::acp::agents()
+            .iter()
+            .filter(|a| !super::SPECIALIST_ACP.contains(&a.name))
+            .collect();
+        for kept_out in ["qwen", "copilot", "kimi", "opencode"] {
+            assert!(
+                refused.iter().any(|a| a.name == kept_out),
+                "{kept_out} stays refused"
+            );
+        }
+        for other in refused {
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(other.name),
+                    spec(Some("Review it.")),
+                    None
+                )
+                .is_none(),
+                "{} is not vetted for specialists",
+                other.name
+            );
+        }
     }
 }

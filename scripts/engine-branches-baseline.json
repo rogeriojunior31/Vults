@@ -1,0 +1,10 @@
+{
+  "ui/src/cards/decision-card.ts": 1,
+  "ui/src/chat/executor.ts": 1,
+  "ui/src/chat/mentions-paths.ts": 1,
+  "ui/src/surfaces/nest/flock-steps.ts": 4,
+  "ui/src/surfaces/nest/plans.ts": 4,
+  "ui/src/surfaces/nest/specialist-detail.ts": 1,
+  "ui/src/surfaces/settings/pages/agents.ts": 1,
+  "ui/src/surfaces/settings/question-agents.ts": 2
+}

@@ -10,7 +10,7 @@ Connectors put news from outside services on the island. Each one is off until y
 
 ## Gitea
 
-In **Settings > Connection setup**, enter your instance's HTTPS base URL (including its port or
+In **Settings > Repositories and issues**, enter your instance's HTTPS base URL (including its port or
 subfolder, for example `https://git.example.com:8443/team/`) and an access token with
 `read:user`, `read:issue` and `read:repository` scopes, plus `read:actions` for repositories
 using Actions. Do not append `/api/v1`. Save the
@@ -56,7 +56,7 @@ self-hosted instance remains pending until an instance is available.
 
 The GitLab connector is read only and supports **GitLab.com**. Install the GitLab CLI (`glab`),
 sign in with `glab auth login --hostname gitlab.com`, then enable **GitLab** in
-**Settings > Connection setup**. Vults uses the CLI's login without reading or saving its token.
+**Settings > Repositories and issues**. Vults uses the CLI's login without reading or saving its token.
 
 One query checks your open merge requests, requests for your review and each current head pipeline.
 Details include added/removed lines, changed-file counts, reviewers and up to 30 individual jobs
@@ -86,7 +86,7 @@ No personal account or live-service acceptance is claimed by the offline fixture
 
 ## Cached GitLab and Gitea chat reads
 
-In **Settings > Connection setup**, under GitLab's or Gitea's **What Zeca can do**, turn on **Read
+In **Settings > Repositories and issues**, under GitLab's or Gitea's **What Zeca can do**, turn on **Read
 the latest board** (`gitlab_snapshot` or `gitea_snapshot`) separately.
 Both are off by default and require Zeca and their connector to be on. Supported companion API
 chats and realtime voice can read the existing board without a CLI call, keyring access, network
@@ -143,7 +143,7 @@ error. It does not treat missing fields as proof that a pull request or reposito
 
 ### Check access
 
-When GitHub does not answer as you expect, **Settings → Connection setup → GitHub → Check access**
+When GitHub does not answer as you expect, **Settings → Repositories and issues → GitHub → Check access**
 asks `gh` which account it uses and, if you type a repository as `owner/name`, what that account may
 do there. It tells apart: `gh` not installed, not signed in, a login GitHub refused (expired or
 revoked), the rate limit, an organization that requires single sign-on, a read that is forbidden,
@@ -291,7 +291,7 @@ restart does not alert again about old news.
 
 ### What Zeca can do
 
-What Zeca may do with each connection is chosen in **Settings > Connection setup**, under each
+What Zeca may do with each connection is chosen in **Settings > Repositories and issues**, under each
 card's **What Zeca can do**; the button of the same name in Connections opens it. **Read the latest
 board** (`github_snapshot`) reads the last synced card without a request and is available in API Chat and realtime voice. In supported API Chat providers,
 `github_account` identifies the account and host selected by `gh`, `github_search_repositories`

@@ -106,6 +106,15 @@ impl Record {
     }
 }
 
+/// Counts of per-project overrides set in the local `projects` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectOverrideSummary {
+    pub engine: Vec<String>,
+    pub model: Vec<String>,
+    pub instructions: Vec<String>,
+}
+
 /// A row with no mark and no field left is removed: "nothing set" has no row.
 const FORGET_EMPTY: &str = "DELETE FROM projects WHERE machine = 'local' AND root = ?1
     AND pinned = 0 AND archived = 0 AND title IS NULL AND engine IS NULL AND model IS NULL
@@ -243,6 +252,40 @@ impl Store {
         }
         tx.commit()?;
         Ok(filled)
+    }
+
+    /// Lists project roots that override chat engine, model/picks, or instructions.
+    pub fn project_override_summary(&self) -> Result<ProjectOverrideSummary, Error> {
+        let mut q = self.conn.prepare(
+            "SELECT root, engine, model, picks, instructions FROM projects WHERE machine = 'local' ORDER BY root",
+        )?;
+        let mut out = ProjectOverrideSummary::default();
+        let rows = q.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<String>>(3)?,
+                r.get::<_, Option<String>>(4)?,
+            ))
+        })?;
+        for row in rows {
+            let (root, engine, model, picks, instructions) = row?;
+            if engine.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+                out.engine.push(root.clone());
+            }
+            if model.as_deref().is_some_and(|v| !v.trim().is_empty())
+                || picks
+                    .as_deref()
+                    .is_some_and(|v| !v.trim().is_empty() && v.trim() != "{}")
+            {
+                out.model.push(root.clone());
+            }
+            if instructions.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+                out.instructions.push(root);
+            }
+        }
+        Ok(out)
     }
 }
 

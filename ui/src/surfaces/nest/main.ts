@@ -1,11 +1,15 @@
 import { connectQuestions } from "../../question-bridge";
 import { dictationStatus } from "../../island/dictation";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
+import { watchChatTextSize } from "../../chat/text-size";
 // The Nest: the Panel and Full sizes (ADR 0006), a window built when opened and gone when closed
 // (ADR 0006, D6). It opens with Zeca off too, without its Chat. Its Chat is the island's
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
+import { actorChat, sharedChat } from "../../chat/shared-backend";
+import { specialistChatApi } from "../../island/specialist-api";
+import { DiffBridge } from "../../diff-bridge";
 import { isLocal, machineLabel } from "../../session-key";
 import { serverFailure } from "../../machine-errors";
 import { setLang, t } from "../../i18n";
@@ -18,6 +22,7 @@ import { moltSeason, setMolt } from "../../character/director";
 import { followClock, onDayPart } from "../../island/daypart";
 
 let asked = location.hash.slice(1);
+watchChatTextSize();
 let navigationRevision = 0;
 let navigationReady = false;
 const dictation = dictationStatus(true);
@@ -26,18 +31,17 @@ const nest = createNest(
   document.getElementById("nest")!,
   {
     chat: {
+      ...sharedChat,
+      ...actorChat({ kind: "zeca" }),
+      remove: async (id) => (await Bridge.conversationDelete({ kind: "zeca" }, id)).current,
       draft: Bridge.chatDraft,
-      current: Bridge.chatCurrent,
-      saveDraft: Bridge.chatDraftSet,
+      current: () => Bridge.conversationCurrent({ kind: "zeca" }),
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
-      send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
-      decide: (id, answer) => void Bridge.chatDecide(id, answer),
-      stop: () => void Bridge.chatStop(),
-      steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
-      reset: (provider, generation) => Bridge.chatReset(provider, generation),
+      send: (text, files, folder, mentions, generation, planMode) => Bridge.conversationSend({ kind: "zeca" }, text, files, folder, mentions, generation, planMode),
+      savePlan: Bridge.chatSavePlan,
+      reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation),
       keyboard: () => {},
-      models: (provider, folder) => Bridge.chatModels(provider, folder),
       pick: (folder) => Bridge.chatPick(folder),
       projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),
       resumeState: () => Bridge.chatResumeState(),
@@ -45,32 +49,15 @@ const nest = createNest(
       resumeCancel: () => Bridge.chatResumeCancel(),
       setPick: (folder, provider, pick) =>
         Bridge.setChatPick(folder, provider, pick),
-      conversations: () => Bridge.chatConversations(),
-      open: (id, generation) => Bridge.chatOpen(id, generation),
-      rename: (id, title) => Bridge.chatRename(id, title),
-      remove: (id) => Bridge.chatDelete(id),
+      conversations: () => Bridge.conversationList({ kind: "zeca" }),
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
       setAccess: (access) => Bridge.setChatAccess(access),
-      openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
-    fork: (keep, generation) => Bridge.chatFork(keep, generation),
-    continueNew: (generation) => Bridge.chatContinue(generation),
-    signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
-    paths: (folder, query) => Bridge.chatPaths(folder, query),
-    paste: (name, bytes) => Bridge.chatPaste(name, bytes),
-    reply: (id, text) => Bridge.chatReply(id, text),
-    pickFolder: (title) => Bridge.chatPickFolder(title),
-    checkFolder: (path) => Bridge.chatCheckFolder(path),
-    recentFolders: () => Bridge.chatRecentFolders(),
-    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
-    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
     skills: (folder) => Bridge.chatSkills(folder),
-      engines: (folder) => Bridge.chatEngines(folder),
       openFlock: () => void changeSize(async () => nest.open("flock")),
-      pickFiles: (title) => Bridge.chatPickFiles(title),
       voice: {
         start: (tap, generation) => Bridge.voiceStart(tap, generation),
         stop: () => Bridge.voiceStop(),
@@ -86,7 +73,23 @@ const nest = createNest(
       read: Bridge.chatProjects,
       mark: (root, change) => Bridge.chatProjectMark(root, change.pinned ?? null, change.archived ?? null),
     },
-    folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit, branch: Bridge.chatBranchDiff },
+    folderDiff: {
+      read: Bridge.chatFolderDiff,
+      commit: Bridge.chatCommit,
+      branch: Bridge.chatBranchDiff,
+      commits: DiffBridge.workspaceCommits,
+      diffV2: DiffBridge.workspaceDiffV2,
+      ship: {
+        isDefaultBranch: DiffBridge.workspaceDefaultBranch,
+        createBranch: DiffBridge.workspaceCreateBranch,
+        push: Bridge.chatPush,
+        proposePr: (act) => Bridge.githubPrPropose(act),
+        confirmPr: Bridge.githubIssueConfirm,
+        cancelPr: Bridge.githubIssueCancel,
+        openPr: Bridge.githubIssueOpen,
+        githubSignedIn: () => Bridge.connectorsStatus().then((list) => list.some((c) => c.id === "github" && c.enabled && !c.error)),
+      },
+    },
     projectNotes: { read: Bridge.chatProjectInstructions, write: Bridge.setChatProjectInstructions },
     projectDefaults: { read: Bridge.chatProjectDefaults, write: Bridge.setChatProjectDefaults },
     projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun, proposed: Bridge.chatProjectActionsFile },
@@ -158,25 +161,24 @@ const nest = createNest(
       connectors: () => void Bridge.openSettings("connectors"),
     },
     profiles: Bridge.agentProfiles,
-    profileSave: Bridge.agentProfileSave,
-    profileState: Bridge.agentProfileStateSet,
+    profileSave: Bridge.agentProfileSave, skillLibrary: Bridge.skillLibrary,
+    profileState: Bridge.agentProfileStateSet, profileDelete: Bridge.agentProfileDelete,
     profileAccess: Bridge.setSpecialistChatAccess,
     profileGithub: Bridge.setSpecialistGithub,
     profileSnapshot: Bridge.setSpecialistSnapshot,
-    profileChat: {
-      current: Bridge.specialistChatCurrent,
-      choice: Bridge.specialistChatChoiceSet,
-      pickFiles: Bridge.specialistChatPickFiles,
-      saveDraft: Bridge.specialistChatDraftSet,
-      rename: Bridge.specialistChatRename,
-      remove: Bridge.specialistChatDelete,
-      conversations: Bridge.specialistChatConversations,
-      send: Bridge.specialistChatSend,
-      open: Bridge.specialistChatOpen,
-      reset: Bridge.specialistChatReset,
-      stop: Bridge.specialistChatStop,
-      decide: Bridge.specialistChatDecide,
+    profileCheck: Bridge.setSpecialistCheck,
+    routines: {
+      list: Bridge.routinesList,
+      add: Bridge.routineAdd,
+      update: Bridge.routineUpdate,
+      enable: Bridge.routineEnable,
+      runNow: Bridge.routineRunNow,
+      remove: Bridge.routineDelete,
+      runs: Bridge.routineRuns,
+      fullAccessPreview: Bridge.routineFullAccessPreview,
+      fullAccessApply: Bridge.routineFullAccessApply,
     },
+    profileChat: specialistChatApi,
     specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),
     flock: {
       loadPlace: Bridge.flockPlace,
@@ -191,6 +193,7 @@ const nest = createNest(
       decide: (request, decision) => void Bridge.decide(request, decision),
       decideAlways: (request) => void Bridge.decideAlways(request),
       decidePlan: (request) => void Bridge.decidePlan(request),
+      revisePlan: (request, feedback) => void Bridge.revisePlan(request, feedback),
       answer: (request, answers) => void Bridge.questionAnswer(request, answers),
       release: (request) => void Bridge.questionRelease(request),
       skip: (request) => void Bridge.cardSkip(request),
@@ -283,7 +286,7 @@ void restoreNavigation(Bridge.onNestTab, Bridge.nestTabReady, tab => {
   navigationReady = true;
   ++navigationRevision;
   asked = tab;
-  nest.open(import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" ? "flock-profiles" : tab);
+  nest.open(tab);
 }, () => navigationRevision, asked);
 Bridge.onMemory(() => nest.memoryChanged());
 Bridge.onChatTitled(() => nest.chatTitled());
@@ -293,6 +296,7 @@ Bridge.onDictationHistory(erased => nest.dictationChanged(erased));
 Bridge.onMeetingArchiveErased(() => nest.meetingsErased());
 Bridge.onUsage((windows) => { nest.chat.setUsage(windows); nest.usageChanged(); });
 Bridge.onSpend(() => nest.spendChanged());
+Bridge.onRoutines(() => nest.routinesChanged());
 
 let lastView: Parameters<typeof nest.view>[0] | null = null;
 const dictationContext = () => dictation.context(lastView ?? { sessions: [], approval: null }, nest.chat.hasWaitingApproval());
@@ -341,6 +345,7 @@ void Bridge.appSettings().then((s) => {
   nest.chat.setNative(s.nativeChat);
   nest.chat.setFallback(s.chatFallback ?? null);
   nest.chat.setAccess(s.chatAccess);
+  nest.setWorkLog(s.chatWorkLog ?? "all");
   // Asked for the Chat before Zeca was known to be on.
   // Not if the user went elsewhere meanwhile.
   if (navigationReady && s.zeca && ["chat", "memory"].includes(asked) && nest.current() === "flock") nest.open(asked);
@@ -366,6 +371,7 @@ Bridge.onSettings((s) => {
   if (s.nativeChat !== undefined) nest.chat.setNative(s.nativeChat);
   if (s.chatFallback !== undefined) nest.chat.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) nest.chat.setAccess(s.chatAccess);
+  if (s.chatWorkLog !== undefined) nest.setWorkLog(s.chatWorkLog);
   if (s.voice !== undefined) nest.chat.setVoiceReady(s.voice);
 });
 // The flock's flights molt in summer, as on the island.

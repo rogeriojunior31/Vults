@@ -5,10 +5,36 @@ use serde::Serialize;
 use serde_json::Value;
 use vults_protocol::AgentKind;
 
+/// Which subscription plan a usage window or source belongs to.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum PlanAgent {
+    Claude,
+    Codex,
+    Antigravity,
+    Grok,
+}
+
+impl PlanAgent {
+    pub fn from_kind(kind: AgentKind) -> Option<Self> {
+        match kind {
+            AgentKind::Claude => Some(Self::Claude),
+            AgentKind::Codex => Some(Self::Codex),
+            _ => None,
+        }
+    }
+}
+
+impl PartialEq<AgentKind> for PlanAgent {
+    fn eq(&self, other: &AgentKind) -> bool {
+        Self::from_kind(*other) == Some(*self)
+    }
+}
+
 /// One rate-limit window ("5 hours", "a week") and how much of it is used.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Window {
-    pub agent: AgentKind,
+    pub agent: PlanAgent,
     /// The window's length. Codex's slots say nothing about it: on some plans the first slot is
     /// the weekly window and there is no 5-hour one.
     pub minutes: u32,
@@ -35,7 +61,7 @@ const MAX_PERCENT: f64 = 200.0;
 const MAX_RESET_AHEAD: i64 = 400 * 24 * 3600;
 
 /// `now` is epoch seconds, to judge the reset time.
-fn window(agent: AgentKind, minutes: u32, used: f64, resets_at: Option<i64>, now: i64) -> Option<Window> {
+fn window(agent: PlanAgent, minutes: u32, used: f64, resets_at: Option<i64>, now: i64) -> Option<Window> {
     if !(0.0..=MAX_PERCENT).contains(&used) {
         return None;
     }
@@ -74,7 +100,7 @@ pub fn codex(result: &Value, now: i64) -> Vec<Window> {
                 None => (*fallback)?,
             };
             window(
-                AgentKind::Codex,
+                PlanAgent::Codex,
                 minutes,
                 w["usedPercent"].as_f64()?,
                 w["resetsAt"].as_i64(),
@@ -86,7 +112,7 @@ pub fn codex(result: &Value, now: i64) -> Vec<Window> {
     if let Some(left) = credit["remainingPercent"].as_f64() {
         windows.extend(scoped(
             window(
-                AgentKind::Codex,
+                PlanAgent::Codex,
                 MONTH,
                 100.0 - left,
                 credit["resetsAt"].as_i64(),
@@ -169,7 +195,7 @@ pub fn claude(payload: &Value, now: i64) -> Vec<Window> {
         .filter_map(|(key, minutes)| {
             let w = &payload["rate_limits"][*key];
             window(
-                AgentKind::Claude,
+                PlanAgent::Claude,
                 *minutes,
                 w["used_percentage"].as_f64()?,
                 w["resets_at"].as_i64(),
@@ -191,7 +217,7 @@ pub fn claude_account(payload: &Value, now: i64) -> Vec<Window> {
         .filter_map(|(key, minutes)| {
             let value = &limits[key];
             window(
-                AgentKind::Claude,
+                PlanAgent::Claude,
                 minutes,
                 value["utilization"].as_f64()?,
                 value["resets_at"].as_str().and_then(reset_seconds),
@@ -209,12 +235,12 @@ pub fn claude_account(payload: &Value, now: i64) -> Vec<Window> {
         };
         let resets = entry["resets_at"].as_str().and_then(reset_seconds);
         windows.extend(scoped(
-            window(AgentKind::Claude, 10080, used, resets, now),
+            window(PlanAgent::Claude, 10080, used, resets, now),
             name.trim(),
         ));
     }
     if let Some(used) = spend_percent(&limits["extra_usage"]) {
-        windows.extend(scoped(window(AgentKind::Claude, MONTH, used, None, now), SPEND));
+        windows.extend(scoped(window(PlanAgent::Claude, MONTH, used, None, now), SPEND));
     }
     windows
 }
@@ -294,6 +320,59 @@ fn spend_percent(extra: &Value) -> Option<f64> {
         (Some(used), Some(limit)) if limit > 0.0 => Some(used / limit * 100.0),
         _ => extra["utilization"].as_f64(),
     }
+}
+
+/// Parses `agy usage --json` output into quota windows, 5h before weekly within each group.
+pub fn parse_antigravity_usage(raw: &str) -> Option<Vec<Window>> {
+    let root: Value = serde_json::from_str(raw).ok()?;
+    if root
+        .get("status")
+        .and_then(Value::as_str)
+        .is_some_and(|s| s != "SUCCESS")
+    {
+        return None;
+    }
+    let groups = root.pointer("/command/data/groups")?.as_array()?;
+    let mut windows = Vec::new();
+    for group in groups {
+        let group_name = group["name"].as_str().unwrap_or_default().trim();
+        let mut group_windows = Vec::new();
+        for bucket in group["buckets"].as_array().into_iter().flatten() {
+            let minutes = match bucket["window"].as_str() {
+                Some("5h") => 300,
+                Some("weekly") => 10_080,
+                _ => continue,
+            };
+            let Some(remaining) = bucket["remaining_fraction"].as_f64().filter(|f| f.is_finite()) else {
+                continue;
+            };
+            let used_percent = ((1.0 - remaining.clamp(0.0, 1.0)) * 100.0).round() as u8;
+            let resets_at = bucket["reset_time"]
+                .as_str()
+                .and_then(reset_seconds)
+                .filter(|&t| t > 0);
+            let id = bucket["id"].as_str().unwrap_or_default();
+            let scope = if group_name == "Gemini Models" || id.starts_with("gemini-") {
+                Some("Gemini".to_owned())
+            } else if group_name == "Claude and GPT models" || id.starts_with("3p-") {
+                Some("Claude & GPT".to_owned())
+            } else if !group_name.is_empty() {
+                Some(group_name.to_owned())
+            } else {
+                None
+            };
+            group_windows.push(Window {
+                agent: PlanAgent::Antigravity,
+                minutes,
+                used_percent,
+                resets_at,
+                scope,
+            });
+        }
+        group_windows.sort_by_key(|w| w.minutes);
+        windows.extend(group_windows);
+    }
+    Some(windows)
 }
 
 pub(crate) fn reset_seconds(raw: &str) -> Option<i64> {
@@ -413,14 +492,14 @@ mod tests {
             claude(&after, NOW),
             vec![
                 Window {
-                    agent: AgentKind::Claude,
+                    agent: PlanAgent::Claude,
                     minutes: 300,
                     used_percent: 23,
                     resets_at: Some(1790993400),
                     scope: None
                 },
                 Window {
-                    agent: AgentKind::Claude,
+                    agent: PlanAgent::Claude,
                     minutes: 10080,
                     used_percent: 12,
                     resets_at: Some(1791493200),
@@ -441,7 +520,7 @@ mod tests {
         assert_eq!(
             codex(&read["result"], NOW),
             vec![Window {
-                agent: AgentKind::Codex,
+                agent: PlanAgent::Codex,
                 minutes: 10080,
                 used_percent: 0,
                 resets_at: Some(1791580268),
@@ -557,6 +636,78 @@ mod tests {
         );
         assert_eq!(
             claude_plan(&json!({ "account": { "apiKeySource": "user" } })),
+            None
+        );
+    }
+
+    #[test]
+    fn antigravity_usage_parses_groups_and_orders_5h_before_weekly() {
+        let raw = r#"{
+          "status": "SUCCESS",
+          "command": {
+            "name": "usage",
+            "data": {
+              "groups": [
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    { "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.6899, "reset_time": "2026-12-10T21:52:10Z" },
+                    { "id": "gemini-5h", "window": "5h", "remaining_fraction": 0.8048, "reset_time": "2026-12-04T16:36:44Z" }
+                  ]
+                },
+                {
+                  "name": "Claude and GPT models",
+                  "buckets": [
+                    { "id": "3p-weekly", "window": "weekly", "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z" },
+                    { "id": "3p-5h", "window": "5h", "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z" }
+                  ]
+                }
+              ]
+            }
+          }
+        }"#;
+        let got = parse_antigravity_usage(raw).expect("valid antigravity usage");
+        assert_eq!(
+            got,
+            vec![
+                Window {
+                    agent: PlanAgent::Antigravity,
+                    minutes: 300,
+                    used_percent: 20,
+                    resets_at: reset_seconds("2026-12-04T16:36:44Z"),
+                    scope: Some("Gemini".into()),
+                },
+                Window {
+                    agent: PlanAgent::Antigravity,
+                    minutes: 10_080,
+                    used_percent: 31,
+                    resets_at: reset_seconds("2026-12-10T21:52:10Z"),
+                    scope: Some("Gemini".into()),
+                },
+                Window {
+                    agent: PlanAgent::Antigravity,
+                    minutes: 300,
+                    used_percent: 0,
+                    resets_at: None,
+                    scope: Some("Claude & GPT".into()),
+                },
+                Window {
+                    agent: PlanAgent::Antigravity,
+                    minutes: 10_080,
+                    used_percent: 0,
+                    resets_at: None,
+                    scope: Some("Claude & GPT".into()),
+                },
+            ]
+        );
+        assert_eq!(
+            serde_json::to_value(&got[0]).unwrap()["agent"],
+            json!("antigravity")
+        );
+        assert_eq!(parse_antigravity_usage("not json"), None);
+        assert_eq!(parse_antigravity_usage("{}"), None);
+        assert_eq!(
+            parse_antigravity_usage(r#"{"status":"ERROR","command":{"data":{"groups":[]}}}"#),
             None
         );
     }

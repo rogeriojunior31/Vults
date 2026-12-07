@@ -15,23 +15,26 @@ export interface AgentEntry {
   watch: boolean;
   answer: boolean;
   drive: "available" | "planned" | "none";
+  /** The command that signs it in, run in a terminal; none when it signs in elsewhere. */
+  signIn?: string;
 }
 
 export const AGENTS: readonly AgentEntry[] = [
-  { id: "claude", name: "Claude Code", kind: "claude", setup: "hooks", run: "native", watch: true, answer: true, drive: "available" },
-  { id: "codex", name: "Codex", kind: "codex", setup: "hooks", run: "native", watch: true, answer: true, drive: "available" },
-  { id: "antigravity", name: "Antigravity", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned" },
-  { id: "opencode", name: "OpenCode", kind: "opencode", setup: "plugin", run: "acp", watch: true, answer: true, drive: "planned" },
+  { id: "claude", name: "Claude Code", kind: "claude", setup: "hooks", run: "native", watch: true, answer: true, drive: "available", signIn: "claude auth login" },
+  { id: "codex", name: "Codex", kind: "codex", setup: "hooks", run: "native", watch: true, answer: true, drive: "available", signIn: "codex login" },
+  { id: "antigravity", name: "Antigravity", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "agy acp --login" },
+  { id: "opencode", name: "OpenCode", kind: "opencode", setup: "plugin", run: "acp", watch: true, answer: true, drive: "planned", signIn: "opencode auth login" },
   { id: "hermes", name: "Hermes Agent", kind: "other", setup: "plugin", run: "no", watch: true, answer: false, drive: "none" },
   { id: "qwen", name: "Qwen Code", kind: "qwen", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned" },
-  { id: "copilot", name: "Copilot CLI", kind: "copilot", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned" },
+  { id: "copilot", name: "Copilot CLI", kind: "copilot", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned", signIn: "copilot login" },
   { id: "cursor", name: "Cursor", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
   { id: "droid", name: "Factory Droid", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
-  { id: "kimi", name: "Kimi Code", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned" },
+  { id: "kimi", name: "Kimi Code", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "kimi login" },
+  { id: "grok", name: "Grok Build", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "grok login" },
   { id: "gemini", name: "Gemini CLI", kind: "other", setup: "remove-only", run: "no", watch: false, answer: false, drive: "none" },
 ];
 
 /** An agent the installer knows, by the name its hooks run with. */
-export type InstallAgent = "claude" | "codex" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "cursor" | "droid" | "kimi" | "gemini";
+export type InstallAgent = "claude" | "codex" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "cursor" | "droid" | "kimi" | "grok" | "gemini";
 /** An agent with a supported CLI execution mode. */
-export type Engine = "claude" | "codex" | "antigravity" | "opencode" | "qwen" | "copilot" | "kimi";
+export type Engine = "claude" | "codex" | "antigravity" | "opencode" | "qwen" | "copilot" | "kimi" | "grok";

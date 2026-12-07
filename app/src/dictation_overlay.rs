@@ -157,6 +157,11 @@ pub fn build(app: &AppHandle) {
         match result {
             Ok(window) => {
                 let _ = window.set_ignore_cursor_events(true);
+                // Feedback, not an app: never a button on the taskbar (after the cursor change,
+                // which rewrites the extended style).
+                if let Ok(hwnd) = window.hwnd() {
+                    vults_platform::windows_surface::set_tool_window(hwnd.0 as isize);
+                }
                 place(&window);
                 let _ = window.show();
             }

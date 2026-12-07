@@ -20,6 +20,16 @@ export default defineConfig({
         setup: resolve(here, "setup.html"),
         preview: resolve(here, "preview.html"),
       },
+      output: {
+        manualChunks(id) {
+          if (id.includes("/src/i18n/pt-BR.") || id.includes("\\src\\i18n\\pt-BR.")) return "i18n-pt-br";
+          if (id.includes("/src/i18n/es.") || id.includes("\\src\\i18n\\es.")) return "i18n-es";
+          if (id.includes("/src/i18n/zh.") || id.includes("\\src\\i18n\\zh.")) return "i18n-zh";
+          if (id.includes("/src/character/") || id.includes("\\src\\character\\")) return "character";
+          if (id.includes("/src/cards/") || id.includes("\\src\\cards\\")) return "cards";
+          return undefined;
+        },
+      },
     },
   },
 });

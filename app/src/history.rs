@@ -114,6 +114,7 @@ mod tests {
     fn turn(secs: u64) -> Turn {
         Turn {
             agent: AgentKind::Claude,
+            agent_name: None,
             project: "site".into(),
             secs,
             ago: Duration::ZERO,
@@ -199,7 +200,14 @@ mod tests {
         assert_eq!((a.week.monday.as_str(), a.week.turns), ("2026-10-05", 1));
         assert_eq!(a.previous.monday, "2026-09-28");
         assert_eq!(a.previous.turns, 0);
-        assert_eq!(a.week.agents, [(vults_protocol::AgentKind::Claude, 1)]);
+        assert_eq!(
+            a.week.agents,
+            [vults_core::recap::AgentTurns {
+                agent: vults_protocol::AgentKind::Claude,
+                agent_name: None,
+                turns: 1,
+            }]
+        );
         assert_eq!(a.grid.last().map(|d| d.day.as_str()), Some("2026-10-09"));
         let older = activity(&dir, true, today, Some("2026-09-23"), vults_core::i18n::Lang::En).unwrap();
         assert_eq!(

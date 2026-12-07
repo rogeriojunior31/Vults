@@ -1,13 +1,17 @@
 //! Silero VAD through whisper.cpp: where the speech is in a recording, and when the user has
 //! finished talking.
 
+#[cfg(feature = "whisper")]
 use std::mem::ManuallyDrop;
 use std::ops::Range;
 use std::path::Path;
 
+#[cfg(feature = "whisper")]
 use whisper_rs::{WhisperVadContext, WhisperVadContextParams};
 
+#[cfg(any(feature = "whisper", all(feature = "diarization", test)))]
 mod hysteresis;
+#[cfg(feature = "whisper")]
 use hysteresis::{Hysteresis, Transition};
 
 use crate::SAMPLE_RATE;
@@ -19,6 +23,7 @@ pub(crate) const PAUSE: usize = SAMPLE_RATE as usize * 3 / 2; // 1.5 s
 /// Kept around the speech: the VAD's edges are tight, and a clipped first syllable is misheard.
 pub(crate) const MARGIN: usize = SAMPLE_RATE as usize / 5; // 200 ms
 /// Shorter than one Silero window (32 ms) is nothing to look at.
+#[cfg(any(feature = "whisper", feature = "diarization"))]
 const SHORTEST: usize = 512;
 
 /// Explicit offline profiles; meeting experiments never retune Chat or dictation.
@@ -33,10 +38,15 @@ pub enum SpeechProfile {
 
 #[derive(Debug)]
 pub struct Vad {
+    #[cfg(feature = "whisper")]
     model: ManuallyDrop<WhisperVadContext>,
+    #[cfg(feature = "whisper")]
     detector: Hysteresis,
+    #[cfg(not(feature = "whisper"))]
+    _private: (),
 }
 
+#[cfg(feature = "whisper")]
 impl Drop for Vad {
     fn drop(&mut self) {
         let _busy = crate::WHISPER.lock();
@@ -48,13 +58,22 @@ impl Drop for Vad {
 impl Vad {
     /// Quick (the model is under 1 MB), so it is loaded for each recording.
     pub fn load(model: &Path) -> Result<Self, String> {
-        let _busy = crate::WHISPER.lock();
-        Ok(Self {
-            model: ManuallyDrop::new(Self::context(model)?),
-            detector: Hysteresis::default(),
-        })
+        #[cfg(feature = "whisper")]
+        {
+            let _busy = crate::WHISPER.lock();
+            Ok(Self {
+                model: ManuallyDrop::new(Self::context(model)?),
+                detector: Hysteresis::default(),
+            })
+        }
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = model;
+            Err(crate::NO_WHISPER.into())
+        }
     }
 
+    #[cfg(feature = "whisper")]
     fn context(model: &Path) -> Result<WhisperVadContext, String> {
         // Callers hold the native-work slot: ggml backend initialization is process-global.
         whisper_rs::install_logging_hooks();
@@ -75,25 +94,42 @@ impl Vad {
         let Some(_busy) = crate::WHISPER.background(stop) else {
             return Ok(None);
         };
-        // Keep construction, inference and destruction inside the same native-work slot.
-        let mut model = Self::context(model)?;
-        let speech = match profile {
-            SpeechProfile::Dictation => Self::speech_locked(&mut model, &mut Hysteresis::default(), pcm)?,
-            SpeechProfile::MeetingFrames if pcm.len() < SHORTEST => Vec::new(),
-            SpeechProfile::MeetingFrames => {
-                Self::detect(&mut model, pcm)?;
-                frame_regions(model.probabilities(), pcm.len())
-            }
-        };
-        Ok((!stop.load(std::sync::atomic::Ordering::SeqCst)).then_some(speech))
+        #[cfg(feature = "whisper")]
+        {
+            // Keep construction, inference and destruction inside the same native-work slot.
+            let mut model = Self::context(model)?;
+            let speech = match profile {
+                SpeechProfile::Dictation => Self::speech_locked(&mut model, &mut Hysteresis::default(), pcm)?,
+                SpeechProfile::MeetingFrames if pcm.len() < SHORTEST => Vec::new(),
+                SpeechProfile::MeetingFrames => {
+                    Self::detect(&mut model, pcm)?;
+                    frame_regions(model.probabilities(), pcm.len())
+                }
+            };
+            Ok((!stop.load(std::sync::atomic::Ordering::SeqCst)).then_some(speech))
+        }
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = (model, pcm, profile);
+            Err(crate::NO_WHISPER.into())
+        }
     }
 
     /// The stretches of speech in 16 kHz mono audio, as sample ranges, in order.
     pub fn speech(&mut self, pcm: &[f32]) -> Result<Vec<Range<usize>>, String> {
-        let _busy = crate::WHISPER.lock();
-        Self::speech_locked(&mut self.model, &mut self.detector, pcm)
+        #[cfg(feature = "whisper")]
+        {
+            let _busy = crate::WHISPER.lock();
+            Self::speech_locked(&mut self.model, &mut self.detector, pcm)
+        }
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = pcm;
+            Err(crate::NO_WHISPER.into())
+        }
     }
 
+    #[cfg(feature = "whisper")]
     fn speech_locked(
         model: &mut WhisperVadContext,
         detector: &mut Hysteresis,
@@ -120,6 +156,7 @@ impl Vad {
         Ok(speech)
     }
 
+    #[cfg(feature = "whisper")]
     fn detect(model: &mut WhisperVadContext, pcm: &[f32]) -> Result<(), String> {
         // whisper.cpp resets its recurrent state on each detect_speech call too.
         model
@@ -139,7 +176,7 @@ impl Vad {
     }
 }
 
-#[cfg(feature = "diarization")]
+#[cfg(all(feature = "diarization", any(feature = "whisper", test)))]
 fn frame_regions(probabilities: &[f32], samples: usize) -> Vec<Range<usize>> {
     let mut regions: Vec<Range<usize>> = Vec::new();
     for (index, &probability) in probabilities.iter().enumerate() {
@@ -201,6 +238,7 @@ mod tests {
     #[cfg(feature = "diarization")]
     #[test]
     fn meeting_frames_keep_short_bursts_and_partial_edges_without_filling_quiet() {
+        use super::hysteresis::Hysteresis;
         assert_eq!(frame_regions(&[0.5], 17), vec![0..17]);
         assert_eq!(
             frame_regions(&[0.0, 0.5, 0.9, 0.499, 0.5], 4 * SHORTEST + 17),
@@ -337,6 +375,7 @@ mod tests {
         Some(Vad::load(Path::new(&path)).expect("the VAD model loads"))
     }
 
+    #[cfg(feature = "whisper")]
     #[test]
     #[ignore = "requires an explicitly supplied trusted Silero model"]
     fn native_detection_and_destruction_wait_for_the_shared_slot() {

@@ -66,6 +66,7 @@ const ROW_TERMS: Record<string, string> = {
   "Search key": tk("API key, Brave"),
   "Web for Zeca": tk("internet, browse, web search"),
   "Name conversations with a model": tk("titles, conversation names"),
+  "Work log": tk("activity, tool calls, zen, errors, hide succeeded"),
   "Keep usage for": tk("retention, days"),
   "Your prices": tk("price override, alias, custom price"),
   "Always allowed": tk("rules, always, allow"),
@@ -87,14 +88,16 @@ let placeShown: (place: string) => boolean = () => true;
 export function setPlaceShown(shown: (place: string) => boolean): void { placeShown = shown; }
 
 /** Every place a page result opens, with the name it shows under (the page's own). */
-const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
+const PAGE_PLACES = ["zeca", "memory", "web", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
   "flock", "approvals", "projects", "activity", "connectors", "phone", "machines", "labs", "about"];
 
 /** Words a page is also found by, as people search for it. Proper names stay as they are. */
 const PAGE_TERMS: Record<string, string> = {
-  zeca: tk("companion, vulture, memory, look, outfit, species"),
-  chat: tk("chat, conversations, voice, full access, permissions, web search, model, engine"),
-  agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, models"),
+  zeca: tk("companion, vulture, look, outfit, species"),
+  memory: tk("memory, journal, recall, remember, summary, sleep"),
+  web: tk("web, search, Brave, Tavily, SearXNG, internet"),
+  chat: tk("chat, conversations, voice, full access, permissions, model, engine"),
+  agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, Grok Build, plan usage, models"),
   general: tk("startup, updates, usage, prices, plan, keep awake"),
   appearance: tk("theme, dark, light, colors, language, width"),
   island: tk("island, dock, Mini, Quick, fold, hover"),
@@ -213,10 +216,25 @@ export function createSettingsSearch(pageName: (place: string) => string, go: (r
     go(row);
   };
   const relabel = () => {
-    input.placeholder = t("Search settings");
+    // The keys that reach it from anywhere in the window, said where people look for search; short
+    // enough that the sidebar's width shows them whole.
+    input.placeholder = `${t("Search")}   Ctrl+F`;
+    input.setAttribute("aria-keyshortcuts", "Control+F /");
     input.setAttribute("aria-label", t("Search settings"));
   };
   relabel();
+  // The sidebar's pages: Up and Down move between them, Home and End go to the ends; Enter or Space
+  // opens one, as any button. Installed once, with the one search this window makes.
+  document.addEventListener("keydown", (event) => {
+    const at = (event.target as Element | null)?.closest?.(".sidebar .nav[data-page]");
+    if (!at || event.altKey || event.ctrlKey || event.metaKey) return;
+    const all = [...document.querySelectorAll<HTMLElement>(".sidebar .nav[data-page]")];
+    const i = all.indexOf(at as HTMLElement);
+    const next = event.key === "ArrowDown" ? all[i + 1] : event.key === "ArrowUp" ? all[i - 1] : event.key === "Home" ? all[0] : event.key === "End" ? all[all.length - 1] : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
   return {
     input,
     active: () => input.value.trim() !== "",
@@ -251,4 +269,65 @@ export function createSettingsSearch(pageName: (place: string) => string, go: (r
       return list;
     },
   };
+}
+
+/**
+ * Opens any enclosing disclosures, scrolls a Settings search target into view,
+ * triggers the 1.2s highlight pulse, and focuses its control without scrolling again.
+ */
+export function revealSearchTarget(main: HTMLElement, targetRow: Found): boolean {
+  const { title: targetTitle, key } = targetRow;
+  const shownTitle = t(targetTitle);
+  const keyed = [...main.querySelectorAll<HTMLElement>("[data-setting]")].filter((node) =>
+    key ? node.dataset.setting === key : node.dataset.setting === shownTitle || node.dataset.setting === targetTitle,
+  );
+  const control = keyed.find((node) => node.tagName !== "DETAILS") ?? keyed[0] ?? null;
+  let rowNode: HTMLElement | null =
+    control?.closest<HTMLElement>(".row") ?? control?.closest<HTMLElement>(".card") ?? control;
+  if (!rowNode) {
+    rowNode =
+      [...main.querySelectorAll<HTMLElement>(".row")].find((r) => {
+        const title = r.querySelector(".row-title")?.textContent?.trim();
+        return title === shownTitle || title === targetTitle;
+      }) ??
+      [...main.querySelectorAll<HTMLElement>(".card")].find((c) => {
+        const title = c.querySelector(".card-title")?.textContent?.trim();
+        return title === shownTitle || title === targetTitle;
+      }) ??
+      null;
+  }
+  if (!rowNode) return false;
+
+  for (let node: HTMLElement | null = control ?? rowNode; node && node !== main; node = node.parentElement) {
+    if (node.tagName === "DETAILS") (node as HTMLDetailsElement).open = true;
+  }
+  if (control?.tagName === "DETAILS") (control as HTMLDetailsElement).open = true;
+  if (rowNode.tagName === "DETAILS") (rowNode as HTMLDetailsElement).open = true;
+
+  const reduced =
+    (typeof document !== "undefined" && document.body?.classList?.contains("still")) ||
+    (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  rowNode.scrollIntoView?.({ block: "center", behavior: reduced ? "instant" : "smooth" });
+
+  rowNode.classList.add("found");
+  rowNode.classList.remove("row-search-pulse");
+  void rowNode.offsetWidth;
+  rowNode.classList.add("row-search-pulse");
+  // With motion off there is no animation to end: the outline clears on a timer instead.
+  if (reduced) window.setTimeout(() => rowNode.classList.remove("row-search-pulse"), 1600);
+  else rowNode.addEventListener("animationend", () => rowNode.classList.remove("row-search-pulse"), { once: true });
+  rowNode.addEventListener("focusout", (event) => {
+    if (!rowNode!.contains(event.relatedTarget as Node | null)) rowNode!.classList.remove("found");
+  });
+
+  const focusTarget =
+    control && !control.matches("input, select, textarea, button, summary")
+      ? control.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"], input:checked') ??
+        control.querySelector<HTMLElement>("input, select, textarea, button") ??
+        control
+      : control?.tagName === "DETAILS"
+        ? control.querySelector<HTMLElement>("summary") ?? control
+        : control ?? rowNode.querySelector<HTMLElement>("input, select, textarea, button, summary");
+  (focusTarget ?? rowNode).focus({ preventScroll: true });
+  return true;
 }

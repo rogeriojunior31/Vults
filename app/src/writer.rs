@@ -28,6 +28,8 @@ pub enum Job {
         Option<String>,
         i64,
     ),
+    /// A hidden-ref Git checkpoint captured before or after a turn (CHAT-1).
+    Checkpoint(ConversationId, u32, Option<String>, Option<String>, i64),
 }
 
 impl Job {
@@ -45,6 +47,9 @@ impl Job {
                 outside.as_deref(),
                 *ms,
             ),
+            Self::Checkpoint(id, turn_index, before_ref, after_ref, ms) => {
+                store.checkpoint_set(*id, *turn_index, before_ref.as_deref(), after_ref.as_deref(), *ms)
+            }
         }
     }
 
@@ -53,7 +58,7 @@ impl Job {
             Self::Barrier(..) => "barrier",
             Self::Audit(..) => "audit line",
             Self::Span(_) | Self::FinishRequest(_) => "trace span",
-            Self::Say(..) | Self::Save(..) => "conversation",
+            Self::Say(..) | Self::Save(..) | Self::Checkpoint(..) => "conversation",
         }
     }
 }

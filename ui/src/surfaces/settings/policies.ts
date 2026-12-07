@@ -10,7 +10,7 @@ import {
 import { failure } from "../../errors";
 import { el } from "../../dom";
 import { locale, t, tk } from "../../i18n";
-import { button, confirmed, diff } from "./pieces";
+import { button, confirmed, diff, summary } from "./pieces";
 import { machinesOn } from "./machines";
 
 const ERRORS: Record<PolicyError["kind"], string> = {
@@ -128,7 +128,7 @@ function editor(render: () => void): HTMLElement {
   const help = el(
     "details",
     { class: "row-more policy-help" },
-    el("summary", { text: t("Rule reference") }),
+    summary(t("Rule reference")),
     el("p", {
       text: t("Each line starts with allow, deny, ask, project or agents. Targets: read, read-external, write, external, command or tool. Click a starter rule to append it:"),
     }),

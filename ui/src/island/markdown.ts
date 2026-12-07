@@ -2,6 +2,7 @@
 import { el } from "../dom";
 import { t } from "../i18n";
 import { copyTextButton } from "../clipboard";
+import { enhanceRichTable } from "../chat/rich-table";
 
 /** Languages whose comments start with `#`, with `--`, or with neither `//` nor `#` (data). */
 const HASH = new Set(["py", "python", "sh", "bash", "zsh", "shell", "toml", "yaml", "yml", "rb", "ruby", "ps1", "powershell", "pwsh", "dockerfile", "make", "makefile", "r", "nix"]);
@@ -139,7 +140,7 @@ export function renderFull(text: string, base = 2): DocumentFragment {
         region.tabIndex = 0;
         region.setAttribute("role", "region");
         region.setAttribute("aria-label", t("Table"));
-        frag.append(region);
+        frag.append(enhanceRichTable(table, region));
         continue;
       }
       if (/^\s*>/.test(line)) {

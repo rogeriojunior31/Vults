@@ -5,6 +5,16 @@
 @import "../nest/pages.css";
 @import "../../themes.css";
 @import "./pages.css";
+@import "../../pane.css";
+@import "../../dialog.css";
+@import "./agents.css";
+@import "../nest/routines.css";
+@import "../nest/styles/repositories.css";
+@import "./models-table.css";
+@import "./rows-v2.css";
+@import "./appearance.css";
+@import "./tasks.css";
+@import "./empty.css";
 @import "../nest/head.css";
 @import "../nest/activity.css";
 @import "../nest/view-state.css";
@@ -56,6 +66,8 @@ body.dictation-caption-open { padding-bottom: var(--dictation-caption-space); }
   text-transform: uppercase;
 }
 #settings .nav-group:first-child { margin-top: 0; }
+/* The system pages sit apart at the end, under a rule and no title (pages.ts GROUPS). */
+#settings .nav-rule { margin: 16px 12px 12px; border: 0; border-top: 1px solid var(--border); }
 #settings .nav {
   min-height: 38px;
   padding: 8px 12px;
@@ -88,9 +100,34 @@ body.dictation-caption-open { padding-bottom: var(--dictation-caption-space); }
 #settings .card.rows { gap: 0; padding: 0 20px; }
 #settings .row { min-width: 0; gap: 24px; padding: 16px 0; }
 #settings .row-text { flex: 1; min-width: 0; }
-#settings .row-title { font-size: var(--text-m); font-weight: 550; }
+#settings .row-title { font-size: var(--text-m); font-weight: 500; }
+/* The theme's row stacks its words over the gallery: the row's 24 px gap is for a control beside them. */
+#settings .theme-row { gap: 4px 0; }
+#settings .theme-row > .theme-tiles { margin-top: var(--space-3); }
+/* A segmented choice with an icon: the icon beside its words, on one line. */
+#settings .segmented button:has(> svg) { display: inline-flex; align-items: center; gap: 6px; }
+#settings .row:has(.segmented.wide) { flex-wrap: wrap; row-gap: var(--space-3); }
+#settings .row:has(.segmented.wide) > :is(.row-text, .row-more) { flex-basis: 100%; }
+#settings .row:has(.segmented.wide) > .row-text + * { flex: 1 1 100%; max-width: none; display: flex; align-items: center; gap: var(--space-2); }
+/* An open Restore defaults comparison drops under the row: beside it, its table squeezed the words to one letter a line. */
+#settings .row:has(.restore-defaults-panel) { flex-wrap: wrap; }
+#settings .row:has(.restore-defaults-panel) > .row-text { flex: 1 1 50%; }
+#settings .row:has(.restore-defaults-panel) > .restore-defaults { flex: 1 1 100%; max-width: none; }
 #settings :is(.row-about, .row-more) { max-width: 64ch; font-size: var(--text-s); line-height: 1.6; overflow-wrap: anywhere; }
 #settings .row-more summary { width: fit-content; padding: 5px 0; font-size: var(--text-s); }
+/* A row's More: an info button at the end of its title's line, so twenty rows do not repeat a line
+   of "More"; open, it stays put and its text reads under the description. */
+#settings .row-text, #settings .row:has(> .row-more) { position: relative; }
+#settings .row-text { padding-right: 30px; }
+#settings .row-more > summary.row-more-toggle { position: absolute; top: -3px; right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--fg-muted); list-style: none; cursor: pointer; }
+#settings .row-more > summary.row-more-toggle::-webkit-details-marker { display: none; }
+#settings .row-more > summary.row-more-toggle::marker { content: ""; }
+#settings .row-more > summary.row-more-toggle::before { content: none; }
+#settings .row-more > summary.row-more-toggle:hover { background: var(--raised); color: var(--fg); }
+#settings .row-more > summary.row-more-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#settings .row-more[open] > summary.row-more-toggle { background: var(--raised); color: var(--fg); }
+#settings .row-more[open] > p { margin-top: 6px; }
+#settings .row:has(.segmented.wide) > .row-more > summary.row-more-toggle { top: 13px; }
 #settings .row-more p { padding-left: 12px; border-left: 2px solid var(--border); }
 /* A disclosure of the page itself keeps the page column; only its text keeps the reading measure. */
 #settings .page > .row-more { max-width: 760px; }
@@ -145,7 +182,7 @@ body.still #settings .page-enter { animation: none; }
 /* A row puts its control under its text when the page itself is narrow (t3code's container
    query), not whenever the window is: beside a sidebar there is still room at 700 px. */
 #settings main.page { container-type: inline-size; }
-@container (max-width: 460px) {
+@container (max-width: 32rem) {
   #settings .row:not(:has(> input.toggle, > .keycaps, > .row-end > input.toggle)) { flex-direction: column; align-items: flex-start; gap: 12px; }
   #settings .row > .row-text + :last-child,
   #settings .row > code { max-width: 100%; }
@@ -168,7 +205,7 @@ body.still #settings .page-enter { animation: none; }
 }
 
 .budget-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.budget-controls .budget-input { width: 110px; }
+.budget-controls .budget-input { width: 18ch; }
 
 #settings .card .card { background: transparent; padding-inline: 0; }
 #settings .nav:not(.on):hover { background: transparent; }
@@ -350,3 +387,9 @@ body.dialog #settings .panel-tools > strong { visibility: hidden; }
 #settings .row.shortcut-clash .row-about { color: var(--error-text); }
 #settings .shortcut-record.on { border-color: var(--focus); color: var(--fg-bright); }
 #settings .shortcut-controls .field { width: auto; }
+
+/* Where an agent stands (provider status): headline, its facts, then its actions. */
+.agent-status { margin: 6px 0 2px; }
+.agent-status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.agent-status-text { display: grid; gap: 3px; min-width: 0; }
+.agent-status-facts { color: var(--fg-dim); font-size: 12px; font-variant-numeric: tabular-nums; padding-left: 16px; }

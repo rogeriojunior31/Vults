@@ -55,6 +55,11 @@ pub const TERMINAL_VARS: &[&str] = &[
     "WAYLAND_DISPLAY",
 ];
 
+/// Set by Grok Build's hook runner on every hook it starts.
+const GROK_HOOK_ENV: &str = "GROK_HOOK_EVENT";
+/// The `--agent` Grok Build's own entry runs with.
+const GROK: &str = "grok";
+
 #[derive(Debug, Clone)]
 pub struct Args {
     pub agent: AgentKind,
@@ -269,6 +274,12 @@ pub fn build_event(
     id: String,
 ) -> Option<Event> {
     if args.agent == AgentKind::Other && args.agent_name.is_none() {
+        return None;
+    }
+    // Grok Build also runs Claude Code's and Cursor's hook files: inside its sessions only its
+    // own entry speaks, or each event would count twice, once as the wrong agent. Its runner sets
+    // this for hook processes alone, never for the commands its tools run.
+    if env(GROK_HOOK_ENV).is_some() && args.agent_name.as_deref() != Some(GROK) {
         return None;
     }
     // Some shells hand us a UTF-8 BOM, which serde_json rejects.
@@ -633,6 +644,25 @@ mod tests {
         let e = build_event(&args, raw, None, other, None, "x".into()).unwrap();
         assert!(!e.zeca);
         assert!(e.wants_reply);
+    }
+
+    #[test]
+    fn inside_grok_only_its_own_entry_speaks() {
+        let raw = br#"{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"run_terminal_command","tool_input":{"command":"ls"}}"#;
+        let grok = |var: &str| (var == GROK_HOOK_ENV).then(|| "pre_tool_use".to_string());
+        let run = |agent: &str, env: &dyn Fn(&str) -> Option<String>| {
+            let args = Args::parse(["--agent", agent, "PreToolUse"].map(String::from).into_iter());
+            build_event(&args, raw, None, env, None, "x".into())
+        };
+        // Claude Code's and Cursor's entries, run by Grok from their own files: nothing.
+        for agent in ["claude", "cursor", "codex"] {
+            assert!(run(agent, &grok).is_none(), "{agent}");
+        }
+        let own = run("grok", &grok).unwrap();
+        assert_eq!(own.agent_name.as_deref(), Some("grok"));
+        assert!(!own.wants_reply);
+        // Outside Grok, Claude Code's entry speaks as always.
+        assert!(run("claude", &|_| None).is_some());
     }
 
     #[test]

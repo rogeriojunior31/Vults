@@ -1,13 +1,14 @@
 // *Open in* (W3): the editors found on this computer, each with its mark, and the file manager.
 // The last one used becomes the button's default. Opening runs the editor with the path as one
 // argument (app/src/open.rs); nothing here builds a command.
+import type { EditorFound } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
 import { distroFailure } from "../../machine-errors";
 
-export type EditorFound = { id: string; name: string };
+export type { EditorFound };
 export type OpenInBackend = {
   found: () => Promise<EditorFound[]>;
   open: (id: string, path: string, line: number | null) => Promise<void>;

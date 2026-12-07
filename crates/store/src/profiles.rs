@@ -40,6 +40,17 @@ pub enum ExecutionDefaults {
         model: Option<String>,
         effort: Option<String>,
     },
+    /// Antigravity over ACP (`agy acp`): its own sign-in, the profile's brief and no Zeca tools.
+    Antigravity {
+        model: Option<String>,
+        effort: Option<String>,
+    },
+    /// Grok Build over ACP (`grok … agent stdio`), the same way. A new tag: older rows never
+    /// name it and keep reading as they were.
+    Grok {
+        model: Option<String>,
+        effort: Option<String>,
+    },
     Api {
         provider: String,
         model: Option<String>,
@@ -56,7 +67,10 @@ impl Default for ExecutionDefaults {
 impl ExecutionDefaults {
     pub fn validate(&self) -> Result<(), Error> {
         let (model, effort) = match self {
-            Self::Claude { model, effort } | Self::Codex { model, effort } => (model, effort.as_deref()),
+            Self::Claude { model, effort }
+            | Self::Codex { model, effort }
+            | Self::Antigravity { model, effort }
+            | Self::Grok { model, effort } => (model, effort.as_deref()),
             Self::Api { provider, model } => {
                 if provider.is_empty()
                     || provider.len() > 64
@@ -190,7 +204,14 @@ pub struct SkillSnapshot {
     pub id: String,
     pub revision: u32,
     pub title: String,
+    /// When to use it: what an engine that loads skills on demand reads to decide. Empty in a
+    /// revision saved before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
     pub content: String,
+    /// Reference files beside the text (a pack's `mocking.md`), loaded only on demand.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::skills::SkillFile>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -288,6 +309,7 @@ impl Snapshot {
 }
 
 fn appearance(species: &str, look: &str) -> Result<(), Error> {
+    // A Warrior is an outfit of its own (`vults_core::looks::Warrior`): it parses as one.
     let look =
         serde_json::from_value::<vults_core::looks::Outfit>(serde_json::Value::String(look.to_owned()));
     if (vults_core::flock::chosen(species).is_none() && species != vults_core::flock::KING)
@@ -314,7 +336,10 @@ fn validate_skills(skills: &[SkillSnapshot]) -> Result<(), Error> {
             || skill.title.trim().is_empty()
             || skill.title.len() > 120
             || skill.content.trim().is_empty()
-            || skill.content.len() > 8192
+            || skill.content.len() > crate::skills::MAX_TEXT
+            || !crate::skills::valid_files(&skill.files)
+            || skill.about.len() > 1024
+            || skill.about.chars().any(|c| c.is_control() && c != '\n')
             || skill
                 .content
                 .chars()
@@ -514,7 +539,9 @@ mod tests {
                 id: "verify-change".into(),
                 revision: 1,
                 title: "Verify the change".into(),
+                about: String::new(),
                 content: "Run focused checks".into(),
+                files: Vec::new(),
             }],
         };
         let mut copy = s.agent_profile_save(&base).unwrap();
@@ -591,6 +618,10 @@ mod migration_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[path = "profile_delete.rs"]
+mod delete;
+pub use delete::Deleted;
 
 #[cfg(test)]
 mod state_tests {
@@ -711,6 +742,24 @@ mod state_tests {
             )
             .is_err()
         );
+    }
+    #[test]
+    fn grok_defaults_round_trip_beside_older_rows() {
+        let dir = crate::temp("profile-state-grok");
+        let mut s = Store::open(&dir).unwrap();
+        let json = |d: &ExecutionDefaults| serde_json::to_string(d).unwrap();
+        let grok = r#"{"executor":"grok","model":"grok-code-fast-1","effort":"high"}"#;
+        let defaults = serde_json::from_str(grok).unwrap();
+        s.agent_profile_state_set("developer", 0, &StateChange::Defaults { defaults })
+            .unwrap();
+        // A row saved before Grok existed, written as the store wrote it then.
+        let older = r#"{"executor":"antigravity","model":null,"effort":"low"}"#;
+        let insert = "INSERT INTO agent_profile_state(profile_key,version,defaults,archived) VALUES('reviewer',1,?1,0)";
+        s.conn.execute(insert, [older]).unwrap();
+        drop(s);
+        let s = Store::open(&dir).unwrap();
+        assert_eq!(json(&s.agent_profile_state("developer").unwrap().defaults), grok);
+        assert_eq!(json(&s.agent_profile_state("reviewer").unwrap().defaults), older);
     }
     #[test]
     fn migration_adds_no_default_authority_and_keeps_existing_profiles() {

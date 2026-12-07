@@ -212,8 +212,8 @@ pub async fn chat_project_defaults(
     window: tauri::Webview,
     folder: String,
 ) -> Result<DefaultsView, String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Project defaults are read from the island or the Nest.".into());
+    if !crate::runtime::card_host(&window) && window.label() != crate::SETTINGS {
+        return Err("Project defaults are read from the island, the Nest or Settings.".into());
     }
     let root = crate::settings::project_key_of(&app, folder).await;
     let defaults = if root.is_empty() {
@@ -233,8 +233,9 @@ pub async fn set_chat_project_defaults(
     folder: String,
     defaults: Defaults,
 ) -> Result<(), String> {
-    if window.label() != crate::NEST {
-        return Err("Project defaults are written from the Nest.".into());
+    // The Nest's Project tab and Settings → Projects edit the same record.
+    if !matches!(window.label(), crate::NEST | crate::SETTINGS) {
+        return Err("Project defaults are written from the Nest or Settings.".into());
     }
     let root = crate::settings::project_key_of(&app, folder).await;
     if root.is_empty() || !std::path::Path::new(&root).is_absolute() {

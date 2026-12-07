@@ -419,6 +419,7 @@ mod tests {
             day: "2026-10-09".into(),
             secs: 1,
             agent: vults_protocol::AgentKind::Claude,
+            agent_name: None,
             project: "site".into(),
             steps: 0,
             commands: 0,

@@ -1,0 +1,635 @@
+/* Quick's strip and chat: intro, drop zone, access and the executor. Part of island.css, which imports the parts in cascade order. */
+/* Over the other tabs, who needs you, under the tabs. */
+.need-strip.top {
+  padding: 8px 4px;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+/* The chat gets a wider reading column inside the existing native overlay. */
+#island .inner:has(.main > .chat) {
+  width: var(--quick-chat-width, 492px);
+  height: auto;
+  gap: 0;
+}
+#island .inner:has(.main > .chat) .header-sub,
+#island .inner:has(.main > .chat) > .alerts-slot:empty { display: none; }
+#island .inner:has(.main > .chat) .need-strip.top:not([hidden]) {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: chat-notice-in var(--motion-enter) var(--ease-out);
+}
+#island .need-tags { display: flex; flex: 1; flex-wrap: wrap; min-height: 0; gap: 6px; overflow: hidden; }
+/* The island's existing spring owns size; measure the notification at its full height. */
+@keyframes chat-notice-in {
+  from { transform: translateY(-4px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #island .inner:has(.main > .chat) .need-strip.top { animation: none; }
+}
+body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; }
+/* The small header and bounded draft leave the remaining height for the transcript. */
+#island .chat {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#island .main:has(> .chat) { display: flex; flex: 1; overflow-y: auto; }
+#island .chat-main { min-height: 0; }
+#island .chat :is(.chat-head, .composer-foot) { flex: none; }
+/* Once a conversation runs, Quick gives the perch's room to the messages. */
+#island .chat.has-messages .chat-perch { display: none; }
+#island .chat.has-messages .chat-head { min-height: 32px; padding-left: 0; }
+/* Long or wide replies scroll inside their own blocks; the transcript never scrolls sideways. */
+#island .chat .log { overflow-x: hidden; }
+#island .chat .msg { max-width: 100%; min-width: 0; }
+#island .chat .msg.you { max-width: 88%; }
+#island .chat .activity-diff { max-height: 160px; }
+#island .chat .activity-output, #island .chat .activity-reasoning { max-height: 120px; }
+#island .chat .codeblock pre { max-height: 200px; }
+#island .chat .msg.you > .msg-tools { position: static; opacity: 1; justify-content: flex-end; }
+#island .chat .msg.you:not(:hover):not(:focus-within) > .msg-tools { display: none; }
+#island .chat .log-box { flex: 0 1 auto; height: var(--chat-content-height, 0px); min-height: 0; }
+#island .chat.has-messages .log-box { min-height: 40px; }
+/* Empty, the transcript still keeps its resting room (and a footer menu's), so Quick opens tall
+   enough to read and the picker is never cut under the header. */
+#island .chat .composer { flex: none; }
+#island .chat-perch {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 76px;
+  height: 72px;
+  min-height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+#island .chat-perch .perch {
+  left: 0;
+  top: 0;
+  /* The existing 3x sprite stays readable at 2x without changing its animation owner. */
+  transform: scale(calc(2 / 3));
+  transform-origin: top left;
+}
+#island .chat-perch .perch .glow {
+  display: none;
+}
+#island .chat-head {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding-left: 84px;
+  box-sizing: border-box;
+}
+#island .chat .hint { padding: 4px; }
+#island .chat .chat-greeting { margin: 0; font-size: 14px; line-height: 1.4; }
+/* The intro takes the room beside the perch and wraps in it: a long setup notice never pushes it
+   past the panel's edge. */
+#island .chat-head > .chat-intro { margin-right: auto; flex: 1 1 0; min-width: 0; }
+#island .activity-tool > summary { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.activity-tool .tool-name { flex: none; font-weight: 600; }
+.activity-tool .tool-target { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fg-dim); font: 11px/1.4 var(--mono, monospace); }
+.activity-tool .tool-counts { flex: none; display: inline-flex; gap: 6px; font: 600 11px/1 var(--mono, monospace); }
+.activity-tool .tool-status { flex: none; margin-left: auto; }
+/* A subagent's own steps, inside its row: indented on a line, as one branch of the work. */
+.activity-children { display: grid; gap: 2px; margin: 6px 0 2px 6px; padding-left: 10px; border-left: 1px solid var(--line); }
+.activity-children > .activity-tool > summary { font-size: 11px; }
+.d-add { color: var(--ok, #5fb87a); }
+.d-del { color: var(--danger, #e06c6c); }
+.activity-diff { margin: 6px 0 0; max-height: 320px; overflow: auto; border-radius: 6px; background: var(--float); font: 11px/1.5 var(--mono, monospace); }
+.activity-diff[hidden] { display: none; }
+.diff-lines { display: flex; flex-direction: column; min-width: max-content; padding: 4px 0; }
+.d-line { padding: 0 10px; white-space: pre; }
+.d-line.d-add { background: color-mix(in srgb, var(--ok, #5fb87a) 14%, transparent); }
+.d-line.d-del { background: color-mix(in srgb, var(--danger, #e06c6c) 14%, transparent); }
+.d-line.d-hunk { color: var(--fg-dim); font-weight: 600; padding-top: 4px; }
+.d-line.d-ctx { color: var(--fg-dim); }
+.chat-activity > summary { display: flex; align-items: center; gap: 8px; }
+.activity-took { color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.typing-time { margin-left: 8px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.typing-words { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.msg.you { position: relative; }
+.msg.you > .msg-tools { position: absolute; top: -22px; right: 0; opacity: 0; transition: opacity .12s; }
+.msg.you:hover > .msg-tools, .msg.you:focus-within > .msg-tools { opacity: 1; }
+.place-input { margin: 4px 6px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg-deep); color: var(--fg); font: var(--text-s)/1.4 var(--font); min-width: 0; }
+.place-error { color: var(--danger, #e06c6c); margin: 0 8px 4px; }
+.place-choose { display: flex; align-items: center; gap: 8px; }
+/* A new worktree (section 4, step 8): where it goes said before the click that makes it. */
+.place-worktree-start { display: flex; align-items: center; gap: 8px; }
+.place-worktree { display: grid; gap: 6px; margin: 2px 6px 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.place-worktree .menu-hint { margin: 0; overflow-wrap: anywhere; }
+.place-worktree-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.msg.note.note-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius-control); padding: 6px 10px; }
+.msg.note.note-act p { margin: 0; }
+.context-meter { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; color: var(--fg-dim); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.context-meter[hidden] { display: none; }
+.context-meter::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(currentColor calc(var(--share, 0) * 360deg), color-mix(in srgb, currentColor 22%, transparent) 0); }
+.context-meter.full { color: var(--warn, #d9a441); }
+.chat-find { display: none; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--float); }
+.chat-find.on { display: flex; }
+.chat-find .find-input { flex: 1 1 auto; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: var(--text-s)/1.4 var(--font); }
+.chat-find .find-count { flex: none; color: var(--fg-dim); font: var(--text-s)/1 var(--font); font-variant-numeric: tabular-nums; }
+.chat-find .find-step { flex: none; min-width: 24px; }
+.msg.found { outline: 1px dashed color-mix(in srgb, var(--accent, #d9a441) 60%, transparent); outline-offset: 3px; }
+.msg.found-current { outline: 2px solid var(--accent, #d9a441); }
+::highlight(chat-find) { background: color-mix(in srgb, var(--accent, #d9a441) 45%, transparent); color: inherit; }
+.msg li[data-depth="1"] { margin-left: 14px; }
+.msg li[data-depth="2"] { margin-left: 28px; }
+.msg li[data-depth="3"] { margin-left: 42px; }
+.msg li.task-item { list-style: none; }
+.msg .task { margin-right: 6px; color: var(--fg-dim); }
+.msg .task.done { color: var(--ok, #5fb87a); }
+.codeblock .tok-comment { color: var(--fg-dim); font-style: italic; }
+.codeblock .tok-string { color: var(--code-string, #9ccc8a); }
+.codeblock .tok-number { color: var(--code-number, #e5a66b); }
+.codeblock .tok-keyword { color: var(--code-keyword, #c49bea); font-weight: 600; }
+.codeblock .tok-add { color: var(--ok, #5fb87a); }
+.codeblock .tok-del { color: var(--danger, #e06c6c); }
+.codeblock .tok-hunk { color: var(--fg-dim); }
+[data-theme="light"] .codeblock .tok-string { color: #3c7d2c; }
+[data-theme="light"] .codeblock .tok-keyword { color: #7b3fb5; }
+[data-theme="light"] .codeblock .tok-number { color: #a5561a; }
+.msg-time { align-self: center; padding: 0 4px; color: var(--fg-dim); font: 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.activity-plan { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.activity-plan[hidden] { display: none; }
+.plan-step { display: flex; gap: 8px; align-items: baseline; color: var(--fg); font: var(--text-s)/1.5 var(--font); }
+.plan-step.completed { color: var(--fg-dim); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.plan-step.in_progress { font-weight: 600; }
+.plan-mark { flex: none; width: 14px; color: var(--fg-dim); }
+.plan-step.completed .plan-mark { color: var(--ok, #5fb87a); text-decoration: none; }
+.plan-step.in_progress .plan-mark { color: var(--accent, #d9a441); }
+.activity-output { margin: 6px 0 0; padding: 8px 10px; max-height: 220px; overflow: auto; border-left: 2px solid var(--line); background: var(--float); color: var(--fg-dim); font: 11px/1.5 var(--mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-output[hidden] { display: none; }
+.chat-queue { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
+.chat-queue[hidden] { display: none; }
+.queue-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 6px 5px 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--float); }
+.queue-label { flex: none; color: var(--fg-dim); font: 600 10px/1 var(--font); text-transform: uppercase; letter-spacing: 0.4px; }
+.queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font: var(--text-s) var(--font); }
+.queue-hint { flex: none; color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
+.queue-remove { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.queue-now { flex: none; height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font-size: 11px; cursor: pointer; }
+.queue-now:hover { background: var(--raised); }
+.queue-now:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
+.queue-remove:hover { background: var(--bg); color: var(--fg); }
+.chat-setup-notice { padding: 8px 10px; }
+#island .chat-setup-notice p { font-size: 11px; }
+#island .chat-head > .chat-intro[hidden] { display: none; }
+#island .chat:not(.has-messages) .chat-head { min-height: 108px; padding-left: 120px; }
+#island .chat:not(.has-messages) .chat-perch { width: 112px; height: 108px; }
+#island .chat:not(.has-messages) .chat-perch .perch { transform: none; }
+#island .chat-head > .ghost,
+#island .chat-head > .history-box > .ghost { min-width: 28px; min-height: 28px; padding: 4px 6px; }
+#island .chat .suggestions:empty { display: none; }
+#island .chat .suggestion { display: block; min-height: 52px; box-sizing: border-box; padding: 8px; line-height: 1.4; }
+#island .chat .suggestion > svg { display: none; }
+#island .composer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-composer);
+}
+#island .composer-tools { grid-column: 3; }
+#island .composer .chips { grid-column: 1 / -1; }
+#island .composer :is(textarea, .wave) { grid-column: 2; min-width: 0; }
+#island .composer .attach { width: 32px; height: 32px; padding: 0; }
+#island .composer .attach > span { display: none; }
+#island .chat .composer textarea { padding: 6px 4px; appearance: none; overflow-x: hidden; scrollbar-width: thin; }
+#island .chat .composer .wave { height: 32px; padding: 0 4px; }
+#island .chat .composer textarea,
+#island .chat .composer textarea:focus {
+  border: none;
+  background: transparent;
+}
+#island .composer:hover {
+  border-color: var(--border-hover);
+}
+#island .composer:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: var(--focus-shadow);
+}
+#island .chat .log { height: 100%; max-height: none; gap: 12px; padding: 4px; box-sizing: border-box; }
+#island .chat .composer textarea { min-height: 32px; max-height: 96px; }
+#island .chat .chips {
+  display: flex;
+  flex-wrap: nowrap;
+  max-height: 60px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+#island .chat .chips:empty { display: none; }
+#island .chat .chip { flex: 0 0 188px; max-height: 56px; overflow: hidden; scroll-snap-align: start; }
+#island .chat .file-info { max-height: 44px; overflow-y: auto; }
+#island .composer-foot > .place-box { flex: 1; }
+#island .composer-foot > .place-box > .place { max-width: 100%; }
+#island .composer-foot .place { min-height: 28px; box-sizing: border-box; }
+#island .composer-foot > .setup-box { flex: none; }
+/* The zone takes the whole chat, Zeca inside it at its left. */
+#island .drop-zone {
+  inset: 4px;
+  padding-left: 112px;
+}
+/* A file coming in (the paperclip or a drop): Zeca grows back beside the zone, to be seen waiting
+   with his bill open and swallowing it. */
+#island .chat.dropping .chat-perch {
+  top: 50%;
+  left: 10px;
+  z-index: 5;
+  width: 112px;
+  height: 108px;
+  overflow: visible;
+  transform: translateY(-50%);
+}
+#island .chat.dropping .chat-perch .perch {
+  top: 54px;
+  left: 0;
+  transform: translateY(-50%);
+}
+#island .chat.dropping .chat-perch .perch::before,
+#island .chat.dropping .chat-perch .perch .glow {
+  display: block;
+}
+.attach {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  padding: 0 8px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.attach:hover {
+  background: var(--raised);
+  color: var(--fg);
+}
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.composer-foot > .place-box,
+.composer-foot > .model-box {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.access-box {
+  position: relative;
+  flex: none;
+}
+.place.access[hidden] {
+  display: none;
+}
+/* Full access is never quiet, but it is a mode, not a failure: the warning's color and shape, as
+   Settings › Approvals says it. */
+.place.access.full {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+}
+.place.access.full svg:first-child {
+  flex: none;
+}
+.access-menu {
+  box-sizing: border-box;
+  width: 260px;
+}
+.access-confirm { display: grid; gap: 8px; margin-top: 4px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.access-confirm-about { display: flex; gap: 6px; margin: 0; color: var(--warn); font-size: var(--text-s); line-height: 1.5; }
+.access-confirm-about > svg { flex: none; margin-top: 2px; }
+.access-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.access-confirm .access-grant { color: var(--error-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error-text) 45%, transparent); }
+.menu .access-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: auto;
+  text-align: left;
+  white-space: normal;
+}
+.menu .access-item > span {
+  overflow: visible;
+  white-space: normal;
+}
+.access-name {
+  color: var(--fg);
+}
+.access-about,
+.access-more {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.access-more {
+  color: var(--fg-dim);
+}
+/* Under the composer, its menus open upward: below is the island's edge. The island clips what
+   passes its top, so a long list scrolls. */
+.composer-foot .menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+/* Quick's engine is a quiet two-line control; its model no longer stretches the whole header. */
+#island .place.model.engine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--text-m);
+}
+#island .place.model.engine:hover,
+#island .place.model.engine[aria-expanded="true"] {
+  background: var(--raised);
+}
+.engine-labels { display: contents; }
+#island .engine-labels { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+#island .engine-labels > span { max-width: 100%; }
+#island .engine-labels .engine-name { font-size: 13px; font-weight: 550; line-height: 1.3; }
+#island .engine-labels .engine-model { color: var(--fg-dim); font-size: 11px; line-height: 1.3; }
+#island .place.model.engine > svg { flex: none; color: var(--fg-muted); }
+.engine-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--agent-other);
+}
+.engine-dot.claude {
+  background: var(--agent-claude);
+}
+.engine-dot.codex {
+  background: var(--agent-codex);
+}
+.chat-setup-notice { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--float); }
+.chat-setup-notice[hidden] { display: none; }
+.chat-setup-notice p { margin: 0 0 8px; color: var(--fg); font: var(--text-s)/1.5 var(--font); }
+.chat-setup-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.engine-line { display: flex; align-items: stretch; gap: 4px; }
+.engine-line > :first-child { flex: 1; min-width: 0; }
+.engine-line > .engine-sign-in { flex: none; width: auto; padding: 0 10px; color: var(--fg); }
+.engine-dot.acp {
+  background: var(--fg-dim);
+}
+.engine-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg-bright);
+}
+.engine-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+/* The executor belongs beside the draft; its menu is anchored to the full footer width. */
+#island .composer-foot { position: relative; }
+#island .composer-foot > .engine-box { position: static; flex: 0 1 170px; min-width: 0; max-width: 42%; }
+#island .composer-foot > .place-box { min-width: 0; }
+#island .engine-box > .menu {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: calc(100% + 8px);
+  min-width: 0;
+  max-height: min(280px, var(--chat-menu-height, 140px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px;
+}
+#island .engine-box > .menu.on { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#island .engine-box .model-column { flex: none; min-width: 0; max-height: none; overflow: visible; }
+#island .engine-box .model-column:only-child { grid-column: 1 / -1; }
+#island .engine-box .menu-item { flex: none; min-height: 32px; white-space: normal; overflow-wrap: anywhere; }
+#island .engine-box .menu-item.on { background: var(--raised); }
+#island .engine-box .model-menu-note { margin: 8px 4px 0; color: var(--fg-muted); font-size: 11px; line-height: 1.4; }
+#island .engine-box .engine-row { display: flex; align-items: center; gap: 6px; }
+#island .engine-box .model-column:only-child .engine-state { flex-basis: auto; margin-left: auto; }
+/* Quick's Activity: this week or the one before (the prototype's two buttons). */
+.quick-weeks { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 999px; background: var(--float); }
+.quick-week-btn { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; color: var(--fg-dim); font-size: 20px; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.quick-week-btn:hover { color: var(--fg); }
+.quick-week-btn.on { background: var(--raised); color: var(--fg); }
+/* The gear's switches, as Settings draws them. */
+.quick-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.quick-switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  transition: transform 0.15s;
+}
+.quick-switch.on {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.quick-switch.on > span {
+  background: var(--ok);
+  transform: translateX(14px);
+}
+
+/* Entrances use the same easing as the shared controls; sprites keep their own director. */
+@keyframes popover-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes attachment-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.message-enter { animation: message-in var(--motion-enter) var(--ease-out); }
+.attachment-enter { animation: attachment-in var(--motion-enter) var(--ease-out); }
+.chat .chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--raised);
+  border-radius: var(--radius-card);
+  color: var(--fg);
+  font-weight: 400;
+  white-space: normal;
+}
+.chat .file-icon { display: grid; place-items: center; flex: none; width: 28px; height: 32px; color: var(--fg-dim); }
+.chat .file-info { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.chat .file-info small { color: var(--fg-dim); font: 11px var(--mono); }
+.chat .chip > button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; color: var(--fg-dim); }
+.chat .chip > button:hover { background: var(--float); color: var(--fg); }
+.composer-foot .menu.on { transform-origin: bottom center; }
+/* Feather only content above the reading position; pending decisions and keyboard focus stay clear. */
+.log.scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0px,
+    rgba(0, 0, 0, 0.05) 2.4px, rgba(0, 0, 0, 0.18) 5.12px,
+    rgba(0, 0, 0, 0.38) 8px, rgba(0, 0, 0, 0.64) 10.88px,
+    rgba(0, 0, 0, 0.88) 13.6px, black 16px);
+}
+.log:focus-within, .log:has(.ask:not(.allow):not(.deny)) { mask-image: none; }
+.chat :is(.place, .attach, .mic, .suggestion, .send), .tab, .copy {
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-enter, .attachment-enter, .menu.on, .typing i,
+  .card.entering, .card.leaving, .tick.current .tick-text { animation: none; }
+}
+body.still :is(.message-enter, .attachment-enter, .menu.on, .typing i,
+.card.entering, .card.leaving, .tick.current .tick-text) { animation: none; }
+
+/* A short surface prioritizes reading and sending; the same scene resumes when space returns. */
+#island .inner.chat-tight:has(.main > .chat) { gap: 4px; }
+#island .chat-tight .chat { padding-top: 4px; }
+#island .chat-tight .chat-perch { display: none; }
+#island .chat-tight .chat .chat-head { min-height: 32px; padding-left: 0; gap: 4px; }
+#island .chat-tight .chat-main { gap: 4px; }
+#island .chat-tight .chat.has-messages .log-box { min-height: 40px; }
+#island .chat-tight .chat .composer { gap: 4px; padding: 6px 8px; }
+#island .chat-tight .chat .composer textarea { min-height: 32px; max-height: 52px; }
+#island .chat-tight .chat .composer .wave { height: 32px; }
+#island .chat-tight .chat .chips { max-height: 36px; }
+#island .chat-tight .chat .chip { height: 36px; padding: 2px 6px; box-sizing: border-box; }
+#island .chat-tight .chat .file-info { max-height: 28px; }
+#island .chat-tight .chat .suggestion { min-height: 40px; padding: 6px; }
+#island .chat-tight .chat .drop-zone { padding-left: 0; }
+
+/* Rich replies use one reading rhythm in both chat surfaces. */
+.chat .msg.zeca { line-height: 1.65; overflow-wrap: anywhere; min-width: 0; }
+.chat .msg.zeca :is(p, ul, ol, blockquote, .table, .codeblock) + :is(p, ul, ol, blockquote, .table, .codeblock) { margin-top: 12px; }
+.chat .msg.zeca :is(h3, h4, h5, h6) { margin: 16px 0 8px; line-height: 1.4; color: var(--fg); }
+.chat .msg.zeca h3 { font-size: 15px; }
+.chat .msg.zeca :is(h4, h5, h6) { font-size: 13px; }
+.chat .msg.zeca :is(ul, ol) { margin-bottom: 0; padding-left: 20px; }
+.chat .msg.zeca li + li { margin-top: 4px; }
+.chat .msg.zeca blockquote { margin-inline: 0; padding: 4px 12px; border-left: 2px solid var(--border-hover); color: var(--fg-dim); }
+.chat .msg.zeca hr { margin: 16px 0; border: 0; border-top: 1px solid var(--border); }
+.chat .msg.zeca .table { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.chat .msg.zeca table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.chat .msg.zeca :is(th, td) { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.chat .msg.zeca th { color: var(--fg); background: var(--float); font-weight: 600; }
+.chat .msg.zeca tr:last-child td { border-bottom: 0; }
+.chat .msg.zeca .link { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.chat .msg.zeca .link-url { color: var(--fg-dim); font-size: 11px; overflow-wrap: anywhere; }
+.chat .codeblock { margin: 12px 0; background: var(--float); }
+.chat .code-head { min-height: 32px; }
+.chat .codeblock pre { padding: 12px; line-height: 1.6; tab-size: 2; }
+.chat :is(.table, .codeblock pre, .ask > .code):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.chat .msg-tools { margin-top: 8px; }
+
+/* Pending permissions keep their operation and scope above the decision. */
+.chat .ask { gap: 12px; padding: 16px; border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border)); border-radius: var(--radius-card); background: var(--float); }
+.chat .ask > .who { align-items: center; justify-content: space-between; gap: 12px; }
+.chat .ask-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chat .ask-state { font-size: 11px; color: var(--warn); }
+.chat .ask .who .label { font-size: 14px; font-weight: 600; color: var(--fg); }
+.chat .ask .diff { flex: none; font-variant-numeric: tabular-nums; font: 11px var(--mono); }
+.chat .ask-context { display: flex; gap: 8px; align-items: baseline; font-size: 11px; color: var(--fg-dim); }
+.chat .ask-context > span { flex: none; }
+.chat .ask-context > code { min-width: 0; font: 11px/1.6 var(--mono); overflow-wrap: anywhere; color: var(--fg); }
+.chat .ask > .code { margin: 0; padding: 12px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 0; border-radius: var(--radius-control); background: var(--bg-deep); font: 12px/1.6 var(--mono); }
+.chat .ask .ask-what { color: var(--fg-dim); line-height: 1.6; }
+/* Where the request runs: support for the command above it, and a long path breaks rather than run off the card. */
+.ask-what.ask-scope { color: var(--fg-dim); font-size: var(--text-s); line-height: 1.5; overflow-wrap: anywhere; }
+.chat .ask .ask-outside { border-radius: var(--radius-control); background: color-mix(in srgb, var(--error-text) 9%, transparent); padding: 8px 10px; line-height: 1.5; }
+.chat .ask .actions { gap: 8px; margin-top: 0; }
+.chat .ask .actions > .btn { min-height: 38px; border: 0; }
+.chat .ask .actions > .btn.secondary { background: var(--raised); color: var(--fg); }
+.chat .ask .actions > .btn:nth-child(3) { min-height: 32px; background: transparent; color: var(--fg-dim); }
+.chat .ask:is(.allow, .deny) { border-color: var(--border); background: transparent; }
+.chat .ask:is(.allow, .deny) .ask-state { color: var(--fg-dim); }
+
+/* Shared selectors have one selection marker and retain native button focus. */
+.chat .menu { max-width: min(440px, calc(100vw - 32px)); border-radius: var(--radius-card); }
+.chat .menu :is(.menu-item, .saved-open) { min-height: 32px; box-sizing: border-box; border: 0; border-radius: var(--radius-control); }
+.chat .menu .menu-item { white-space: normal; overflow-wrap: anywhere; }
+.chat .menu .menu-item:is(:hover, :focus-visible) { background: var(--raised); color: var(--fg); }
+.chat .menu .menu-item.on { background: var(--raised); box-shadow: inset 2px 0 var(--mark); }
+.chat .menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.chat .model-column { min-width: 0; flex: 1 1 120px; overscroll-behavior: contain; scrollbar-width: thin; }
+.chat .menu-label { padding-block: 6px; }
+.chat .menu .access-item { gap: 4px; padding-block: 10px; }
+.chat .saved-row { background: transparent; }
+.chat .saved-row.on { background: var(--raised); box-shadow: inset 2px 0 var(--mark); }
+.chat .saved-row .ghost.icon { min-width: 28px; min-height: 32px; justify-content: center; align-items: center; border: 0; }
+
+.card-skip { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); cursor: pointer; }
+.card-skip:hover { background: var(--raised); color: var(--fg); }
+.card-head > .card-skip { margin-left: auto; }
+.card-skip.later { width: auto; min-width: 28px; padding: 0 10px; color: var(--fg-dim); font: 500 var(--text-s)/1 var(--font); }
+.need-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.needs-skip-all { min-height: 28px; padding: 4px 8px; border-radius: var(--radius-control); color: var(--fg-dim); font-size: 12px; }
+.needs-skip-all:hover { background: var(--raised); color: var(--fg); }
+
+.now-inbox { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 6px 4px; }
+.now-head, .now-links, .now-row { display: flex; align-items: center; gap: 8px; }
+.now-head { justify-content: space-between; }
+.now-head h2 { margin: 0; font-size: var(--text-xl); font-weight: 600; }
+.now-feed { max-height: calc(var(--quick-height, 556px) - 180px); min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.now-row { border-bottom: 1px solid var(--border); }
+.now-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border: 0; border-radius: var(--radius-control); padding: 12px 4px; background: transparent; color: var(--fg); text-align: left; cursor: pointer; }
+.now-open:hover, .now-seen:hover, .now-link:hover { background: var(--raised); }
+.now-open > svg { flex: none; color: var(--fg-dim); }
+.now-row.needs-you .now-open > svg:first-child { color: var(--warn); }
+.now-row.failed .now-open > svg:first-child { color: var(--error-text); }
+.now-copy { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.now-copy strong { font-size: var(--text-m); font-weight: 550; line-height: 1.4; }
+.now-copy small { color: var(--fg-dim); font-size: var(--text-s); line-height: 1.4; }
+.now-seen, .now-link { flex: none; min-height: 28px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); font-size: var(--text-s); cursor: pointer; }
+.now-seen:disabled { opacity: .5; cursor: default; }
+.now-empty { display: grid; justify-items: center; gap: 8px; padding: 20px 8px; text-align: center; }
+.now-empty strong { font-size: var(--text-m); }
+.now-empty p { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.now-links { flex-wrap: wrap; }
+.inner > .main.with-now { display: flex; flex-direction: column; overflow: hidden; }
+.now-inbox { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.now-head, .now-links { flex: none; }
+
+.model-usage { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--fg-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.model-usage[hidden] { display: none; }
+.model-usage.warning { color: var(--warn); }
+.model-usage.critical { color: var(--error-text); }
+.usage-ring { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; background: conic-gradient(currentColor var(--used), var(--control-border) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0); }
+#island .model-usage { flex-direction: column; gap: 2px; font-size: 11px; line-height: 12px; }
+.model-usage .usage-pace { color: var(--fg-muted); font-size: 11px; white-space: nowrap; }

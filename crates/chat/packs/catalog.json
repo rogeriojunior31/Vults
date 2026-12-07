@@ -1,0 +1,228 @@
+[
+  {
+    "id": "ponytail",
+    "title": "Ponytail",
+    "author": "Dietrich Gebert",
+    "repo": "DietrichGebert/ponytail",
+    "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "notice": null,
+    "skills": [
+      {
+        "name": "ponytail",
+        "dir": "skills/ponytail"
+      },
+      {
+        "name": "ponytail-review",
+        "dir": "skills/ponytail-review"
+      },
+      {
+        "name": "ponytail-audit",
+        "dir": "skills/ponytail-audit"
+      },
+      {
+        "name": "ponytail-debt",
+        "dir": "skills/ponytail-debt"
+      }
+    ],
+    "sha256": {
+      "LICENSE": "fb1bc6909ac3ef82d5c22106e32ef682b0cff66788fa915fb9b53b15c9d2f3ab",
+      "skills/ponytail/SKILL.md": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509",
+      "skills/ponytail-review/SKILL.md": "33fe4ebe22a460924e5d4a261e223df22e409cc94ab76182bee9fb91a3ef022e",
+      "skills/ponytail-audit/SKILL.md": "2b3223a02c386d1263e1b08343cb8eb3a53e444cdafb1d79e26c8ec2a8fcad28",
+      "skills/ponytail-debt/SKILL.md": "b5ec2762f6ba8c4af9ea7173aa6c9f91b88655a25e43f9de0264f6ce8722b25f"
+    }
+  },
+  {
+    "id": "mattpocock",
+    "title": "Matt Pocock's skills",
+    "author": "Matt Pocock",
+    "repo": "mattpocock/skills",
+    "commit": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "notice": null,
+    "skills": [
+      {
+        "name": "tdd",
+        "dir": "skills/engineering/tdd",
+        "files": {
+          "mocking.md": "mocking.md",
+          "tests.md": "tests.md"
+        }
+      },
+      {
+        "name": "code-review",
+        "dir": "skills/engineering/code-review"
+      },
+      {
+        "name": "prototype",
+        "dir": "skills/engineering/prototype",
+        "files": {
+          "LOGIC.md": "LOGIC.md",
+          "UI.md": "UI.md"
+        }
+      },
+      {
+        "name": "research",
+        "dir": "skills/engineering/research"
+      },
+      {
+        "name": "domain-modeling",
+        "dir": "skills/engineering/domain-modeling",
+        "files": {
+          "ADR-FORMAT.md": "ADR-FORMAT.md",
+          "GLOSSARY-FORMAT.md": "GLOSSARY-FORMAT.md"
+        }
+      }
+    ],
+    "sha256": {
+      "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+      "skills/engineering/tdd/SKILL.md": "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+      "skills/engineering/tdd/mocking.md": "3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef",
+      "skills/engineering/tdd/tests.md": "859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a",
+      "skills/engineering/code-review/SKILL.md": "034f9ad06a221478f76139f907727782a4f30514142838136761c7b5446bb06d",
+      "skills/engineering/prototype/SKILL.md": "04a5df3294f0af9d45607555c356cb80853ae13c6e93cfa5eb7eb8f8e22aff7a",
+      "skills/engineering/prototype/LOGIC.md": "f61c7d249e786a79ef289018901c348271e1798dd0b0bc5607b5c6f4d4a01ab9",
+      "skills/engineering/prototype/UI.md": "723211e878acbc7b6ff09755263f3295cde724ba902ff0064da41eed51d45ad3",
+      "skills/engineering/research/SKILL.md": "1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33",
+      "skills/engineering/domain-modeling/SKILL.md": "d0ad21ef16c6d77ef309b24916c4a0fa38f54fed61b9ec07d31e6f26ac967092",
+      "skills/engineering/domain-modeling/ADR-FORMAT.md": "76f8be226ec34c6dbc298f6cdecade75f012b30001ff13cf0ca3a620761656b4",
+      "skills/engineering/domain-modeling/GLOSSARY-FORMAT.md": "479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6"
+    }
+  },
+  {
+    "id": "superpowers",
+    "title": "Superpowers",
+    "author": "Jesse Vincent",
+    "repo": "obra/superpowers",
+    "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "notice": null,
+    "skills": [
+      {
+        "name": "systematic-debugging",
+        "dir": "skills/systematic-debugging",
+        "files": {
+          "root-cause-tracing.md": "root-cause-tracing.md",
+          "defense-in-depth.md": "defense-in-depth.md",
+          "condition-based-waiting.md": "condition-based-waiting.md"
+        }
+      },
+      {
+        "name": "test-driven-development",
+        "dir": "skills/test-driven-development",
+        "files": {
+          "writing-good-tests.md": "writing-good-tests.md"
+        }
+      },
+      {
+        "name": "verification-before-completion",
+        "dir": "skills/verification-before-completion"
+      },
+      {
+        "name": "receiving-code-review",
+        "dir": "skills/receiving-code-review"
+      }
+    ],
+    "sha256": {
+      "LICENSE": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400",
+      "skills/systematic-debugging/SKILL.md": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202",
+      "skills/systematic-debugging/root-cause-tracing.md": "75b933b6a8c40bdb2031b10f21654395b56ec6ab6bc7b018c18d3fe57aeb7fb8",
+      "skills/systematic-debugging/defense-in-depth.md": "1e175fb86fc357e58c6aebf5441e481e1b7868b4380c0456b63a17eefbd18ba7",
+      "skills/systematic-debugging/condition-based-waiting.md": "e89fec8400d6cd50f43407cec9fab50976ba4d55d0ec2eb51c0bd68036b54c26",
+      "skills/test-driven-development/SKILL.md": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d",
+      "skills/test-driven-development/writing-good-tests.md": "51471c853306ff92ca8bb41dcaea05f31c0e46b03651f8f3c99754b7172f4ae1",
+      "skills/verification-before-completion/SKILL.md": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3",
+      "skills/receiving-code-review/SKILL.md": "091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438"
+    }
+  },
+  {
+    "id": "caveman",
+    "title": "Caveman",
+    "author": "Julius Brussee",
+    "repo": "JuliusBrussee/caveman",
+    "commit": "c1b12c1771c2314a7f2ea0ec7d503f50e323f6c4",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "notice": "NOTICE",
+    "skills": [
+      {
+        "name": "caveman",
+        "dir": "skills/caveman"
+      },
+      {
+        "name": "caveman-review",
+        "dir": "skills/caveman-review"
+      },
+      {
+        "name": "caveman-commit",
+        "dir": "skills/caveman-commit"
+      }
+    ],
+    "sha256": {
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "NOTICE": "14a6f7ba4406a876c904dd2a167cd4f05d348cb3e53af2a3c5164b724ba7c129",
+      "skills/caveman/SKILL.md": "415d43518f2b1a9498c15a445d4657117b129ee5e81b19454ce348439cc6672b",
+      "skills/caveman-review/SKILL.md": "599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8",
+      "skills/caveman-commit/SKILL.md": "c788a282fc75b981b421dfdad5d84ea7f83f946c126daa39cfc7d3f97845e193"
+    }
+  },
+  {
+    "id": "pstack",
+    "title": "pstack",
+    "author": "Lauren Tan",
+    "repo": "cursor/plugins",
+    "commit": "ab87fbc2134ca71833bfb23e44ac4cb398960053",
+    "license": "MIT",
+    "license_file": "pstack/LICENSE",
+    "notice": null,
+    "note": "Left out: statechart installs Lean and an npm package; no-comments needs a subagent the pack does not bring.",
+    "skills": [
+      {
+        "name": "figure-it-out",
+        "dir": "pstack/skills/figure-it-out"
+      },
+      {
+        "name": "tdd",
+        "dir": "pstack/skills/tdd"
+      },
+      {
+        "name": "interrogate",
+        "dir": "pstack/skills/interrogate"
+      },
+      {
+        "name": "blast-radius",
+        "dir": "pstack/skills/blast-radius"
+      },
+      {
+        "name": "unslop",
+        "dir": "pstack/skills/unslop"
+      },
+      {
+        "name": "technical-writing",
+        "dir": "pstack/skills/technical-writing"
+      },
+      {
+        "name": "typescript-best-practices",
+        "dir": "pstack/skills/typescript-best-practices",
+        "files": {
+          "patterns.md": "references/patterns.md"
+        }
+      }
+    ],
+    "sha256": {
+      "pstack/LICENSE": "bc957ca6bee02792566a1a028d105e02e247c6e77cf057061674273da77b200e",
+      "pstack/skills/figure-it-out/SKILL.md": "30693f2510b111128a6bae0d0ac35f97d972a30c0b84364dc87290b9fdc3b699",
+      "pstack/skills/tdd/SKILL.md": "eeb868e2dfebee528d730a67d7b17498fac4bb85dec2e38bc5c5176aca4d5d2f",
+      "pstack/skills/interrogate/SKILL.md": "3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984",
+      "pstack/skills/blast-radius/SKILL.md": "4248d03e22365207d2e5f90c9542720f80a88a6b42fd542ef88dde3cf9f9223f",
+      "pstack/skills/unslop/SKILL.md": "2b823fd069e031c1420180be8e0d4f5e2fd25bf2c428049e5c835c59a489b5e0",
+      "pstack/skills/technical-writing/SKILL.md": "0a620885599cdde5a0a31fa39878144c10f61c894b56bf4a9ff779496e718b14",
+      "pstack/skills/typescript-best-practices/SKILL.md": "ec1dac086d3708e5940d45d250c30a37dd953b4e3cb2ca0692f5851d7a039e27",
+      "pstack/skills/typescript-best-practices/references/patterns.md": "12e70c9419a8b3f5d6a1ab80e272c1f00a43ac0b3bbf72d68199033570e5de77"
+    }
+  }
+]

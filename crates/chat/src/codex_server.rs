@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use vults_agents::driver::{Ask, EndReason, Event, Role, Settings, Sink, Spec};
 
-use crate::drivers::Stop;
+use crate::drivers::{InFlightSteer, SteerRequest, Stop, TakeSteers};
 use crate::launch::{Launcher, Local, Pipes, Running, Stdin, Stdout};
 use crate::{Turn, Usage, full, is_image, prompt, target};
 
@@ -368,8 +368,8 @@ fn turn_params(thread: &str, input: Vec<Value>, spec: &Spec) -> Value {
     } else {
         (json!("untrusted"), json!({ "type": "workspaceWrite" }))
     };
-    let mut params =
-        json!({ "threadId": thread, "input": input, "approvalPolicy": approval, "sandboxPolicy": sandbox });
+    // `summary: auto`: some models' catalog default is `none`, which leaves the thinking view empty.
+    let mut params = json!({ "threadId": thread, "input": input, "approvalPolicy": approval, "sandboxPolicy": sandbox, "summary": "auto" });
     // The model and effort go with each turn too: changed mid-conversation, the next turn uses them.
     if let Some(model) = &spec.model {
         params["model"] = json!(model);
@@ -604,8 +604,8 @@ impl AppServer {
         };
 
         server
-            .call("initialize", json!({ "clientInfo": { "name": "vults", "title": "Vults", "version": env!("CARGO_PKG_VERSION") }, "capabilities": null }))
-            .await?;
+            .call("initialize", json!({ "clientInfo": { "name": "vults", "title": "Vults", "version": env!("CARGO_PKG_VERSION") }, "capabilities": auth.as_ref().map(|_| json!({ "experimentalApi": true })) }))
+            .await?; // Codex 0.173+ takes a specialist's in-memory sign-in (chatgptAuthTokens) only on its experimental API.
         server.write(&json!({ "method": "initialized" })).await?;
         if let Some(spec) = specialist {
             let config = server
@@ -666,26 +666,58 @@ impl AppServer {
         let mut turn_id: Option<String> = None;
         let mut stopping = false;
         let mut interrupted = false;
+        let _steers = TakeSteers::new(stop);
+        let mut in_flight: Option<InFlightSteer> = None;
+        enum Pick {
+            Stop,
+            Steer(SteerRequest),
+            Line(std::io::Result<Option<String>>),
+        }
         loop {
-            // Stop pressed: interrupt once the turn has an id (the answer to `turn/start` brings it).
             if stopping
                 && !interrupted
                 && let Some(t) = &turn_id
             {
-                let params = json!({ "threadId": self.thread, "turnId": t });
-                self.send("turn/interrupt", params).await?;
+                self.send("turn/interrupt", json!({ "threadId": self.thread, "turnId": t }))
+                    .await?;
                 interrupted = true;
             }
-            // Only the line read is raced with Stop (it is cancel-safe); a refusal is written after.
-            let line = tokio::select! {
+            let picked = tokio::select! {
                 biased;
-                () = stop.wait(), if !stopping => {
+                () = stop.wait(), if !stopping => Pick::Stop,
+                req = stop.next_steer(), if !stopping && turn_id.is_some() && in_flight.is_none() => Pick::Steer(req),
+                line = self.lines.next_line() => Pick::Line(line),
+            };
+            let line = match picked {
+                Pick::Stop => {
                     stopping = true;
+                    stop.refuse_pending_steers();
                     continue;
                 }
-                line = self.lines.next_line() => line,
+                Pick::Steer(req) => {
+                    let params = json!({ "threadId": self.thread, "expectedTurnId": turn_id, "input": [{ "type": "text", "text": req.text }] }); // `expectedTurnId`, not `turnId`: else Codex refuses every steer.
+                    match self.send("turn/steer", params).await {
+                        Ok(sid) => {
+                            in_flight = Some(InFlightSteer::new(sid, req));
+                            continue;
+                        }
+                        Err(e) => {
+                            let _ = req.reply.send(vults_agents::driver::SteerOutcome::Indeterminate);
+                            return Err(e);
+                        }
+                    }
+                }
+                Pick::Line(line) => line,
             };
-            let raw = line.map_err(|e| e.to_string())?.ok_or("Codex stopped")?;
+            let raw = match line {
+                Ok(Some(raw)) => raw,
+                other => {
+                    if let Some(s) = in_flight.take() {
+                        s.indeterminate();
+                    }
+                    other.map_err(|e| e.to_string())?.ok_or("Codex stopped")?
+                }
+            };
             // A subagent's thread: its steps show, its words and its turn's end are its own.
             let foreign = !self.thread.is_empty() && thread_of(&raw).is_some_and(|t| t != self.thread);
             let msg = match classify(&raw) {
@@ -709,6 +741,13 @@ impl AppServer {
                 msg => msg,
             };
             match msg {
+                Msg::Response { id: got, .. } if in_flight.as_ref().is_some_and(|s| s.matches(got)) => {
+                    let text = in_flight.take().expect("checked").accept();
+                    sink.event(Event::Steered(text)).await;
+                }
+                Msg::Failure { id: got, .. } if in_flight.as_ref().is_some_and(|s| s.matches(got)) => {
+                    in_flight.take().expect("checked").refuse();
+                }
                 Msg::Response { id: got, result } if got == id => {
                     turn_id = result["turn"]["id"].as_str().map(str::to_string);
                 }
@@ -755,8 +794,16 @@ impl AppServer {
                 }
                 Msg::TurnDone {
                     interrupted: true, ..
-                } => return Ok(EndReason::Interrupted),
+                } => {
+                    if let Some(s) = in_flight.take() {
+                        s.indeterminate();
+                    }
+                    return Ok(EndReason::Interrupted);
+                }
                 Msg::TurnDone { error: None, .. } => {
+                    if let Some(s) = in_flight.take() {
+                        s.indeterminate();
+                    }
                     if let Some(u) = tokens.turn() {
                         sink.event(Event::Usage(u)).await;
                     }
@@ -766,8 +813,18 @@ impl AppServer {
                         EndReason::Done
                     });
                 }
-                Msg::TurnDone { error: Some(e), .. } | Msg::Error(e) => return Err(e),
-                Msg::Failure { id: got, message } if got == id => return Err(message),
+                Msg::TurnDone { error: Some(e), .. } | Msg::Error(e) => {
+                    if let Some(s) = in_flight.take() {
+                        s.indeterminate();
+                    }
+                    return Err(e);
+                }
+                Msg::Failure { id: got, message } if got == id => {
+                    if let Some(s) = in_flight.take() {
+                        s.indeterminate();
+                    }
+                    return Err(message);
+                }
                 Msg::Changes { item, paths, changes } => {
                     let tool = "Edit".to_string();
                     let detail = paths.join(", ");
@@ -1451,7 +1508,7 @@ b.txt"
                 id: "c1".into(),
                 tool: "Bash".into(),
                 target: "Bash · cargo test".into(),
-                detail: "cargo test".into(),
+                detail: "cargo test".into()
             }
         );
         assert_eq!(
@@ -1584,84 +1641,9 @@ b.txt"
                 changes: json!([{ "path": "/w/a.rs", "kind": "update", "diff": "" }]),
             }
         );
-        // An MCP tool's approval is a card now; any other request the chat does not know is refused.
-        assert_eq!(
-            classify(r#"{"id":"s2","method":"mcpServer/elicitation/request","params":{}}"#),
-            Msg::ApproveMcp {
-                id: json!("s2"),
-                params: json!({})
-            }
-        );
-        assert_eq!(
-            classify(r#"{"id":"s3","method":"some/unknown/request","params":{}}"#),
-            Msg::Request { id: json!("s3") }
-        );
-        assert_eq!(
-            classify(r#"{"method":"error","params":{"error":{"message":"x"},"willRetry":true}}"#),
-            Msg::Other
-        );
-        assert_eq!(
-            classify(r#"{"method":"remoteControl/status/changed","params":{}}"#),
-            Msg::Other
-        );
-        assert_eq!(
-            classify(r#"{"id":4,"error":{"code":-1,"message":"no such thread"}}"#),
-            Msg::Failure {
-                id: 4,
-                message: "no such thread".into()
-            }
-        );
-    }
-
-    #[test]
-    fn token_usage_reads_the_last_turn() {
-        assert_eq!(
-            classify(
-                r#"{"method":"thread/tokenUsage/updated","params":{"threadId":"t","tokenUsage":{"total":{"inputTokens":9000},"last":{"inputTokens":1200,"cachedInputTokens":800,"outputTokens":40}}}}"#
-            ),
-            Msg::Usage {
-                total: Usage {
-                    input: 9000,
-                    ..Usage::default()
-                },
-                last: Usage {
-                    input: 1200,
-                    output: 40,
-                    cache_read: 800,
-                    ..Usage::default()
-                },
-                window: None,
-            }
-        );
-    }
-
-    #[test]
-    fn a_turn_with_tools_counts_every_request_once() {
-        let u = |input, output| Usage {
-            input,
-            output,
-            ..Usage::default()
-        };
-        let mut t = TurnTokens::default();
-        // A resumed thread at 5000 in; the turn makes two requests, the second sent twice.
-        t.note(u(6000, 30), &u(1000, 30));
-        t.note(u(7500, 70), &u(1500, 40));
-        t.note(u(7500, 70), &u(1500, 40));
-        assert_eq!(t.turn(), Some(u(2500, 70)));
-        assert_eq!(TurnTokens::default().turn(), None);
-    }
-
-    #[test]
-    fn a_stale_notification_at_the_next_turns_start_counts_nothing() {
-        let u = |input, output| Usage {
-            input,
-            output,
-            ..Usage::default()
-        };
-        // Turn 1 ended at 7500 in, its last request 1500: the server sends that again first.
-        let mut t = TurnTokens::from(Some(u(7500, 70)));
-        t.note(u(7500, 70), &u(1500, 40));
-        t.note(u(9500, 90), &u(2000, 20));
-        assert_eq!(t.turn(), Some(u(2000, 20)));
     }
 }
+
+#[cfg(test)]
+#[path = "codex_server_tests.rs"]
+mod token_tests;
