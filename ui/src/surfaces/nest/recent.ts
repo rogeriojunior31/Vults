@@ -94,6 +94,10 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     menu.style.left = `${Math.round(Math.max(8, Math.min(a.right - w, window.innerWidth - w - 8)))}px`;
   };
   window.addEventListener("resize", placeMenu);
+  document.addEventListener("click", e => {
+    if (!floating?.[0].isConnected || acting || floating.some(n => n.contains(e.target as Node))) return;
+    menuFor = null; confirming = null; paint(false);
+  }, true);
   // The last row clicked while another conversation was still opening: it opens once that one
   // has, so clicking down the list never loses a click. A click older than 3 s is let go.
   let wanted: { id: number; at: number } | null = null;
@@ -376,6 +380,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       queueMicrotask(() => { if (document.activeElement !== input) input.focus(); });
       return el("div", { class: "nest-recent-item editing" }, input);
     }
+    let asking: HTMLElement | null = null;
     if (confirming === c.id) {
       // Its worktree only when Vults made it and no other conversation works there.
       const tree = c.worktree && c.folder && on.removeWorktree && !(rows ?? []).some(r => r.id !== c.id && r.folder === c.folder) ? c.folder : null;
@@ -418,7 +423,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); confirming = null; returning = `menu:${c.id}`; paint(); } });
       // The safe answer is the default: Enter on a confirmation never deletes by accident.
       queueMicrotask(() => { if (!box.contains(document.activeElement)) no.focus(); });
-      return box;
+      asking = box;
     }
     const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
     const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => {
@@ -476,8 +481,9 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; withWorktree = false; menuFor = null; paint(); }, "delete", true) : null,
     ) : null;
     menu?.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); menuFor = null; returning = `menu:${c.id}`; paint(); } });
-    if (menu) { floating = [menu, more]; queueMicrotask(placeMenu); }
-    return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${open ? " open" : ""}` }, button, more, menu);
+    const pop = menu ?? asking;
+    if (pop) { floating = [pop, more]; queueMicrotask(placeMenu); }
+    return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${pop ? " open" : ""}` }, button, more, pop);
   };
   search.addEventListener("input", () => { rememberQuery(); expanded = false; paint(); list.scrollTop = 0; askText(); });
   search.addEventListener("keydown", e => {

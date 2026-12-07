@@ -543,7 +543,7 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .nest-recent-title svg { margin-right: 5px; vertical-align: -1px; color: var(--fg-dim); }
 .nest-recent-item.archived .nest-recent-title { color: var(--fg-dim); }
 .nest-recent-rename { min-width: 0; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--focus-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: 12px; }
-.nest-recent-confirm { display: grid; gap: 8px; flex: none; min-width: 0; margin: 2px 0; padding: 10px; box-sizing: border-box; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--raised); }
+.nest-recent-confirm { position: fixed; z-index: 50; display: grid; gap: 8px; width: 260px; margin: 0; padding: 10px; box-sizing: border-box; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .nest-recent-confirm p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--fg); }
 .nest-recent-confirm-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .nest-recent-confirm-acts .btn { padding: 4px 12px; font-size: 12px; }

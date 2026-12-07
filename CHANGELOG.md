@@ -10,6 +10,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.
 - **Nest**: a conversation's menu (⋯) floats beside its button, upwards by the last one, instead of opening inside the list and pushing it down.
+- **Nest**: deleting a conversation asks in a box that floats beside its ⋯, like the menu, instead of inside the list; a click elsewhere closes either.
 - **Nest**: the footer no longer has the Zeca on / off button.
 - **Chat**: a conversation, Zeca's or a specialist's, opens again. The first one after a start that read the skill library waited on itself, and every chat waited behind it.
 - **Island** (Windows): the island and dictation's feedback no longer put a second Vults button on the taskbar after the island opened Quick or the Nest and came back. Changing a window's focus or its place on top rewrote its style and undid what kept it off the taskbar; the tray's icon is the app's, and only the Nest, a window of its own, has a button.
