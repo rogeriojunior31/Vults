@@ -135,9 +135,32 @@ function clean(raw) {
     // A file dragged over the chat: on guard and up on its toes, waiting for it to drop (Zeca's
     // gape has the same beats). Without it the warrior stood idle while a bird gaped.
     gape: { loop: true, frames: [P("f13", 500, -1), P("f13", 400), P("f1", 160), P("f13", 500, -1)] },
-    idle: { loop: true, frames: [F("f0", 1400), F("f16", 900, y0 - 1), F("f0", 1600), F("f16", 800, y0 - 1), F("f0", 1200), F("f16", 1000, y0 - 1)] },
+    // Searching is looking around where it stands: the drawn search swapped two running strides in
+    // between, and the warrior hopped up to 20 px on the spot.
+    search: { loop: true, frames: [P("f1", 420), P("f13", 380), P("f3", 300), P("f13", 380)] },
+    // The masks have no eye to blink: the life beat is a shift of weight onto the drawn f3, once
+    // a cycle and held, so it reads as a gesture and never as the old flicker.
+    idle: { loop: true, frames: [F("f0", 1400), F("f16", 900, y0 - 1), F("f0", 1600), P("f3", 700), F("f0", 900), F("f16", 800, y0 - 1), F("f0", 1200), F("f16", 1000, y0 - 1)] },
   };
+  // Clips played on the spot keep the feet planted: each pose is shifted to sit on the rest pose's
+  // legs, so a pose drawn a few px aside does not slide the warrior along the perch.
+  for (const name of SPOT) if (clips[name]) clips[name] = { ...clips[name], frames: clips[name].frames.map((f) => ({ ...f, layers: f.layers.map(([p, x, y]) => [p, x + plant(parts, p, x, y, parts.f0, x0, y0), y]) })) };
   return { ...raw, palette: pal, parts, clips };
+}
+
+/** Clips a warrior plays standing where it is (the rest leave it: run, dance, fly, the hops). */
+const SPOT = ["idle", "read", "think", "edit", "listen", "speak", "question", "approval", "search", "wake", "doze", "swallow", "threat", "gape", "preen", "hello", "court", "sun", "sleep"];
+const LEGS = 0.4;
+const legs = (g, x, y) => { const s = new Set(), from = Math.floor(g.length * (1 - LEGS)); for (let r = from; r < g.length; r++) [...g[r]].forEach((c, i) => c !== "." && s.add(`${x + i},${y + r}`)); return s; };
+const iou = (a, b) => { let n = 0; for (const k of a) if (b.has(k)) n++; return n / (a.size + b.size - n || 1); };
+/** The x shift (within ±6) that best sets a pose's legs on the rest pose's; 0 unless it is clearly better. */
+function plant(parts, p, x, y, rest, x0, y0) {
+  // Only standing poses: the stagger (f14) and the seated sleep (f15) stand on other legs.
+  if (!POSE.test(p) || ["f0", "f16", "f14", "f15"].includes(p)) return 0;
+  const ref = legs(rest, x0, y0), at = (d) => iou(ref, legs(parts[p], x + d, y));
+  let best = 0, score = at(0);
+  for (let d = -6; d <= 6; d++) if (at(d) > score + 0.05) [best, score] = [d, at(d)];
+  return best;
 }
 
 const warriors = Object.fromEntries(Object.entries(SOURCE.warriors).map(([id, raw]) => [id, clean(raw)]));
