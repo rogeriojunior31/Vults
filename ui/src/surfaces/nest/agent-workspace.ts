@@ -97,7 +97,7 @@ const engineMark = (id: string, name: string, size = 24) => {
 /** Zeca, pinned first in the roster: his own card is his detail, and Settings stays his editor. */
 export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCanvasElement; watch(change: () => void): void }
 const ZECA = "zeca";
-const face = (agent: Example) => faceCanvas(specialistSpriteSet(agent.species, agent.look).set);
+const face = (agent: Example) => faceCanvas(specialistSpriteSet(agent.species, agent.look).set, 44);
 
 export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWorkspaceBackend) {
   const root = el("section", { class: "agent-preview" });
@@ -150,7 +150,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   let skillQuery = "";
   // The open editor's room line, repainted as the instructions are typed, not only on a skill.
   let paintRoom = () => {};
-  const scene = new Scene({ ...FOCUS_SCENE, width: 192, height: 176, wire: null, zeca: { x: 48, wire: 148, scale: 4 }, emotes: false });
+  // Drawn at its shown size, 3 pixels a cell: a canvas shrunk by CSS is resampled, and smears.
+  const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false });
   scene.setActive(false);
   // A Warrior is drawn on the flock's grid: the same scene and scale as a bird, the same height.
   let showingWarrior = false;
