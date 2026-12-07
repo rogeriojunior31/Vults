@@ -38,12 +38,17 @@ export function edgeOn(palette: Record<string, string>, ground: string | null): 
   return out;
 }
 
-/** The first opaque background behind an element, as #rrggbb, or null when nothing is painted. */
+/** The first opaque background behind an element, as #rrggbb, or null when nothing is painted.
+ *  Read back through a one-pixel canvas: a color-mix() computes to color(srgb …), not rgb(). */
 export function groundOf(el: Element | null): string | null {
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
   for (; el; el = el.parentElement) {
-    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
-    if (m && (m.length < 4 || Number(m[3]) === 1))
-      return "#" + m.slice(0, 3).map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = getComputedStyle(el).backgroundColor;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    if (a === 255) return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
   }
   return null;
 }
