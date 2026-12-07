@@ -132,7 +132,7 @@ pub async fn conversation_list(
 /// Zeca's chat with him off, or a specialist that is off or archived: no files go in.
 async fn may_attach(app: &AppHandle, actor: &ActorId) -> Result<(), String> {
     match actor {
-        ActorId::Zeca if !crate::settings::zeca(app) => Err("Zeca is off (Settings → Flock & Zeca).".into()),
+        ActorId::Zeca if !crate::settings::zeca(app) => Err("Zeca is off (Settings → Zeca).".into()),
         ActorId::Zeca => Ok(()),
         ActorId::Specialist(profile) => {
             let key = profile.clone();

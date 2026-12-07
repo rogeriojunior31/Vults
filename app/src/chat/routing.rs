@@ -232,7 +232,7 @@ impl Origin {
         // Window sends resolve their recipient before checking the Zeca switch: profile Chat has
         // its own availability. Voice commands always target the companion.
         if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_, None) | Self::Scheduled(..))) {
-            return Err("Zeca is off (Settings → Flock & Zeca).".into());
+            return Err("Zeca is off (Settings → Zeca).".into());
         }
         #[cfg(any(target_os = "linux", windows))]
         if let Self::Voice(ticket, generation) = self {

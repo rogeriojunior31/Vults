@@ -371,7 +371,7 @@ pub async fn github_issue_propose(
 ) -> Result<Value, String> {
     nest_only(&window)?;
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let action: IssueWrite = act.into();
     let gate = UserGate {
@@ -416,7 +416,7 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
     }
     if !github_on(&app) {
         audit(&pending.action, &pending.hash, "denied");
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let gate = UserGate {
         gate: crate::gate::shared(&app),
@@ -521,7 +521,7 @@ pub async fn github_pr_propose(
 ) -> Result<Value, String> {
     nest_only(&window)?;
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let action: Write = act.into();
     let gate = UserGate {
@@ -578,7 +578,7 @@ pub async fn github_rerun_propose(
 ) -> Result<Value, String> {
     nest_only(&window)?;
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = budget(&app)?;
     let runs = vults_connectors::github::failed_runs(&repository, &head_sha).await;
@@ -641,7 +641,7 @@ pub async fn github_thread_propose(
 ) -> Result<Value, String> {
     nest_only(&window)?;
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = budget(&app)?;
     let thread = vults_connectors::github::review_thread(&id).await;

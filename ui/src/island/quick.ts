@@ -57,7 +57,7 @@ export function weekQuick(
     ? null
     : el("p", {
         class: "quick-note",
-        text: t("The local history is off: Settings, Activity."),
+        text: t("The local history is off: Settings, Usage and budget."),
       });
   const weeks =
     nav && history

@@ -506,7 +506,7 @@ pub async fn github_item_detail(
         return Err("The item's detail belongs to the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -531,7 +531,7 @@ pub async fn github_issues(
         return Err("The issues list belongs to the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -569,7 +569,7 @@ pub async fn github_repo_labels(
         return Err("Labels are read for the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -591,7 +591,7 @@ pub async fn github_branch_state(
         return Err("A branch is read for the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -613,7 +613,7 @@ pub async fn github_branch_failure(
         return Err("A branch's failure is read for the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -633,7 +633,7 @@ pub async fn github_latest_release(
         return Err("A release is read for the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
@@ -655,7 +655,7 @@ pub async fn github_pr_files(
         return Err("A pull request's files are read for the Nest.".into());
     }
     if !github_on(&app) {
-        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+        return Err("Turn on the GitHub connector first (Settings → Repositories and issues).".into());
     }
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;

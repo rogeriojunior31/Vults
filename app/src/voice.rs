@@ -279,10 +279,10 @@ pub fn voice_start(
     crate::doctor::dictation::stop_mic(&app);
     // Zeca's chat needs him on; a specialist's runs without him, as its turns do.
     if owner.is_none() && !crate::settings::zeca(&app) {
-        return Err("Zeca is off (Settings → Flock & Zeca).".into());
+        return Err("Zeca is off (Settings → Zeca).".into());
     }
     if !ready(&app) {
-        return Err("Choose a voice model in Settings → Dictation → Voice first.".into());
+        return Err("Choose a voice model in Settings → Dictation → Voice input first.".into());
     }
     // Never waited on: this recording goes without it, the next one has it.
     tauri::async_runtime::spawn(fetch_vad());

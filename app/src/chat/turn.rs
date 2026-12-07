@@ -155,7 +155,7 @@ pub(crate) async fn send(
         return Err("Specialist conversations do not accept voice commands or flock mentions.".into());
     }
     if zeca_switch_blocks_turn(crate::settings::zeca(&app), !companion) {
-        return Err("Zeca is off (Settings → Flock & Zeca).".into());
+        return Err("Zeca is off (Settings → Zeca).".into());
     }
     let memories = if companion {
         crate::recall::passages(&app, &text, crate::recall::PREFETCH, true).await
@@ -164,7 +164,7 @@ pub(crate) async fn send(
     };
     origin.check(&app)?;
     if zeca_switch_blocks_turn(crate::settings::zeca(&app), !companion) {
-        return Err("Zeca is off (Settings → Flock & Zeca).".into());
+        return Err("Zeca is off (Settings → Zeca).".into());
     }
     if !chat.started() && companion {
         let (api, model) = api_choice(&app);

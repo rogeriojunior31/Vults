@@ -619,7 +619,7 @@ export function createNest(
     // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
     recipientPicker.disabled = true; previous.element.inert = true;
     try {
-      if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
+      if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Zeca)."));
       await previous.flushDraft();
       if (mine !== recipientRequest) return false;
       let next = companionChat;

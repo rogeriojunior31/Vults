@@ -450,7 +450,7 @@ export function createHistory(load: () => Promise<HistoryView>, query?: RecordsB
               "Each finished turn of your agents, counted on this computer. The week's recap and the year's grid are in Week.",
             )
           : t(
-              "Settings, Activity keeps no history now: turn it on there to see your agents' turns here.",
+              "Settings, Usage and budget keeps no history now: turn it on there to see your agents' turns here.",
             )),
       summary(
         [String(h.turns.length), t("Kept turns")],

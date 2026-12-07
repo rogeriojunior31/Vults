@@ -95,8 +95,8 @@ pub enum ChatAccess {
     AcceptEdits,
     /// The user's accepted policies answer what they cover; the rest asks.
     Policies,
-    /// Everything runs with no card, but a destructive call, what a policy denies or asks first,
-    /// and nothing once the conversation read content from outside.
+    /// Everything runs with no card, destructive calls included; only a policy's deny still denies.
+    /// An unattended run gets it only when its task has it too.
     Full,
 }
 
