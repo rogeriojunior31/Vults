@@ -11,3 +11,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''^crates/chat/tests/specialist_codex\.rs$''']
 regexes = ['''^e30\.eyJzdWIiOiJGQUtFX1VTRVIifQ\.test$''', '''^e30\.eyJzdWIiOiJPVEhFUl9VU0VSIn0\.test$''']
+
+# A `data-setting` names a Settings row for search and focus (`dictation-x11-keys`), never a
+# secret. Matched on the line, not a commit hash, so a squash merge keeps it allowed.
+[[rules.allowlists]]
+description = "Settings row names written to dataset.setting"
+regexTarget = "line"
+regexes = ['''\.dataset\.setting\s*=\s*["'`][a-z0-9:_-]+["'`]''']
