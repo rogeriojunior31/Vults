@@ -682,7 +682,7 @@ fn breaking_method(cmd: &str) -> bool {
     for (open, _) in lower.match_indices('(') {
         let name_start = lower[..open]
             .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .map_or(0, |i| i + 1);
+            .map_or(0, |i| i + lower[i..].chars().next().map_or(1, char::len_utf8));
         let name = &lower[name_start..open];
         if name.is_empty() {
             continue;
@@ -1449,7 +1449,7 @@ mod tests {
         for cmd in [
             r"Get-ChildItem C:\work",
             "git status",
-            "Get-Content a.txt | Select-String x",
+            "Get-Content a.txt | Select-String 'ʛx()'",
             "Set-Location src",
             // Everyday PowerShell syntax is only values: it never asks on its own (full access
             // answered nothing on Windows while it did).
