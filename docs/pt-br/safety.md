@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 9826433dea2a -->
+<!-- source: 895cd114c53b -->
 
 O que o Vults promete:
 
@@ -12,10 +12,9 @@ O que o Vults promete:
   card exato, no prazo, e nunca vista antes (aprovar pede a sua biometria no telefone, negar não;
   veja [O telefone](guide/phone.md)); e, só no chat do Zeca, o acesso que você escolheu para os cards
   dele ([Quem responde os cards do Zeca](guide/chat.md#who-answers-zecas-cards)); no acesso total,
-  a negação ou o perguntar de uma política continuam valendo, e conteúdo de fora traz os cards de
-  volta. Uma chamada
-  destrutiva (`rm -rf`, um push forçado) sempre pergunta: o card dela não oferece **Always**, e
-  nenhuma regra, política ou acesso total a responde. Uma pergunta do Claude Code só é respondida com
+  que você confirma, tudo roda, chamadas destrutivas inclusive, e só a negação de uma política
+  continua negando. Em qualquer outro lugar, uma chamada destrutiva (`rm -rf`, um push forçado)
+  sempre pergunta: o card dela não oferece **Always**, e nenhuma regra ou política a responde. Uma pergunta do Claude Code só é respondida com
   a escolha ou as palavras que você deu no card dela.
 - **Uma tarefa agendada nunca responde por você.** Uma
   [tarefa agendada](guide/scheduled-tasks.md) roda o Zeca ou o especialista dela sem janela aberta. A execução
@@ -145,7 +144,7 @@ O que o Vults promete:
   memória, o sono do Zeca e as execuções das tarefas agendadas) pergunta antes ao portão de rede do app: só um recurso que você ligou,
   cada um com o próprio limite diário (veja a tabela), cada requisição guardada como uma linha no
   `vults.sqlite` (quando, qual recurso, se respondeu; 30 dias). Um conector que passa do limite
-  espera e diz isso em Settings → Connectors.
+  espera e diz isso em Settings → Repositories and issues.
 
 O que ele guarda fica neste computador, nunca é enviado para lugar nenhum e está listado em
 [Configurações e arquivos](reference/settings.md#where-things-live-linux); o
@@ -231,11 +230,11 @@ acesso ao app.
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
 | A execução de uma tarefa agendada (**Settings → Tarefas agendadas → Execuções agendadas**, desligado até você ligar) | O app, no horário da tarefa; ou você, com **Executar agora** | O prompt da tarefa vai para o próprio motor do Zeca ou do especialista (a CLI dele ou o provedor de API), como se você o enviasse pela janela do especialista, com o acesso dele limitado como [Tarefas agendadas](guide/scheduled-tasks.md#what-a-run-may-do-without-you) explica; pelo portão de rede (48 execuções por dia), cada execução no rastro; **Executar agora** é o seu clique e não precisa de chave | `app/src/routines.rs`, `app/src/chat.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
-| A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Connectors**, pelo portão de rede (3.000 por dia). Com o Lab *Agents in WSL* ligado e a CLI do GitHub de uma distro escolhida em **Settings → Machines**, esta e todas as outras requisições pelo `gh` abaixo rodam o mesmo comando dentro dessa distro, no login que o `gh` tem lá; o portão, os limites e o rastro são os mesmos, e nenhum token é lido em nenhum dos lados | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
+| A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Repositories and issues**, pelo portão de rede (3.000 por dia). Com o Lab *Agents in WSL* ligado e a CLI do GitHub de uma distro escolhida em **Settings → Machines**, esta e todas as outras requisições pelo `gh` abaixo rodam o mesmo comando dentro dessa distro, no login que o `gh` tem lá; o portão, os limites e o rastro são os mesmos, e nenhum token é lido em nenhum dos lados | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
 | Consulta do conector GitLab.com (pelo `glab`) | O app, na própria agenda | Opção independente do GitLab em **Settings > Repositories and issues**, gate de rede (3.000 por dia), uma consulta limitada e somente leitura; autenticação pela CLI, sem leitura de tokens nem escritas remotas | `crates/connectors/src/gitlab.rs` |
 | Conta, pull requests, reviews, checks, jobs do Actions, branches padrão e releases do Gitea | O app; consultas adaptadas à atividade e à quantidade de requisições | Opção independente do Gitea; cada GET passa pelo gate de rede (3.000 por dia), URL/token vinculados no cofre do sistema, apenas HTTPS verificado, sem redirecionamentos/proxies nem escritas remotas; paginação completa e limitada, vínculo ao commit/run/tentativa, resposta e duração limitadas | `crates/connectors/src/gitea.rs`, `crates/connectors/src/gitea/` |
 | O *Check access* do GitHub: a conta do `gh` e, se você indicar um, as permissões de um repositório (pelo `gh`) | Você, ao clicar em **Check access** no GitHub em **Settings → Repositories and issues** | Funciona com o conector desligado; no máximo duas leituras por clique, registradas no rastro, 20 verificações por dia; só a causa aparece, nunca a saída do `gh` ou um token | `crates/connectors/src/github/diagnose.rs`, `app/src/connectors.rs` |
-| O seu calendário de contribuições do GitHub (pelo `gh`) | Você, ao abrir a aba GitHub de **Settings → Usage and budget** | O conector do GitHub ligado | `crates/connectors/src/github.rs` |
+| O seu calendário de contribuições do GitHub (pelo `gh`) | Você, ao abrir a aba GitHub da grade do ano em **Activity → Week**, no Nest | O conector do GitHub ligado | `crates/connectors/src/github.rs` |
 | Um squash merge do seu pull request (pelo `gh`), com uma linha no rastro local | Você, ao clicar em **Squash and merge** na linha dele nas Connections da ilha, e depois em **Merge** | O conector do GitHub ligado; só o seu próprio pull request, aprovado, com os checks passando | `crates/connectors/src/github.rs`, `app/src/connectors.rs` |
 | A leitura de uma issue ou pull request nas Connections do Nest: o detalhe, a linha do tempo, a busca da aba Issues, os arquivos alterados, as labels de um repositório, as execuções que falharam num commit, a branch do Chat com a sua pull request e os checks (pelo `gh`) | Você, ao abrir um item, uma aba, *Load older* ou *Load more*, um seletor, *Rerun failed checks*, ou uma pasta do Chat numa branch do GitHub | O conector do GitHub ligado, só a página do próprio Nest, pelo gate da rede; o texto do item é mostrado como texto, nunca executado | `crates/connectors/src/github/item.rs`, `app/src/connectors.rs` |
 | Uma mudança no GitHub pelas Connections do Nest: um comentário, fechar ou reabrir, labels, responsáveis, uma revisão com comentários de linha, resolver uma conversa, pronta ou rascunho, um merge com o método, rodar de novo jobs que falharam, uma pull request criada pela barra do Chat (pelo `gh`) | Você: cada uma é lida no GitHub antes e mostrada numa prévia (o quê, onde, qual conta e qual commit), e só é enviada no seu clique | O conector do GitHub ligado; o GitHub lido de novo antes e depois da escrita; uma proposta com mais de dez minutos não é enviada; um merge ou um rerun é reservado para nunca ir duas vezes; toda mudança no log de auditoria como sua | `app/src/issue_acts.rs`, `crates/connectors/src/github.rs`, `app/src/flock_tools/` |

@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 9ef4e142c71e -->
+<!-- source: edf13a18006b -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -8,7 +8,7 @@ expandir ou recolher é mantida nas atualizações. Janelas estreitas abrem o de
 voltam à linha selecionada. O merge continua exigindo sua própria confirmação.
 
 Os conectores trazem novidades de serviços externos para a ilha. Cada um fica desligado até você
-ligá-lo em **Settings → Connectors**.
+ligá-lo em **Settings → Repositories and issues**.
 
 ## Gitea
 
@@ -18,7 +18,7 @@ subpasta, por exemplo `https://git.example.com:8443/team/`) e um token com os es
 Não acrescente `/api/v1`. Salve a conexão e
 depois ative **Gitea** separadamente. Não é necessário instalar uma CLI.
 
-![Connections antes de configurar alguma: GitHub, GitLab e Gitea, cada uma com o que mostra e Turn on in Settings](../../assets/nest-connections.png)
+![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com uma execução falhando no branch main, e o detalhe dela com Ask Zeca why, o que quebrou e os checks que falharam](../../assets/nest-connections.png)
 
 A URL e o token são armazenados juntos no cofre do sistema. O token nunca entra nas configurações ou snapshots.
 As configurações mostram a URL, mas nunca leem o token de volta. Um token vazio mantém o salvo
@@ -151,7 +151,7 @@ minutos quando o `gh` não está instalado, está deslogado ou teve o acesso rec
 falta, o login SAML de uma organização), e de 4 a 15 (dobrando) nos outros casos. Abrir a
 ilha ou o card verifica antes quando a última verificação tem mais de um minuto, exceto sob um
 limite de requisições. O GitHub é verificado no máximo 3.000 vezes por dia; passado isso,
-**Settings → Connectors** mostra **Budget spent**. Se o GitHub responder com dados parciais (por
+**Settings → Repositories and issues** mostra **Budget spent**. Se o GitHub responder com dados parciais (por
 exemplo, porque um repositório exige login via SAML), o Vults mantém o último snapshot completo e
 mostra um erro. Campos ausentes não são tratados como prova de que um pull request ou repositório
 não existe.

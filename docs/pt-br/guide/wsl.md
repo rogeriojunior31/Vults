@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: 71b87fa092a2 -->
+<!-- source: 04da931c6248 -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -170,7 +170,7 @@ Os medidores da ilha continuam sendo os deste computador.
   só números, nunca o que foi dito. Quando uma distro tem uso, o Custo pode mostrar todas as
   máquinas, este computador ou uma distro. Os turnos de uma distro aparecem em Activity, no resumo
   da semana e no diário do Zeca como *{project} · WSL distro {name}*, e um turno do chat numa pasta
-  da distro mostra essa distro em **Activity → Traces**.
+  da distro mostra essa distro em **Activity → Log → Zeca**.
 
 <a id="connections"></a>
 

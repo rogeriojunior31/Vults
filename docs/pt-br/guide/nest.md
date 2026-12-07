@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 3b0cff91c391 -->
+<!-- source: 2e4edfced805 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -17,7 +17,11 @@ temas SP Night, três vistas de São Paulo à noite (**Noite Paulista**; **Garoa
 chuvisco; **Pico do Jaraguá**, o escuro da mata), em todas as janelas. Cada tema é um bloco com uma
 pequena imagem do Vults nas próprias cores (a ilha com o bando no fio, a lista do Nest e um cartão):
 Dark e Light primeiro, depois as três vistas SP Night sob o nome delas. As setas mudam a escolha; ela
-vale na hora, e uma mudança que não pode ser salva volta atrás com um aviso. Atividade e Conexões usam abas sublinhadas; as cores de status mantêm seus significados. O palco do Flock,
+vale na hora, e uma mudança que não pode ser salva volta atrás com um aviso.
+
+![Settings, Appearance: a galeria de temas com Dark, Light e os três temas SP Night, Chat text size com uma conversa de amostra, e Language](../../assets/settings-appearance.png)
+
+Atividade e Conexões usam abas sublinhadas; as cores de status mantêm seus significados. O palco do Flock,
 os diffs e os controles do Compact seguem o mesmo tema, incluindo a atualização ao vivo
 das cores dos agentes nas aves e do fio.
 
@@ -112,7 +116,7 @@ sessão na frente. Quando a saída de um comando da sessão cita um servidor loc
 (`http://localhost:5173`, `127.0.0.1:8000`), o card dela o lista em **Local server** com um botão
 que o abre no navegador; ficam os três mais recentes, e só endereços deste computador abrem.
 
-![O Flock do Nest: cinco sessões no fio, a lista de sessões com seus filtros e o custo, o contexto, os passos recentes e os arquivos alterados da sessão escolhida](../../assets/nest-flock.png)
+![O Flock do Nest: duas sessões no fio, a lista de sessões com seus filtros e os servidores locais, o tempo rodando, o custo, o contexto, o consumo da sessão e os passos recentes da sessão escolhida](../../assets/nest-flock.png)
 
 Acima da lista, **All sessions**, **Needs you**, **Working**, **Failed** e **Quiet sessions**
 filtram as linhas. Quiet inclui sessões em repouso e aves sinalizadas por silêncio. As contagens
@@ -163,8 +167,8 @@ As leituras locais ocorrem a cada dois segundos para sessões já conhecidas, fo
 
 As estimativas consultam o [models.dev](https://models.dev) a cada 15 minutos quando **Preços dos modelos atualizados automaticamente** está ativo, ou por atualização manual. Nenhum dado de sessão é enviado. O cache expira após 24 horas sem verificação, inclusive para logs inalterados do Copilot/Kimi. Modelos ambíguos, tarifas ausentes e totais sem a faixa de contexto por chamada não recebem preços inventados. Custos nativos mantêm a própria origem.
 
-**Uso do Claude** permite consultar separadamente o limite da conta a cada cinco
-minutos, sem enviar um prompt ao modelo. Ler o resumo não faz
+**Claude usage**, no Status do Claude Code em **Settings → Agents**, permite consultar
+separadamente o limite da conta a cada cinco minutos, sem enviar um prompt ao modelo. Ler o resumo não faz
 requisições de rede nem altera a configuração do agente. Em Full, o uso dos planos continua
 embaixo, âmbar a partir de 70% e vermelho a partir de 90%.
 
@@ -268,10 +272,11 @@ aba Chat.
 
 ## Activity
 
-**Histórico** usa **Buscar turnos**; **Auditoria** usa **Buscar respostas e comandos**, conforme os
-registros de cada tela. **Limpar filtros** fica disponível quando existe uma busca. Pressione **Esc**
+As abas de Activity são **Week**, **Dictation**, **By project**, **Cost**, **Plans** e **Log**. Em
+**Log**, **Agentes** usa **Buscar turnos** e **Respostas e alterações** usa **Buscar respostas e
+comandos**, conforme os registros de cada tela. **Limpar filtros** fica disponível quando existe uma busca. Pressione **Esc**
 numa busca preenchida para limpá-la e manter o foco ali; a composição de texto mantém sua tecla Escape.
-Histórico e Auditoria mantêm suas buscas separadamente até você sair do Vults.
+Cada tela mantém sua busca separadamente até você sair do Vults.
 Voltar para Mini ou Quick aguarda o salvamento das buscas pendentes; reabrir o Nest
 restaura os filtros. **Limpar filtros** limpa apenas a busca daquela subseção.
 Uma restauração atrasada preserva qualquer texto digitado depois.
@@ -294,10 +299,12 @@ O que este computador guarda, só lido aqui:
   Projects**.
 - **Registro → Agentes**: cada turno terminado dos seus agentes, só contagens. Busque nos registros
   carregados por projeto, agente ou estado; **Limpar filtros** restaura a lista.
-- **Cost**: quanto os agentes custaram hoje e o **orçamento diário** definido em
-  **Settings → Usage and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
-  frente a esse orçamento, e por roost. **Configurar orçamento** abre o editor do orçamento
+- **Cost**: quanto os agentes custaram hoje diante do **orçamento diário** definido em
+  **Settings → Usage and budget**, e o que eles usaram nas suas máquinas em 24 horas ou em 7, 30 ou
+  90 dias, por provedor e por modelo. **Budget settings** abre o editor do orçamento
   ([Custo e orçamento diário](activity.md#cost-and-a-daily-budget)).
+- **Plans**: as janelas de cada plano, quando reiniciam, o ritmo e os resets guardados, do Claude
+  Code, do Codex, do Antigravity e do Grok Build ([Planos](activity.md#plans)).
 - **Registro → Zeca**: o trabalho do próprio Zeca, cada turno do chat com o modelo, os tokens e o custo, e
   abaixo dele cada card de ferramenta com quanto tempo esperou por uma resposta; guardado por 30 dias.
 - **Registro → Respostas e alterações**: busque nos registros carregados por projeto, agente, resposta, ferramenta ou comando.
@@ -306,7 +313,7 @@ O que este computador guarda, só lido aqui:
 
 Atividade > **By project** mantém a busca até você sair do Vults, inclusive ao
 voltar para a ilha ou fechar e reabrir o Nest. **Clear filters** limpa só essa
-busca; History e Audit mantêm as próprias. Se a lista de projetos ficar vazia,
+busca; as telas do Log mantêm as próprias. Se a lista de projetos ficar vazia,
 uma busca ativa continua editável. Digitar filtra os projetos já carregados sem
 recarregá-los nem recarregar a atividade semanal.
 
@@ -317,11 +324,11 @@ até você sair do Vults. Em uma janela estreita, o detalhe selecionado abre de 
 Voltar retorna à lista filtrada. Se o item desaparecer, a lista abre no lugar dele.
 Uma confirmação de merge ainda pendente é descartada ao fechar o Nest.
 
-![Connections ainda sem nada configurado: GitHub, GitLab e Gitea, cada um com o que mostra e Turn on in Settings](../../assets/nest-connections.png)
+![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com uma execução falhando no branch main, e o detalhe dela com Ask Zeca why, o que quebrou e os checks que falharam](../../assets/nest-connections.png)
 
 O conector escolhido tem um único cabeçalho: a última sincronização (ou por que falhou),
 **↻ Refresh** para consultar de novo (no máximo uma vez por minuto) e **Manage connections** para
-**Settings → Connectors**. O seletor aparece só quando vários conectores têm cards. Um conector
+**Settings → Repositories and issues**. O seletor aparece só quando vários conectores têm cards. Um conector
 ligado aguardando seu primeiro card mostra a espera ou o erro com Atualizar e Configurações;
 um status que não pôde ser lido oferece **Try again**, sem tratar o conector como desligado.
 Quando o limite diário de requisições se esgota, o motivo da espera fica explícito.
@@ -509,14 +516,15 @@ falha de leitura oferece **Tentar novamente**, sem iniciar agentes nem fazer sol
 
 ## Ditado
 
-A quinta aba abre o [histórico de ditado](dictation.md#history), inclusive com o Zeca
-desligado. A navegação compartilhada reúne Histórico, Comandos de voz, Dicionário e Trechos com
-páginas separadas de configuração: Voz, Atalhos de teclado, Configurações dos comandos,
-Vocabulário, Estilos, Colagem, Privacidade e Diagnóstico. O editor compartilhado de modelo e idioma
+A quarta aba abre o [histórico de ditado](dictation.md#history), inclusive com o Zeca
+desligado. A navegação lateral reúne Histórico, Comandos de voz, Conversa por voz e Reuniões em
+*Voice*, e Dicionário, Trechos e Estilos em *Your words*. **Dictation settings** abre as páginas de
+configuração: Voz, Atalhos de teclado, Configurações dos comandos, Vocabulário, Estilos, Colagem,
+Privacidade e Diagnóstico. O editor compartilhado de modelo e idioma
 de transcrição fica em Voz; o Chat oferece um link. A configuração mantém sua webview privilegiada;
 as transcrições ficam no Nest. Estatísticas abre Atividade > Ditado. Janelas estreitas usam um seletor
 de página com rótulo; o conteúdo rola separadamente. Busca, detalhes, rascunhos e posição de leitura
 sobrevivem à troca de tamanho. Excluir transcrições mantém uso medido e preferências de Suas palavras.
 Veja o [processamento das suas palavras](dictation.md#your-words).
 
-![A página de histórico do Ditado: segure a tecla, fale e solte, a escolha do modelo de voz e o histórico pesquisável](../../assets/nest-dictation.png)
+![A página de histórico do Ditado: segure Ctrl+Alt+F4, fale e solte, depois uma busca no que você ditou e um histórico vazio](../../assets/nest-dictation.png)

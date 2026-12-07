@@ -1,7 +1,7 @@
 # Approving from the island
 
 When Claude Code, Codex, OpenCode, Qwen Code or Copilot CLI asks permission for a tool call, the island opens on a
-card that shows exactly what **Allow** authorizes (Antigravity, Cursor, Factory Droid, Hermes Agent and Kimi Code are the exceptions,
+card that shows exactly what **Allow** authorizes (Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code and Grok Build are the exceptions,
 [below](#agents-that-ask-in-their-own-prompt)):
 
 - the agent's own words for it, when it gives them (*Run the test suite, then the linter*);
@@ -76,7 +76,7 @@ for everywhere; a newer one replaces the older. **Revoke** asks once more, then 
 again. Policy **allow** remains limited to Claude Code. Other agents now show their operation
 folder when provided; widening automatic allows still requires separate per-agent verification.
 For Codex, OpenCode, Qwen Code and Copilot CLI a policy can deny or ask. Agents whose permissions
-get no card (Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code) are not answered by one. Zeca's chat follows them only when you choose **Your policies** or **Full access**
+get no card (Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code, Grok Build) are not answered by one. Zeca's chat follows them only when you choose **Your policies** or **Full access**
 for it ([Who answers Zeca's cards](chat.md#who-answers-zecas-cards)).
 
 ```
@@ -133,10 +133,15 @@ ask tool WebFetch
 
 ## What was answered
 
-**Settings → Approvals** opens on what answers without a card: **Always allowed** and **Policies**,
-each behind one line that opens (open when it holds something), under a warning that says when Zeca's
-chat has full access or follows your policies. Below them are the last five answers, by day, and the
-way to all of them. The whole log is **Activity → Audit**, grouped by day, newest first. It
+**Settings → Approvals** opens on **Zeca's cards**: who answers them, **Asks first**, **Accept
+edits**, **Your policies** or **Full access** ([Who answers Zeca's cards](chat.md#who-answers-zecas-cards)),
+with a warning while full access is on. Then **What answers without a card**: **Always allowed**
+and **Policies**, each behind one line that opens (open when it holds something). Below them are
+the last five answers, by day, and the way to all of them.
+
+![Settings, Approvals: who answers Zeca's cards, with Full access chosen and its warning, then Always allowed and Policies](../assets/settings-approvals.png)
+
+The whole log is **Activity → Log → Answers and changes**, grouped by day, newest first. It
 keeps three things, and the figures on top count each and filter the list to it: **Answers** (every
 card's answer: ✓ allowed, ✗ denied, or a question answered), **Back to the terminal** (a card sent
 there or nobody answered in time) and **Setup changes** (hooks installed or removed, an outside
@@ -290,7 +295,7 @@ is never touched.
 
 ## Agents that ask in their own prompt
 
-Antigravity, Cursor, Factory Droid, Hermes Agent and Kimi Code ask their permissions in their own terminal or
+Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code and Grok Build ask their permissions in their own terminal or
 prompt, and the island never answers them: their birds show the steps. The one exception is
 Antigravity's shell commands, once its **Approve commands from the island** switch is on
 ([Antigravity](other-agents.md#antigravity)). [What each agent can do](other-agents.md#what-each-agent-can-do)

@@ -35,9 +35,9 @@ setup** (the Claude Code and Codex CLIs, each *Signed in*, *Installed* or *Not i
 asks the CLI itself, `claude auth status` or `codex login status`, and reads only whether it is
 signed in, falling back to whether its login file is there; **Sign in** beside one that is not opens
 a terminal with that CLI's own sign-in, which Vults never sees; then every agent that speaks
-ACP and is installed here (Qwen Code, Copilot CLI and Kimi Code only once turned on in
+ACP and is installed here (Qwen Code, Copilot CLI, Kimi Code and Grok Build only once turned on in
 **Settings → Labs**, until each is checked with a live turn), such as Antigravity (`agy acp`, its telemetry off), OpenCode, Qwen Code,
-Copilot CLI or Kimi Code, which uses its own model and its own permission settings, as in its
+Copilot CLI, Kimi Code or Grok Build, which uses its own model and its own permission settings, as in its
 terminal: what it asks for is a card, and what its settings allow it runs, with the turn's
 **Activity** saying *Ran by the agent's own settings, without asking*; the model menu lists the agent's own models (asked once from a session it opens in a folder of
 Vults' own, then kept), and one picked mid-conversation applies from the next turn; Antigravity and
@@ -93,7 +93,7 @@ The chat is Zeca's: with him turned off (**Settings → Zeca → Zeca**) there i
 or Chat microphone, and files dropped on the island are not taken. Independent
 [local dictation](dictation.md#dictate-into-any-app) still works, including its talk key.
 See [Without Zeca](island.md#without-zeca). Change the global keys in System Settings → Shortcuts;
-Settings > General shows the bindings the desktop reports.
+**Settings → Keyboard shortcuts** shows the bindings the desktop reports.
 
 ## Where it works
 
@@ -594,6 +594,8 @@ does not change the permission checks. Collapsing a card never grants access.
 **Settings → Approvals → Zeca's cards** chooses, for every conversation, at once:
 
 - **Asks first** (the default): a card for each call, as above.
+- **Accept edits**: an edit to a file inside the conversation's folder runs with no card, unless it
+  is destructive, reaches outside the folder or into `.git`; commands and outside calls still ask.
 - **Your policies**: the [policies](approvals.md#policies) you accepted answer the chat's calls as
   they answer Claude Code's on the island. A deny denies, an allow allows (Claude Code's calls,
   inside the conversation's folder), the rest asks.

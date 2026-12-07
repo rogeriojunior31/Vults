@@ -18,6 +18,9 @@ Each theme is a tile holding a small picture of Vults in its own colors (the isl
 the wire, the Nest's list and a card): Dark and Light first, then the three SP Night views under
 their name. Arrow keys move the choice; it applies at once, and a change that can't be saved goes
 back with a note.
+
+![Settings, Appearance: the theme gallery with Dark, Light and the three SP Night themes, Chat text size with a sample conversation, and Language](../assets/settings-appearance.png)
+
 Activity and Connections use underlined view tabs; status colors keep their meaning. The Flock stage,
 diffs and Compact controls follow the same theme, including live changes to the birds'
 agent colors and wire.
@@ -242,7 +245,7 @@ keeps its own session in front. When a session's command output names a local se
 (`http://localhost:5173`, `127.0.0.1:8000`), its card lists it under **Local server** with a button
 that opens it in the browser; the three latest stay, and only this computer's addresses open.
 
-![The Nest's Flock: five sessions on the wire, the session list with its filters, and the selected session's cost, context, recent steps and changed files](../assets/nest-flock.png)
+![The Nest's Flock: two sessions on the wire, the session list with its filters, and the selected session's local servers, running time, cost, context, session consumption and recent steps](../assets/nest-flock.png)
 
 Above the list, **All sessions**, **Needs you**, **Working**, **Failed** and **Quiet sessions**
 filter the rows. Quiet includes resting sessions and birds flagged for silence. Counts cover the
@@ -291,8 +294,8 @@ Local readers run every two seconds for sessions already in the flock, off the U
 
 Catalog estimates use [models.dev](https://models.dev) every 15 minutes when **Automatic model prices** is enabled, or on manual refresh. No session data is sent. After 24 hours without successful verification, cached estimates become unavailable, including unchanged Copilot/Kimi logs. Unknown/ambiguous models, missing cache tariffs and aggregate usage with unknown context tiers are not assigned guessed prices. Native cost reports retain their own provenance.
 
-**Claude usage** separately enables a native account-allowance check every five minutes without
-sending a model prompt.
+**Claude usage**, in Claude Code's Status on **Settings → Agents**, separately enables a native
+account-allowance check every five minutes without sending a model prompt.
 Reading the summary makes no network request and changes no agent configuration. In Full, the
 plans' usage remains below, amber from 70% and red from 90%.
 
@@ -388,10 +391,11 @@ composer waits in the middle with a few questions to start. Without Zeca there i
 
 ## Activity
 
-**History** uses **Search turns**; **Audit** uses **Search answers and commands**, matching the
-records each view contains. **Clear filters** is available when a query is present. Press **Esc**
+Activity's tabs are **Week**, **Dictation**, **By project**, **Cost**, **Plans** and **Log**.
+In **Log**, **Agents** uses **Search turns** and **Answers and changes** uses **Search answers and
+commands**, matching the records each view contains. **Clear filters** is available when a query is present. Press **Esc**
 in a non-empty search to clear it and keep focus there; text composition retains its Escape key.
-History and Audit keep their searches independently until Vults exits. Returning
+Each view keeps its search independently until Vults exits. Returning
 to Mini or Quick waits for pending search saves; reopening the Nest restores the
 filters. **Clear filters** clears only that subsection's search. A delayed
 restoration leaves any newer typing alone.
@@ -413,10 +417,12 @@ What this computer keeps, read only here:
   ([Zeca's memory](memory.md#project-memory)). **Preferences ↗** opens **Settings → Projects**.
 - **Log → Agents**: each finished turn of your agents, counts only. Search the loaded
   records by project, agent or status; **Clear filters** restores the list.
-- **Cost**: what the agents cost today and the **daily budget** set in **Settings → Usage and budget**,
-  your plans' usage windows and what the agents cost over the last two weeks, against that budget,
-  and by roost. **Budget settings** opens the budget editor
+- **Cost**: what the agents cost today against the **daily budget** set in **Settings → Usage and
+  budget**, and what they used on your machines over 24 hours or 7, 30 or 90 days, by provider and
+  by model. **Budget settings** opens the budget editor
   ([Cost and a daily budget](activity.md#cost-and-a-daily-budget)).
+- **Plans**: each plan's windows, when they reset, the pace and the banked resets, for Claude Code,
+  Codex, Antigravity and Grok Build ([Plans](activity.md#plans)).
 - **Log → Zeca**: Zeca's own work, each chat turn with its model, tokens and cost, and under it each
   tool card with how long it waited for an answer; kept 30 days.
 - **Log → Answers and changes**: search the loaded records by project, agent, answer, tool or command.
@@ -425,7 +431,7 @@ What this computer keeps, read only here:
 
 Activity > **By project** keeps its search until Vults exits, including when you
 return to the island or close and reopen the Nest. **Clear filters** clears only
-this search; History and Audit keep theirs. A project list that becomes empty
+this search; the Log's views keep theirs. A project list that becomes empty
 leaves an active search editable. Typing filters the loaded projects without
 reloading them or the weekly activity.
 
@@ -436,10 +442,10 @@ item until Vults exits. In a narrow window, the selected detail opens again; Bac
 returns to the filtered list. If the item disappears, the list opens instead.
 An unfinished merge confirmation is discarded when the Nest closes.
 
-![Connections with nothing set up yet: GitHub, GitLab and Gitea, each with what it shows and Turn on in Settings](../assets/nest-connections.png)
+![Connections with GitHub on: its sections and repositories on the left, the Inbox with a failing run on the main branch, and its detail with Ask Zeca why, what broke and the failing checks](../assets/nest-connections.png)
 
 The chosen connector has one header: its last sync (or why it failed), **↻ Refresh** to ask again
-(at most once a minute), and **Manage connections** for **Settings → Connectors**. A selector
+(at most once a minute), and **Manage connections** for **Settings → Repositories and issues**. A selector
 appears only when several connectors have cards. An enabled connector awaiting its first card
 shows its waiting/error state with Refresh and Settings; an unreadable status offers **Try again**
 without treating the connector as off. A spent daily request budget says why checks are waiting.
@@ -476,8 +482,9 @@ turns one on ([Connectors](connectors.md)).
 
 ## Dictation
 
-The fifth tab opens [dictation history](dictation.md#history), including with Zeca off.
-The shared navigation groups History, Voice commands, Dictionary and Snippets with separate
+The fourth tab opens [dictation history](dictation.md#history), including with Zeca off.
+Its side navigation groups History, Voice commands, Voice conversation and Meetings under *Voice*,
+and Dictionary, Snippets and Styles under *Your words*. **Dictation settings** opens the
 configuration pages: Voice, Keyboard shortcuts, Command settings, Vocabulary, Styles, Paste,
 Privacy and Diagnostics. The shared transcription model/language editor lives in Voice; Chat
 links there. Configuration keeps its privileged webview; transcripts stay in Nest.
@@ -486,4 +493,4 @@ scrolls independently. History search, disclosures, drafts and reading position 
 changes. Erasing transcripts keeps measured usage and Your words preferences. See
 [Your words processing](dictation.md#your-words).
 
-![Dictation's history page: hold the key, speak and release, the voice model setup, and the searchable history](../assets/nest-dictation.png)
+![Dictation's history page: hold Ctrl+Alt+F4, speak and release, then a search of what you dictated and an empty history](../assets/nest-dictation.png)

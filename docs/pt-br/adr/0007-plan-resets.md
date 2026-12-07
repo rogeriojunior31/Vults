@@ -1,5 +1,5 @@
 # 0007. Usar os reinícios guardados de um plano
-<!-- source: af9e5c8c0619 -->
+<!-- source: 305eefd4f08e -->
 
 **Status:** Aceito (B e C), 2026-11-30. O dono escolheu usar os reinícios a partir do cartão para
 os dois provedores, dentro dos limites abaixo; A continua ao lado deles, e D não é mais esperada.
@@ -76,7 +76,7 @@ Ler ou gastar esses reinícios significa:
 
 É a primeira vez que o Vults lê a credencial de outro aplicativo, então a regra 4 do `CLAUDE.md` a
 nomeia como a única exceção. Os limites, como foram construídos (`crates/chat/src/claude_resets.rs`,
-`app/src/resets.rs`; os arquivos são lidos por `vults_agents::resets::claude_sign_in`): o interruptor **Settings → General → Claude usage** (antes um interruptor
+`app/src/resets.rs`; os arquivos são lidos por `vults_agents::resets::claude_sign_in`): o interruptor **Settings → Agents → Claude usage** (antes um interruptor
 próprio, desligado por padrão; unido ao Claude usage em 2026-11-30 a pedido do dono), cujas palavras
 dizem que o Vults lê o login do Claude Code, e desligado nada é lido; o token lido só
 no momento de uma chamada, mantido em memória dentro dessa chamada, enviado só para

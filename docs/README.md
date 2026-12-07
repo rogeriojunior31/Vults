@@ -2,7 +2,7 @@
 
 Vults shows your coding agents on your desktop and gives you a companion to work with.
 **The flock**: every Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI,
-Cursor, Factory Droid and Kimi Code session is a vulture that shows what it is doing; approve or deny
+Cursor, Factory Droid, Kimi Code and Grok Build session is a vulture that shows what it is doing; approve or deny
 its permissions with a click, answer its questions, jump to its terminal, and get news from GitHub,
 GitLab and Gitea. **Zeca**: a black vulture who chats with you through the CLIs you already use and
 listens to your voice. He is optional: turn him off and the flock works without him.
@@ -24,7 +24,7 @@ listens to your voice. He is optional: turn him off and the flock works without 
 - [Voice](guide/voice.md): voice commands, talking with Zeca, answering an agent
 - [Meetings](guide/meetings.md): record and transcribe locally
 - [Connectors](guide/connectors.md): GitHub, GitLab and Gitea
-- [Activity](guide/activity.md): your week, costs and records
+- [Activity](guide/activity.md): your week, costs, plans and records
 - [Other agents](guide/other-agents.md): what each agent can do, and adding your own tool
 - [The phone](guide/phone.md): answer cards from Android
 - [Agents in WSL](guide/wsl.md): on Windows, the agents inside a WSL distro (a Lab)

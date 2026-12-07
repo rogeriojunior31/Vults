@@ -1,5 +1,5 @@
 # Ditado
-<!-- source: d292816acc69 -->
+<!-- source: ba2ae6287516 -->
 
 Fale e suas palavras viram texto no aplicativo que você estava usando. Tudo roda neste computador:
 o modelo de fala é local, o áudio fica na memória e nada é enviado com Enter. O ditado funciona com
@@ -21,7 +21,7 @@ fica em [Reuniões](meetings.md).
 3. Clique no aplicativo onde quer o texto, **segure Ctrl+Alt+V**, fale e solte.
 4. Espere **Copiado** e cole (Ctrl+V, ou Ctrl+Shift+V num terminal).
 
-![A página de histórico do Ditado: segure Ctrl+Alt+F4, fale e solte; sem modelo de voz a página avisa e oferece um](../../assets/nest-dictation.png)
+![A página de histórico do Ditado: segure Ctrl+Alt+F4, fale e solte, depois uma busca no que você ditou e um histórico vazio](../../assets/nest-dictation.png)
 
 Uma cápsula pequena na parte de baixo da tela mostra o microfone, as faixas de som enquanto você
 fala e o resultado. Ela nunca pega o foco nem cliques, e some sempre que aparece um card de permissão.

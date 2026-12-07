@@ -77,11 +77,17 @@ step can be skipped, and **Settings → General → Run the setup again** opens 
 
 ## Connecting your agents
 
-Open **Set up agents…** from the tray icon and click **Install hooks…** next to an agent. You see the
+Open **Set up agents…** from the tray icon (or **Settings → Agents**), pick an agent in the list and
+click **Install hooks…**. You see the
 file that will change, the exact diff, and a **Write the file** button; a dated backup is taken
 first, and hooks from other tools are kept. **Remove hooks…** takes out only what Vults added.
 
-![Settings, Agents: each agent on this computer or in a WSL distro with its state, and the one picked with the file Vults changes, Reinstall hooks, its status and Claude usage](assets/settings-agents.png)
+![Settings, Agents: each agent on this computer or in a WSL distro with its state, and Claude Code picked, with the file Vults changes, Reinstall hooks, its status and the Claude usage switch](assets/settings-agents.png)
+
+**Add agent**, in the page's header and at the end of the list, adds an agent Vults knows or your
+own tool. The Status of Claude Code, Codex, Antigravity and Grok Build holds its plan-usage switch
+(**Claude usage**, **Codex usage**, **Antigravity usage**, **Grok usage**), off until you turn it
+on ([Plans](guide/activity.md#plans)).
 
 | Agent | File | After installing |
 |---|---|---|
@@ -95,9 +101,10 @@ first, and hooks from other tools are kept. **Remove hooks…** takes out only w
 | Cursor | `~/.cursor/hooks.json` | Restart Cursor ([it asks in its own prompt](guide/other-agents.md#cursor)) |
 | Factory Droid | `~/.factory/settings.json` | Restart Droid ([it asks in its own prompt](guide/other-agents.md#factory-droid)) |
 | Kimi Code | `~/.kimi-code/config.toml` | Restart Kimi ([it asks in its own prompt](guide/other-agents.md#kimi-code)) |
+| Grok Build | `~/.grok/hooks/vults.json`, a file of ours | Trust the folder with `/hooks-trust` and restart Grok ([it asks in its own prompt](guide/other-agents.md#grok-build)) |
 
 With `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `QWEN_HOME`, `COPILOT_HOME`, `FACTORY_HOME_OVERRIDE`,
-`KIMI_CODE_HOME` or `XDG_CONFIG_HOME` set, the file in that folder is used
+`KIMI_CODE_HOME`, `GROK_HOME` or `XDG_CONFIG_HOME` set, the file in that folder is used
 ([details](reference/settings.md#agent-configs-vults-edits)). Antigravity's is always
 `~/.gemini/config/hooks.json`: `GEMINI_CLI_HOME` does not move it.
 

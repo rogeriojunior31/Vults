@@ -148,7 +148,7 @@ The island's meters stay this computer's.
   there: numbers only, never what was said. Once a distro has usage, Cost can show all machines,
   this computer, or one distro. A distro's turns are listed in Activity, the week's recap and
   Zeca's journal as *{project} · WSL distro {name}*, and a chat turn in a distro's folder shows
-  that distro in **Activity → Traces**.
+  that distro in **Activity → Log → Zeca**.
 
 ## Connections
 

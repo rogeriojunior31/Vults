@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: eae2eea6d9d5 -->
+<!-- source: 61079a0fa117 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -11,7 +11,7 @@ A imagem do resumo tem sua própria opção de exportação **Hide project names
 **Activity → Week** do Nest mostra o que os seus agentes fizeram: o resumo de uma semana e o último
 ano numa grade. **Settings → Usage and budget** mantém os controles de histórico e de orçamento diário
 e um botão
-**Open Activity**; o resumo e o calendário ficam no Nest. Tudo é contado neste
+**Open Activity in the Nest**; o resumo e o calendário ficam no Nest. Tudo é contado neste
 computador, a partir de um histórico local que o Vults guarda enquanto os seus agentes trabalham.
 
 O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e resumo:
@@ -22,7 +22,8 @@ O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e res
   aplicativos mais usados. Semana também mostra as palavras ditadas na semana do calendário
   selecionada, independentemente do histórico dos agentes.
 - **By project**: tempo por repositório, worktrees, sessões, pull requests e memória do projeto.
-- **Cost**: orçamento de hoje, uso neste computador, custo e tokens das últimas duas semanas e custo por projeto.
+- **Cost**: o custo de hoje diante do seu orçamento, e o que os agentes usaram nas suas máquinas,
+  por hora ou por dia, por provedor e por modelo ([Custo e um orçamento diário](#cost-and-a-daily-budget)).
 - **Plans**: as janelas de cada plano, quando reiniciam, o ritmo e os reinícios guardados ([Planos](#plans)).
 - **Registro**: os registros, um de cada vez pelo seletor. **Agentes**: turnos concluídos agrupados
   por projeto, com resultado, agente, contagens e duração. **Zeca**: os turnos do chat dele e suas
@@ -73,12 +74,15 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 
 ## Custo e um orçamento diário
 
-**Activity → Cost** mostra o gasto registrado de hoje e os custos por dia e projeto; as janelas dos
-planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
+**Activity → Cost** mostra o gasto registrado de hoje diante do seu orçamento diário e o que os
+agentes usaram; as janelas dos planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
-**Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode, o Antigravity e o Grok
-Build usaram aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`),
+![Activity, Cost: o custo de hoje, depois Usage on your machines em 30 dias, empilhado por provedor (Claude Code, Codex, Antigravity, OpenCode, Grok Build), os blocos de tokens, o custo por tipo e a tabela por modelo](../../assets/nest-activity-cost.png)
+
+**Usage on this computer** (**Usage on your machines** quando uma distro WSL está ligada, com a
+escolha entre todas as máquinas, este computador ou uma distro) é o que o Claude Code, o Codex, o
+OpenCode, o Antigravity e o Grok Build usaram aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`),
 bancos de dados (o `opencode.db` do OpenCode em `~/.local/share/opencode`, um por conversa do
 Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitura) e do `usage.json`
 que o Grok guarda ao lado de cada sessão em `~/.grok/agent-host/sessions`, incluindo sessões
@@ -86,7 +90,8 @@ que o Vults não acompanhou. Os modelos do OpenCode aparecem como `<provedor>/<m
 desse provedor; os modelos Gemini do Antigravity, o do Google; os do Grok, o da xAI. Só as contagens de tokens são
 guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
 ou 7, 30 ou 90 dias (por dia): o total, um gráfico, a parte de cada provedor, blocos com os tokens
-processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma tabela por
+processados, a entrada do cache e a nova, a saída e o que o cache economizou, o custo por tipo
+(entrada, leituras de cache, escritas de cache, saída), e uma tabela por
 modelo com uma barra para a parte de cada modelo. Em **Custo** o gráfico empilha a coluna de cada provedor na
 cor dele, então uma coluna é o total do período; em **Tokens** cada provedor é uma faixa suave
 empilhada sobre as outras, então a borda de cima é o total; a escala tem passos redondos, e apontar para uma
@@ -120,15 +125,20 @@ O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste o
 
 **Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
 dele: o do Claude Code (com **Settings → Agents → Claude usage** ligado, ou pela linha de status
-de uma sessão) e o do Codex (com **Settings → Agents → Codex usage** ligado), e os do Antigravity e
-do Grok Build com os próprios botões, quando instalados. O Vults pergunta às
+de uma sessão) e o do Codex (com **Settings → Agents → Codex usage** ligado), o do Antigravity
+(**Antigravity usage**) e o do Grok Build (**Grok usage**). Cada interruptor fica no Status do seu
+agente em **Settings → Agents**, desligado até você ligar. O Vults pergunta às
 próprias CLIs, pelo portão de rede; para as janelas, nunca lê um login (os reinícios guardados do
 Claude, abaixo, são a única exceção). Cada cartão diz o nome do plano (Pro, Max,
 Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
 ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. As barras de um cartão
 desatualizado ficam apagadas e deixam de fora o ritmo e a projeção, que uma leitura antiga não dá.
-**Read again** pergunta às duas CLIs agora (ainda atrás dos seus interruptores e do portão). Os
+**Read again** pergunta às CLIs agora (ainda atrás dos seus interruptores e do portão). Os
 horários e o ritmo andam a cada minuto enquanto a aba está aberta, sem nova leitura.
+Com o Lab *Agents in WSL* ligado, os planos de cada distro que você ligou vêm depois, sob um
+título próprio, lidos das CLIs instaladas lá ([Agentes no WSL](wsl.md)).
+
+![Activity, Plans: as janelas de 5 horas, semanal e do Fable do Claude Code, os 30 dias do Codex com um reset guardado, as janelas Gemini e Claude & GPT do Antigravity, a semana do Grok Build, depois os planos numa distro WSL](../../assets/nest-activity-plans.png)
 
 Cada janela (5 horas, uma semana, a semana própria de um modelo, um teto mensal de gasto ou de
 créditos) mostra quanto foi usado, o horário exato do reinício no seu idioma (*Reinicia qui 14:00 ·
@@ -219,7 +229,7 @@ mouse num dia para ver os turnos e o tempo.
 
 A aba **GitHub** mostra o seu calendário de contribuições do GitHub, com os níveis do próprio GitHub
 e as semanas começando no domingo, como no seu perfil. Ela precisa do conector GitHub ligado
-(**Settings → Connectors**) e é pedida pelo `gh` uma vez quando a aba abre, depois guardada por uma
+(**Settings → Repositories and issues**) e é pedida pelo `gh` uma vez quando a aba abre, depois guardada por uma
 hora na memória, nunca em disco.
 
 <a id="the-history"></a>

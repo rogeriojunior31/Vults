@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 102c60c791ec -->
+<!-- source: 4865d9992ff4 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -25,7 +25,8 @@ Cada sessão de agente é uma ave, um urubu. Um projeto é uma espécie: todas a
 compartilham, e ele a mantém toda vez que o app inicia. Uma pequena faixa na base de cada pescoço
 mostra o agente: laranja para Claude Code, verde-azulado para Codex, rosa para
 OpenCode, índigo para Qwen Code, azul para Copilot CLI, dourado para Antigravity, prateado para Cursor,
-verde-limão para Factory Droid, ciano para Kimi Code, vermelho para Hermes Agent, e violeta para qualquer
+verde-limão para Factory Droid, ciano para Kimi Code, vermelho para Hermes Agent, branco para Grok
+Build, e violeta para qualquer
 outra ferramenta (Pi…).
 
 O **Zeca** não é uma sessão: ele fica no fio quando nada roda, e é com ele que você fala no chat. A
@@ -455,7 +456,7 @@ Os atalhos globais funcionam de qualquer janela:
 
 Aberta com um clique, a ilha não pega teclas. Os atalhos passam pelo portal do desktop: o KDE pergunta
 uma vez, e **System Settings → Shortcuts** muda as teclas (vale a pena se o seu editor usa Ctrl+Alt+J
-ou K, como as IDEs da JetBrains). **Settings → General** os lista.
+ou K, como as IDEs da JetBrains). **Settings → Keyboard shortcuts** os lista.
 
 <a id="quick-actions"></a>
 
@@ -561,7 +562,7 @@ por um tempo: veja [Quando ninguém responde](approvals.md#when-nobody-answers).
 Quando uma sessão termina ou falha enquanto você olha para o terminal dela, você viu o fim: ela não
 faz som e a ilha fica onde está; o pássaro dela ainda pousa. O Vults lê a janela ativa uma vez, no
 fim do turno, e só conta um terminal que ele consegue ligar àquela sessão (um servidor de terminal
-compartilhado ou um multiplexador não contam). Um card sempre soa e abre. **Settings → General →
+compartilhado ou um multiplexador não contam). Um card sempre soa e abre. **Settings → Sound and notifications →
 Stay quiet when I am looking** desliga isso. Onde o desktop não diz qual janela está ativa (GNOME no
 Wayland), e no Windows, onde uma janela de terminal ainda não pode ser ligada a uma única sessão, todo
 término soa como antes.
