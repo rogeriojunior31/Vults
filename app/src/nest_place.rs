@@ -3,14 +3,14 @@
 use crate::NEST;
 
 #[derive(Default)]
-struct RecordQueries {
+pub(crate) struct RecordQueries {
     history: String,
     audit: String,
     projects: String,
 }
 
 impl RecordQueries {
-    fn query(&mut self, tab: &str, query: Option<String>) -> Result<String, String> {
+    pub(crate) fn query(&mut self, tab: &str, query: Option<String>) -> Result<String, String> {
         let kept = match tab {
             "history" => &mut self.history,
             "audit" => &mut self.audit,
@@ -52,25 +52,25 @@ pub(crate) fn nest_record_query<R: tauri::Runtime>(
 /// Presentation only; core retains session selection and permission ownership.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct FlockChange {
-    owner: String,
-    step: u32,
-    focused: bool,
+    pub(crate) owner: String,
+    pub(crate) step: u32,
+    pub(crate) focused: bool,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FlockPlace {
-    query: String,
-    only_needs: bool,
+    pub(crate) query: String,
+    pub(crate) only_needs: bool,
     #[serde(default)]
-    status: Option<String>,
-    detail: String,
+    pub(crate) status: Option<String>,
+    pub(crate) detail: String,
     #[serde(default)]
-    change: Option<FlockChange>,
+    pub(crate) change: Option<FlockChange>,
 }
 
 impl FlockPlace {
-    fn validate(&self) -> Result<(), String> {
+    pub(crate) fn validate(&self) -> Result<(), String> {
         if self.query.chars().count() > 4096
             || !matches!(
                 self.detail.as_str(),

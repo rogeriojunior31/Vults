@@ -789,6 +789,7 @@ fn revive(app: &AppHandle, label: &str) {
 // `tauri::test` is no dev dependency on Windows (app/Cargo.toml).
 #[cfg(all(test, target_os = "linux"))]
 mod label_tests {
+    use super::nest_place::{FlockChange, FlockPlace, nest_flock_place, nest_record_query};
     use super::*;
 
     #[test]
@@ -958,7 +959,7 @@ mod settings_link_tests {
 mod tests {
     #[test]
     fn flock_navigation_is_bounded_and_only_accepts_known_details() {
-        let mut place = super::FlockPlace {
+        let mut place = super::nest_place::FlockPlace {
             query: "\u{754c}".repeat(4096),
             only_needs: true,
             status: None,
@@ -983,7 +984,7 @@ mod tests {
         place.detail = "unknown".into();
         assert!(place.validate().is_err());
         place.detail = "diff".into();
-        place.change = Some(super::FlockChange {
+        place.change = Some(super::nest_place::FlockChange {
             owner: "claude:one".into(),
             step: 0,
             focused: true,
@@ -995,14 +996,14 @@ mod tests {
         assert!(place.validate().is_err());
         place.change.as_mut().unwrap().owner.clear();
         assert!(place.validate().is_err());
-        let old: super::FlockPlace =
+        let old: super::nest_place::FlockPlace =
             serde_json::from_str(r#"{"query":"Alpha","onlyNeeds":false,"detail":"diff"}"#).unwrap();
         assert!(old.change.is_none());
     }
 
     #[test]
     fn record_searches_survive_recreation_and_remain_separate_and_bounded() {
-        let mut searches = super::RecordQueries::default();
+        let mut searches = super::nest_place::RecordQueries::default();
         assert_eq!(searches.query("history", None).unwrap(), "");
         searches.query("history", Some(" Alpha ".into())).unwrap();
         searches.query("audit", Some("git status".into())).unwrap();
