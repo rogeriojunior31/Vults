@@ -920,6 +920,7 @@ export const SPECIES: Species[] = [
     iucn: "VU",
     length: [96, 115],
     span: [226, 260],
+    size: { rows: 6, cols: 3, span: 12, sun: 7 }, // the stockiest African Gyps, heavier than the griffon
     tall: true,
     neck: [3, "w", "H", "u"],
     palette: {
@@ -972,6 +973,7 @@ export const SPECIES: Species[] = [
     iucn: "NT",
     length: [103, 115],
     span: [256, 310],
+    size: { rows: 7, cols: 4, span: 17, sun: 10 }, // the heaviest Gyps: broader than the griffon
     tall: true,
     neck: [3, "w", "H", "u"],
     palette: {
@@ -992,10 +994,7 @@ export const SPECIES: Species[] = [
       l: "#727070",
       u: "#cdb58e",
     },
-    build(set) {
-      gyps(set);
-      set.clips.fly = soar(1, 3400);
-    },
+    build: (set) => (gyps(set), (set.clips.fly = soar(1, 3400))),
     signature: {
       // It lives above 4,000 m: after a snowfall it fluffs up and shakes the snow off.
       label: "shakes off the snow",
@@ -1187,6 +1186,7 @@ export const SPECIES: Species[] = [
     },
     build(set) {
       rect(set, BODIES, [2, 5, 10, 12], { b: "u", s: "u", i: "u", d: "u" });
+      slim(set, 2, 23); // slender in everything, not only the bill
       gyps(set);
       longBill(set, "P");
     },
@@ -1239,6 +1239,7 @@ export const SPECIES: Species[] = [
     },
     build(set) {
       rump(set, "u", 12, 15);
+      slim(set, 1, 23); // the slightest Gyps, narrower than the white-backed
       gyps(set);
       flightInner(set, 3, 14, { s: "v", b: "u" });
     },
@@ -1271,6 +1272,7 @@ export const SPECIES: Species[] = [
     iucn: "NT",
     length: [98, 120],
     span: [250, 310],
+    size: { rows: 6, cols: 5, span: 16, sun: 10 }, // the biggest Old World vulture: broad, no neck
     tall: true,
     neck: [1, "H", "w", "g"],
     palette: {
@@ -1288,10 +1290,10 @@ export const SPECIES: Species[] = [
       p: "#2a2522",
       L: "#b8bccc",
       l: "#8a8ea0",
-      g: "#3d3128",
+      g: "#57483b",
     },
     build(set) {
-      for (const p of BODIES) set.parts[p] = patch(set.parts[p], RUFF, "g");
+      for (const p of BODIES) set.parts[p] = patch(set.parts[p], RUFF.flatMap(([x, y]) => [[x, y], [x - 1, y], [x - 2, y]]), "g"); // the cowl
       set.clips.fly = soar(1, 3200);
       set.clips.idle = slow(set.clips.idle, 1.4);
     },
@@ -1355,11 +1357,9 @@ export const SPECIES: Species[] = [
       under(set, "f", 2);
       chest(set, set.tall ? 17 : 12, set.tall ? 22 : 15, 3, "u");
       for (const p of BODIES) set.parts[p] = patch(set.parts[p], RUFF, "g");
+      longBill(set, "P"); // the heaviest bill of any vulture
       // The bully of the carcass shakes harder.
-      set.clips.fail = {
-        loop: true,
-        frames: set.clips.fail.frames.map((f) => ({ ...f, dx: f.dx * 2 })),
-      };
+      set.clips.fail = { loop: true, frames: set.clips.fail.frames.map((f) => ({ ...f, dx: f.dx * 2 })) };
       set.clips.fly = soar(1, 3000);
     },
     signature: {

@@ -18,8 +18,7 @@ brief**, **Midday test check**, **End-of-day wrap-up**). The editor asks:
 1. **What**: the task's title, prompt, and an optional folder (empty uses the runner's own project).
 2. **When**: **Once**, **Every day**, **Weekdays**, **Every week on…**, or **Every N hours** (1 to 24).
 3. **Who does it**: Zeca, or any specialist profile, showing its engine and access level.
-4. **The vulture**: **Vults** (a species and an accessory) or **Vults Warriors** (one of the eight
-   Warriors), with a live animated preview. It starts as the
+4. **The vulture**: a species and an accessory, with a live animated preview. It starts as the
    specialist's own bird; changing it overrides only this task. Zeca keeps his own bird.
 5. **Each run**: **A new conversation** (default) or **Continue the last one**.
 6. **If it needs you**: how long a card waits before the run stops (1 to 1440 minutes, 15 by

@@ -9,7 +9,7 @@ import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } f
 import { chatCaps } from "../capabilities.gen";
 import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
-import { specialistSpriteSet } from "../character/warriors";
+import { specialistSpriteSet } from "../character/specialist";
 import { type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";

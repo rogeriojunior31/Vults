@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 2e4edfced805 -->
+<!-- source: e084a51beb3c -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -401,15 +401,8 @@ como estão, e **Criar uma cópia** é o jeito de mudá-las, enquanto o acesso, 
 você define. O espaço que as instruções e as skills fixadas ocupam aparece em porcentagem. Um
 especialista trabalhando mostra **Mostrar no Bando** em **Atividade ao vivo**, e o cartão da sessão
 dele no Bando oferece **Perfil do especialista**, de volta a esta aba.
-Em **Aparência**, **Type** escolhe **Vults** ou **Vults Warriors**. Um Vult é um pássaro: escolha
-uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do bando. Os acessórios são
-escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais. Um Warrior é uma figura própria, não
-uma espécie nem um acessório: são oito, cada um de uma espécie real de urubu (o Cavaleiro do
-urubu-de-cabeça-preta, o Piromante do quebra-ossos, o Caçador do urubu-de-cabeça-vermelha, o Clérigo
-do urubu-rei, o Bárbaro do condor-dos-andes, o Feiticeiro do abutre-do-egito, o Assassino do
-abutre-real, a Vanguarda do grifo). Ele fica onde um pássaro pousa, um pouco mais alto que o Zeca:
-no fio da ilha, no Bando, no chat dele e no cartão. Os integrados Developer, Reviewer e Researcher
-são o Cavaleiro, o Piromante e o Caçador.
+Em **Aparência**, escolha uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do
+bando. Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais.
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills
 integradas e consulte seu conteúdo literal e sua revisão. Uma skill integrada fica como foi salva, com
 a revisão dela. Uma skill da sua biblioteca (sua ou de um pacote) existe num lugar só, uma pasta por
