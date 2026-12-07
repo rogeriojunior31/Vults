@@ -1,5 +1,5 @@
 # Animações
-<!-- source: d0fc1a8cc25b -->
+<!-- source: ef1f5c34c3a7 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -410,10 +410,10 @@ responde a um card. Os quadros são desenhados pelo `zeca.py` em `app/icons/tray
 - Um quadro empilha partes em deslocamentos inteiros, então uma pose de cabeça ou uma piscada é desenhada uma vez e reaproveitada.
 - `ui/src/character/flock/` transforma o rig do Zeca em cada outra espécie em tempo de execução (`rig.ts` guarda
   as transformações, `species.ts` as 23 espécies); nada é gerado nem versionado para elas.
-- `design/mascots/warriors/warriors.mjs` é a fonte dos Vults Warriors (os visuais dos
-  especialistas): cada guerreiro é um corpo num rig só (uma cabeça da espécie, tronco, membros,
-  equipamento), sombreado em degraus inteiros de rampa e contornado uma vez, posado em pixels
-  inteiros. Rode-o depois de uma mudança; ele escreve `ui/src/character/warriors/warriors.json`
-  (`--sheet` gera uma página de revisão ao lado).
+- `design/mascots/warriors/source.json` guarda os Vults Warriors como foram desenhados (os visuais
+  dos especialistas); `design/mascots/warriors/warriors.mjs` os limpa em
+  `ui/src/character/warriors/warriors.json`: pixels soltos tomam a cor dos vizinhos (um olho ou um
+  brilho fica), cores que o olho não separa viram uma, e parado um guerreiro mantém um desenho só e
+  respira. Rode-o depois de uma mudança na fonte.
 - `ui/src/character/sprites.ts` desenha os quadros e escolhe um pelo tempo; ele não sabe nada de urubus.
 - Valide os clipes e a saída completa no aplicativo em execução.

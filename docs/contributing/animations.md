@@ -378,9 +378,10 @@ answers a card. The frames are drawn by `zeca.py` into `app/icons/tray/<size>/`,
 - A frame stacks parts at integer offsets, so a head pose or a blink is drawn once and reused.
 - `ui/src/character/flock/` turns Zeca's rig into every other species at run time (`rig.ts` holds
   the transforms, `species.ts` the 23 species); nothing is generated or checked in for them.
-- `design/mascots/warriors/warriors.mjs` is the source of the Vults Warriors (the specialists'
-  looks): each warrior is one body on one rig (a species head, a torso, limbs, gear), shaded in
-  whole ramp steps and outlined once, posed in whole pixels. Run it after a change; it writes
-  `ui/src/character/warriors/warriors.json` (`--sheet` adds a review page beside it).
+- `design/mascots/warriors/source.json` holds the Vults Warriors as drawn (the specialists' looks);
+  `design/mascots/warriors/warriors.mjs` cleans it into `ui/src/character/warriors/warriors.json`:
+  lone pixels take their neighbours' color (an eye or a glint stays), colors the eye cannot tell
+  apart become one, and standing still a warrior holds one drawing and breathes. Run it after a
+  change to the source.
 - `ui/src/character/sprites.ts` draws frames and picks one by time; it knows nothing about vultures.
 - Validate clips and the full sortie in the running application.
