@@ -4,6 +4,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+## 0.1.10 (2026-12-06)
+
 ### Fixed
 
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.

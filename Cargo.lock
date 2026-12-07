@@ -7307,7 +7307,7 @@ dependencies = [
 
 [[package]]
 name = "vults-agent-config"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "similar",
@@ -7317,7 +7317,7 @@ dependencies = [
 
 [[package]]
 name = "vults-agents"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "rusqlite",
@@ -7333,7 +7333,7 @@ dependencies = [
 
 [[package]]
 name = "vults-app"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "futures-util",
  "gtk",
@@ -7383,7 +7383,7 @@ dependencies = [
 
 [[package]]
 name = "vults-audio"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "cpal",
  "hound",
@@ -7397,11 +7397,11 @@ dependencies = [
 
 [[package]]
 name = "vults-brand"
-version = "0.1.9"
+version = "0.1.10"
 
 [[package]]
 name = "vults-chat"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -7423,7 +7423,7 @@ dependencies = [
 
 [[package]]
 name = "vults-connectors"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "reqwest",
  "serde",
@@ -7437,7 +7437,7 @@ dependencies = [
 
 [[package]]
 name = "vults-core"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "proptest",
  "serde",
@@ -7450,7 +7450,7 @@ dependencies = [
 
 [[package]]
 name = "vults-dictation"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde",
  "unicode-normalization",
@@ -7459,7 +7459,7 @@ dependencies = [
 
 [[package]]
 name = "vults-evals"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "tokio",
@@ -7472,7 +7472,7 @@ dependencies = [
 
 [[package]]
 name = "vults-hook"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "tokio",
@@ -7485,7 +7485,7 @@ dependencies = [
 
 [[package]]
 name = "vults-ipc"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "tokio",
@@ -7495,7 +7495,7 @@ dependencies = [
 
 [[package]]
 name = "vults-link"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "chacha20poly1305",
@@ -7512,7 +7512,7 @@ dependencies = [
 
 [[package]]
 name = "vults-media"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "futures-util",
  "serde",
@@ -7523,7 +7523,7 @@ dependencies = [
 
 [[package]]
 name = "vults-peer"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libc",
  "windows",
@@ -7531,7 +7531,7 @@ dependencies = [
 
 [[package]]
 name = "vults-platform"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "arboard",
  "ashpd",
@@ -7559,7 +7559,7 @@ dependencies = [
 
 [[package]]
 name = "vults-protocol"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -7568,7 +7568,7 @@ dependencies = [
 
 [[package]]
 name = "vults-relay"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "axum",
  "p256",
@@ -7584,7 +7584,7 @@ dependencies = [
 
 [[package]]
 name = "vults-secrets"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "keyring",
  "vults-brand",
@@ -7592,7 +7592,7 @@ dependencies = [
 
 [[package]]
 name = "vults-spike"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libc",
  "serde",
@@ -7608,7 +7608,7 @@ dependencies = [
 
 [[package]]
 name = "vults-store"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "rusqlite",
  "serde",
@@ -7620,7 +7620,7 @@ dependencies = [
 
 [[package]]
 name = "vults-voice"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bzip2",
  "flate2",
@@ -7643,7 +7643,7 @@ dependencies = [
 
 [[package]]
 name = "vults-workspace"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -7655,7 +7655,7 @@ dependencies = [
 
 [[package]]
 name = "vults-wsl"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libc",
  "rusqlite",
@@ -7672,7 +7672,7 @@ dependencies = [
 
 [[package]]
 name = "vults-zeca"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "gix",
  "serde",
