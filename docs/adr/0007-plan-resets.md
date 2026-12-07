@@ -60,7 +60,7 @@ spending them means:
 
 This is the first time Vults reads another application's credential, so rule 4 in `CLAUDE.md`
 names it as the one exception. The bounds, as built (`crates/chat/src/claude_resets.rs`,
-`app/src/resets.rs`; the files are read by `vults_agents::resets::claude_sign_in`): the **Settings → General → Claude usage** switch (first its own switch, off by
+`app/src/resets.rs`; the files are read by `vults_agents::resets::claude_sign_in`): the **Settings → Agents → Claude usage** switch (first its own switch, off by
 default; merged into Claude usage on 2026-11-30 at the owner's request), whose words say that Vults
 reads Claude Code's sign-in, and with it off nothing is read; the token read only at the moment
 of a call, held in memory inside that call, sent only to api.anthropic.com, never stored, logged

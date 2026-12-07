@@ -1,9 +1,9 @@
 # Aprovando pela ilha
-<!-- source: db2e045ba57a -->
+<!-- source: a733f839bee1 -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
-Antigravity, o Cursor, o Factory Droid, o Hermes Agent e o Kimi Code são as exceções, [abaixo](#agents-that-ask-in-their-own-prompt)):
+Antigravity, o Cursor, o Factory Droid, o Hermes Agent, o Kimi Code e o Grok Build são as exceções, [abaixo](#agents-that-ask-in-their-own-prompt)):
 
 - as próprias palavras do agente sobre ela, quando ele as dá (*Run the test suite, then the linter*);
 - o comando inteiro, o arquivo ou a URL, não só o nome da ferramenta. Um comando longo aparece
@@ -87,7 +87,7 @@ dela voltam a perguntar. O **allow** de políticas continua limitado ao Claude C
 agentes agora mostram a pasta da operação quando ela é informada; ampliar permissões automáticas
 ainda exige validação separada por agente. Para Codex, OpenCode, Qwen Code e Copilot CLI uma política
 pode negar ou perguntar. Agentes cujas
-permissões não viram card (Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code) não são respondidos por ela. O chat do Zeca só as segue quando
+permissões não viram card (Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code, Grok Build) não são respondidos por ela. O chat do Zeca só as segue quando
 você escolhe **Your policies** ou **Full access** para ele ([Quem responde os cards do
 Zeca](chat.md#who-answers-zecas-cards)).
 
@@ -151,10 +151,15 @@ ask tool WebFetch
 
 ## O que foi respondido
 
-**Settings → Approvals** abre no que responde sem card: **Always allowed** e **Policies**, cada uma
-atrás de uma linha que abre (aberta quando tem algo), sob um aviso que diz quando o chat do Zeca tem
-acesso total ou segue suas políticas. Abaixo vêm as cinco respostas mais recentes, por dia, e o caminho
-para todas. O log completo fica em **Activity → Audit**, agrupado por dia, do mais novo para o mais
+**Settings → Approvals** abre em **Zeca's cards**: quem os responde, **Asks first**, **Accept
+edits**, **Your policies** ou **Full access** ([Quem responde os cards do Zeca](chat.md#who-answers-zecas-cards)),
+com um aviso enquanto o acesso total está ligado. Depois **What answers without a card**: **Always
+allowed** e **Policies**, cada uma atrás de uma linha que abre (aberta quando tem algo). Abaixo vêm
+as cinco respostas mais recentes, por dia, e o caminho para todas.
+
+![Settings, Approvals: quem responde os cards do Zeca, com Full access escolhido e o seu aviso, depois Always allowed e Policies](../../assets/settings-approvals.png)
+
+O log completo fica em **Activity → Log → Answers and changes**, agrupado por dia, do mais novo para o mais
 antigo. Ele guarda três coisas, e os números no topo contam cada uma e filtram a
 lista para ela: **Answers** (a resposta de cada card: ✓ permitido, ✗ negado, ou uma pergunta
 respondida), **Back to the terminal** (um card enviado para lá ou que ninguém respondeu a tempo) e
@@ -322,7 +327,7 @@ que o Vults não escreveu nunca é tocado.
 
 ## Agentes que perguntam no próprio prompt
 
-Antigravity, Cursor, Factory Droid, Hermes Agent e Kimi Code pedem as permissões no próprio terminal ou prompt, e
+Antigravity, Cursor, Factory Droid, Hermes Agent, Kimi Code e Grok Build pedem as permissões no próprio terminal ou prompt, e
 a ilha nunca as responde: os pássaros deles mostram os passos. A única exceção são os comandos de
 shell do Antigravity, depois que o botão **Approve commands from the island** dele está ligado
 ([Antigravity](other-agents.md#antigravity)). [O que cada agente consegue

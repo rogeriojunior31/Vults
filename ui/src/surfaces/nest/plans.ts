@@ -166,7 +166,7 @@ export function resetSaid(outcome: string, name: string): { text: string; tone: 
     case "rate-limited": return { tone: "warning", text: t("Too many attempts for now; nothing was spent. Try again in a few minutes.") };
     case "cooling-down": return { tone: "warning", text: t("Resets are cooling down; nothing was spent. Try again later.") };
     case "unconfirmed": return { tone: "warning", text: t("{name} did not confirm the reset. If you are still limited in a moment, try again: the same attempt is retried, never a second reset.", { name }) };
-    case "off": return { tone: "warning", text: t("This plan's switch is off in Settings → General; nothing was sent.") };
+    case "off": return { tone: "warning", text: t("This plan's switch is off in Settings → Agents; nothing was sent.") };
     case "limit": return { tone: "warning", text: t("Today's limit of reset attempts is reached; nothing was sent.") };
     default: return { tone: "warning", text: t("{name} did not answer. Try again: the same attempt is retried, never a second reset.", { name }) };
   }
@@ -217,10 +217,10 @@ function card(agent: Agent, view: Pick<UsageView, "windows" | "credits" | "plans
     const stale = staleAge(source, nowSec);
     body.push(...windows.map(w => windowRow(w, nowSec, stale)));
   } else if (source && !source.on && agent === "codex") {
-    body.push(viewState("empty", t("Codex usage is off"), t("Turn on Codex usage in Settings → General: Vults then asks codex for this plan every 5 minutes."),
+    body.push(viewState("empty", t("Codex usage is off"), t("Turn on Codex usage in Settings → Agents → Codex: Vults then asks codex for this plan every 5 minutes."),
       el("button", { class: "btn", text: t("Open Settings"), onclick: settings })));
   } else if (source && !source.on && agent === "claude") {
-    body.push(viewState("empty", t("Claude usage is off"), t("Turn on Claude usage in Settings → General, or keep a Claude Code session open: its status line reports this plan too."),
+    body.push(viewState("empty", t("Claude usage is off"), t("Turn on Claude usage in Settings → Agents → Claude Code, or keep a Claude Code session open: its status line reports this plan too."),
       el("button", { class: "btn", text: t("Open Settings"), onclick: settings })));
   } else if (source && !source.on && agent === "grok") {
     body.push(viewState("empty", t("Grok usage is off"), t("Turn on Grok usage in Settings → Agents → Grok Build: Vults then asks grok for this plan every few minutes."),
@@ -242,7 +242,7 @@ function card(agent: Agent, view: Pick<UsageView, "windows" | "credits" | "plans
           ? t("1 reset banked · it expires {when}", { when: resetWhen(credits.next_expiry, nowSec) })
           : t("{n} resets banked · the next expires {when}", { n: credits.left, when: resetWhen(credits.next_expiry, nowSec) }))
       : agent === "claude" && !source?.resets
-        ? t("Banked resets: turn on Claude usage in Settings → General to see them")
+        ? t("Banked resets: turn on Claude usage in Settings → Agents → Claude Code to see them")
         : t("Banked resets: not reported");
     const how = agent === "claude"
       ? t("Opens claude.ai's usage page in your browser, where resets are used. Vults sends nothing itself.")

@@ -309,7 +309,7 @@ pub fn chat_prepare_zeca(
         return Err("Chat draft belongs to the island or Nest.".into());
     }
     if !crate::settings::zeca(&app) {
-        return Err("Zeca is off (Settings → Flock & Zeca).".into());
+        return Err("Zeca is off (Settings → Zeca).".into());
     }
     state.check_companion(generation)
 }

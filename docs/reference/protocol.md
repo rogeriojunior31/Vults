@@ -21,12 +21,12 @@ Hook to app, version 9:
   "payload": { "tool_name": "Bash", "tool_input": { "command": "cargo test" } } }
 ```
 
-- `agent`: `claude`, `codex`, `opencode` (our plugin), `qwen`, `copilot`, or `other` for any other tool (see [Other agents](../guide/other-agents.md)). Antigravity, Cursor, Factory Droid and Kimi Code are
-  built in but sent as `other`, with `agent_name` `antigravity`, `cursor`, `droid` and `kimi`.
+- `agent`: `claude`, `codex`, `opencode` (our plugin), `qwen`, `copilot`, or `other` for any other tool (see [Other agents](../guide/other-agents.md)). Antigravity, Hermes Agent, Cursor, Factory Droid, Kimi Code and Grok Build are
+  built in but sent as `other`, with `agent_name` `antigravity`, `hermes`, `cursor`, `droid`, `kimi` and `grok`.
 - `agent_name`: only with `other`, the tool's name: 1 to 24 of `a-z`, `0-9` and `-`. Refused: the names
   the wire has a kind for (`claude`, `codex`, `copilot`, `opencode`, `qwen` and `other`) and
   `gemini`, which has no kind since version 7 but stays taken because Gemini CLI's old hooks may
-  still be installed. Any other name, those four built-ins' included, is a named
+  still be installed. Any other name, those six built-ins' included, is a named
   `other`, and an `other` never gets a card. Absent otherwise.
 - `id`: unique per message, opaque.
 - `zeca`: `true` only on an event from the chat's own `claude` or `codex` (the hook sees

@@ -253,7 +253,7 @@ export function usageChart(c: Chart): { element: HTMLElement; show: (i: number |
     const lines = [title];
     const note = (text: string) => { rows.push(el("p", { class: "uc-note", text })); lines.push(text); };
     if (c.unknown[i]) {
-      note(t("Not kept: older than the usage Vults keeps (Settings → General)."));
+      note(t("Not kept: older than the usage Vults keeps (Settings → Usage and budget)."));
     } else {
       // Only the providers with something in this column: the readout has to fit a narrow plot.
       const present = [...c.data].filter(([, row]) => (row[i] ?? 0) > 0);
@@ -438,7 +438,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
       : [];
     if (!shown.length) {
       element.replaceChildren(head, ...failNote, unknown.every(Boolean)
-        ? viewState("empty", t("This period is older than the usage Vults keeps."), t("Keep usage longer in Settings → General to see it next time."))
+        ? viewState("empty", t("This period is older than the usage Vults keeps."), t("Keep usage longer in Settings → Usage and budget to see it next time."))
         : viewState("empty", t("No usage in this period."), t("Replies from Claude Code, Codex, OpenCode and Antigravity show here once they work on this computer.")));
       return;
     }
@@ -450,7 +450,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
     const view: Measure = measure === "cost" && unpricedTokens === total ? "tokens" : measure;
     const sum = (f: (h: UsageHour) => number) => shown.reduce((s, h) => s + f(h), 0);
     const note = unpricedTokens === total
-      ? t("No prices for these models yet: turn on Automatic model prices in Settings → General, or add your own, to see the cost.")
+      ? t("No prices for these models yet: turn on Automatic model prices in Settings → Usage and budget, or add your own, to see the cost.")
       : unpricedTokens
         ? t("API prices for the same tokens; {share} of the tokens have no price and are not counted.", { share: `${Math.round((unpricedTokens / total) * 100)}%` })
         : reported ? t("API prices for the same tokens, or the cost an agent reported.") : t("API prices for the same tokens; a subscription is billed by its plan, not by this.");

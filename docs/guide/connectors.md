@@ -6,7 +6,7 @@ status. Checks start open; your later disclosure choice survives refresh. Narrow
 detail as a separate view and return to the selected row. Merging still needs its own confirmation.
 
 Connectors put news from outside services on the island. Each one is off until you switch it on in
-**Settings → Connectors**.
+**Settings → Repositories and issues**.
 
 ## Gitea
 
@@ -16,7 +16,7 @@ subfolder, for example `https://git.example.com:8443/team/`) and an access token
 using Actions. Do not append `/api/v1`. Save the
 connection, then switch **Gitea** on separately. No CLI installation is required.
 
-![Connections before any is set up: GitHub, GitLab and Gitea, each with what it shows and Turn on in Settings](../assets/nest-connections.png)
+![Connections with GitHub on: its sections and repositories on the left, the Inbox with a failing run on the main branch, and its detail with Ask Zeca why, what broke and the failing checks](../assets/nest-connections.png)
 
 The URL and token are stored together in the OS keyring. The token never enters settings files or snapshots.
 Settings can display the URL but never reads back the token. A blank token retains the saved
@@ -137,7 +137,7 @@ request; between 1 and 60 minutes, 15 when GitHub does not say), in 10 minutes w
 signed out or refused access (a missing permission, an organization's SAML sign-in), and in 4 to 15
 (doubling) otherwise. Opening the island or the card checks sooner when the
 last check is over a minute old, except under a rate limit. GitHub is checked at most 3,000 times a
-day; past that, **Settings → Connectors** says **Budget spent**. If GitHub returns partial data
+day; past that, **Settings → Repositories and issues** says **Budget spent**. If GitHub returns partial data
 (for example, a repository protected by SAML), Vults keeps the last complete snapshot and shows an
 error. It does not treat missing fields as proof that a pull request or repository is absent.
 

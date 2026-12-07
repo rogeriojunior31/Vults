@@ -1,9 +1,9 @@
 # Vults
-<!-- source: a05a97141c87 -->
+<!-- source: 41bd8133a89c -->
 
 O Vults mostra seus agentes de código na sua área de trabalho e te dá um companheiro para trabalhar junto.
 **O bando**: cada sessão do Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI,
-Cursor, Factory Droid e Kimi Code é um urubu que mostra o que está fazendo; aprove ou negue as
+Cursor, Factory Droid, Kimi Code e Grok Build é um urubu que mostra o que está fazendo; aprove ou negue as
 permissões dele com um clique, responda às perguntas dele, pule para o terminal dele e receba
 novidades do GitHub, do GitLab e do Gitea. **Zeca**: um urubu-de-cabeça-preta que conversa com você
 pelas CLIs que você já usa e escuta a sua voz. Ele é opcional: desligue-o e o bando funciona sem ele.
@@ -29,7 +29,7 @@ pelas CLIs que você já usa e escuta a sua voz. Ele é opcional: desligue-o e o
 - [Voz](guide/voice.md): comandos de voz, conversar com o Zeca, responder a um agente
 - [Reuniões](guide/meetings.md): gravar e transcrever localmente
 - [Conectores](guide/connectors.md): GitHub, GitLab e Gitea
-- [Atividade](guide/activity.md): sua semana, custos e registros
+- [Atividade](guide/activity.md): sua semana, custos, planos e registros
 - [Outros agentes](guide/other-agents.md): o que cada agente faz, e como ligar sua própria ferramenta
 - [O telefone](guide/phone.md): responder cards pelo Android
 - [Agentes no WSL](guide/wsl.md): no Windows, os agentes dentro de uma distro do WSL (um Lab)

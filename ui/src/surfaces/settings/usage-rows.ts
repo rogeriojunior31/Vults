@@ -1,5 +1,5 @@
-// The plan-usage switches (each a gate feature of its own): in General beside the prices, and in each
-// agent's Status on Agents, so usage is set where the agent is. One row, the same words, both places.
+// The plan-usage switches (each a gate feature of its own), in each agent's Status on Agents, so
+// usage is set where the agent is.
 import { Bridge } from "../../bridge";
 import { t } from "../../i18n";
 import { labOn } from "../../labs";

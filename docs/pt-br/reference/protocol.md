@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: fb287441529c -->
+<!-- source: dff458c42ef9 -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -26,13 +26,13 @@ Do hook para o app, versão 9:
   "payload": { "tool_name": "Bash", "tool_input": { "command": "cargo test" } } }
 ```
 
-- `agent`: `claude`, `codex`, `opencode` (o nosso plugin), `qwen`, `copilot`, ou `other` para qualquer outra ferramenta (veja [Outros agentes](../guide/other-agents.md)). Antigravity, Cursor, Factory Droid e Kimi Code
-  são nativos, mas vão como `other`, com `agent_name` `antigravity`, `cursor`, `droid` e `kimi`.
+- `agent`: `claude`, `codex`, `opencode` (o nosso plugin), `qwen`, `copilot`, ou `other` para qualquer outra ferramenta (veja [Outros agentes](../guide/other-agents.md)). Antigravity, Hermes Agent, Cursor, Factory Droid, Kimi Code e Grok Build
+  são nativos, mas vão como `other`, com `agent_name` `antigravity`, `hermes`, `cursor`, `droid`, `kimi` e `grok`.
 - `agent_name`: só com `other`, o nome da ferramenta: de 1 a 24 caracteres entre `a-z`, `0-9` e `-`.
   São recusados os nomes para os quais o fio tem um tipo (`claude`, `codex`, `copilot`, `opencode`,
   `qwen` e `other`) e `gemini`, que não tem tipo desde a versão 7 mas segue reservado porque os hooks
   antigos do Gemini CLI podem continuar instalados. Qualquer outro nome, inclusive os desses
-  quatro nativos, é um `other` com nome, e um `other` nunca ganha card. Ausente nos outros casos.
+  seis nativos, é um `other` com nome, e um `other` nunca ganha card. Ausente nos outros casos.
 - `id`: único por mensagem, opaco.
 - `zeca`: `true` só num evento do próprio `claude` ou `codex` do chat (o hook vê `VULTS_ZECA=1` no
   ambiente dele), ausente nos outros. Um evento assim é trabalho do Zeca: o app nunca o transforma

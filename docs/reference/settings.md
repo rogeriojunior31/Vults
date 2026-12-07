@@ -6,6 +6,44 @@ English or the app's language. It also finds each agent, API provider and specie
 Always and Policies lists. The arrow keys move through the results, and Enter or a click opens the
 page at that row with its control focused (in a group of choices, the one chosen). Escape clears it.
 
+The sidebar lists the pages in this order: **General**, **Appearance**, **Island**, **Sound and
+notifications**, **Keyboard shortcuts** and **Dictation**; under *Zeca and the flock*, **Zeca**,
+**Memory**, **Flock** and **Web**; under *Agents*, **Agents**, **Chat**, **Approvals** and
+**Scheduled tasks**; under *Code*, **Projects** and **Repositories and issues**; under
+*Connections*, **Machines** (with the Lab *Agents in WSL* on) and **Phone** (only its switch until
+you turn it on); then **Usage and budget**, **Labs** and **About**. **Ctrl+F** or **/** goes to
+the search. A row's longer help is behind the info button (ⓘ) at the end of its title line.
+
+- **General** opens on **Quick settings**: Zeca on, Play sounds, Do not disturb, Presence and Fold
+  the island, each also on its own page. Then **Startup** (Start with the desktop, Keep the
+  computer awake while agents work, Run the setup again), **Links** (Open links in), **Updates**
+  and **Defaults**: **Restore defaults** lists the rows that differ from a fresh install, none
+  chosen; pick them one by one or with **Select all**, see what changes, and **Undo** puts them
+  back.
+- **Appearance**: the theme gallery (Dark, Light and the three SP Night views), **Chat text size**
+  (Small, Medium or Large, with a live sample) and **Language**.
+- **Island**: Presence, Fold the island, Mini and Quick width, Open on hover, then where it sits:
+  the corner widget, the island's position (on Windows, the taskbar too) and the screen.
+- **Agents**: every agent in a list (this computer's, and each WSL distro's you turned on), and the
+  one picked beside it, with its file, **Install hooks…**, **Remove hooks…** and its **Status**.
+  The Status of Claude Code, Codex, Antigravity and Grok Build holds its plan-usage switch:
+  **Claude usage**, **Codex usage**, **Antigravity usage** and **Grok usage**, each off until you
+  turn it on. **Add agent**, in the header and at the end of the list, adds an agent. The API
+  providers for Zeca's chat are listed here too.
+- **Approvals**: who answers Zeca's cards (**Asks first**, **Accept edits**, **Your policies** or
+  **Full access**), then **Always allowed**, **Policies** and the latest answers
+  ([What was answered](../guide/approvals.md#what-was-answered)).
+- **Scheduled tasks**: the **Scheduled runs** switch, **New scheduled task**, templates and the
+  task editor ([Scheduled tasks](../guide/scheduled-tasks.md)).
+- **Usage and budget**: the daily budget, **Prices** (Automatic model prices, the price catalog,
+  Keep usage for, Your prices) and **History** (Keep a history, Clear history), with **Open
+  Activity in the Nest**.
+
+
+![Settings, Island: Presence, Fold the island, Mini and Quick width and Open on hover, then the corner widget, the island's position and the screen](../assets/settings-island.png)
+
+![Settings, Usage and budget: the daily budget in US dollars, automatic model prices, the price catalog, Keep usage for and Your prices, then Keep a history and Clear history](../assets/settings-usage.png)
+
 A row whose value differs from a fresh install's shows a **Restore default** button (↺) beside its
 control, with the default in its tooltip; it changes the control as a click would, so the row saves
 and confirms as usual.
@@ -51,7 +89,7 @@ persistent setting and requests no desktop grant. See [Diagnostics](../guide/dic
 | System keyring, service `io.github.rogeriojunior31.vults`, account `dictation-keyboard-restore-token` | The dictation RemoteDesktop keyboard restore token, when persistence is available; consumed once, rotated after a grant and removed when insertion is disabled. Never in a file or exposed to a webview |
 | `~/.local/state/vults/logs/` | The log: one file a day, the last five kept. It records what happened (event names, decisions, errors), never commands, paths or chat text |
 
-![Settings, General: quick settings (Zeca on, sounds, do not disturb, presence, how long the island stays open), then startup](../assets/settings-general.png)
+![Settings, General: Quick settings (Zeca on, Play sounds, Do not disturb, Presence, Fold the island), links to the pages each one also lives on, then Startup](../assets/settings-general.png)
 
 ## Where things live (Windows)
 
@@ -186,7 +224,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `voice_model` | absent | The shared Chat/dictation voice model (`base`, `small`, `turbo`), downloaded into `~/.local/share/vults/voice/` (with the speech detector, `ggml-silero-v6.2.0.bin`); absent keeps voice off. Each Chat recording keeps up to one minute of audio; independent dictation keeps up to ten minutes |
 | `voice_language` | absent | What the user speaks for the voice: a code (`pt`, `en`), `auto` to detect it each time, absent to follow the system's language |
 | `dictation_insert` | `false` | Off until enabled in **Settings > Dictation > Paste**. Paste into supported plain editors on native X11 or Plasma Wayland, with focus revalidation and a conditional plain-text clipboard lease (up to 64 KiB); no Enter. Wayland requests a keyboard-only portal grant and stores a restore token only in the OS keyring; refusal/revocation keeps copying until an explicit Settings retry. Exact tmux flock panes in XTerm/UXTerm or Kitty can receive one control-free line up to 8 KiB after live session/card checks, without touching the clipboard; other terminal targets stay copy-only. Images and rich formats are not restored; clipboard history exclusion depends on the desktop. See [Dictation](../guide/dictation.md#automatic-paste) (from version 24) |
-| `labs` | absent | **Settings → Labs**: each beta feature turned on, by its key (`acp-qwen`, `acp-copilot`, `acp-kimi`: those agents as chat engines; `preview`: the [preview window](../guide/preview.md; `resume-after-limit`: [after a usage limit](../guide/chat.md#after-a-usage-limit)); `specialist-ask`: Zeca hands tasks to specialists). A missing key is off; a key no longer in Labs (`scheduled-tasks`, now always on) is kept and ignored (from version 51) |
+| `labs` | absent | **Settings → Labs**: each beta feature turned on, by its key (`acp-qwen`, `acp-copilot`, `acp-kimi`, `acp-grok`: those agents as chat engines; `wsl`: [agents in WSL](../guide/wsl.md); `preview`: the [preview window](../guide/preview.md); `resume-after-limit`: [after a usage limit](../guide/chat.md#after-a-usage-limit)); `specialist-ask`: Zeca hands tasks to specialists). A missing key is off; a key no longer in Labs (`scheduled-tasks`, now always on) is kept and ignored (from version 51) |
 | `dictation_caption` | `true` | Show clipped dictation lines or the final confirmed transcript in a two-row, click-through caption. Cards and limited space take priority; completion captions expire after two seconds across surface changes. Set in **Settings > Dictation > Voice** (from version 25) |
 | `dictation_cleanup` | `false` | Separate opt-in for one tool-free text clean-up request through the API provider selected in Agents after local dictation. Fallback after four seconds (eight for translation, twelve for Prompt) preserves local text; disabling or provider/model/key changes cancel filtering. Gate quota: 2,000 attempts per rolling 24 hours, including local calls, failures and interruptions. Captured at key-down; no CLI path. Set in **Dictation > Styles** (from version 37) |
 | `dictation_cleanup_budget` | absent | Internal local ledger identity saved on first explicit cleanup enablement; retained while off and across Clear history. Missing/mismatched/unreadable budget state denies cleanup requests; never sent to the provider (from version 37) |
@@ -215,7 +253,10 @@ for supported destinations, clipboard behavior and privacy limits.
 | `dictation_escape_cancel` | `true` | Esc cancels capture, its tail or transcription on X11. Off, Esc leaves the turn running. The separately bound Cancel voice shortcut always works. Unavailable on Wayland. Changes apply to the next recording (from version 28) |
 | `dictation_keep` | `"30"` | Dictation transcript retention: `"0"` (not kept), `"7"`, `"30"`, `"365"`, or `"all"`. Set in **Settings > Dictation > Privacy**. Shortening retention erases old text immediately; history open and recording prune it too. Daily/app totals survive erasure and Not kept. Audio and previous clipboard contents are never stored (from version 27) |
 | `now_playing` | `false` | Show the song your media players are playing on the island (MPRIS on Linux), with play, pause and skip |
-| `codex_usage` | `false` | Read Codex's plan usage for the island every 5 minutes (and half a minute after a window resets), through the codex you logged into (each read reaches OpenAI, through the app's network gate). Off on a new install; a file from before version 16 gets it on when a `codex` is on the `PATH`, so an upgrade keeps the meters it showed (from version 16) |
+| `claude_usage` | `false` | **Settings → Agents → Claude Code → Claude usage**: read Claude's plan usage through Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic ([Plans](../guide/activity.md#plans)). The status line's reports work with it off |
+| `codex_usage` | `false` | **Settings → Agents → Codex → Codex usage**: read Codex's plan usage for the island every 5 minutes (and half a minute after a window resets), through the codex you logged into (each read reaches OpenAI, through the app's network gate). Off on a new install; a file from before version 16 gets it on when a `codex` is on the `PATH`, so an upgrade keeps the meters it showed (from version 16) |
+| `antigravity_usage` | `false` | **Settings → Agents → Antigravity → Antigravity usage**: read Antigravity's plan usage with `agy usage` every few minutes, through the network gate |
+| `grok_usage` | `false` | **Settings → Agents → Grok Build → Grok usage**: read Grok's weekly plan limit with `grok usage --json` every few minutes, through the network gate |
 | `web` | `false` | Zeca's web tools for the API chat: a search and a page read the model may ask for, each a request through the network gate. Off, it is never offered them |
 | `web_engine` | `"brave"` | Where searches go: `brave`, `tavily` (each with its key in the keyring) or `searxng` |
 | `searxng_url` | absent | Your own SearXNG's address (`https://…`), when that is the engine |
@@ -227,7 +268,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `chat_settle_days` | absent | With the `resume-after-limit` Lab on, **Settings → Agents → Advanced → Settle idle conversations**: after this many days (1 to 90) without activity, a conversation with no turn running releases its engine's process; nothing is deleted and the next message resumes it. Absent, never |
 | `native_chat` | `true` | The chat's `claude` and `codex` read your own setup: your `CLAUDE.md`, skills, MCP servers, hooks and allow rules; a project's settings only in a folder you already trusted in Claude Code. Cards still ask whatever your rules don't allow. Off, Claude reads none of it and Codex leaves out your hooks (it always reads its own `config.toml`). Applies to the next conversation |
 | `chat_fallback` | none | The engine a new conversation starts with while Claude Code's or Codex's plan is at its limit: `claude`, `codex` or `api`; none keeps the chosen one. A started conversation never switches. Set in **Settings → Chat → When a plan runs out** |
-| `chat_access` | `"ask"` | Who answers Zeca's cards: `ask` (a card each time), `policies` (your accepted policies answer what they cover) or `full` (everything runs with no card, but destructive commands and what a policy denies or asks first; cards come back once a conversation reads from outside). Changed in **Settings → Approvals → Zeca's cards**; a value it can't read asks. Holds at once |
+| `chat_access` | `"ask"` | Who answers Zeca's cards: `ask` (a card each time), `accept-edits` (an edit to a file inside the project folder runs with no card; commands and outside calls still ask), `policies` (your accepted policies answer what they cover) or `full` (everything runs with no card, destructive calls included; only what a policy denies is refused). Changed in **Settings → Approvals → Zeca's cards**; a value it can't read asks. Holds at once |
 | `memory` | `false` | Zeca's memory and journal; off, nothing of it reaches a model ([Zeca's memory](../guide/memory.md)) (from version 18) |
 | `journal_summary` | `false` | With `memory` on, **A summary of each day** of the journal, by Claude Code's smallest model ([Zeca's memory](../guide/memory.md)) (from version 18) |
 | `local_embeddings` | `false` | With `memory` on, **Recall by meaning**, through an Ollama on `127.0.0.1` ([Zeca's memory](../guide/memory.md)) (from version 18) |
@@ -237,8 +278,8 @@ for supported destinations, clipboard behavior and privacy limits.
 | `debrief_told` | absent | The day (`YYYY-MM-DD`) of the last nightly debrief told and read on the island: it is not told again |
 | `routines` | `false` | **Settings → Scheduled tasks → Scheduled runs**: [scheduled tasks](../guide/scheduled-tasks.md) start on their own at their time, through the network gate (48 runs a day). Off, a task runs only with **Run now**. The tasks themselves and their runs are kept in `vults.sqlite`, not here |
 | `journal_summary_since` | absent | The day `journal_summary` was turned on (`YYYY-MM-DD`): the journal kept before it never goes to the model (from version 18) |
-| `fold_after` | `15` | Seconds the open island waits, once the pointer leaves, before folding (5 to 120) |
-| `open_on_hover` | `false` | Resting the pointer on the pill opens the island, without a click; opened that way it folds as soon as the pointer leaves, unless you clicked in it. Not by the panel. Set from **Settings → General** (from version 11) |
+| `fold_after` | `15` | Seconds the open island waits, once the pointer leaves, before folding (5 to 120). Set in **Fold the island**, on General and on Island |
+| `open_on_hover` | `false` | Resting the pointer on the pill opens the island, without a click; opened that way it folds as soon as the pointer leaves, unless you clicked in it. Not by the panel. Set from **Settings → Island** (from version 11) |
 | `monitor` | absent | The screen the island sits on, as maker and model (`"Samsung Electric Company LS27AG32x"`); absent lets the desktop choose. Two identical screens share a name, and the first one wins |
 | `island_spot` | absent | Windows: where the island sits. Absent, the top of the screen; `"taskbar-center"`, on the taskbar in the middle of its free stretch; `"taskbar-status"`, on the taskbar just before its status icons. A side taskbar keeps the top (from version 55) |
 | `nest_size` | absent | The Nest's window as you last left it, `[width, height]` in logical pixels; absent, it opens at its default size (from version 21) |
@@ -252,7 +293,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `flock` | `"brazil"` | Where the other sessions' birds are drawn from: `brazil` (Brazil's vultures), `americas` (with both condors) or `world` (every vulture). Each project draws its species from it, the same at every start; changing it draws every project again. The king vulture comes by role either way |
 | `presence` | `"island"` | The presence preset: `island` (the flock at the top of the screen), `panel` (Zeca in the panel's tray; the island opens by the panel when you click him or a card needs you), `quiet` (nothing at rest; a card still opens the island with its sound) or `paused` (cards go to the agents' terminals at once, connectors stop, no notifications). Version 4 files hold `island` or `panel` and read as is. An unknown value is `island` |
 | `zeca` | `true` | Zeca, the companion: off, no Chat or Chat microphone, and the tray has no *Chat…*; independent local dictation, the flock, cards, notifications and connectors keep working |
-| `widget` | absent | The corner widget's corner: `top-left`, `top-right`, `bottom-left` or `bottom-right`; absent (the default) for no widget. An unknown value is no widget |
+| `widget` | absent | The corner widget's corner: `top-left`, `top-right`, `bottom-left` or `bottom-right`; absent (the default) for no widget. Set in **Settings → Island → Corner widget**. An unknown value is no widget |
 | `open_links` | absent | Where links open, set in **Settings → General → Links**: absent (the default) for the system browser, `"preview"` for the [preview window](../guide/preview.md), used only while the Lab `preview` is on. A Ctrl+click always opens the system browser. An unknown value is the system browser |
 | `projects` | absent | Choices per project folder, set from a session's quick actions or **Settings → Projects**: `{ "/home/me/site": { "pin": true }, "/home/me/x": { "mute": true, "hide": true } }`. `mute`: no sounds or notifications from its sessions at rest (a card keeps both); `pin`: its sessions first; `hide`: its sessions off the island, the tray and the widget, except while one has a card waiting; `species`: its sessions' bird, a species id of the renderer (`"vultur"`), any but the king vulture's (`"papa"`), which is ignored like an unknown one (from version 12). Only the choices that are on are written, and a project with none is dropped (from version 8) |
 | `machine_projects` | absent | The same choices for a WSL distro's own folders, by machine (`wsl:<distro>`), then by folder as the distro names it (from version 53). A distro folder on a Windows drive (`/mnt/c/...`) is kept under `projects`, as its Windows folder |
@@ -262,7 +303,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `history` | `true` | Keep a local history of agent turns for **Settings → Usage and budget**: each finished turn's counts (12 weeks) and each day's totals (a year), in `vults.sqlite` in the data folder. Off, nothing new is kept and what is there stays; **Clear history** removes all of it (from version 13), and the audit log with it |
 | `recap_shown_week` | absent | The Monday of the last week whose recap card you read on the island, so it comes once (from version 14) |
 | `theme` | `"dark"` | **Settings → Appearance → Theme**, shared by every window: `dark`, the neutral `light`, or SP Night's `sp-night-paulista` (Noite Paulista), `sp-night-garoa` (Garoa) and `sp-night-jaragua` (Pico do Jaraguá). An unknown value uses Dark, and `black`, its name before version 45, reads as `dark` (from version 23) | <!-- check-english:allow -->
-| `language` | absent | The app's language: `en`, `pt-BR`, `es` or `zh` (Simplified Chinese), set in **Settings → General**. Absent follows the system (`LC_ALL`, `LC_MESSAGES` or `LANG`; the user's locale on Windows), and a language Vults does not speak is English (from version 15) |
+| `language` | absent | The app's language: `en`, `pt-BR`, `es` or `zh` (Simplified Chinese), set in **Settings → Appearance → Language**. Absent follows the system (`LC_ALL`, `LC_MESSAGES` or `LANG`; the user's locale on Windows), and a language Vults does not speak is English (from version 15) |
 | `setup_done` | `true` | The first-run setup was finished or skipped. A new install starts without the file, so the setup opens once; **Settings → General → Run the setup again** opens it again (from version 52) |
 | `notifications` | `true` | Desktop notifications, only in *Panel* (at the top of the screen the island shows it all): a session finished, failed or gone quiet, and a card waiting, at once. Their only action opens the island |
 | `visitors` | `true` | Now and then, while sessions are open, a vulture from outside the flock crosses the sky once, never landing |

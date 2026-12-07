@@ -1,5 +1,5 @@
 # Primeiros passos
-<!-- source: 157936056e9f -->
+<!-- source: 7bdbcde289ba -->
 
 <a id="install"></a>
 
@@ -89,12 +89,17 @@ Toda etapa pode ser pulada, e **Configurações → Geral → Abrir a configura�
 
 ## Conectando seus agentes
 
-Abra **Set up agents…** pelo ícone da bandeja e clique em **Install hooks…** ao lado de um agente.
-Você vê o arquivo que vai mudar, o diff exato e um botão **Write the file**; antes é feito um backup
+Abra **Set up agents…** pelo ícone da bandeja (ou **Settings → Agents**), escolha um agente na lista
+e clique em **Install hooks…**. Você vê o arquivo que vai mudar, o diff exato e um botão **Write the file**; antes é feito um backup
 datado, e os hooks de outras ferramentas são mantidos. **Remove hooks…** tira só o que o Vults
 adicionou.
 
-![Settings, Agents: cada agente neste computador ou em uma distro WSL com o seu estado, e o escolhido com o arquivo que o Vults altera, Reinstall hooks, o status e o uso do Claude](../assets/settings-agents.png)
+![Settings, Agents: cada agente neste computador ou em uma distro WSL com o seu estado, e o Claude Code escolhido, com o arquivo que o Vults altera, Reinstall hooks, o status e o interruptor Claude usage](../assets/settings-agents.png)
+
+**Add agent**, no cabeçalho da página e no fim da lista, adiciona um agente que o Vults conhece ou a
+sua própria ferramenta. O Status do Claude Code, do Codex, do Antigravity e do Grok Build tem o
+interruptor de uso do plano (**Claude usage**, **Codex usage**, **Antigravity usage**, **Grok
+usage**), desligado até você ligar ([Planos](guide/activity.md#plans)).
 
 | Agente | Arquivo | Depois de instalar |
 |---|---|---|
@@ -108,9 +113,10 @@ adicionou.
 | Cursor | `~/.cursor/hooks.json` | Reinicie o Cursor ([ele pergunta no próprio prompt](guide/other-agents.md#cursor)) |
 | Factory Droid | `~/.factory/settings.json` | Reinicie o Droid ([ele pergunta no próprio prompt](guide/other-agents.md#factory-droid)) |
 | Kimi Code | `~/.kimi-code/config.toml` | Reinicie o Kimi ([ele pergunta no próprio prompt](guide/other-agents.md#kimi-code)) |
+| Grok Build | `~/.grok/hooks/vults.json`, um arquivo nosso | Confie na pasta com `/hooks-trust` e reinicie o Grok ([ele pergunta no próprio prompt](guide/other-agents.md#grok-build)) |
 
 Com `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `QWEN_HOME`, `COPILOT_HOME`, `FACTORY_HOME_OVERRIDE`,
-`KIMI_CODE_HOME` ou `XDG_CONFIG_HOME` definida, o arquivo nessa pasta é o usado
+`KIMI_CODE_HOME`, `GROK_HOME` ou `XDG_CONFIG_HOME` definida, o arquivo nessa pasta é o usado
 ([detalhes](reference/settings.md#agent-configs-vults-edits)). O do Antigravity é sempre
 `~/.gemini/config/hooks.json`: o `GEMINI_CLI_HOME` não o muda de lugar.
 

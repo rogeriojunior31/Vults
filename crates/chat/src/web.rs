@@ -90,7 +90,7 @@ pub async fn search(engine: &Engine, query: &str) -> Result<Vec<Hit>, String> {
     let status = response.status();
     if !status.is_success() {
         return Err(match status.as_u16() {
-            401 | 403 => format!("{name} refused the key. Check it in Settings → Chat."),
+            401 | 403 => format!("{name} refused the key. Check it in Settings → Web."),
             429 => format!("{name}'s rate limit was reached."),
             s => format!("{name} answered {s}."),
         });

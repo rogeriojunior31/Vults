@@ -17,7 +17,7 @@
 
 [Download](https://github.com/rogeriojunior31/Vults/releases/latest) · [Documentation](https://rogeriojunior31.github.io/en/docs/vults/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-<img src="docs/assets/nest-flock.png" alt="The Nest's Flock: five coding sessions as vultures, one waiting in its terminal, one failed, with the selected session's cost, context and changed files" width="900" />
+<img src="docs/assets/nest-flock.png" alt="The Nest's Flock: two coding sessions as vultures on the wire, the session list with its filters, and the selected session's running time, cost, context, token use and recent steps" width="900" />
 
 </div>
 
@@ -29,7 +29,7 @@ Vults is a free, open-source desktop companion for people who run coding agents.
 of your screen and does four jobs:
 
 - **It watches your agents.** Each Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI, Cursor,
-  Antigravity, Factory Droid, Kimi Code or Hermes session becomes an animated 8-bit vulture. You see
+  Antigravity, Factory Droid, Kimi Code, Grok Build or Hermes session becomes an animated 8-bit vulture. You see
   who is working, who finished, who failed and who needs you, without switching terminals.
 - **It brings their questions to you.** A permission card shows exactly what **Allow** authorizes:
   the whole command, the file, the plan. You answer with a click or a key, and every answer is kept
@@ -58,10 +58,11 @@ of your screen and does four jobs:
 | <img src="docs/assets/island-approval.png" alt="A permission card: Push the rate-limit branch, the whole git push command, the working folder, Deny and Allow with their keys, Always allow, and the time left" width="420" /> | **Permission cards**<br>When an agent asks to run a tool, the island opens on a card with the agent's own words, the whole command, file or URL, the lines an edit adds and removes, the folder it works in, and how long until it goes back to the terminal. **Deny**, **Allow** or **Always allow** this exact call, with the mouse or with a key. A card ignores clicks in its first moments, so a stray click never lands on Allow. [Guide](docs/guide/approvals.md) |
 | <img src="docs/assets/island-session.png" alt="One session open on the island: api-server, titled Fix login token refresh, Claude Code, one step, about 1.84 dollars, reading token.rs, with Open terminal" width="420" /> | **A session up close**<br>Pick a bird to see its project, the title Claude Code gave the session (or your `/rename`), its agent, steps and cost, what it is doing now, and **Open terminal** to bring its terminal, pane or editor forward. [Guide](docs/guide/island.md#getting-to-a-session) |
 | <img src="docs/assets/nest-chat.png" alt="The Nest's Chat with Zeca: his greeting, suggested questions, the conversations by day, the composer, and the engine, folder and access pickers" width="420" /> | **Chat with Zeca**<br>A chat through the Claude Code or Codex you already use, an API or a local model. Markdown, files, saved conversations, `@` references to your sessions and an access choice for what Zeca may do on his own. Specialist profiles give Claude Code or Codex a role, a look and pinned skills. [Guide](docs/guide/chat.md) |
-| <img src="docs/assets/nest-dictation.png" alt="Dictation history: hold Ctrl+Alt+F4, speak and release; the voice model setup and the searchable history" width="420" /> | **Dictation**<br>Hold the key, speak, release: local whisper.cpp transcription goes into the app you are in or onto the clipboard. A dictionary, snippets, spoken code, per-app styles, a searchable history and statistics. Voice commands and meeting notes live here too. [Guide](docs/guide/dictation.md) |
-| <img src="docs/assets/nest-connections.png" alt="Connections: GitHub, GitLab and Gitea, each with what it shows and a button to turn it on" width="420" /> | **Connections**<br>Your GitHub pull requests, reviews and checks through the `gh` you are logged into, plus read-only GitLab and Gitea. News lands on the island; Zeca and specialists can read it when you say so, and any write asks first. [Guide](docs/guide/connectors.md) |
-| <img src="docs/assets/nest-activity.png" alt="Activity: this week's time with the flock, turns, lines changed and answers, a day-by-day chart, turns by agent and a shareable recap" width="420" /> | **Activity**<br>Your week with the flock: time, turns, lines changed and answers, per day and per agent, plan usage and costs, and a recap you can save as an image, with project names hidden if you like. [Guide](docs/guide/activity.md) |
-| <img src="docs/assets/settings-general.png" alt="Settings, General: quick settings (Zeca on, sounds, do not disturb, presence, how long the island stays open), then startup" width="420" /> | **Settings**<br>Themes (Dark, Light and the three SP Night views of the city at night), languages, sounds and notifications, the flock's species and Zeca's look, agent setup with a diff and a dated backup, your approval rules and policies, history and budgets. [Reference](docs/reference/settings.md) |
+| <img src="docs/assets/nest-dictation.png" alt="Dictation history: hold Ctrl+Alt+F4, speak and release, with a search of what you dictated" width="420" /> | **Dictation**<br>Hold the key, speak, release: local whisper.cpp transcription goes into the app you are in or onto the clipboard. A dictionary, snippets, spoken code, per-app styles, a searchable history and statistics. Voice commands and meeting notes live here too. [Guide](docs/guide/dictation.md) |
+| <img src="docs/assets/nest-connections.png" alt="Connections: GitHub's inbox with a failing run on the main branch, its failed checks and Ask Zeca why" width="420" /> | **Connections**<br>Your GitHub pull requests, reviews and checks through the `gh` you are logged into, plus read-only GitLab and Gitea. News lands on the island; Zeca and specialists can read it when you say so, and any write asks first. [Guide](docs/guide/connectors.md) |
+| <img src="docs/assets/nest-activity.png" alt="Activity: this week's time with the flock, turns, lines changed and answers, a day-by-day chart, turns by agent and a shareable recap" width="420" /> | **Activity**<br>Your week with the flock: time, turns, lines changed and answers, per day and per agent, and a recap you can save as an image, with project names hidden if you like. **Cost** shows what Claude Code, Codex, OpenCode, Antigravity and Grok Build used at API prices, and **Plans** each plan's windows and when they reset. [Guide](docs/guide/activity.md) |
+| <img src="docs/assets/nest-activity-plans.png" alt="Activity, Plans: Claude Code, Codex, Antigravity and Grok Build, each window's use, when it resets and its pace" width="420" /> | **Plans and cost**<br>Each plan's windows as its CLI reports them, with the pace and the banked resets, and what the agents cost on your machines against a daily budget. [Guide](docs/guide/activity.md#plans) |
+| <img src="docs/assets/settings-general.png" alt="Settings, General: Quick settings (Zeca on, Play sounds, Do not disturb, Presence, Fold the island), then Startup" width="420" /> | **Settings**<br>Quick settings first, then pages for the appearance (Dark, Light and the three SP Night views of the city at night), the island, sounds and notifications, keys, Zeca and the flock, agents with a diff and a dated backup, the chat, approvals, scheduled tasks, projects and repositories, usage and budget. [Reference](docs/reference/settings.md) |
 
 ### And also
 
@@ -105,7 +106,7 @@ Meetings and the voice conversation with Zeca are still Linux-only. See
 
 ## Getting started
 
-<img src="docs/assets/settings-agents.png" alt="Settings, Agents: each agent on this computer or in a WSL distro with its state, and the one picked with the file Vults changes and Reinstall hooks" width="700" />
+<img src="docs/assets/settings-agents.png" alt="Settings, Agents: each agent on this computer or in a WSL distro with its state, and Claude Code picked, with the file Vults changes, Reinstall hooks, its status and the Claude usage switch" width="700" />
 
 1. **Connect an agent.** Open **Settings → Agents** (or **Set up agents…** from the tray), pick
    **Install hooks…**, read the diff and write it. Vults keeps a dated backup and leaves other tools'
@@ -113,7 +114,7 @@ Meetings and the voice conversation with Zeca are still Linux-only. See
 2. **Work as usual.** Start your agent in any terminal or editor. Its bird lands on the wire; click
    it to see the session, and answer its cards as they come.
 3. **Turn on only what you need.** A voice model under **Dictation**, a chat provider under
-   **Settings → Chat & voice**, a repository under **Connections**. Everything that reaches the
+   **Settings → Agents**, a repository under **Settings → Repositories and issues**. Everything that reaches the
    network is off until you turn it on.
 
 ### Shortcuts
@@ -165,7 +166,7 @@ terminal as it always did.
 <summary><b>Which agents can I answer from the island?</b></summary>
 
 Claude Code, Codex, OpenCode, Qwen Code and Copilot CLI take answers from the island. Cursor,
-Factory Droid, Hermes Agent and Kimi Code show on the wire but ask in their own prompt, and
+Factory Droid, Hermes Agent, Kimi Code and Grok Build show on the wire but ask in their own prompt, and
 so does Antigravity unless you turn on its **Approve commands from the island**: then its shell
 commands that none of its own rules covers come to the island too. See the
 [per-agent table](docs/guide/other-agents.md#what-each-agent-can-do).

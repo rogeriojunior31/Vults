@@ -9,7 +9,7 @@ opens Settings; history retention and clearing stay there. The recap image has i
 
 The Nest's **Activity → Week** shows what your agents did: a week's recap and the last year as a
 grid. **Settings → Usage and budget** keeps the history and daily budget controls and an
-**Open Activity** button; the recap and calendar have one home in the Nest. Activity is counted on this computer,
+**Open Activity in the Nest** button; the recap and calendar have one home in the Nest. Activity is counted on this computer,
 from a local history that Vults keeps as your agents work.
 
 The Nest groups Activity into six views, with the same navigation and summary style:
@@ -19,7 +19,8 @@ The Nest groups Activity into six views, with the same navigation and summary st
 - **Dictation**: measured words, estimated time saved, speed, daily bars and top applications.
   Week also shows dictated words for its selected calendar week, independent of agent history.
 - **By project**: time per repository, worktrees, sessions, pull requests and project memory.
-- **Cost**: today's budget, usage on this computer, the last two weeks of cost and tokens, and cost by project.
+- **Cost**: today's cost against your budget, and what the agents used on your machines, by hour or
+  day, by provider and by model ([Cost and a daily budget](#cost-and-a-daily-budget)).
 - **Plans**: each plan's windows, when they reset, the pace and the banked resets ([Plans](#plans)).
 - **Log**: the records, one at a time from its switch. **Agents**: finished turns grouped by
   project, with the result, agent, counts and duration. **Zeca**: his chat turns and their tool
@@ -63,12 +64,15 @@ Native validation example with synthetic totals; these figures are not the reade
 
 ## Cost and a daily budget
 
-**Activity → Cost** shows today's recorded spend and costs by day and project; plan windows are in
-[Plans](#plans).
+**Activity → Cost** shows today's recorded spend against your daily budget and what the agents used;
+plan windows are in [Plans](#plans).
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
-**Usage on this computer**, at the top, is what Claude Code, Codex, OpenCode, Antigravity and Grok
+![Activity, Cost: today's cost, then Usage on your machines over 30 days, stacked by provider (Claude Code, Codex, Antigravity, OpenCode, Grok Build), the token tiles, cost by type and the table by model](../assets/nest-activity-cost.png)
+
+**Usage on this computer** (**Usage on your machines** once a WSL distro is on, with a choice of
+all machines, this computer or one distro) is what Claude Code, Codex, OpenCode, Antigravity and Grok
 Build used here, read every ten minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`),
 databases (OpenCode's `opencode.db` in `~/.local/share/opencode`, one per Antigravity conversation in
 `~/.gemini/antigravity-cli/conversations`, opened read-only) and Grok's `usage.json` beside each
@@ -77,7 +81,8 @@ OpenCode's models show as `<provider>/<model>` and are priced by that provider; 
 models by Google, Grok's by xAI. Only the token counts are kept (90 days); what was said stays in the agents' files
 and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
 (by day): the total, a chart, each provider's share, tiles for the tokens processed, cached and
-fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
+fresh input, output and what the cache saved, the cost by type (input, cache reads, cache writes,
+output), and a table by model with a bar for each model's share.
 In **Cost** the chart stacks each provider's column in its color, so a column is the period's total;
 in **Tokens** each provider is a smooth band stacked on the others, so the top edge is the total. Its scale
 has round steps, and pointing at a column, or focusing the chart and using the arrow keys (Home and
@@ -108,14 +113,19 @@ Zeca's Chat, summaries and sleep have their own limits and are not counted in th
 
 **Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
 Code's (with **Settings → Agents → Claude usage** on, or from a session's status line) and Codex's
-(with **Settings → Agents → Codex usage** on), and Antigravity's and Grok Build's with their own
-switches when installed. Vults asks the CLIs themselves, through the network
+(with **Settings → Agents → Codex usage** on), Antigravity's (**Antigravity usage**) and Grok
+Build's (**Grok usage**). Each switch is in its agent's Status on **Settings → Agents**, off until
+you turn it on. Vults asks the CLIs themselves, through the network
 gate; for the windows it never reads a sign-in (Claude's banked resets, below, are the one
 exception). Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
 how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
 failed or is over half an hour old. A stale card's bars are dimmed and leave out the pace and projection,
-which an old read can't give. **Read again** asks both CLIs now (still behind their switches
+which an old read can't give. **Read again** asks the CLIs now (still behind their switches
 and the gate). The times and the pace move every minute while the tab is open, without a new read.
+With the Lab *Agents in WSL* on, the plans of each distro you turned on follow under their own
+heading, read from the CLIs installed there ([Agents in WSL](wsl.md)).
+
+![Activity, Plans: Claude Code's 5-hour, weekly and Fable windows, Codex's 30 days with a banked reset, Antigravity's Gemini and Claude & GPT windows, Grok Build's week, then the plans in a WSL distro](../assets/nest-activity-plans.png)
 
 Each window (5 hours, a week, a model's own week, a monthly spend cap or credit limit) shows how
 much is used, the exact reset time in your language (*Resets Thu 14:00 · in 2 d 3 h*), and the pace:
@@ -193,7 +203,7 @@ time with your agents (turns side by side count once for the last 12 weeks), in 
 turns and time.
 
 The **GitHub** tab shows your GitHub contribution calendar instead, with GitHub's own levels and its
-weeks from Sunday, as on your profile. It needs the GitHub connector on (**Settings → Connectors**)
+weeks from Sunday, as on your profile. It needs the GitHub connector on (**Settings → Repositories and issues**)
 and is asked through `gh` once when the tab opens, then kept an hour in memory, never on disk.
 
 ## The history

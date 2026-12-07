@@ -35,7 +35,7 @@ function memorySection(ctx: SettingsPageContext): HTMLElement[] {
           state.memory = on;
           ctx.render();
         }),
-        t("Logs each turn's time and changes, each card's answer and the chat on this computer, secrets redacted. Only what Zeca recalls reaches a model; Clear history, on the History and budget page, deletes the journal."),
+        t("Logs each turn's time and changes, each card's answer and the chat on this computer, secrets redacted. Only what Zeca recalls reaches a model; Clear history, on the Usage and budget page, deletes the journal."),
       ),
       ...(state.memory
         ? [

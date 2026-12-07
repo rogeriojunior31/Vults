@@ -99,6 +99,7 @@ mod tests {
         let wt = root.join("repo-wt");
         std::fs::create_dir_all(&main).unwrap();
         run(&main, &["init", "-q", "-b", "main"]);
+        run(&main, &["config", "core.autocrlf", "false"]);
         run(&main, &["config", "user.name", "t"]);
         run(&main, &["config", "user.email", "t@t"]);
         std::fs::write(main.join("a.txt"), "one\n").unwrap();

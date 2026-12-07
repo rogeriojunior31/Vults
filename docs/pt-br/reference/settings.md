@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: e40ac319e680 -->
+<!-- source: d2d29dad24fb -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -7,6 +7,43 @@ começo de qualquer palavra do título ou das palavras que as pessoas usam para 
 espécie pelo nome, e as listas Sempre permitido e Políticas. As setas percorrem os resultados, e
 Enter ou um clique abre a página naquela linha com o controle em foco (num grupo de opções, a
 escolhida). Escape limpa.
+
+A barra lateral lista as páginas nesta ordem: **General**, **Appearance**, **Island**, **Sound and
+notifications**, **Keyboard shortcuts** e **Dictation**; em *Zeca and the flock*, **Zeca**,
+**Memory**, **Flock** e **Web**; em *Agents*, **Agents**, **Chat**, **Approvals** e **Scheduled
+tasks**; em *Code*, **Projects** e **Repositories and issues**; em *Connections*, **Machines** (com
+o Lab *Agents in WSL* ligado) e **Phone** (só o interruptor dele até você ligar); depois **Usage
+and budget**, **Labs** e **About**. **Ctrl+F** ou **/** vai para a busca. A ajuda mais longa de uma
+linha fica atrás do botão de informação (ⓘ) no fim da linha do título.
+
+- **General** abre em **Quick settings**: Zeca ligado, Play sounds, Do not disturb, Presence e Fold
+  the island, cada um também na sua própria página. Depois **Startup** (Start with the desktop,
+  Keep the computer awake while agents work, Run the setup again), **Links** (Open links in),
+  **Updates** e **Defaults**: **Restore defaults** lista as linhas que diferem de uma instalação
+  nova, nenhuma escolhida; escolha uma a uma ou com **Select all**, veja o que muda, e **Undo** as
+  devolve.
+- **Appearance**: a galeria de temas (Dark, Light e as três vistas SP Night), **Chat text size**
+  (Small, Medium ou Large, com uma amostra ao vivo) e **Language**.
+- **Island**: Presence, Fold the island, Mini and Quick width, Open on hover, depois onde ela fica:
+  o widget de canto, a posição da ilha (no Windows, também a barra de tarefas) e a tela.
+- **Agents**: todos os agentes numa lista (os deste computador e os de cada distro WSL que você
+  ligou), e o escolhido ao lado, com o arquivo dele, **Install hooks…**, **Remove hooks…** e o
+  **Status**. O Status do Claude Code, do Codex, do Antigravity e do Grok Build tem o interruptor
+  de uso do plano: **Claude usage**, **Codex usage**, **Antigravity usage** e **Grok usage**, cada
+  um desligado até você ligar. **Add agent**, no cabeçalho e no fim da lista, adiciona um agente.
+  Os provedores de API do chat do Zeca também estão aqui.
+- **Approvals**: quem responde os cards do Zeca (**Asks first**, **Accept edits**, **Your
+  policies** ou **Full access**), depois **Always allowed**, **Policies** e as últimas respostas
+  ([O que foi respondido](../guide/approvals.md#what-was-answered)).
+- **Scheduled tasks**: o interruptor **Scheduled runs**, **New scheduled task**, modelos e o editor
+  de tarefas ([Tarefas agendadas](../guide/scheduled-tasks.md)).
+- **Usage and budget**: o orçamento diário, **Prices** (Automatic model prices, o catálogo de
+  preços, Keep usage for, Your prices) e **History** (Keep a history, Clear history), com **Open
+  Activity in the Nest**.
+
+![Settings, Island: Presence, Fold the island, Mini and Quick width e Open on hover, depois o widget de canto, a posição da ilha e a tela](../../assets/settings-island.png)
+
+![Settings, Usage and budget: o orçamento diário em dólares americanos, Automatic model prices, o catálogo de preços, Keep usage for e Your prices, depois Keep a history e Clear history](../../assets/settings-usage.png)
 
 Uma linha cujo valor difere do de uma instalação nova mostra um botão **Restore default** (↺) ao
 lado do controle, com o padrão na dica; ele muda o controle como um clique mudaria, então a linha
@@ -56,7 +93,7 @@ retidos por etapa. Não acrescenta configuração persistente nem pede permissã
 | Chaveiro do sistema, serviço `io.github.rogeriojunior31.vults`, conta `dictation-keyboard-restore-token` | O token de restauração de teclado RemoteDesktop do ditado, quando há persistência; consumido uma vez, renovado após uma autorização e removido ao desligar a inserção. Nunca fica em arquivo nem é exposto a uma webview |
 | `~/.local/state/vults/logs/` | O log: um arquivo por dia, os últimos cinco são mantidos. Ele registra o que aconteceu (nomes de eventos, decisões, erros), nunca comandos, caminhos ou texto do chat |
 
-![Settings, General: ajustes rápidos (Zeca ligado, sons, não perturbe, presença, quanto tempo a ilha fica aberta), depois a inicialização](../../assets/settings-general.png)
+![Settings, General: Quick settings (Zeca ligado, Play sounds, Do not disturb, Presence, Fold the island), links para as páginas onde cada um também fica, depois Startup](../../assets/settings-general.png)
 
 <a id="where-things-live-windows"></a>
 
@@ -201,7 +238,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `voice_model` | ausente | O modelo de voz compartilhado pelo Chat e pelo ditado (`base`, `small`, `turbo`), baixado em `~/.local/share/vults/voice/` (junto com o detector de fala, `ggml-silero-v6.2.0.bin`); ausente deixa a voz desligada. Cada gravação do Chat guarda até um minuto de áudio; o ditado independente guarda até dez minutos |
 | `voice_language` | ausente | O idioma que o usuário fala para a voz: um código (`pt`, `en`), `auto` para detectar a cada vez, ausente para seguir o idioma do sistema |
 | `dictation_insert` | `false` | Desligado até ativar em **Dictation**. Cola em editores simples compatíveis no X11 nativo ou Plasma Wayland, reconferindo o foco e usando uma reserva condicional de texto simples da área de transferência (até 64 KiB); sem Enter. O Wayland solicita apenas teclado pelo portal e guarda um token de restauração somente no chaveiro do sistema; recusa/revogação mantém a cópia até tentar novamente em Settings. Painéis tmux exatos do bando no XTerm/UXTerm ou Kitty podem receber uma linha sem controles de até 8 KiB após verificar a sessão e seus cartões atuais, sem alterar a área de transferência; outros destinos de terminal ficam apenas na cópia. Imagens e formatos ricos não são restaurados; a exclusão do histórico depende do desktop. Veja [Ditado](../guide/dictation.md#automatic-paste) (a partir da versão 24) |
-| `labs` | ausente | **Settings → Labs**: cada recurso beta ligado, pela sua chave (`acp-qwen`, `acp-copilot`, `acp-kimi`: esses agentes como motores do chat; `preview`: a [janela de pré-visualização](../guide/preview.md; `resume-after-limit`: [depois de um limite de uso](../guide/chat.md#after-a-usage-limit)); `specialist-ask`: o Zeca passa tarefas a especialistas). Uma chave ausente fica desligada; uma que não está mais no Labs (`scheduled-tasks`, agora sempre ligado) é mantida e ignorada (a partir da versão 51) |
+| `labs` | ausente | **Settings → Labs**: cada recurso beta ligado, pela sua chave (`acp-qwen`, `acp-copilot`, `acp-kimi`, `acp-grok`: esses agentes como motores do chat; `wsl`: [agentes no WSL](../guide/wsl.md); `preview`: a [janela de pré-visualização](../guide/preview.md); `resume-after-limit`: [depois de um limite de uso](../guide/chat.md#after-a-usage-limit)); `specialist-ask`: o Zeca passa tarefas a especialistas). Uma chave ausente fica desligada; uma que não está mais no Labs (`scheduled-tasks`, agora sempre ligado) é mantida e ignorada (a partir da versão 51) |
 | `dictation_caption` | `true` | Mostra linhas cortadas do ditado ou a transcrição final confirmada em uma legenda de duas linhas que deixa cliques passarem. Cards e espaço limitado têm prioridade; a legenda termina após dois segundos, mesmo trocando de superfície. Configurada em **Dictation** (a partir da versão 25) |
 | `dictation_cleanup` | `false` | Consentimento separado para uma requisição de limpeza de texto sem ferramentas pelo provedor de API selecionado em Agents após o ditado local. O prazo de quatro segundos (oito para tradução, doze para Prompt) preserva o texto local; desligar ou mudar provedor/modelo/chave cancela a limpeza. Cota do portão: 2.000 tentativas em 24 horas móveis, incluindo chamadas locais, falhas e interrupções. Capturado ao pressionar a tecla; sem caminho por CLI. Configurado em **Ditado > Estilos** (a partir da versão 37) |
 | `dictation_cleanup_budget` | ausente | Identidade interna do registro local salva na primeira ativação explícita da limpeza; preservada enquanto desligada e após Clear history. Estado de orçamento ausente, divergente ou ilegível impede requisições de limpeza; nunca enviada ao provedor (a partir da versão 37) |
@@ -230,7 +267,10 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `dictation_escape_cancel` | `true` | Esc cancela a captura, sua cauda ou a transcrição no X11. Desligado, Esc deixa o ditado continuar. O atalho separado Cancelar voz sempre funciona. Indisponível no Wayland. Mudanças valem a partir da próxima gravação (a partir da versão 28) |
 | `dictation_keep` | `"30"` | Prazo das transcrições de ditado: `"0"` (não guardar), `"7"`, `"30"`, `"365"` ou `"all"`. Configurado em **Dictation**. Reduzir o prazo apaga textos antigos imediatamente; abrir o histórico e gravar também aplica o prazo. Totais por dia/aplicativo permanecem após apagar ou escolher Não guardar. Áudio e clipboard anterior nunca são gravados (a partir da versão 27) |
 | `now_playing` | `false` | Mostra na ilha a música que seus players estão tocando (MPRIS no Linux), com tocar, pausar e pular |
-| `codex_usage` | `false` | Lê o uso do plano do Codex para a ilha a cada 5 minutos (e meio minuto depois que uma janela reinicia), pelo codex em que você fez login (cada leitura chega à OpenAI, pelo portão de rede do app). Desligado numa instalação nova; um arquivo de antes da versão 16 o recebe ligado quando há um `codex` no `PATH`, para que uma atualização mantenha os medidores que mostrava (a partir da versão 16) |
+| `claude_usage` | `false` | **Settings → Agents → Claude Code → Claude usage**: lê o uso do plano do Claude pelo Claude Code a cada 5 minutos, e os resets guardados com o login do Claude Code, enviado só à Anthropic ([Planos](../guide/activity.md#plans)). Os relatórios da status line funcionam com ele desligado |
+| `codex_usage` | `false` | **Settings → Agents → Codex → Codex usage**: lê o uso do plano do Codex para a ilha a cada 5 minutos (e meio minuto depois que uma janela reinicia), pelo codex em que você fez login (cada leitura chega à OpenAI, pelo portão de rede do app). Desligado numa instalação nova; um arquivo de antes da versão 16 o recebe ligado quando há um `codex` no `PATH`, para que uma atualização mantenha os medidores que mostrava (a partir da versão 16) |
+| `antigravity_usage` | `false` | **Settings → Agents → Antigravity → Antigravity usage**: lê o uso do plano do Antigravity com `agy usage` a cada poucos minutos, pelo portão de rede |
+| `grok_usage` | `false` | **Settings → Agents → Grok Build → Grok usage**: lê o limite semanal do plano do Grok com `grok usage --json` a cada poucos minutos, pelo portão de rede |
 | `web` | `false` | As ferramentas de web do Zeca no chat por API: uma busca e a leitura de uma página que o modelo pode pedir, cada uma uma requisição pelo portão de rede. Desligado, elas nunca são oferecidas |
 | `web_engine` | `"brave"` | Para onde as buscas vão: `brave`, `tavily` (cada um com a chave no chaveiro) ou `searxng` |
 | `searxng_url` | ausente | O endereço do seu próprio SearXNG (`https://…`), quando ele é o serviço |
@@ -242,7 +282,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `chat_settle_days` | ausente | Com o Lab `resume-after-limit` ligado, **Settings → Agents → Advanced → Settle idle conversations**: depois de tantos dias (1 a 90) sem atividade, uma conversa sem turno rodando libera o processo do motor; nada é apagado e a próxima mensagem a retoma. Ausente, nunca |
 | `native_chat` | `true` | O `claude` e o `codex` do chat leem a sua própria configuração: seu `CLAUDE.md`, skills, servidores MCP, hooks e regras de permissão; as configurações de um projeto só numa pasta em que você já confiou no Claude Code. Os cards ainda perguntam o que suas regras não liberam. Desligado, o Claude não lê nada disso e o Codex deixa de fora os seus hooks (ele sempre lê o próprio `config.toml`). Vale a partir da próxima conversa |
 | `chat_fallback` | nenhum | O motor com que uma conversa nova começa enquanto o plano do Claude Code ou do Codex está no limite: `claude`, `codex` ou `api`; nenhum mantém o escolhido. Uma conversa iniciada nunca troca. Definido em **Settings → Chat → When a plan runs out** |
-| `chat_access` | `"ask"` | Quem responde os cards do Zeca: `ask` (um card toda vez), `policies` (as políticas que você aceitou respondem o que cobrem) ou `full` (tudo roda sem card, menos comandos destrutivos e o que uma política nega ou manda perguntar; os cards voltam depois que uma conversa lê algo de fora). Muda em **Settings → Approvals → Zeca's cards**; um valor que ele não consegue ler pergunta. Vale na hora |
+| `chat_access` | `"ask"` | Quem responde os cards do Zeca: `ask` (um card toda vez), `accept-edits` (uma edição num arquivo dentro da pasta do projeto roda sem card; comandos e chamadas para fora ainda perguntam), `policies` (as políticas que você aceitou respondem o que cobrem) ou `full` (tudo roda sem card, chamadas destrutivas inclusive; só o que uma política nega é recusado). Muda em **Settings → Approvals → Zeca's cards**; um valor que ele não consegue ler pergunta. Vale na hora |
 | `memory` | `false` | A memória e o diário do Zeca; desligada, nada dela chega a um modelo ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `journal_summary` | `false` | Com `memory` ligada, **A summary of each day** do diário, pelo menor modelo do Claude Code ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `local_embeddings` | `false` | Com `memory` ligada, **Recall by meaning**, por um Ollama em `127.0.0.1` ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
@@ -252,8 +292,8 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `debrief_told` | ausente | O dia (`YYYY-MM-DD`) do último resumo da noite contado e lido na ilha: ele não é contado de novo |
 | `routines` | `false` | **Settings → Tarefas agendadas → Execuções agendadas**: as [tarefas agendadas](../guide/scheduled-tasks.md) começam sozinhas no horário delas, pelo portão de rede (48 execuções por dia). Desligado, uma tarefa só roda com **Executar agora**. As tarefas e as execuções delas ficam no `vults.sqlite`, não aqui |
 | `journal_summary_since` | ausente | O dia em que `journal_summary` foi ligado (`YYYY-MM-DD`): o diário guardado antes nunca vai para o modelo (a partir da versão 18) |
-| `fold_after` | `15` | Segundos que a ilha aberta espera, depois que o ponteiro sai, antes de se recolher (5 a 120) |
-| `open_on_hover` | `false` | Deixar o ponteiro parado sobre a pílula abre a ilha, sem clique; aberta assim, ela se recolhe assim que o ponteiro sai, a não ser que você tenha clicado nela. Não vale no painel. Definido em **Settings → General** (a partir da versão 11) |
+| `fold_after` | `15` | Segundos que a ilha aberta espera, depois que o ponteiro sai, antes de se recolher (5 a 120). Definido em **Fold the island**, em General e em Island |
+| `open_on_hover` | `false` | Deixar o ponteiro parado sobre a pílula abre a ilha, sem clique; aberta assim, ela se recolhe assim que o ponteiro sai, a não ser que você tenha clicado nela. Não vale no painel. Definido em **Settings → Island** (a partir da versão 11) |
 | `monitor` | ausente | A tela em que a ilha fica, como fabricante e modelo (`"Samsung Electric Company LS27AG32x"`); ausente deixa o desktop escolher. Duas telas idênticas têm o mesmo nome, e a primeira vence |
 | `island_spot` | ausente | Windows: onde a ilha fica. Ausente, no topo da tela; `"taskbar-center"`, na barra de tarefas, no meio do espaço livre; `"taskbar-status"`, na barra de tarefas, logo antes dos ícones de status. Uma barra na lateral mantém o topo (a partir da versão 55) |
 | `nest_size` | ausente | A janela do Nest como você a deixou por último, `[largura, altura]` em pixels lógicos; ausente, ela abre no tamanho padrão (a partir da versão 21) |
@@ -267,7 +307,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `flock` | `"brazil"` | De onde vêm as aves das outras sessões: `brazil` (os urubus do Brasil), `americas` (com os dois condores) ou `world` (todos os urubus). Cada projeto sorteia a espécie dele daqui, a mesma a cada início; mudar isto sorteia todos os projetos de novo. O urubu-rei vem pelo papel de qualquer jeito |
 | `presence` | `"island"` | A predefinição de presença: `island` (o bando no topo da tela), `panel` (o Zeca na bandeja do painel; a ilha abre perto do painel quando você clica nele ou quando um card precisa de você), `quiet` (nada em repouso; um card ainda abre a ilha com o seu som) ou `paused` (os cards vão na hora para os terminais dos agentes, os conectores param, sem notificações). Arquivos da versão 4 guardam `island` ou `panel` e são lidos como estão. Um valor desconhecido vira `island` |
 | `zeca` | `true` | O Zeca, o companheiro: desligado, sem Chat ou microfone do Chat, e a bandeja fica sem *Chat…*; o ditado local independente, o bando, os cards, as notificações e os conectores continuam funcionando |
-| `widget` | ausente | O canto do widget de canto: `top-left`, `top-right`, `bottom-left` ou `bottom-right`; ausente (o padrão) para nenhum widget. Um valor desconhecido é nenhum widget |
+| `widget` | ausente | O canto do widget de canto: `top-left`, `top-right`, `bottom-left` ou `bottom-right`; ausente (o padrão) para nenhum widget. Definido em **Settings → Island → Corner widget**. Um valor desconhecido é nenhum widget |
 | `open_links` | ausente | Onde os links abrem, definido em **Configurações → Geral → Links**: ausente (o padrão) para o navegador do sistema, `"preview"` para a [janela de pré-visualização](../guide/preview.md), usada só enquanto o Lab `preview` está ligado. Um Ctrl+clique sempre abre o navegador do sistema. Um valor desconhecido é o navegador do sistema |
 | `projects` | ausente | Escolhas por pasta de projeto, definidas pelas ações rápidas de uma sessão ou em **Settings → Projects**: `{ "/home/me/site": { "pin": true }, "/home/me/x": { "mute": true, "hide": true } }`. `mute`: sem sons nem notificações das suas sessões em repouso (um card mantém os dois); `pin`: as suas sessões primeiro; `hide`: as suas sessões fora da ilha, da bandeja e do widget, exceto enquanto uma delas tem um card esperando; `species`: a ave das suas sessões, um id de espécie do renderer (`"vultur"`), qualquer uma menos a do urubu-rei (`"papa"`), ignorada como uma desconhecida (a partir da versão 12). Só as escolhas ligadas são escritas, e um projeto sem nenhuma é removido (a partir da versão 8) |
 | `machine_projects` | ausente | As mesmas escolhas para as pastas próprias de uma distro do WSL, por máquina (`wsl:<distro>`), depois por pasta como a distro a chama (a partir da versão 53). Uma pasta da distro num disco do Windows (`/mnt/c/...`) fica em `projects`, como a pasta do Windows dela |
@@ -277,7 +317,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `history` | `true` | Guardar um histórico local dos turnos dos agentes para **Settings → Usage and budget**: as contagens de cada turno terminado (12 semanas) e os totais de cada dia (um ano), no `vults.sqlite` da pasta de dados. Desligado, nada novo é guardado e o que existe fica; **Clear history** apaga tudo (a partir da versão 13), e o log de auditoria junto |
 | `recap_shown_week` | ausente | A segunda-feira da última semana cujo card de resumo você leu na ilha, para que ele venha uma vez só (a partir da versão 14) |
 | `theme` | `"dark"` | **Settings → Appearance → Theme**, compartilhado por todas as janelas: `dark`, o neutro `light`, ou os temas SP Night `sp-night-paulista` (Noite Paulista), `sp-night-garoa` (Garoa) e `sp-night-jaragua` (Pico do Jaraguá). Um valor desconhecido usa Dark, e `black`, o nome dele antes da versão 45, é lido como `dark` (a partir da versão 23) |
-| `language` | ausente | O idioma do app: `en`, `pt-BR`, `es` ou `zh` (chinês simplificado), definido em **Settings → General**. Ausente segue o sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`; o locale do usuário no Windows), e um idioma que o Vults não fala vira inglês (a partir da versão 15) |
+| `language` | ausente | O idioma do app: `en`, `pt-BR`, `es` ou `zh` (chinês simplificado), definido em **Settings → Appearance → Language**. Ausente segue o sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`; o locale do usuário no Windows), e um idioma que o Vults não fala vira inglês (a partir da versão 15) |
 | `setup_done` | `true` | O setup inicial foi concluído ou pulado. Uma instalação nova começa sem o arquivo, então o setup abre uma vez; **Settings → General → Run the setup again** abre de novo (a partir da versão 52) |
 | `notifications` | `true` | Notificações do desktop, só em *Panel* (no topo da tela a ilha já mostra tudo): uma sessão terminou, falhou ou ficou quieta, e um card esperando, na hora. A única ação delas abre a ilha |
 | `visitors` | `true` | De vez em quando, enquanto há sessões abertas, um urubu de fora do bando cruza o céu uma vez, sem nunca pousar |

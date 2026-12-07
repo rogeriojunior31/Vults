@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: 9aae063ddcca -->
+<!-- source: e81033223438 -->
 
 Uma tarefa agendada é um prompt que o Zeca ou um dos seus especialistas roda num horário, sem
 janela aberta: uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução
@@ -7,12 +7,15 @@ janela aberta: uma revisão diária às 18:00, uma verificação a cada seis hor
 que você escolheu para a tarefa, trabalha como qualquer sessão e vai embora quando termina. As
 tarefas agendadas têm a própria página, **Configurações → Tarefas agendadas**.
 
+![Settings, Scheduled tasks: o interruptor Scheduled runs, New scheduled task e, sem nenhuma tarefa ainda, três modelos: Morning PR brief, Midday test check e End-of-day wrap-up](../../assets/settings-tasks.png)
+
 <a id="making-one"></a>
 ## Criando uma
 
 Abra **Configurações → Tarefas agendadas**, ou **Especialistas → Tarefas agendadas** na Sala (o botão
-com relógio ao lado de **Criar especialista**, no topo da lista, mostrando a contagem de tarefas).
-Sem nenhuma tarefa ainda, três modelos começam uma num clique:
+com relógio ao lado de **Criar especialista**, no topo da lista, mostrando a contagem de tarefas), e
+escolha **New scheduled task**. Sem nenhuma tarefa ainda, três modelos começam uma num clique
+(**Morning PR brief**, **Midday test check**, **End-of-day wrap-up**). O editor pergunta:
 
 1. **O quê**: o título da tarefa, o prompt e uma pasta opcional (vazia usa o projeto de quem roda).
 2. **Quando**: **Uma vez**, **Todo dia**, **Dias úteis**, **Toda semana em…** ou **A cada N horas** (1 a 24).

@@ -6,11 +6,14 @@ task works, its bird flies onto the island with the look you chose for the task,
 session does, and leaves when it is done. Scheduled tasks have their own page, **Settings →
 Scheduled tasks**.
 
+![Settings, Scheduled tasks: the Scheduled runs switch, New scheduled task, and with no task yet three templates: Morning PR brief, Midday test check and End-of-day wrap-up](../assets/settings-tasks.png)
+
 ## Making one
 
 Open **Settings → Scheduled tasks**, or **Specialists → Scheduled tasks** in the Room (the clock
-button beside **Create specialist** at the top of the list, showing the task count). With no task
-yet, three templates start one in a click:
+button beside **Create specialist** at the top of the list, showing the task count), and choose
+**New scheduled task**. With no task yet, three templates start one in a click (**Morning PR
+brief**, **Midday test check**, **End-of-day wrap-up**). The editor asks:
 
 1. **What**: the task's title, prompt, and an optional folder (empty uses the runner's own project).
 2. **When**: **Once**, **Every day**, **Weekdays**, **Every week on…**, or **Every N hours** (1 to 24).

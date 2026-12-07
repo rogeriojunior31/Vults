@@ -130,7 +130,7 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     const leaving = active;
     leaving.element.inert = true;
     try {
-      if (!id && !deps.zecaOn()) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
+      if (!id && !deps.zecaOn()) throw new Error(t("Zeca is off (Settings → Zeca)."));
       await active.flushDraft();
       if (mine !== request) return false;
       let next = deps.companion;

@@ -2279,7 +2279,7 @@ impl Chat {
                 let (provider, model) = (self.api.0, self.api.1.clone());
                 let specialist = self.is_specialist();
                 if model.is_empty() {
-                    return Err(format!("Choose a {} model in Settings → Chat.", provider.label));
+                    return Err(format!("Choose a {} model in Settings → Agents.", provider.label));
                 }
                 let key = if provider.local {
                     None
@@ -2354,7 +2354,7 @@ async fn api_key(provider: &'static providers::Provider) -> Result<String, Strin
     match tokio::task::spawn_blocking(|| vults_secrets::get(provider.secret())).await {
         Ok(Ok(Some(key))) => Ok(key),
         Ok(Ok(None)) => Err(format!(
-            "Add a {} API key in Settings → Chat to use this chat.",
+            "Add a {} API key in Settings → Agents to use this chat.",
             provider.label
         )),
         _ => Err("Can't read the API key from the system keyring.".into()),
