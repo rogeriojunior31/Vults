@@ -50,6 +50,9 @@ export function speciesSet(id: string): Rig {
   if (s.palette.H && !s.palette.y) set.palette.y = toward(s.palette.H, 0, 0.42);
   // The hand's feather tips: pale only where the real bird's are.
   [set.palette.j, set.palette.z] = s.paleHand ? [set.palette.W, set.palette.v] : ["#2a282e", "#141317"];
+  // Zeca's line sits one step above the island's black so he is not a hole in it; a species may
+  // tint its line and its dark hand tips, never sink them below his.
+  for (const k of OUTLINE) if (set.palette[k]) set.palette[k] = atLeast(set.palette[k], luma(ZECA.palette.K));
   if (s.tall) tallBody(set);
   s.build?.(set);
   set.clips.signature = s.signature.clip(set);
@@ -120,6 +123,14 @@ function darkRim(set: Rig): void {
 }
 /** Below this luminance a body's black outline is lost on the island. */
 const DARK_BODY = 0.17;
+/** The letters drawn on a bird's silhouette edge: the line and the dark hand's feather tips. */
+const OUTLINE = ["K", "z"] as const;
+/** The color lifted toward white, keeping its hue, until its luminance reaches `floor`. */
+function atLeast(hex: string, floor: number): string {
+  let out = hex;
+  for (let t = 0.02; luma(out) < floor && t <= 1; t += 0.02) out = toward(hex, 255, t);
+  return out;
+}
 function luma(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
