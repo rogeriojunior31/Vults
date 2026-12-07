@@ -69,7 +69,5 @@ fn a_distro_s_sessions_are_read_there_for_the_same_agents_as_here() {
         assert!(!readable_there(&key(agent, id, &vults_core::MachineId::local())));
     }
     // Its numbers come in its hooks' own payloads.
-    for (agent, id) in [(AgentKind::Other, "other/x")] {
-        assert!(!readable_there(&key(agent, id, &distro)), "{id}");
-    }
+    assert!(!readable_there(&key(AgentKind::Other, "other/x", &distro)));
 }
