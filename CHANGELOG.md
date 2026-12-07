@@ -6,7 +6,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
-- **Specialists**: the eight Vults Warriors look cleaner: stray pixels are gone and their colors sit in clean masses, and standing still they hold their drawing and breathe instead of flickering between poses.
+- **Specialists**: the eight Vults Warriors look cleaner: stray pixels are gone, their colors sit in clean masses, their dark edges stay visible on the Nest's grey, and standing still they hold their drawing and breathe instead of flickering between poses.
 
 ## 0.1.10 (2026-12-06)
 

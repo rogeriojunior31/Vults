@@ -381,7 +381,8 @@ answers a card. The frames are drawn by `zeca.py` into `app/icons/tray/<size>/`,
 - `design/mascots/warriors/source.json` holds the Vults Warriors as drawn (the specialists' looks);
   `design/mascots/warriors/warriors.mjs` cleans it into `ui/src/character/warriors/warriors.json`:
   lone pixels take their neighbours' color (an eye or a glint stays), colors the eye cannot tell
-  apart become one, and standing still a warrior holds one drawing and breathes. Run it after a
-  change to the source.
+  apart become one, a dark edge climbs one step of its own ramp so the silhouette holds on the
+  Nest's grey as on the island's black, and standing still a warrior holds one drawing and
+  breathes. Run it after a change to the source.
 - `ui/src/character/sprites.ts` draws frames and picks one by time; it knows nothing about vultures.
 - Validate clips and the full sortie in the running application.

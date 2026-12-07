@@ -1,5 +1,5 @@
 # Animações
-<!-- source: ef1f5c34c3a7 -->
+<!-- source: 9538fd99a6a3 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -413,7 +413,8 @@ responde a um card. Os quadros são desenhados pelo `zeca.py` em `app/icons/tray
 - `design/mascots/warriors/source.json` guarda os Vults Warriors como foram desenhados (os visuais
   dos especialistas); `design/mascots/warriors/warriors.mjs` os limpa em
   `ui/src/character/warriors/warriors.json`: pixels soltos tomam a cor dos vizinhos (um olho ou um
-  brilho fica), cores que o olho não separa viram uma, e parado um guerreiro mantém um desenho só e
-  respira. Rode-o depois de uma mudança na fonte.
+  brilho fica), cores que o olho não separa viram uma, uma borda escura sobe um degrau da própria
+  rampa para a silhueta se manter no cinza do Nest como no preto da ilha, e parado um guerreiro
+  mantém um desenho só e respira. Rode-o depois de uma mudança na fonte.
 - `ui/src/character/sprites.ts` desenha os quadros e escolhe um pelo tempo; ele não sabe nada de urubus.
 - Valide os clipes e a saída completa no aplicativo em execução.

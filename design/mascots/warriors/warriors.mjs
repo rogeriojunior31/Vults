@@ -25,6 +25,14 @@ const ACCENT = 28;
 const SAME = 6;
 /** The breath: rows above this share of the figure rise one row. */
 const CHEST = 0.55;
+/** An edge darker than this (luma) is lost on the Nest's panel (#141518)... */
+const RIM_DARK = 0.17;
+/** ...and climbs one step of its ramp: a color this much lighter. */
+const RIM_STEP = [0.05, 0.26];
+/** On the side away from the light only the near-black edge climbs. */
+const RIM_FAR = 0.1;
+/** The marks over the head keep their own colors. */
+const EMOTE = new Set(["W", "K", "Y", "C", "G", "r", "D"]);
 
 const lab = (h) => {
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -62,6 +70,41 @@ function despeckle(grid, palette) {
   return g.map((r) => r.join(""));
 }
 
+const luma = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.299 * r + 0.587 * g + 0.114 * b; };
+
+/**
+ * The rim: on the edges that face the light (above, and behind: a warrior faces right), a pixel too
+ * dark to part from a dark panel takes the next step up of its own ramp, a color already in the
+ * palette, so a dark warrior keeps his outline on the Nest's grey as well as on the island's black.
+ */
+function rim(grid, palette) {
+  const steps = new Map();
+  const up = (c) => {
+    if (steps.has(c)) return steps.get(c);
+    const l = luma(palette[c]), [, a, b] = lab(palette[c]);
+    let best = null, score = Infinity;
+    for (const [k, v] of Object.entries(palette)) {
+      if (!/^#[0-9a-f]{6}$/i.test(v) || EMOTE.has(k)) continue;
+      const dl = luma(v) - l;
+      // A step that lands on the panel's own value would only move the problem.
+      if (dl < RIM_STEP[0] || dl > RIM_STEP[1] || luma(v) < RIM_DARK - 0.01) continue;
+      const [, ka, kb] = lab(v), s = Math.hypot(ka - a, kb - b) + dl * 40;
+      if (s < score) { score = s; best = k; }
+    }
+    steps.set(c, best);
+    return best;
+  };
+  const at = (x, y) => grid[y]?.[x] ?? ".";
+  return grid.map((row, y) => [...row].map((c, x) => {
+    if (c === "." || !palette[c] || luma(palette[c]) >= RIM_DARK) return c;
+    const lit = at(x, y - 1) === "." || at(x - 1, y) === ".";
+    // The far side only where it is near black: a full rim there would flatten the form.
+    const away = at(x + 1, y) === "." || at(x, y + 1) === ".";
+    if (!lit && !(away && luma(palette[c]) < RIM_FAR)) return c;
+    return up(c) ?? c;
+  }).join(""));
+}
+
 function clean(raw) {
   const palette = raw.palette;
   const parts = { ...raw.parts };
@@ -74,6 +117,7 @@ function clean(raw) {
   const into = new Map();
   for (const c of byUse) into.set(c, byUse.find((k) => into.get(k) === k && dE(palette[c], palette[k]) < SAME) ?? c);
   for (const name of Object.keys(parts)) if (POSE.test(name)) parts[name] = parts[name].map((r) => [...r].map((c) => into.get(c) ?? c).join(""));
+  for (const name of Object.keys(parts)) if (POSE.test(name)) parts[name] = rim(parts[name], palette);
   const used = new Set(Object.values(parts).flatMap((g) => g.join("").split("")));
   const pal = Object.fromEntries(Object.entries(palette).filter(([c]) => used.has(c)));
 
