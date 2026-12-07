@@ -619,7 +619,8 @@ fn wants_sign_in(error: &str) -> bool {
 impl Drop for Conn {
     fn drop(&mut self) {
         #[cfg(unix)]
-        if let Some(group) = self.group.and_then(|g| i32::try_from(g).ok()) {
+        // Never 0 or 1: kill(0) is our own group, kill(-1) every process of the user.
+        if let Some(group) = self.group.and_then(|g| i32::try_from(g).ok()).filter(|g| *g > 1) {
             // SAFETY: a signal to the group this process made; no memory is touched.
             unsafe {
                 libc::kill(-group, libc::SIGKILL);
