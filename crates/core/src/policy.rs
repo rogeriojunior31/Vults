@@ -680,9 +680,11 @@ fn breaking_method(cmd: &str) -> bool {
     let lower = cmd.to_ascii_lowercase();
     let bytes = lower.as_bytes();
     for (open, _) in lower.match_indices('(') {
+        // Past the whole char that ends the name: a multibyte one (a fuzzed 'ʛ') is not 1 byte.
         let name_start = lower[..open]
-            .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .map_or(0, |i| i + 1);
+            .char_indices()
+            .rfind(|&(_, c)| !(c.is_ascii_alphanumeric() || c == '_'))
+            .map_or(0, |(i, c)| i + c.len_utf8());
         let name = &lower[name_start..open];
         if name.is_empty() {
             continue;
@@ -1360,6 +1362,13 @@ mod tests {
 
     fn class(tool: &str, target: &str) -> Class {
         classify(tool, target).class
+    }
+
+    #[test]
+    fn a_multibyte_char_before_a_call_does_not_panic() {
+        assert!(!breaking_method("xʛfoo()"));
+        assert!(breaking_method("$fʛ.delete()"));
+        assert!(breaking_method("[io.file]::delete('x')"));
     }
 
     #[test]
