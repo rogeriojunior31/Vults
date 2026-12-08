@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vults Warriors</title>
-<meta name="claude:search" content="The Vults Warriors, pixel-art vulture fighters in eras, one tab each. Era I, the Alphas: six classes, three who fight and three who cast. Era II, the Brutes: the biggest species of the flock as heavy classes, upright armoured warriors, a thunder brawler with stone gauntlets, a mountain juggernaut with a boulder maul, a hooded headsman with an axe and chains, and a grave warden with a bell staff and a tomb-slab shield. Each with a weapon or spell attack (a sword cut, a fireball, a crossbow bolt, a column of holy light, a spear thrust, a falling star, a thunderclap slam, an avalanche, an execution that splits the ground, a bell toll that raises the dead) and every clip the island plays: idle, think, read, search, edit, run, approval, question, done, fail, listen, speak, dance, sleep, swallow, preen, startle, sun, threat, hello, gape and a leap in place of flight. Each tile reacts to the pointer: it looks, blinks, shows a heart, gets annoyed on a click and dizzy on three. Buttons switch the ground between black, dark grey and light. Dark-fantasy RPG character sprites, a knight, a pyromancer, a hunter, a cleric, a sentinel, a blue astromancer, a California condor brawler, a Himalayan vulture juggernaut, a lappet-faced vulture headsman and a griffon vulture warden.">
+<meta name="claude:search" content="The Vults Warriors, pixel-art vulture fighters in five eras, one tab each: the Alphas (a knight, a pyromancer, a hunter, a cleric, a sentinel, an astromancer), the Brutes (four heavy classes), the Crypt (a necromancer, a lich, a revenant, a banshee), the Gunslingers (a mobster, a cowboy gunslinger, a mercenary, a punk grenadier, a gold-chain gangster) and the Techno age (a cyborg, a hacker, an engineer, a drone pilot). The first two eras and all five eras play every clip the island plays. Each tile reacts to the pointer: it looks, blinks, shows a heart, gets annoyed on a click. Dark-fantasy and sci-fi RPG character sprites.">
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0d0e10; color: #d8d8de; font: 13px/1.45 system-ui, sans-serif; padding: 24px; }
@@ -17,7 +17,7 @@
   section h2 { font-size: 14px; margin: 0 0 8px; }
   section h2 span { color: #8a8a96; font-weight: 400; }
   section h2 em { font-style: normal; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; margin-left: 6px; vertical-align: 1px; }
-  section h2 em.melee { color: #ffcfa0; background: #3a2418; } section h2 em.magic { color: #cfe4ff; background: #1c2554; } section h2 em.brute { color: #ffe08a; background: #3a3018; }
+  section h2 em.melee { color: #ffcfa0; background: #3a2418; } section h2 em.magic { color: #cfe4ff; background: #1c2554; } section h2 em.brute { color: #ffe08a; background: #3a3018; } section h2 em.undead { color: #9af5d8; background: #143a32; } section h2 em.gun { color: #ffe0a0; background: #3a2a14; } section h2 em.tech { color: #b8f6ff; background: #123a46; }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid #2c2e34; margin: 6px 0 14px; }
   .tabs button { background: none; color: #8a8a96; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
   .tabs button[aria-selected="true"] { color: #f2f2f6; border-bottom-color: #d8d8de; }
@@ -28,6 +28,7 @@
   figure { margin: 0; text-align: center; }
   figure canvas { display: block; image-rendering: pixelated; border-radius: 6px; }
   figcaption { color: #8a8a96; font-size: 11px; margin-top: 3px; }
+  figcaption b { color: #d8d8de; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -42,6 +43,9 @@
 <div class="tabs" role="tablist" aria-label="Eras">
   <button role="tab" id="tab-1" aria-controls="era-1" aria-selected="true">Era I · Alphas</button>
   <button role="tab" id="tab-2" aria-controls="era-2" aria-selected="false" tabindex="-1">Era II · Brutes</button>
+  <button role="tab" id="tab-3" aria-controls="era-3" aria-selected="false" tabindex="-1">Era III · Crypt</button>
+  <button role="tab" id="tab-4" aria-controls="era-4" aria-selected="false" tabindex="-1">Era IV · Gunslingers</button>
+  <button role="tab" id="tab-5" aria-controls="era-5" aria-selected="false" tabindex="-1">Era V · Techno</button>
 </div>
 <div class="era" id="era-1" role="tabpanel" aria-labelledby="tab-1">
 <p class="sub">The first era. Six classes: three fight up close (the Carrion Knight, the Dusk Hunter, the Ossuary Sentinel) and three cast (the Ash Pyromancer, the Pale Sun Cleric, the Vesper Astromancer). First, each warrior's action with its own weapon or spell: a greatsword cut, a fireball, a crossbow bolt, a column of holy light, a spear thrust over the shield, a star called down from a constellation. Then each clip the island plays, at 3×. The work clip (edit, and run at a faster pace) is each warrior's own: the knight plants his sword, the pyromancer's flame swells, the hunter looses a bolt, the cleric raises the mace, the sentinel drives the shield, the astromancer taps his staff and a ring of starlight runs out.</p>
@@ -49,16 +53,46 @@
 <div class="era" id="era-2" role="tabpanel" aria-labelledby="tab-2" hidden>
 <p class="sub">The second era: the biggest species of the flock, as heavy classes that fill the whole tile. The Thunderfist Colossus, a California condor (the biggest bird in the flock, up to 1.4 m long), fights with his fists in stone gauntlets bound with copper, and the thunder answers them; he carries the wild bird's red wing tag. The Avalanche Juggernaut, a Himalayan vulture (the heaviest Gyps, living above 4,000 m), swings a boulder lashed to a log and brings the mountain's snow down with every blow. The Gallows Headsman, a lappet-faced vulture (the most powerful vulture in Africa, its bare red head hung with folds of skin), carries a headsman's axe under a pointed hood; where it falls the ground splits and chains burst out of it. The Gravebell Warden, a griffon vulture (the great pale Gyps that gathers over the dead), keeps a grave-church: a bronze bell for a helm, a tomb slab with two candles for a shield, and a bell on his staff whose toll raises the dead as pale lights. First each one's attack, a thunderclap slam, an avalanche, an execution and a toll; then every clip the island plays.</p>
 </div>
+<div class="era" id="era-3" role="tabpanel" aria-labelledby="tab-3" hidden>
+<p class="sub">The third era: the dead who came back. Ghost-fire burns in each one's eyes, and bone shows where the feathers and the flesh are gone. The Gravecaller Necromancer raises a skull staff, the Ashen Lich wears a burning crown and keeps his soul in a phylactery, the Barrow Revenant walks in rusted plate over an empty, glowing ribcage, and the Weeping Banshee fades in and out of sight and wails. All four have every clip now, each in its own way. The Necromancer works through his staff and the dead: bone hands out of the ground, a burial map, a skeleton helper, the skull flying off to look. The Lich works through himself: a frost lance, a decree sealed in ghost-fire, a board he plans on, a soul let out of his jar, a rift he looks through. The Revenant is held together by fire alone: his helm falls off, wine runs through his ribs, his ghost hound runs his errands, he scouts with an old spyglass. The Banshee is soft until she screams: she phases, weeps, keeps a candle vigil, sends moths and listens for her own echo.</p>
+</div>
+<div class="era" id="era-4" role="tabpanel" aria-labelledby="tab-4" hidden>
+<p class="sub">The fourth era: five who live by the trigger, and none of them a soldier. Brass on every one of them and a scrap of red. The Velvet Mobster with a drum-fed gun and a cigar, the Dustwind Gunslinger in a poncho who spins his revolver, the Brass Mercenary who breaks open his double barrel, the Riot Grenadier who tosses a grenade and catches it, and the Gold Chain Kingpin with two gold pistols, chains and a medallion. All five have every clip now, each in its own way. The Mobster never hurries: a burst from the drum gun, a tip of the fedora, a cigar for every mood, a bank blueprint and the black car. The Gunslinger fans the hammer, spins his revolver, loses his hat to the wind, carves a notch and sends smoke signals. The Mercenary breaks open the double barrel, drops his goggles, counts his bounty and tosses a coin for a helper. The Grenadier is loud: a grenade lobbed far off, horns up, a pogo, gum, a can of spray paint and a rat who runs his errands. The Kingpin is a show: both gold pistols, money made to rain, a coin flip, champagne, a gold car and a flip phone.</p>
+</div>
+<div class="era" id="era-5" role="tabpanel" aria-labelledby="tab-5" hidden>
+<p class="sub">The fifth era: where technology rules. A cold cyan light and bright chrome on each. The Chrome Cyborg charges the cannon in his arm, the Neon Hacker types code up a hologram with a deck on his back wired to his head, the Gear Engineer pulls his goggles down and strikes sparks with a spanner, and the Drone Pilot flies his quadcopter out and scans the ground. All four have every clip now, each in its own way. The Cyborg feels in power: a beam from the cannon, a reactor that flares, a battery that runs low, a short circuit, a spider-bot for a helper. The Hacker barely moves and his hologram says it all: a check, a red error, a skull, a diff, a flowchart, a little program that runs off. The Engineer is a working man: the spanner slammed down, a hazard lamp, a blueprint, coffee and a sandwich, a weld, a tin robot. The Drone Pilot lets the drone do everything: it drops a payload, flies a lap, crashes, brings him a drink and climbs to be a relay.</p>
+</div>
 <script>
 /*CORE*/
 /*ANIM*/
 const ORDER = ["action", "idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen",
-  "speak", "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "fly"];
+  "speak", "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "fly", "plan", "subagent", "web"];
 const S = 3, tiles = [];
-const CLASS = { "Thunderfist Colossus": "brute", "Avalanche Juggernaut": "brute", "Gallows Headsman": "brute", "Gravebell Warden": "brute", "Carrion Knight": "melee", "Dusk Hunter": "melee", "Ossuary Sentinel": "melee", "Ash Pyromancer": "magic", "Pale Sun Cleric": "magic", "Vesper Astromancer": "magic" };
-for (const war of WARRIORS) {
+const CLASS = { "Thunderfist Colossus": "brute", "Avalanche Juggernaut": "brute", "Gallows Headsman": "brute", "Gravebell Warden": "brute", "Carrion Knight": "melee", "Dusk Hunter": "melee", "Ossuary Sentinel": "melee", "Ash Pyromancer": "magic", "Pale Sun Cleric": "magic", "Vesper Astromancer": "magic", "Gravecaller Necromancer": "undead", "Ashen Lich": "undead", "Barrow Revenant": "undead", "Weeping Banshee": "undead", "Velvet Mobster": "gun", "Dustwind Gunslinger": "gun", "Brass Mercenary": "gun", "Riot Grenadier": "gun", "Gold Chain Kingpin": "gun", "Chrome Cyborg": "tech", "Neon Hacker": "tech", "Gear Engineer": "tech", "Drone Pilot": "tech" };
+// The later eras have only their idle so far: one large tile each, side by side.
+const LATER = { 3: "Undead", 4: "Gunslinger", 5: "Tech" };
+for (const era of [3, 4, 5]) {
+  const row = document.createElement("div"); row.className = "clips";
+  for (const war of WARRIORS.filter((w) => w.era === era && !ACTIONS[w.name])) {
+    const fig = document.createElement("figure"), c = document.createElement("canvas"), BIG = 5;
+    useSize(war);
+    c.width = CW * BIG; c.height = CH * BIG; c.style.background = "#000000";
+    c.setAttribute("role", "button"); c.tabIndex = 0;
+    c.setAttribute("aria-label", `${war.name}, idle. Point at it and it looks; click it and it gets annoyed, three clicks make it dizzy.`);
+    fig.appendChild(c); fig.insertAdjacentHTML("beforeend", `<figcaption><b>${war.name}</b><br>${war.species}</figcaption>`);
+    row.appendChild(fig);
+    const tile = { war, s: BIG, clip: { loop: true, frames: IDLE[war.name] }, ctx: c.getContext("2d"), c, last: null, t0: 0, react: newReact(), panel: document.getElementById(`era-${era}`) };
+    tiles.push(tile); touch(tile);
+  }
+  if (!row.children.length) continue;
   const sec = document.createElement("section");
-  sec.innerHTML = `<h2>${war.name} <span>· ${war.species}</span><em class="${CLASS[war.name]}">${{ magic: "Magic", melee: "Melee", brute: "Brute" }[CLASS[war.name]]}</em></h2>`;
+  sec.innerHTML = `<h2>Idle only, for now</h2>`; sec.appendChild(row);
+  document.getElementById(`era-${era}`).appendChild(sec);
+}
+// Every warrior whose clips are done: its attack and every clip the island plays.
+for (const war of WARRIORS.filter((w) => (w.era ?? 1) <= 2 || ACTIONS[w.name])) {
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${war.name} <span>· ${war.species}</span><em class="${CLASS[war.name]}">${{ magic: "Magic", melee: "Melee", brute: "Brute", undead: "Undead", gun: "Gunslinger", tech: "Techno" }[CLASS[war.name]]}</em></h2>`;
   const row = document.createElement("div"); row.className = "clips";
   const set = { ...clips(ANIM[war.name]), action: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[war.name] },
     run: { loop: true, frames: runFrames(RUN[war.name]) }, done: { loop: false, frames: DONE[war.name] },
@@ -69,6 +103,7 @@ for (const war of WARRIORS) {
   const wl = weaponLine(war, set);
   if (wl) sec.insertAdjacentHTML("beforeend", `<p class="check${wl.includes(" change ") ? " bad" : ""}">${wl}</p>`);
   for (const name of ORDER) {
+    if (!set[name]) continue; // the newer clips (plan, subagent, web) exist only where they were made
     const fig = document.createElement("figure"), c = document.createElement("canvas");
     useSize(war);
     c.width = (set[name].cw ?? CW) * S; c.height = CH * S; c.style.background = "#000000";
@@ -103,7 +138,7 @@ function newReact() { return { gaze: 0, want: 0, wantAt: 0, over: 0, heartAt: -1
 function touch(tile) {
   const c = tile.c, r = tile.react;
   c.addEventListener("pointermove", (e) => {
-    const b = c.getBoundingClientRect(), mid = b.left + (PADX + (tile.war.size?.[0] ?? 30) / 2) * S;
+    const b = c.getBoundingClientRect(), mid = b.left + (PADX + (tile.war.size?.[0] ?? 30) / 2) * (tile.s ?? S);
     const d = e.clientX < mid - 6 ? -1 : e.clientX > mid + 6 ? 1 : 0;
     if (d !== r.want) { r.want = d; r.wantAt = performance.now(); }
     if (!r.over && e.pointerType !== "touch") r.over = performance.now();
@@ -154,7 +189,8 @@ function draw(now) {
     useSize(tile.war);
     const cw = tile.clip.cw ?? CW, px = render(tile.war, g, flick, cw);
     tile.ctx.clearRect(0, 0, tile.c.width, tile.c.height);
-    for (let p = 0; p < px.length; p++) if (px[p]) { tile.ctx.fillStyle = px[p]; tile.ctx.fillRect((p % cw) * S, Math.floor(p / cw) * S, S, S); }
+    const z = tile.s ?? S;
+    for (let p = 0; p < px.length; p++) if (px[p]) { tile.ctx.fillStyle = px[p]; tile.ctx.fillRect((p % cw) * z, Math.floor(p / cw) * z, z, z); }
   }
   requestAnimationFrame(draw);
 }
