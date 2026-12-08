@@ -6,7 +6,7 @@
   const MAGD = "#3a0e34";
 
   // The free near hand, drawn from the hood's shoulder (his far one stays on the deck).
-  const LH = (x, y) => hand(8, 11, x, y, "hoodie", "slate");
+  const LH = (x, y) => hand(8, 11, x, y, "hoodieArm", "slate");
   // The hologram redrawn from five rows of five: its own frame, its own picture.
   const COL = { S: CYD, ".": DEEP, c: CY, w: CY2, m: MAG, r: RED, g: GREEN, M: MAGD };
   const SCREEN = (rows, frame = "S", extra = {}) => ({

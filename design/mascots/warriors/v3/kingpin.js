@@ -8,7 +8,7 @@
 
   // The lower pistol and the arm across the coat go, and the hand comes free.
   const FREE = [{ chars: "a", rows: [19, 19], cols: [6, 17], to: "c" }, { chars: "PQHV", rows: [19, 23], cols: [17, 26] }];
-  const LH = (x, y) => hand(6, 12, x, y, "velvet", "leather", FREE);
+  const LH = (x, y) => hand(6, 12, x, y, "velvetArm", "leather", FREE);
   const MED = (dy, dx = 0) => ({ moves: [{ chars: "M", rows: [15, 17], cols: [12, 15], dx, dy, to: "c" }] });
   // The shades off the face (they leave his own eye behind) or slid down the beak.
   const SHADES = (dy, dx = 0) => ({ moves: [{ chars: "SZ", rows: [5, 5], cols: [13, 18], dx, dy }], vfx: [["dots", FACE, 13, 5, 14, 5, 15, 5, 18, 5], ["dots", WHITE, 16, 5], ["dots", INK, 17, 5]] });

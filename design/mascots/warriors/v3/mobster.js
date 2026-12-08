@@ -91,7 +91,8 @@
     ...(n > 0 ? [["dots", RED, 24, 20]] : []), ...(n > 1 ? [["dots", RED, 27, 21]] : []), ...(n > 2 ? [["dots", RED, 29, 22, 28, 21, 28, 23, 30, 21, 30, 23]] : [])];
   const car = (x) => pix(x, 29, ["..kkkk..", ".kllllk.", "kkkkkkkk", "kwkkkkwk", ".k....k."], { k: CAR, l: CARL, w: "#8a8a96" });
   const cup = ["dots", WHITE, 21, 12, 22, 12, 23, 12, 21, 13, 22, 13, 23, 13, 24, 12];
-  const phone = ["dots", INK, 15, 6, 15, 7, 15, 8, 16, 5, 16, 9];
+  // A handset 3 px wide in two tones: a 1 px ink line was lost against the white face.
+  const phone = pix(14, 4, [".kk", "kKk", "kk.", "kk.", "kk.", "kKk", ".kk"], { k: "#3a3a46", K: "#8a8a9a" });
 
   UNIQUE[NAME] = {
     // Thinking: he drums gloved fingers on the gun's drum while the cigar smoke curls up in a line.
@@ -117,10 +118,10 @@
     ] },
     // Listening: a telephone receiver at his ear, the line crackling.
     listen: { loop: true, frames: [
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 12, 7, 2, 150, 210, SMOKE, 1]], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 12, 7, 3, 150, 210, SMOKE2, 1]], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 1], vfx: [phone], ms: 400 }),
-      P(LH(14, 9), { head: [-1, 1], blink: 1, vfx: [phone], ms: 120 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 12, 7, 2, 150, 210, SMOKE, 1]], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 12, 7, 3, 150, 210, SMOKE2, 1]], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 1], vfx: [...phone], ms: 400 }),
+      P(LH(14, 9), { head: [-1, 1], blink: 1, vfx: [...phone], ms: 120 }),
     ] },
     // Speaking: the cigar bobs with every word and each word comes out in a puff.
     speak: { loop: true, frames: [
@@ -196,11 +197,11 @@
     ] },
     // The web: he makes a call. The line rings out far away, and an answer comes back.
     web: { loop: true, frames: [
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 26, 0, 3, -50, 50, SMOKE, 1]], ms: 180 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 28, 0, 5, -50, 50, SMOKE2, 1]], ms: 180 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 1], recolor: LIT, vfx: [phone, ["arc", 30, 0, 3, 130, 230, FLASH, 1]], fx: [["star", 31, -4, FLASH]], ms: 320 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 26, 0, 3, -50, 50, SMOKE, 1]], ms: 180 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 28, 0, 5, -50, 50, SMOKE2, 1]], ms: 180 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 1], recolor: LIT, vfx: [...phone, ["arc", 30, 0, 3, 130, 230, FLASH, 1]], fx: [["star", 31, -4, FLASH]], ms: 320 }),
       { blink: 1, ms: 240 },
     ] },
   };

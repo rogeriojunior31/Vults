@@ -3,6 +3,8 @@
 {
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8", MAG = "#ff4ad8", RED = "#ff4a5a";
   Object.assign(RAMPS, {
+    // A drawn sleeve over the hoodie itself: its edge takes the neon trim, or it is lost on the coat.
+    hoodieArm: ["#c03aa8", "#5a5a78", "#6e6e90", "#8484aa"],
     chrome:  ["#4a5262", "#7a8496", "#b0bacb", "#e4ecf6"],
     chromeD: ["#22262e", "#363c48", "#525a6a", "#727c8e"],
     carbon:  ["#16181e", "#22252e", "#30343f", "#444a58"],

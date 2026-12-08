@@ -6,7 +6,8 @@
   const NADE = "#425a2e", NADE2 = "#7a9a50", PINK = "#ff7ab8", PINK2 = "#ffb0d4", SPRAY = "#3ad0e8", SKIN = "#8a5a34";
   const CAN = "#b8c0d0", RAT = "#6a6470", RAT2 = "#9a92a0", HAIR = { R: "#ff6a4a" };
 
-  const nade = (x, y) => [["dots", NADE, x, y, x + 1, y, x, y + 1, x + 1, y + 1], ["dots", NADE2, x, y], ["dots", BRASS, x + 1, y - 1]];
+  // 3 x 3 with a lit face and a 2 px lever: a 2 x 2 grenade was lost in flight at 1x.
+  const nade = (x, y) => [["dots", NADE, x, y + 1, x + 2, y, x + 1, y + 2, x + 2, y + 1, x + 2, y + 2, x, y + 2], ["dots", NADE2, x, y, x + 1, y, x + 1, y + 1], ["dots", BRASS, x + 1, y - 1, x + 2, y - 1]];
   const OFF = { drop: { chars: "g", rows: [21, 21], cols: [17, 17], to: "L" } };
   // His free left hand out of the leather sleeve; the drawn arm and fist go first.
   const LH = (x, y) => hand(6, 13, x, y, "black", "walnut", { chars: "aH", rows: [13, 19], cols: [5, 6] });

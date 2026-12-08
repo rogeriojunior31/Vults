@@ -4,6 +4,8 @@
 {
   const BRASS = "#e8b84a", BRASS2 = "#fff1a8", FLASH = "#ffd25a", SMOKE = "#9a9aa4", SMOKE2 = "#6e6e78", EMBER = "#ff7a2a";
   Object.assign(RAMPS, {
+    // A drawn sleeve over its own coat: the arm uses tones 1 and 0, so these sit two steps up to part from it.
+    velvetArm: ["#42205a", "#7e44a2", "#9a5ec0", "#b47ad8"],
     suit:   ["#22222e", "#34344a", "#4a4a66", "#666684"],
     stripe: ["#3e3e4e", "#555568", "#6e6e84", "#8a8aa0"],
     shirt:  ["#9a9aa6", "#c4c4cc", "#e2e2e8", "#f6f6f8"],

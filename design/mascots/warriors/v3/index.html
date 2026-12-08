@@ -4300,6 +4300,361 @@ UNIQUE["Ossuary Sentinel"] = {
     ] },
   };
 }
+// The Alphas' newer clips: plan, subagent and web, which the island gained after their first set. Each
+// warrior keeps his own world: steel and crows, fire, the hunt, holy light, bone, the stars.
+// A bird with its wings up or down, 7 px across: wings in `c`, body in `c2`. Big enough to read at 1x.
+const flap = (x, y, up, c, c2 = c) => pix(x, y, up ? ["cc...cc", ".cc.cc.", "..bbb..", "...b..."] : ["..bbb..", ".ccbcc.", "cc...cc"], { c, b: c2 });
+// The first `of` of `n` points round an ellipse, from its left end and round the front.
+const ellipse = (cx, cy, rx, ry, n, of) => Array.from({ length: Math.min(of, n) }, (_, i) => {
+  const a = Math.PI - (i / n) * Math.PI * 2;
+  return [Math.round(cx + Math.cos(a) * rx), Math.round(cy - Math.sin(a) * ry)];
+}).flat();
+
+{
+  const NAME = "Carrion Knight";
+  const CROW = "#6a6478", CROW2 = "#2a2630", RED = "#c8402a", BONE = "#e8e0c8";
+  const DIRT = [[21, 33, 25, 33], [25, 33, 27, 31], [27, 31, 31, 31], [31, 31, 33, 33]];
+  const banner = pix(32, 27, ["rr", "rr", "r.", "w.", "w.", "w."], { r: RED, w: "#86603a" });
+  const horn = pix(22, 5, ["bb...", "bbbb.", ".bbbb", "...bb"], { b: BONE });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he scratches the battle lines into the dirt with a gauntlet, and plants a red pennon.
+    plan: { loop: true, frames: [1, 2, 3, 4, 4].map((n, k) => ({
+      head: [1, 2], drop: RH, draw: kHand(DIRT[n - 1][2], 30), blink: k === 4 ? 1 : 0,
+      vfx: [...DIRT.slice(0, n).map(([a, b, c, d]) => ["trail", a, b, c, d, "#8a7a5a"]), ["dots", "#8a7a5a", ...DIRT.slice(0, n).flatMap(([a, b, c, d]) => [a, b, c, d])], ...(k === 4 ? banner : [])],
+      recolor: k === 4 ? { y: "#ffe7a0" } : {}, ms: k === 3 ? 400 : 260,
+    })) },
+    // A helper: a carrion crow drops off his pauldron and flies away on his errand.
+    subagent: { loop: true, frames: [
+      { head: [0, -1], vfx: flap(19, 8, false, CROW, CROW2), ms: 200 },
+      { head: [0, -1], vfx: flap(22, 4, true, CROW, CROW2), fx: [["note", 26, -5, STEEL]], ms: 140 },
+      { head: [1, -1], vfx: flap(25, 0, false, CROW, CROW2), ms: 140 },
+      { head: [1, -1], vfx: flap(26, -5, true, CROW, CROW2), ms: 140 },
+      { head: [1, -1], vfx: flap(28, -8, false, CROW, CROW2), ms: 140 },
+      { blink: 1, ms: 300 },
+    ] },
+    // The web: he winds a war horn; the call rolls out, and far off another horn answers.
+    web: { loop: true, frames: [
+      { drop: RH, draw: kHand(21, 7), vfx: horn, ms: 220 },
+      { drop: RH, draw: kHand(21, 7), vfx: [...horn, ["arc", 27, 6, 3, -50, 50, STEEL, 1]], recolor: { y: "#ffe7a0" }, ms: 180 },
+      { drop: RH, draw: kHand(21, 7), vfx: [...horn, ["arc", 27, 6, 6, -50, 50, STEEL2, 1]], ms: 180 },
+      { head: [1, 0], vfx: [["arc", 40, 2, 8, 150, 210, STEEL2, 1]], ms: 220 },
+      { head: [1, 0], vfx: [["arc", 40, 2, 6, 150, 210, STEEL, 1]], fx: [["note", 28, -6, EMBER]], ms: 320 },
+      { blink: 1, ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Ash Pyromancer";
+  const imp = (x, y, k) => pix(x, y, k ? [".Y.", "OWO", "O.O"] : [".Y.", "OWO", ".O."], { Y: FIRE, O: EMB, W: "#fff1a8" });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: a ring of fire runes written round him on the ground, then it catches.
+    plan: { loop: true, frames: [4, 8, 12, 16, 16].map((n, k) => ({
+      head: [0, 2], vfx: [["dots", k === 4 ? FIRE : EMB, ...ellipse(14, 34, 11, 2, 16, n)], ...(k === 4 ? [["dots", "#fff1a8", 3, 34, 25, 34, 14, 36]] : [])],
+      lamp: k === 4 ? { x: 14, y: 34, r: 12, c: "#ffa040" } : null, blink: k === 4 ? 0 : 1, ms: k === 4 ? 420 : 240,
+    })) },
+    // A helper: a little fire imp hops out of the flame on his staff and runs off.
+    subagent: { loop: true, frames: [
+      { recolor: { O: "#fbb43a", Y: "#fff1a8" }, glow: 1, ms: 200 },
+      { vfx: imp(26, 12, 0), ms: 130 },
+      { vfx: imp(27, 19, 1), ms: 130 },
+      { vfx: imp(28, 26, 0), ms: 130 },
+      { vfx: [...imp(29, 32, 1), ["dots", ASH, 27, 34]], ms: 130 },
+      { vfx: [...imp(32, 32, 0), ["dots", SMOKE, 30, 33]], ms: 130 },
+      { head: [1, 0], ms: 300 },
+    ] },
+    // The web: he sends a flare up off the staff; it bursts, and a far fire answers it.
+    web: { loop: true, frames: [
+      { gear: [0, -1], recolor: { O: "#fbb43a", Y: "#fff1a8" }, glow: 1, ms: 200 },
+      { vfx: [["trail", 25, 1, 27, -6, FIRE]], ms: 90 },
+      { vfx: [["burst", 27, -6, 3, EMB]], lamp: { x: 27, y: -6, r: 10, c: "#ffa040" }, ms: 220 },
+      { head: [1, -1], vfx: [["dots", ASH, 26, -3, 28, -1]], ms: 300 },
+      { head: [1, -1], vfx: [["dots", CRIMSON, 33, 2], ["dots", FIRE, 33, 1]], ms: 160 },
+      { head: [1, -1], vfx: [["dots", EMB, 33, 2, 32, 1, 34, 1], ["dots", "#fff1a8", 33, 0]], fx: [["star", 31, -4, FIRE]], ms: 360 },
+      { blink: 1, ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Dusk Hunter";
+  const DOG = { d: "#6a4a2a", D: "#9a6a3a", k: "#1a1014" };
+  const hound = (x, k) => pix(x, 30, k ? ["....dk", "dddddd", "d.d.d."] : ["....dk", "dddddd", ".d.d.d"], DOG);
+  const HAWK = "#7a5a3a", HAWK2 = "#e8dcb8";
+  const PRINTS = [[20, 34], [23, 33], [26, 34], [29, 33], [32, 34]];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he reads the tracks on the ground one by one and marks where the quarry went.
+    plan: { loop: true, frames: [1, 2, 3, 4, 5, 5].map((n, k) => ({
+      drop: FREE, head: [1, 2], draw: hArm(PRINTS[n - 1][0] - 2, 28),
+      vfx: [["dots", "#a8946a", ...PRINTS.slice(0, n).flatMap(([x, y]) => [x, y, x + 1, y])], ...(k === 5 ? [["dots", "#c8463a", 33, 31, 33, 32, 34, 31]] : [])],
+      blink: k === 5 ? 1 : 0, ms: k === 4 ? 400 : 240,
+    })) },
+    // A helper: a whistle, and his hound bolts off on the scent.
+    subagent: { loop: true, frames: [
+      { head: [1, 0], fx: [["note", 22, -5, LEAF]], ms: 220 },
+      { head: [1, 1], vfx: hound(0, 0), ms: 120 },
+      { head: [1, 1], vfx: hound(8, 1), ms: 120 },
+      { head: [1, 1], vfx: hound(16, 0), ms: 120 },
+      { head: [1, 0], vfx: hound(23, 1), ms: 120 },
+      { head: [1, 0], vfx: [...hound(29, 0), ["dots", GRASS, 27, 33]], ms: 160 },
+      { blink: 1, ms: 300 },
+    ] },
+    // The web: the hawk goes up off his glove to scout, circles high and comes back with what it saw.
+    web: { loop: true, frames: [
+      { drop: FREE, draw: hArm(7, 9), vfx: flap(6, 6, true, HAWK, HAWK2), ms: 200 },
+      { drop: FREE, draw: hArm(7, 9), vfx: flap(9, 0, false, HAWK, HAWK2), ms: 140 },
+      { head: [0, -1], vfx: flap(16, -5, true, HAWK, HAWK2), ms: 160 },
+      { head: [1, -1], vfx: flap(26, -6, false, HAWK, HAWK2), ms: 200 },
+      { head: [1, -1], vfx: flap(22, -2, true, HAWK, HAWK2), ms: 160 },
+      { drop: FREE, draw: hArm(7, 9), vfx: flap(6, 5, false, HAWK, HAWK2), fx: [["star", 12, 0, SUNSET]], ms: 300 },
+      { blink: 1, ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Pale Sun Cleric";
+  const NOHAND = { chars: "n", rows: [17, 18], cols: [3, 5] };
+  const cHand = (x, y) => [["arm", 5, 12, x, y, "robe"], ["hand", x, y, "leather"]];
+  const candleAt = (x, lit) => pix(x, 30, lit ? [".o.", ".y.", ".w.", ".w."] : ["...", "...", ".w.", ".w."], { o: "#ff8a3a", y: "#ffd25a", w: "#e8e0c8" });
+  const SPOTS = [22, 25, 28, 31];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: candles set out in a row and lit one by one, then the sigil wakes under him.
+    plan: { loop: true, frames: [1, 2, 3, 4, 4].map((n, k) => ({
+      head: [1, 2], drop: NOHAND, draw: cHand(SPOTS[n - 1] + 1, 28),
+      vfx: [...SPOTS.flatMap((x, i) => candleAt(x, i < n)), ...(k === 4 ? SIGIL(10, GOLD) : [])],
+      lamp: { x: SPOTS[n - 1] + 1, y: 30, r: 7 + n, c: "#ffb050" }, recolor: k === 4 ? { O: "#fff1a8" } : {}, ms: k === 3 ? 400 : 260,
+    })) },
+    // A helper: a white dove lifts off his open hand and flies off with the message.
+    subagent: { loop: true, frames: [
+      { drop: NOHAND, draw: cHand(4, 8), vfx: flap(2, 5, false, WHITE, PALE), recolor: { O: "#fff1a8" }, ms: 220 },
+      { drop: NOHAND, draw: cHand(4, 7), vfx: flap(4, 0, true, WHITE, PALE), ms: 150 },
+      { head: [0, -1], vfx: flap(10, -4, false, WHITE, PALE), ms: 150 },
+      { head: [0, -1], vfx: flap(18, -6, true, WHITE, PALE), ms: 150 },
+      { head: [1, -1], vfx: flap(26, -8, false, WHITE, PALE), ms: 150 },
+      { blink: 1, ms: 300 },
+    ] },
+    // The web: a prayer goes up as a column of light; the answer comes back down and the halo flares.
+    web: { loop: true, frames: [
+      { head: [0, -1], blink: 1, recolor: { O: "#fff1a8" }, ms: 260 },
+      { head: [0, -1], blink: 1, vfx: [["pillar", 12, 15, -8, -1]], lamp: { x: 13, y: -4, r: 8, c: "#fff1a8" }, ms: 160 },
+      { head: [0, -1], blink: 1, vfx: [["pillar", 11, 16, -8, -3]], ms: 160 },
+      { head: [0, -1], vfx: [["dots", PALE, 13, -7, 14, -5, 13, -3]], ms: 200 },
+      { recolor: { O: "#ffffff", S: "#ffffff" }, glow: 1, fx: [["star", 9, -4, PALE], ["star", 19, -3, PALE]], lamp: { x: 13, y: 2, r: 12, c: "#fff1a8" }, ms: 360 },
+      { ms: 240 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Ossuary Sentinel";
+  const bone = (x, y) => ["dots", BONEW, x, y, x + 1, y, x + 2, y, x, y - 1, x + 2, y + 1];
+  const SKULLS = [[22, 32], [26, 30], [30, 32]];
+  const skull = (x, y) => pix(x, y, [".bb.", "bkbk", ".bb."], { b: BONEW, k: INK });
+  const beetle = (x, k) => pix(x, 32, k ? [".SS.", "ssss", "s..s"] : [".SS.", "ssss", ".ss."], { s: SOULD, S: SOUL });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he lays bones out on the ground in a pattern only the dead read, and the eyes flare.
+    plan: { loop: true, frames: [1, 2, 3, 3].map((n, k) => ({
+      head: [1, 2], hide: "n", draw: sArm(SKULLS[n - 1][0], 28), vfx: [SHAFT, ...SKULLS.slice(0, n).map(([x, y]) => bone(x, y)), ...(k === 3 ? skull(25, 26) : [])],
+      recolor: k === 3 ? { e: GLARE } : {}, glow: k === 3 ? 1 : 0, ms: k === 3 ? 500 : 280,
+    })) },
+    // A helper: a grave beetle crawls out from under the shield and scuttles off.
+    subagent: { loop: true, frames: [
+      { head: [1, 1], vfx: beetle(22, 0), ms: 200 },
+      { head: [1, 1], vfx: beetle(25, 1), ms: 160 },
+      { head: [1, 1], vfx: beetle(28, 0), ms: 160 },
+      { head: [1, 1], vfx: beetle(31, 1), ms: 160 },
+      { blink: 1, ms: 300 },
+    ] },
+    // The web: the soul-lights in the shield's face go out one way and come back the other.
+    web: { loop: true, frames: [
+      { recolor: { E: SOUL }, ms: 200 },
+      { recolor: { E: SOUL }, vfx: [["arc", 17, 21, 9, -40, 40, SOUL, 1]], ms: 160 },
+      { recolor: { E: SOULD }, vfx: [["arc", 17, 21, 13, -40, 40, SOULD, 1]], ms: 160 },
+      { recolor: { E: SOULD }, vfx: [["dots", SOUL, 33, 18, 32, 24]], ms: 220 },
+      { recolor: { E: "#ffffff", e: GLARE }, glow: 1, vfx: [["arc", 17, 21, 10, 140, 220, SOUL, 1]], ms: 300 },
+      { blink: 1, ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Vesper Astromancer";
+  const STAR_ = "#fff6c8", SKY = "#7cc4ff", SKYD = "#3a6ad0";
+  const NOHAND = { chars: "n", rows: [20, 21], cols: [2, 4] };
+  const aHand = (x, y) => [["arm", 4, 15, x, y, "nightD"], ["hand", x, y, "leather"]];
+  const STARS = [[12, -2], [17, -5], [22, -3], [27, -6], [31, -2]];
+  const wisp = (x, y, k) => ["dots", k ? STAR_ : SKY, x, y, x - 1, y, x + 1, y, x, y - 1, x, y + 1];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he joins the stars into a constellation, point by point, the last one brightest.
+    plan: { loop: true, frames: [1, 2, 3, 4, 5, 5].map((n, k) => ({
+      head: [1, -1], drop: NOHAND, draw: aHand(STARS[n - 1][0] - 9, STARS[n - 1][1] + 9),
+      vfx: [...STARS.slice(1, n).map(([x, y], i) => ["trail", STARS[i][0], STARS[i][1], x, y, SKYD]), ["dots", STAR_, ...STARS.slice(0, n).flat()], ...(k === 5 ? [wisp(31, -2, 1)] : [])],
+      blink: k === 5 ? 1 : 0, ms: k === 4 ? 420 : 240,
+    })) },
+    // A helper: a little star comes out of the orb on his staff and drifts away.
+    subagent: { loop: true, frames: [
+      { recolor: { O: "#ffffff" }, glow: 1, lamp: { x: 25, y: 3, r: 10, c: SKY }, ms: 220 },
+      { vfx: [wisp(27, 6, 0)], ms: 140 },
+      { vfx: [wisp(29, 10, 1)], ms: 140 },
+      { vfx: [wisp(31, 14, 0), ["dots", SKYD, 28, 9]], ms: 140 },
+      { vfx: [wisp(33, 18, 1), ["dots", SKYD, 30, 13]], ms: 140 },
+      { head: [1, 0], ms: 300 },
+    ] },
+    // The web: a beam of starlight up from the orb; far away, a star blinks back.
+    web: { loop: true, frames: [
+      { gear: [0, -1], recolor: { O: "#ffffff" }, glow: 1, ms: 200 },
+      { gear: [0, -1], vfx: [["trail", 25, 0, 25, -8, SKY]], lamp: { x: 25, y: -3, r: 8, c: SKY }, ms: 140 },
+      { gear: [0, -1], vfx: [["trail", 25, 0, 25, -8, STAR_], ["trail", 26, 0, 26, -8, SKYD]], ms: 140 },
+      { head: [1, -1], ms: 260 },
+      { head: [1, -1], vfx: [wisp(33, -5, 0)], ms: 160 },
+      { head: [1, -1], vfx: [wisp(33, -5, 1)], fx: [["star", 30, -8, STAR_]], recolor: { e: STAR_ }, ms: 360 },
+      { blink: 1, ms: 200 },
+    ] },
+  });
+}
+// The Brutes' newer clips: plan, subagent and web, written straight in their 40 x 48 grid (after
+// bigger(), so none of it is scaled). Each keeps his own world: thunder, ice, the gallows, the grave bell.
+{
+  const NAME = "Thunderfist Colossus";
+  const BOLT = "#fff1a8", ZAP = "#ffd25a", SCORCH = "#3a3a44", CLOUD = "#6e6d7a", CLOUD2 = "#a4a3b0", RAIN = "#7cc4ff";
+  // A lightning bolt from (x, y0) down to (x, y1), kinked every 3 px.
+  const strike = (x, y0, y1) => ["dots", BOLT, ...Array.from({ length: y1 - y0 + 1 }, (_, i) => { const o = [0, 1, 2, 1][Math.floor(i / 3) % 4]; return [x + o, y0 + i, x + o + 1, y0 + i]; }).flat()];
+  const SPOTS = [40, 42, 44];
+  const cloud = (x, y, rain) => [...pix(x, y, ["..cCc....", ".cCCCcCc.", "cCCCCCCCc", ".ccccccc."], { c: CLOUD, C: CLOUD2 }), ...(rain ? [["dots", RAIN, x + 1, y + 5, x + 4, y + 6, x + 7, y + 5]] : [])];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he calls three small strikes down where the fight will be, one after another, and the
+    // scorch marks stay.
+    plan: { loop: true, frames: [1, 2, 3, 3].map((n, k) => ({
+      head: [1, 1], recolor: { e: BOLT, E: BOLT }, glow: 1,
+      vfx: [...(k < 3 ? [strike(SPOTS[n - 1], 30, 46)] : []), ["dots", SCORCH, ...SPOTS.slice(0, k < 3 ? n - 1 : 3).flatMap((x) => [x - 1, 47, x, 47, x + 1, 47])],
+        ...(k < 3 ? [["dots", ZAP, SPOTS[n - 1] - 1, 47, SPOTS[n - 1] + 1, 47]] : [])],
+      lamp: k < 3 ? { x: SPOTS[n - 1], y: 44, r: 10, c: "#ffd25a" } : null, ms: k === 3 ? 500 : 220,
+    })) },
+    // A helper: a little thundercloud comes off his fist and drifts away, raining as it goes.
+    subagent: { loop: true, frames: [
+      { gear: [0, -2], vfx: [["dots", BOLT, 34, 2, 36, 1]], ms: 200 },
+      { vfx: cloud(32, -2, false), ms: 160 },
+      { vfx: cloud(34, -5, true), ms: 160 },
+      { vfx: cloud(36, -7, false), ms: 160 },
+      { vfx: [...cloud(37, -8, true), strike(41, -3, 8)], lamp: { x: 43, y: 0, r: 8, c: "#ffd25a" }, ms: 160 },
+      { head: [1, -1], ms: 300 },
+    ] },
+    // The web: the right fist goes up and a bolt leaves it for the sky; far off, the sky answers.
+    web: { loop: true, frames: [
+      { gear: [0, -3], ms: 200 },
+      { gear: [0, -3], vfx: [strike(34, -8, 2)], lamp: { x: 34, y: -2, r: 12, c: "#ffd25a" }, recolor: { e: BOLT, E: BOLT }, glow: 1, ms: 120 },
+      { gear: [0, -3], vfx: [["dots", ZAP, 34, -8, 35, -6]], ms: 200 },
+      { head: [1, -1], ms: 260 },
+      { head: [1, -1], vfx: [strike(43, -8, 8)], lamp: { x: 43, y: 0, r: 10, c: "#ffd25a" }, ms: 120 },
+      { head: [1, -1], fx: [["star", 40, -6, BOLT]], ms: 360 },
+      { ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Avalanche Juggernaut";
+  const ICE = "#a8e0ff", ICE2 = "#e8fffa", SNOW = "#f4f6fa", SNOWD = "#c8d0dc";
+  const shard = (x, y, c = ICE) => ["dots", c, x, y, x, y + 1, x + 1, y + 1, x, y + 2];
+  const ARROW = [[4, -2], [10, -4], [16, -5], [22, -4], [28, -2], [25, -5], [26, 0]];
+  const BALLS = [["sS", "ss"], [".s.", "sSs", ".s."], [".ss.", "sSSs", "sSSs", ".ss."]];
+  const ball = (x, r) => pix(x, 48 - BALLS[r - 1].length, BALLS[r - 1], { s: SNOWD, S: SNOW });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: ice shards hang in the air above him, one by one, and form an arrow: that way.
+    plan: { loop: true, frames: [2, 3, 4, 5, 7, 7].map((n, k) => ({
+      head: [1, -1], vfx: ARROW.slice(0, n).map(([x, y], i) => shard(x, y, i === n - 1 && k < 5 ? ICE2 : ICE)),
+      recolor: k === 5 ? { E: ICE2 } : {}, glow: k === 5 ? 1 : 0, ms: k === 4 ? 400 : 220,
+    })) },
+    // A helper: a snowball rolls off his boot and away, getting bigger as it goes.
+    subagent: { loop: true, frames: [
+      { head: [-1, 1], vfx: ball(12, 1), ms: 200 },
+      { head: [-1, 1], vfx: ball(9, 1), ms: 160 },
+      { head: [-1, 1], vfx: ball(6, 2), ms: 160 },
+      { head: [-1, 1], vfx: [...ball(3, 2), ["dots", SNOWD, 8, 47, 10, 46]], ms: 160 },
+      { head: [-1, 1], vfx: [...ball(0, 3), ["dots", SNOWD, 6, 47]], ms: 200 },
+      { ms: 300 },
+    ] },
+    // The web: a plume of frost breath goes straight up as a signal; snow comes back down.
+    web: { loop: true, frames: [
+      { head: [0, -1], ms: 200 },
+      { head: [0, -1], vfx: [["dots", ICE2, 17, -1, 18, -3, 17, -5]], ms: 140 },
+      { head: [0, -1], vfx: [["dots", ICE2, 18, -3, 17, -5, 18, -7], ["dots", ICE, 17, -1, 19, -2]], ms: 140 },
+      { head: [0, -1], vfx: [["burst", 18, -6, 3, ICE]], ms: 200 },
+      { vfx: [["dots", SNOW, 6, -2, 14, 0, 26, -3, 32, 1, 21, 2]], ms: 220 },
+      { vfx: [["dots", SNOW, 6, 2, 14, 4, 26, 1, 32, 5, 21, 6]], recolor: { E: ICE2 }, glow: 1, ms: 300 },
+      { ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Gallows Headsman";
+  const CHALK = "#d8d0c0", CROW = "#7a7690", CROW2 = "#3a3846", MOON = "#e8f0ff";
+  const TALLY = [[40, 40, 40, 46], [42, 40, 42, 46], [44, 40, 44, 46], [39, 45, 45, 41]];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he counts the day's work in chalk on the ground, three strokes and the one across.
+    plan: { loop: true, frames: [1, 2, 3, 4, 4].map((n, k) => ({
+      head: [1, 2], vfx: TALLY.slice(0, n).map(([a, b, c, d]) => ["trail", a, b, c, d, CHALK]).concat([["dots", CHALK, ...TALLY.slice(0, n).flatMap(([a, b, c, d]) => [a, b, c, d])]]),
+      recolor: k === 4 ? { E: "#ff4a3a" } : {}, glow: k === 4 ? 1 : 0, ms: k === 3 ? 420 : 240,
+    })) },
+    // A helper: a crow comes down to his shoulder, listens, and flies off with the word.
+    subagent: { loop: true, frames: [
+      { vfx: flap(30, -6, true, CROW, CROW2), ms: 160 },
+      { vfx: flap(26, 2, false, CROW, CROW2), ms: 160 },
+      { head: [1, 0], vfx: flap(23, 8, false, CROW, CROW2), ms: 400 },
+      { head: [1, 0], vfx: flap(28, 2, true, CROW, CROW2), ms: 140 },
+      { vfx: flap(34, -4, false, CROW, CROW2), ms: 140 },
+      { vfx: flap(38, -8, true, CROW, CROW2), ms: 140 },
+      { ms: 300 },
+    ] },
+    // The web: the axe goes up and its blade flashes the moon at someone far off; a flash answers.
+    web: { loop: true, frames: [
+      { gear: [0, -2], ms: 220 },
+      { gear: [0, -2], fx: [["star", 37, 4, MOON]], lamp: { x: 37, y: 6, r: 8, c: "#c8d8ff" }, ms: 160 },
+      { gear: [0, -2], vfx: [["trail", 38, 5, 45, -2, MOON]], ms: 140 },
+      { head: [1, -1], ms: 300 },
+      { head: [1, -1], fx: [["star", 42, -6, MOON]], ms: 200 },
+      { head: [1, -1], recolor: { E: "#ff4a3a" }, glow: 1, ms: 300 },
+      { ms: 200 },
+    ] },
+  });
+}
+
+{
+  const NAME = "Gravebell Warden";
+  const STONE = "#7a7a84", STONE2 = "#a4a4ae", GHOST = "#e8fffa", GHOSTD = "#8ac8c0", MOSS = "#5a7a4a";
+  const grave = (x, y) => pix(x, y, [".s.", "sSs", "sSs", "sss"], { s: STONE, S: STONE2 });
+  const GRAVES = [[40, 38], [43, 38], [40, 44], [43, 44]];
+  const ghost = (x, y, k) => pix(x, y, [".gg.", "gGGg", "gGGg", k ? "g.g." : ".g.g"], { g: GHOSTD, G: GHOST });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: the graves of the yard rise in their rows, one by one, the last one marked fresh.
+    plan: { loop: true, frames: [1, 2, 3, 4, 4].map((n, k) => ({
+      head: [1, 2], vfx: [...GRAVES.slice(0, n).flatMap(([x, y]) => grave(x, y)), ...(k === 4 ? [["dots", MOSS, 43, 47, 45, 47]] : [])],
+      recolor: k === 4 ? { e: GHOST } : {}, glow: k === 4 ? 1 : 0, ms: k === 3 ? 400 : 260,
+    })) },
+    // A helper: a ghost slips out of the great bell and drifts away to do his errand.
+    subagent: { loop: true, frames: [
+      { recolor: { e: GHOST }, glow: 1, ms: 200 },
+      { vfx: ghost(4, 40, 0), ms: 180 },
+      { vfx: ghost(3, 32, 1), ms: 180 },
+      { vfx: ghost(2, 22, 0), ms: 180 },
+      { vfx: ghost(1, 12, 1), ms: 180 },
+      { vfx: ghost(1, 3, 0), ms: 180 },
+      { head: [-1, -1], ms: 300 },
+    ] },
+    // The web: he rings the hand bell; its toll goes out in rings and an echo comes back.
+    web: { loop: true, frames: [
+      { gear: [1, 0], ms: 120 },
+      { gear: [-1, 0], vfx: [["ring", 36, 9, 4, 3, GHOSTD, true]], ms: 140 },
+      { gear: [1, 0], vfx: [["ring", 36, 9, 7, 5, GHOSTD, true]], ms: 140 },
+      { vfx: [["ring", 36, 9, 10, 7, "#4a6a66", true]], ms: 200 },
+      { head: [1, 0], vfx: [["arc", 50, 9, 8, 150, 210, GHOST, 1]], ms: 200 },
+      { head: [1, 0], recolor: { e: GHOST }, glow: 1, vfx: [["arc", 50, 9, 6, 150, 210, GHOSTD, 1]], ms: 300 },
+      { ms: 200 },
+    ] },
+  });
+}
 // The flock's own flight, copied from the app (ui/src/character/flock: speciesSet(id).clips.fly and its
 // parts and palette), so a warrior's vulture is the same bird, with the same wingbeats, as the island's.
 // Regenerate from the dev server if the flock's art changes; never redraw it here.
@@ -6085,6 +6440,8 @@ for (const war of WARRIORS) {
 {
   const BRASS = "#e8b84a", BRASS2 = "#fff1a8", FLASH = "#ffd25a", SMOKE = "#9a9aa4", SMOKE2 = "#6e6e78", EMBER = "#ff7a2a";
   Object.assign(RAMPS, {
+    // A drawn sleeve over its own coat: the arm uses tones 1 and 0, so these sit two steps up to part from it.
+    velvetArm: ["#42205a", "#7e44a2", "#9a5ec0", "#b47ad8"],
     suit:   ["#22222e", "#34344a", "#4a4a66", "#666684"],
     stripe: ["#3e3e4e", "#555568", "#6e6e84", "#8a8aa0"],
     shirt:  ["#9a9aa6", "#c4c4cc", "#e2e2e8", "#f6f6f8"],
@@ -6604,7 +6961,8 @@ const GK = (() => {
     ...(n > 0 ? [["dots", RED, 24, 20]] : []), ...(n > 1 ? [["dots", RED, 27, 21]] : []), ...(n > 2 ? [["dots", RED, 29, 22, 28, 21, 28, 23, 30, 21, 30, 23]] : [])];
   const car = (x) => pix(x, 29, ["..kkkk..", ".kllllk.", "kkkkkkkk", "kwkkkkwk", ".k....k."], { k: CAR, l: CARL, w: "#8a8a96" });
   const cup = ["dots", WHITE, 21, 12, 22, 12, 23, 12, 21, 13, 22, 13, 23, 13, 24, 12];
-  const phone = ["dots", INK, 15, 6, 15, 7, 15, 8, 16, 5, 16, 9];
+  // A handset 3 px wide in two tones: a 1 px ink line was lost against the white face.
+  const phone = pix(14, 4, [".kk", "kKk", "kk.", "kk.", "kk.", "kKk", ".kk"], { k: "#3a3a46", K: "#8a8a9a" });
 
   UNIQUE[NAME] = {
     // Thinking: he drums gloved fingers on the gun's drum while the cigar smoke curls up in a line.
@@ -6630,10 +6988,10 @@ const GK = (() => {
     ] },
     // Listening: a telephone receiver at his ear, the line crackling.
     listen: { loop: true, frames: [
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 12, 7, 2, 150, 210, SMOKE, 1]], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 12, 7, 3, 150, 210, SMOKE2, 1]], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 1], vfx: [phone], ms: 400 }),
-      P(LH(14, 9), { head: [-1, 1], blink: 1, vfx: [phone], ms: 120 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 12, 7, 2, 150, 210, SMOKE, 1]], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 12, 7, 3, 150, 210, SMOKE2, 1]], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 1], vfx: [...phone], ms: 400 }),
+      P(LH(14, 9), { head: [-1, 1], blink: 1, vfx: [...phone], ms: 120 }),
     ] },
     // Speaking: the cigar bobs with every word and each word comes out in a puff.
     speak: { loop: true, frames: [
@@ -6709,11 +7067,11 @@ const GK = (() => {
     ] },
     // The web: he makes a call. The line rings out far away, and an answer comes back.
     web: { loop: true, frames: [
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 26, 0, 3, -50, 50, SMOKE, 1]], ms: 180 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone, ["arc", 28, 0, 5, -50, 50, SMOKE2, 1]], ms: 180 }),
-      P(LH(14, 9), { head: [-1, 0], vfx: [phone], ms: 260 }),
-      P(LH(14, 9), { head: [-1, 1], recolor: LIT, vfx: [phone, ["arc", 30, 0, 3, 130, 230, FLASH, 1]], fx: [["star", 31, -4, FLASH]], ms: 320 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 26, 0, 3, -50, 50, SMOKE, 1]], ms: 180 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone, ["arc", 28, 0, 5, -50, 50, SMOKE2, 1]], ms: 180 }),
+      P(LH(14, 9), { head: [-1, 0], vfx: [...phone], ms: 260 }),
+      P(LH(14, 9), { head: [-1, 1], recolor: LIT, vfx: [...phone, ["arc", 30, 0, 3, 130, 230, FLASH, 1]], fx: [["star", 31, -4, FLASH]], ms: 320 }),
       { blink: 1, ms: 240 },
     ] },
   };
@@ -7113,7 +7471,8 @@ const GK = (() => {
   const NADE = "#425a2e", NADE2 = "#7a9a50", PINK = "#ff7ab8", PINK2 = "#ffb0d4", SPRAY = "#3ad0e8", SKIN = "#8a5a34";
   const CAN = "#b8c0d0", RAT = "#6a6470", RAT2 = "#9a92a0", HAIR = { R: "#ff6a4a" };
 
-  const nade = (x, y) => [["dots", NADE, x, y, x + 1, y, x, y + 1, x + 1, y + 1], ["dots", NADE2, x, y], ["dots", BRASS, x + 1, y - 1]];
+  // 3 x 3 with a lit face and a 2 px lever: a 2 x 2 grenade was lost in flight at 1x.
+  const nade = (x, y) => [["dots", NADE, x, y + 1, x + 2, y, x + 1, y + 2, x + 2, y + 1, x + 2, y + 2, x, y + 2], ["dots", NADE2, x, y, x + 1, y, x + 1, y + 1], ["dots", BRASS, x + 1, y - 1, x + 2, y - 1]];
   const OFF = { drop: { chars: "g", rows: [21, 21], cols: [17, 17], to: "L" } };
   // His free left hand out of the leather sleeve; the drawn arm and fist go first.
   const LH = (x, y) => hand(6, 13, x, y, "black", "walnut", { chars: "aH", rows: [13, 19], cols: [5, 6] });
@@ -7347,7 +7706,7 @@ const GK = (() => {
 
   // The lower pistol and the arm across the coat go, and the hand comes free.
   const FREE = [{ chars: "a", rows: [19, 19], cols: [6, 17], to: "c" }, { chars: "PQHV", rows: [19, 23], cols: [17, 26] }];
-  const LH = (x, y) => hand(6, 12, x, y, "velvet", "leather", FREE);
+  const LH = (x, y) => hand(6, 12, x, y, "velvetArm", "leather", FREE);
   const MED = (dy, dx = 0) => ({ moves: [{ chars: "M", rows: [15, 17], cols: [12, 15], dx, dy, to: "c" }] });
   // The shades off the face (they leave his own eye behind) or slid down the beak.
   const SHADES = (dy, dx = 0) => ({ moves: [{ chars: "SZ", rows: [5, 5], cols: [13, 18], dx, dy }], vfx: [["dots", FACE, 13, 5, 14, 5, 15, 5, 18, 5], ["dots", WHITE, 16, 5], ["dots", INK, 17, 5]] });
@@ -7561,6 +7920,8 @@ const GK = (() => {
 {
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8", MAG = "#ff4ad8", RED = "#ff4a5a";
   Object.assign(RAMPS, {
+    // A drawn sleeve over the hoodie itself: its edge takes the neon trim, or it is lost on the coat.
+    hoodieArm: ["#c03aa8", "#5a5a78", "#6e6e90", "#8484aa"],
     chrome:  ["#4a5262", "#7a8496", "#b0bacb", "#e4ecf6"],
     chromeD: ["#22262e", "#363c48", "#525a6a", "#727c8e"],
     carbon:  ["#16181e", "#22252e", "#30343f", "#444a58"],
@@ -8136,7 +8497,7 @@ const TK = (() => {
   const MAGD = "#3a0e34";
 
   // The free near hand, drawn from the hood's shoulder (his far one stays on the deck).
-  const LH = (x, y) => hand(8, 11, x, y, "hoodie", "slate");
+  const LH = (x, y) => hand(8, 11, x, y, "hoodieArm", "slate");
   // The hologram redrawn from five rows of five: its own frame, its own picture.
   const COL = { S: CYD, ".": DEEP, c: CY, w: CY2, m: MAG, r: RED, g: GREEN, M: MAGD };
   const SCREEN = (rows, frame = "S", extra = {}) => ({
