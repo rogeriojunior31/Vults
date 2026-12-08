@@ -1,5 +1,5 @@
 # Animações
-<!-- source: ed7ca864e158 -->
+<!-- source: bec26dfa835c -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -417,7 +417,8 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
 
 - O exportador da página escreve um JSON por personagem (`DrawnSheet` em `ui/src/character/drawn/sheet.ts`):
   o desenho como foi feito, uma cópia `small` reamostrada para 32 linhas acima do fio (a pílula da ilha comporta 33),
-  todo clipe que a ilha toca, `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
+  todo clipe que a ilha toca, `plan`, `subagent` e `web` (uma ave não tem nenhum deles e toca `read`
+  ou `search`: `NEAREST_STEP` em `ui/src/character/director.ts`), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
   partes de voo dessa ave desenhadas do jeito dela. `node design/mascots/warriors/v3/export.mjs` escreve as
   dos guerreiros em `ui/src/character/casts/warriors/`.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lista os personagens e carrega cada ficha no primeiro

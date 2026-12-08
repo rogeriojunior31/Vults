@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: c8a4a5a46347 -->
+<!-- source: d88ee0b2d3ce -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -49,13 +49,15 @@ por um passo. **Settings → Flock** escolhe o Tipo, o conjunto de espécies e o
 
 ### Vults Warriors
 
-**Settings → Flock → Type** desenha o bando como urubus ou como os **Vults Warriors**: dez figuras
-armadas, uma por espécie, em duas eras (os brutos da Era II são mais altos). Cada uma encena todo
-passo que as aves encenam e, depois de um longo descanso, vira a sua própria ave para voar e pousa de
-volta como ela mesma. Toda sessão é o guerreiro da sua espécie; o Zeca segue o Tipo do Bando, a menos
-que **Settings → Zeca → Type** escolha o dele: um urubu com as próprias penas, ou qualquer guerreiro de
-uma grade deles. Um especialista ou uma tarefa agendada escolhe o seu Tipo e personagem no editor. Nas
-páginas Flock e Zeca as figuras se mexem e cumprimentam o ponteiro parado sobre elas.
+**Settings → Flock → Type** desenha o bando como urubus ou como os **Vults Warriors**: vinte e três
+figuras, uma por espécie, em cinco eras: os Alfas, os brutos da Era II (mais altos), os mortos, os
+gângsteres e os técnicos. Cada uma encena todo passo que as aves encenam, com uma cena só sua quando
+o agente planeja, manda um subagente ou vai à web. Depois de um longo descanso, vira a sua própria ave
+para voar e pousa de volta como ela mesma. Toda sessão é o guerreiro da sua espécie; o Zeca segue o
+Tipo do Bando, a menos que **Settings → Zeca → Type** escolha o dele: um urubu com as próprias penas,
+ou qualquer guerreiro de uma grade deles. Um especialista ou uma tarefa agendada escolhe o seu Tipo e
+personagem no editor. Nas páginas Flock e Zeca as figuras se mexem e cumprimentam o ponteiro parado
+sobre elas.
 
 <a id="zecas-seasonal-looks"></a>
 

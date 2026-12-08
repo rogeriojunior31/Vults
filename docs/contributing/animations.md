@@ -385,7 +385,8 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
 
 - The page's exporter writes one JSON per character (`DrawnSheet` in `ui/src/character/drawn/sheet.ts`):
   the drawing as made, a `small` copy resampled to 32 rows over the wire (the island's pill holds 33),
-  every clip the island plays, `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
+  every clip the island plays, `plan`, `subagent` and `web` (a bird has none and plays `read` or
+  `search`: `NEAREST_STEP` in `ui/src/character/director.ts`), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
   flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
   warriors' into `ui/src/character/casts/warriors/`.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first

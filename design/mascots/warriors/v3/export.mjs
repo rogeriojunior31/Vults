@@ -10,31 +10,21 @@ import vm from "node:vm";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "../../../../ui/src/character/casts/warriors");
-const FILES = ["core", "anim", "weapons", "actions", "moves", "idles", "cleric", "knight", "pyro", "hunter", "sentinel",
-  "astromancer", "colossus", "juggernaut", "headsman", "warden", "flock", "transform"];
+// The same sources, in the same order, as the published page (build.sh).
+const FILES = readFileSync(join(HERE, "build.sh"), "utf8").match(/core\.js[^>]*?page\.html/)[0].split(" ").filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
 // The page's top level is `const`/`function`: one script, and its names read back from inside it.
 const src = FILES.map((f) => readFileSync(join(HERE, `${f}.js`), "utf8")).join("\n");
 const ctx = vm.createContext({ Math, JSON, console, performance: { now: () => 0 } });
 vm.runInContext(`${src}\nglobalThis.__v = { WARRIORS, ACTIONS, RUN, DONE, IDLE, SLEEP, APPROVAL, SEARCH, FAIL, HELLO, UNIQUE, ANIM, BIRDS, FLOCK, bird, FLY_DX, clips, runFrames, render, useSize, get CH() { return CH; }, get M() { return M; }, PADX };`, ctx);
 const V = ctx.__v;
 
-// Each warrior's id (the look id is `warrior-<id>`) and the flock species it is drawn from.
-const IDS = {
-  "Carrion Knight": ["knight", "atratus"],
-  "Ash Pyromancer": ["pyromancer", "gypaetus"],
-  "Dusk Hunter": ["hunter", "aura"],
-  "Pale Sun Cleric": ["cleric", "papa"],
-  "Ossuary Sentinel": ["sentinel", "vultur"],
-  "Vesper Astromancer": ["astromancer", "aegypius"],
-  "Thunderfist Colossus": ["colossus", "gymnogyps"],
-  "Avalanche Juggernaut": ["juggernaut", "gyps-himalayensis"],
-  "Gallows Headsman": ["headsman", "torgos"],
-  "Gravebell Warden": ["warden", "gyps-fulvus"],
-};
+// Each warrior's id (the look id is `warrior-<id>`) is the last word of his name; the flock species he
+// flies as is his bird's.
+const idOf = (name) => name.split(" ").at(-1).toLowerCase();
 // The island's clips, and which of the page's clips plays each. `signature` is the warrior's attack.
 const CLIPS = ["idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen", "speak",
-  "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "signature"];
-const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat"]);
+  "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "plan", "subagent", "web", "signature"];
+const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web"]);
 // Cells for the palette ('.' is empty): ASCII, then Greek and Cyrillic letters for the effects' many tints.
 // No A, K or z: the island paints A in the agent's band colour and K, z as the line (character/edge.ts).
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).filter((c) => c !== "΢");
@@ -159,7 +149,7 @@ function ownBird(name, keyOf) {
 mkdirSync(OUT, { recursive: true });
 const index = [];
 for (const war of V.WARRIORS) {
-  const [id, species] = IDS[war.name];
+  const id = idOf(war.name), species = V.BIRDS[war.name].id;
   const n = war.name;
   const set = {
     signature: { frames: V.ACTIONS[n] }, run: { frames: V.runFrames(V.RUN[n]) }, done: { frames: V.DONE[n] },

@@ -8,6 +8,10 @@ import { clipLength, frameAt, frameWidth, type Clip, type Frame, type SpriteSet 
 const MIN_MS = 600;
 /** States a human must see now. */
 const URGENT = new Set(["approval", "question", "fail"]);
+/** A step a drawn cast acts out as its own (planning, a helper, the web) that a bird plays as its nearest. */
+const NEAREST_STEP: Record<string, string> = { plan: "read", subagent: "search", web: "search" };
+const playable = (set: SpriteSet, name: string): string =>
+  set.clips[name] ? name : set.clips[NEAREST_STEP[name] ?? ""] ? NEAREST_STEP[name]! : "idle";
 /** Width of a species' flight frames, in cells: Zeca's 37, a condor's 73. */
 const flyW = (set: SpriteSet) => Math.max(...set.parts.glide.map((r) => r.length));
 
@@ -286,7 +290,7 @@ export class Bird {
     this.soaring = null;
     this.reacting = false;
     this.afterLanding = null;
-    this.wanted = this.set.clips[name] ? name : "idle";
+    this.wanted = playable(this.set, name);
     this.start(this.wanted === "fly" ? "idle" : this.wanted, now);
   }
 
@@ -351,7 +355,7 @@ export class Bird {
 
   /** What the session wants now: a clip name, or "fly" for a sortie. A soaring bird lands first. */
   want(name: string, now: number): void {
-    this.wanted = this.set.clips[name] ? name : "idle";
+    this.wanted = playable(this.set, name);
     if (this.soaring) this.land(now, URGENT.has(this.wanted));
     this.settle(now);
   }
