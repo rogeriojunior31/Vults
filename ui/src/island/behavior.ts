@@ -18,7 +18,9 @@ const BY_ACTIVITY: Record<NonNullable<SessionView["activity"]>, string> = {
   search: "search",
   edit: "edit",
   run: "run",
-  web: "fly",
+  // A web or connector tool is a step like any other (a click of computer use is one): looking
+  // something up. A bird flies only when it has rested a long time (sky.ts), never per step.
+  web: "search",
   plan: "read",
   subagent: "search",
   think: "think",

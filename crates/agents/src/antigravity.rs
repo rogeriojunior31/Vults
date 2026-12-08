@@ -99,7 +99,7 @@ impl Agent for Antigravity {
                 message: first_question(&input).unwrap_or_default(),
             },
             "PreToolUse" => AgentEvent::ToolStarted(Step {
-                activity: activity(tool),
+                activity: crate::shell_step(activity(tool), &input),
                 detail: if tool == "update_steps" {
                     active_step_title(p)
                         .or_else(|| detail(&input))

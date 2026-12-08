@@ -24,6 +24,14 @@ for (const file of [...files(src), join(root, "crates/zeca/src/profiles.rs")]) {
   for (const m of text.matchAll(/\btk?\(\s*"((?:[^"\\]|\\.)*)"/g)) used.set(unquote(m[1]), file);
   for (const m of text.matchAll(/\btk?\(\s*`([^`$]*)`/g)) used.set(m[1], file);
 }
+// A cast's names (ui/src/character/casts/<id>/cast.json) are shown through t() by its registry.
+const casts = join(src, "character", "casts");
+for (const dir of readdirSync(casts)) {
+  if (!statSync(join(casts, dir)).isDirectory()) continue;
+  const file = join(casts, dir, "cast.json");
+  const cast = JSON.parse(readFileSync(file, "utf8"));
+  for (const item of [cast, ...(cast.groups ?? []), ...cast.members]) used.set(item.label, file);
+}
 
 let failed = false;
 for (const name of catalogs) {

@@ -1,0 +1,20 @@
+/* Settings → Type: every cast as a row with its own face, and the live figure cards. */
+.cast-list { display: grid; gap: 6px; min-width: 200px; }
+.cast-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--fg);
+  text-align: left;
+}
+.cast-option:hover { border-color: var(--fg-muted); }
+.cast-option.on { border-color: var(--mark); box-shadow: inset 0 0 0 1px var(--mark); }
+.cast-face { image-rendering: pixelated; flex: none; border-radius: 8px; background: var(--bg); }
+.cast-name { font-size: var(--text-m); font-weight: 600; color: var(--fg-bright); }
+.flock-bird .species-latin { font-size: 11px; color: var(--fg-dim); }
+.flock-bird:hover .species-name { color: var(--fg-bright); }
+.cast-list[aria-busy="true"] { opacity: 0.7; }

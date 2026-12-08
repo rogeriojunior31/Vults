@@ -134,6 +134,7 @@ pub enum SettingsPatch {
     ZecaSpecies(String),
     ZecaLook(#[cfg_attr(test, ts(type = "Outfit"))] vults_core::looks::Outfit),
     Flock(#[cfg_attr(test, ts(as = "crate::contracts::ts::Flock"))] vults_core::flock::Flock),
+    Cast(#[cfg_attr(test, ts(as = "crate::contracts::ts::Cast"))] vults_core::flock::Cast),
     NowPlaying(bool),
     CodexUsage(bool),
     AntigravityUsage(bool),
@@ -221,6 +222,7 @@ impl SettingsPatch {
             Self::ZecaSpecies(_) => "zecaSpecies",
             Self::ZecaLook(_) => "zecaLook",
             Self::Flock(_) => "flock",
+            Self::Cast(_) => "cast",
             Self::NowPlaying(_) => "nowPlaying",
             Self::CodexUsage(_) => "codexUsage",
             Self::AntigravityUsage(_) => "antigravityUsage",
@@ -313,6 +315,7 @@ impl SettingsPatch {
             | Self::ZecaSpecies(_)
             | Self::ZecaLook(_)
             | Self::Flock(_)
+            | Self::Cast(_)
             | Self::NowPlaying(_)
             | Self::CodexUsage(_)
             | Self::AntigravityUsage(_)
@@ -350,7 +353,11 @@ pub async fn settings_apply(
         }
         SettingsPatch::Flock(flock) => {
             let inbox = app.state::<crate::runtime::Inbox>();
-            crate::runtime::set_flock(app.clone(), flock, inbox).await
+            crate::runtime::flock::set_flock(app.clone(), flock, inbox).await
+        }
+        SettingsPatch::Cast(cast) => {
+            let inbox = app.state::<crate::runtime::Inbox>();
+            crate::runtime::flock::set_cast(app.clone(), cast, inbox).await
         }
         SettingsPatch::ZecaLook(look) => {
             let inbox = app.state::<crate::runtime::Inbox>();
@@ -726,7 +733,10 @@ fn apply_sync_inner(app: &AppHandle, patch: SettingsPatch) -> Result<Option<serd
             edit(app, |s| s.searxng_url = Some(url))?;
             Ok(None)
         }
-        SettingsPatch::DictationKeep(_) | SettingsPatch::Flock(_) | SettingsPatch::ZecaLook(_) => {
+        SettingsPatch::DictationKeep(_)
+        | SettingsPatch::Flock(_)
+        | SettingsPatch::Cast(_)
+        | SettingsPatch::ZecaLook(_) => {
             unreachable!("handled asynchronously in settings_apply")
         }
     }

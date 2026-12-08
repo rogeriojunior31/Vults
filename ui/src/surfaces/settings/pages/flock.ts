@@ -1,32 +1,24 @@
 import { Bridge } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
-import { drawFrame } from "../../../character/sprites";
-import { perchOf } from "../../../character/zeca";
+import { CASTS, castNow, figureSet, fullSet, onFigureReady, setCast, VULTS, type CastEntry, type CastMember } from "../../../character/casts";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
 import { FLOCK_POOLS, FLOCKS } from "../flock-pools";
+import { castList, figureCard, liveFigures, splitLabel } from "../figures";
 import { row, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { segmented } from "./controls";
 
-/** The birds the chosen flock perches, still (one frame each): the page shows what it decides. */
+/** The birds the chosen flock perches, alive: the page shows what it decides. With a drawn Type,
+ *  its characters, each drawn once its sheet is in. */
 function flockBirds(ctx: SettingsPageContext): HTMLElement {
-  const SCALE = 2;
-  const W = 44;
-  const WIRE = 36;
+  const drawn = CASTS.find((c) => c.id === castNow() && c.id !== VULTS);
+  if (drawn) return castRoster(drawn);
   const ids = FLOCK_POOLS[ctx.state.flock] ?? FLOCK_POOLS.brazil;
-  const birds = ids.map((id) => {
+  const canvases = liveFigures(ids.map((id) => speciesSet(id)));
+  const birds = ids.map((id, n) => {
     const s = SPECIES.find((x) => x.id === id);
-    const canvas = document.createElement("canvas");
-    canvas.width = W * SCALE;
-    canvas.height = (WIRE + 4) * SCALE;
-    canvas.setAttribute("aria-hidden", "true");
-    const set = speciesSet(id);
-    drawFrame(canvas.getContext("2d")!, set, set.clips.idle.frames[0]!, 10, WIRE - perchOf(set), SCALE);
-    const name = s ? t(s.name) : id;
-    const bird = el("li", { class: "flock-bird" }, canvas, el("span", { class: "species-name", text: name }));
-    bird.title = s?.latin ?? "";
-    return bird;
+    return figureCard(canvases[n]!, s ? t(s.name) : id, s?.latin ?? "", null);
   });
   const list = el("ul", { class: "flock-birds" }, ...birds);
   list.setAttribute("aria-label", t("Birds this flock draws from"));
@@ -38,10 +30,35 @@ function flockBirds(ctx: SettingsPageContext): HTMLElement {
   );
 }
 
+/** A drawn cast by its groups (the Warriors' eras), each character live and greeting the pointer;
+ *  a row is as tall as its biggest (Era II's brutes stand taller than Era I). */
+function castRoster(cast: CastEntry): HTMLElement {
+  const groups = cast.groups.length ? cast.groups : [{ id: "", label: "" }];
+  const rowOf = (members: readonly CastMember[], title: string): HTMLElement[] => {
+    const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+    const list = el("ul", { class: "flock-birds warrior-era" }, ...members.map((m, n) => figureCard(canvases[n]!, ...splitLabel(m.label), null)));
+    list.setAttribute("aria-label", title || t(cast.label));
+    return title ? [el("h3", { class: "species-family", text: title }), list] : [list];
+  };
+  return el(
+    "section",
+    { class: "card flock-preview" },
+    ...groups.flatMap((g) => rowOf(cast.members.filter((m) => m.group === g.id || !cast.groups.length), g.label && t(g.label))),
+    el("p", { class: "hint", text: t("Every session is its species' character; Zeca too, unless his look is another one.") }),
+  );
+}
+
+let redraw: (() => void) | null = null;
+// A character's sheet arrived: the preview drew its bird in its place.
+onFigureReady(() => redraw?.());
+
 export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
+  setCast(state.cast);
+  redraw = () => { if (state.page === "flock") ctx.render(); };
   window.clearInterval(state.previews);
   state.previews = undefined;
+  const drawn = CASTS.some((c) => c.id === state.cast && c.id !== VULTS);
   const speciesProjects = [
     ...Object.entries(state.projects ?? {}).filter(([, p]) => Boolean(p.species)).map(([cwd]) => cwd),
     ...state.machineProjects.filter((p) => Boolean(p.prefs.species)).map((p) => p.cwd),
@@ -54,6 +71,29 @@ export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
       "section",
       { class: "card rows" },
       row(
+        t("Type"),
+        t("Draw the flock as vultures, or as a drawn cast: each species its own character."),
+        castList(state.cast, async (c) => {
+          await Bridge.setCast(c);
+          state.cast = c;
+          ctx.render();
+        }),
+        t("Zeca and the specialists follow it; a look picked for them can still be any character."),
+        {
+          reset: {
+            field: "cast",
+            current: state.cast,
+            defaultLabel: t("Vults"),
+            apply: async () => {
+              await Bridge.applySettingsPatch({ field: "cast", value: "vults" });
+              state.cast = "vults";
+              ctx.render();
+            },
+          },
+        },
+      ),
+      // A drawn cast draws from its own characters: where the vultures come from does not apply.
+      drawn ? null : row(
         t("The flock draws from"),
         t("Where session birds come from: Brazil, the Americas (with both condors), or the whole world."),
         segmented(

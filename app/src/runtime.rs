@@ -137,6 +137,7 @@ enum Msg {
     MachineGone(vults_core::MachineId),
     Policies(Vec<core::policies::Active>),
     Flock(core::flock::Flock),
+    Cast(core::flock::Cast),
     Outfit(core::looks::Outfit),
     Presence(core::Presence),
     Speech(core::speech::Speak),
@@ -519,6 +520,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.rules = s.all_rules();
         state.policies = crate::policies::active();
         state.flock = s.flock;
+        state.cast = s.cast;
         state.outfit = s.zeca_look;
         state.presence = s.presence;
         state.speech.mode = s.zeca_speaks;
@@ -1257,6 +1259,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             }
             Msg::Policies(list) => Some(Input::SetPolicies(list)),
             Msg::Flock(flock) => Some(Input::SetFlock(flock)),
+            Msg::Cast(cast) => Some(Input::SetCast(cast)),
             Msg::Outfit(outfit) => Some(Input::SetOutfit(outfit)),
             Msg::Presence(presence) => Some(Input::SetPresence(presence)),
             Msg::Speech(speaks) => Some(Input::SetSpeech(speaks)),
@@ -2723,28 +2726,6 @@ pub enum UiProjectPref {
     Hide,
 }
 
-/// The pool the flock draws from: saved, and the sessions' birds are drawn again from it.
-#[tauri::command]
-pub async fn set_flock(
-    app: AppHandle,
-    flock: core::flock::Flock,
-    inbox: tauri::State<'_, Inbox>,
-) -> Result<(), String> {
-    // Sent while the settings are locked, so the core sees choices in the order the file does.
-    let mut sent = Ok(());
-    crate::settings::edit(&app, |s| {
-        sent = inbox.0.try_send(Msg::Flock(flock));
-        // Saved only once the core has it: a full inbox leaves both as they were.
-        if sent.is_ok() {
-            s.flock = flock;
-        }
-    })?;
-    sent.map_err(|_| "the app is busy".to_string())?;
-    // Every page that shows it (Settings, the island's gear) follows.
-    let _ = app.emit("settings", serde_json::json!({ "flock": flock }));
-    Ok(())
-}
-
 /// The screen locked or unlocked (`lock`): waits for room rather than lose an unlock, and keeps
 /// the order of the changes.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -3440,6 +3421,8 @@ pub(crate) async fn voice_command_preview(
         .map_err(|_| "The command check is unavailable.".into())
 }
 
+#[path = "runtime_flock.rs"]
+pub(crate) mod flock;
 #[cfg(test)]
 #[cfg(not(windows))]
 #[path = "runtime_tests.rs"]

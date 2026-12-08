@@ -61,6 +61,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "memory", title: "Suggest what to remember" },
   { place: "memory", title: "Let Zeca sleep on it" },
   { place: "memory", title: "Recall by meaning" },
+  { place: "flock", title: "Type" },
   { place: "flock", title: "The flock draws from" },
   { place: "flock", title: "Rare visitors" },
   { place: "web", title: "Web for Zeca" },

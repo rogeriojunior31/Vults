@@ -31,13 +31,25 @@ takes his spot. Every other session is a **vult**.
 
 ![The flock of the whole world: a Himalayan griffon in front, then an Andean condor, a cinereous vulture, a lappet-faced vulture and a griffon vulture](../assets/island-flock.png)
 
-The birds act out what their sessions do: they read, peck the wire while editing, take off for the
-web, and spread their wings when a permission waits (with a mark over the head; at dawn the resting
+The birds act out what their sessions do: they read, search with quick turns of the head, peck the
+wire while editing, tug at it while a build or test runs (a shell command counts as what it does: a
+`cat` reads, a `grep` searches, a `sed -i` edits), and spread their wings when a permission waits (with a mark over the head; at dawn the resting
 birds warm up side-on with one wing half raised, never facing you, so they never look like a card). New sessions fly in; ended ones fly off: a
 session leaves when its process exits, and one whose process Vults never saw running (none given, or
 one it cannot look up) leaves after a day with no event; its next event brings it back. Reduced
-motion keeps them on their perches. **Settings → Flock** picks the species pool and the rare
-visitors; **Settings → Zeca**, his species and look. [Animations](../contributing/animations.md) lists every clip.
+motion keeps them on their perches. A bird takes to the sky only after a long rest, never for a
+step. **Settings → Flock** picks the Type, the species pool and the rare visitors; **Settings →
+Zeca**, his Type, species and look. [Animations](../contributing/animations.md) lists every clip.
+
+### Vults Warriors
+
+**Settings → Flock → Type** draws the flock as vultures or as the **Vults Warriors**: ten armed
+figures, one per species, in two eras (Era II's brutes stand taller). Each one acts out every step
+the birds do, and after a long rest turns into its own bird to fly, landing back as itself. Every
+session is its species' warrior; Zeca follows the Flock's Type unless **Settings → Zeca → Type**
+picks his own: a vulture in his own feathers, or any warrior from a grid of them. A specialist or a
+scheduled task picks its Type and character in its editor. On the Flock and Zeca pages the figures
+move, and greet the pointer resting on them.
 
 ### Zeca's seasonal looks
 

@@ -6,6 +6,7 @@ import { refusal } from "../../chat/scheduled-mark";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
+import { CASTS, castOfLook, figureReady, isFigureLook, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 
 export interface EditorApi {
@@ -165,8 +166,13 @@ function vulturePreview(): { element: HTMLElement; show: (species: string, look:
       box.dataset.look = look;
       if (!scene) return;
       const { set } = specialistSpriteSet(species, look);
-      scene.update([], null, { clip: set.clips.fly ? "fly" : "idle", agent: "other", set });
+      // A drawn character stands as drawn: in the air it would be only its bird.
+      scene.update([], null, { clip: set.clips.fly && !isFigureLook(look) ? "fly" : "idle", agent: "other", set });
       scene.setActive(active && !document.hidden);
+      // Its sheet loads on first use: the bird stood in until it is there.
+      void figureReady(species, look, false).then(() => {
+        if (box.dataset.species === species && box.dataset.look === look && specialistSpriteSet(species, look).set !== set) this.show(species, look, active);
+      });
     },
     stop() { scene?.setActive(false); },
   };
@@ -305,7 +311,21 @@ export function renderRoutineEditor(opts: {
       preview.show(draft.species, draft.look, active());
       paint();
     };
-    const birdSelects = [
+    // A vulture (species and accessory) or one of a cast, as the specialist's editor offers them.
+    const kind = castOfLook(draft.look);
+    const birdKind = selectControl(t("Type"), CASTS.map((c): [string, string] => [c.id, t(c.label)]), kind, (val) => {
+      if (val === castOfLook(draft.look)) return;
+      const next = switchCast(val, draft.species);
+      pick(next.species, next.look);
+    });
+    const birdSelects = kind !== VULTS ? [
+      birdKind,
+      selectControl(t("Character"), membersOf(kind).map((m): [string, string] => [m.lookId, t(m.label)]), draft.look, (val) => {
+        const m = memberByLook(val);
+        if (m) pick(m.species, m.lookId);
+      }),
+    ] : [
+      birdKind,
       selectControl(t("Species"), SPECIES.map((x) => [x.id, t(x.name)]), draft.species, (val) => pick(val, draft.look)),
       selectControl(t("Accessory"), LOOK_GROUPS.flatMap((g) => g.looks).filter((l) => l.value !== "auto").map((l): [string, string] => [l.value, t(l.label)]), draft.look, (val) => pick(draft.species, val)),
     ];

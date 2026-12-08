@@ -30,10 +30,10 @@ real black vulture does, so the bird reads as a vulture before it reads as a sta
 |---|---|---|
 | `idle` | idle | Watching, blinking, a breath now and then, a shuffle of the feet, a look back over the shoulder |
 | `think` | think | Head drawn up and still, slow blinks |
-| `read` | read | Head down, scanning along a line and dropping to the next |
-| `search` | search | Neck out, quick head turns, a tilt to look closer |
-| `edit` | edit | The feeding motion: lean in, strike, tear back |
-| `run` | run | Quick tugs at the wire, feet shuffling for grip |
+| `read` | read (a shell `cat`, `head` or `git diff` too) | Head down, scanning along a line and dropping to the next |
+| `search` | search (a shell `grep`, `find` or `ls` too), web and connector tools | Neck out, quick head turns, a tilt to look closer |
+| `edit` | edit (a shell `sed -i`, `mv`, `rm`, `git commit` or `> file` too) | The feeding motion: lean in, strike, tear back |
+| `run` | run: builds, tests and every other command | Quick tugs at the wire, feet shuffling for grip |
 | `approval` | approval | Sunning pose: it looks at you most of the time, turns its head to one side and the other between looks, and the spread wings settle and lift again |
 | `question` | question | The curious head tilt, held |
 | `done` | done | A hop that lands with a small squash, a wing-and-leg stretch, settle, then the species' signature (see below) |
@@ -48,7 +48,7 @@ real black vulture does, so the bird reads as a vulture before it reads as a sta
 | `threat` | a squabble on the wire | The perch dispute: feathers up, the shoulders raised, the neck thrust low and forward with the bill open in a hiss, a short lunge, then it settles; never a slump, so it never reads as a failure |
 | `hello` | the app starting | A landing squash, a bounce up stretched tall and a softer landing; then he turns his head to you and waves a wing |
 | `speak` | new reply text arriving in Chat, briefly again when the turn completes | Facing the chat, the bill opening and shutting in an uneven beat, a blink between phrases |
-| `fly` | web | A full sortie: take off, flap-flap-flap-glide out, glide home, flare, land, turn; each downstroke lifts the body a row |
+| `fly` | a long rest | A full sortie: take off, flap-flap-flap-glide out, glide home, flare, land, turn; each downstroke lifts the body a row |
 
 The `idle` clip includes a preening bout (head into the wing, quick nibbles), and `done` stretches
 one wing down and back, with the leg on that side, before the species' signature: the stretch birds
@@ -68,7 +68,7 @@ The island plays them so:
   flock and the corner widget (the island's own idle flock soars instead). With reduced motion the
   scene keeps a static pose.
 - **wake**: work wakes a sleeping bird, which stretches before its work clip (or before it takes
-  off, for web work). A permission, a question or a failure cuts straight in, with no stretch.
+  off). A permission, a question or a failure cuts straight in, with no stretch.
 - **court**: with a song playing (Now playing), the flock's idle birds court on the wire instead of
   soaring, and go back up when it stops. Zeca on his own still dances.
 - **fed**: when Zeca swallows a file in the chat, the swallow runs on into the full crop, which
@@ -368,6 +368,36 @@ one blinks), needs you a bang on amber that flashes dark and back, done a check 
 cross on red. Frames change slowly (a 0.2 s blink, otherwise holds of 0.5 to 4 s), none with
 reduced motion. A click opens the island by the panel; the icon only calls for attention, it never
 answers a card. The frames are drawn by `zeca.py` into `app/icons/tray/<size>/`, never at run time.
+
+## Drawn characters
+
+The Vults Warriors (Settings → Flock → Type) are drawn whole in a design page
+(`design/mascots/warriors/v3/`), not built from Zeca's rig. They are one *cast*: a folder in
+`ui/src/character/casts/<id>/` with a `cast.json` and one sheet per member. A new cast is a new
+folder and nothing else; the Type control, the specialists' and routines' editors, Zeca's looks and
+the core (`crates/core/build.rs` reads the same `cast.json`) all list it from there.
+
+- `cast.json` holds the cast's `id` and `label`, `crowns` (whether its oldest session becomes the
+  king vulture), its `groups` (the Warriors' eras) and its `members`: each one's `id` (its sheet's
+  file name), `look` (stored in a profile's or Zeca's look), `species` (the flock's species it
+  stands for), `group` and `label`. The labels are English and need their translations in
+  `ui/src/i18n/`, like any sentence.
+
+- The page's exporter writes one JSON per character (`DrawnSheet` in `ui/src/character/drawn/sheet.ts`):
+  the drawing as made, a `small` copy resampled to 32 rows over the wire (the island's pill holds 33),
+  every clip the island plays, `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
+  flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
+  warriors' into `ui/src/character/casts/warriors/`.
+- `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first
+  use; the bird stands in until it arrives, and `onReady` tells a page to draw again.
+  `ui/src/character/casts/index.ts` makes a pack of each cast folder; pages ask it what a figure is
+  drawn as (`figureSet`), never which cast is on.
+- `wear` makes a sheet a sprite set like a bird's. The scenes lay it out in the small cells and draw
+  the drawing as made, as large as the room over the wire allows (`fineScale`): every character shrinks
+  alike, so the brutes stay a third taller, never past the drawing nor under its small cells. A moment
+  the page has no clip for borrows its nearest (a doze is its sleep, a wake its hello).
+- The director plays `takeoff` before a flight and `land` after it; in the air it is its own bird,
+  with the wingbeats of its species.
 
 ## Where the art lives
 

@@ -130,6 +130,7 @@ fn settings_patch_scope_enforces_security_sensitive_boundaries() {
         SettingsPatch::ZecaSpecies("atratus".into()),
         SettingsPatch::ZecaLook(vults_core::looks::Outfit::Auto),
         SettingsPatch::Flock(vults_core::flock::Flock::Brazil),
+        SettingsPatch::Cast(vults_core::flock::Cast::VULTS),
         SettingsPatch::NowPlaying(false),
         SettingsPatch::CodexUsage(false),
         SettingsPatch::ClaudeUsage(false),

@@ -186,6 +186,8 @@ pub enum Outfit {
     ChromeChain,
     EyePatch,
     Combo(Hat, Face),
+    /// A drawn cast's member (`flock::figure`): the whole figure, nothing to pair it with.
+    Figure(&'static str),
 }
 
 impl Outfit {
@@ -275,6 +277,7 @@ impl Outfit {
             Outfit::Auto => Cow::Borrowed("auto"),
             Outfit::None => Cow::Borrowed("none"),
             Outfit::Combo(hat, face) => Cow::Owned(format!("{}+{}", hat.id(), face.id())),
+            Outfit::Figure(look) => Cow::Borrowed(look),
             other => Cow::Borrowed(
                 other
                     .hat()
@@ -289,8 +292,11 @@ impl Outfit {
         match id {
             "auto" => Some(Outfit::Auto),
             "none" => Some(Outfit::None),
-            // The Vults Warriors were taken out: a profile saved with one keeps its bird, bare.
-            _ if id.starts_with("warrior-") => Some(Outfit::None),
+            _ if crate::flock::figure(id).is_some() => crate::flock::figure(id).map(Outfit::Figure),
+            // A warrior of the first set, since retired: a profile saved with one keeps its bird, bare.
+            "warrior-barbarian" | "warrior-sorcerer" | "warrior-assassin" | "warrior-vanguard" => {
+                Some(Outfit::None)
+            }
             _ => {
                 if let Some((left, right)) = id.split_once('+') {
                     if right.contains('+') {
@@ -334,6 +340,13 @@ impl Outfit {
             Outfit::None => None,
             look => Some(look),
         }
+    }
+
+    /// What the view says he wears. Under a drawn Type, `Auto` stays `Auto` (he is that cast's
+    /// figure of his species; a figure wears no seasonal hat) and `None` stays `None` (he keeps his
+    /// feathers), so the island can tell the two apart.
+    pub fn shown(self, today: Option<Date>, drawn_cast: bool) -> Option<Outfit> {
+        if drawn_cast { Some(self) } else { self.worn(today) }
     }
 }
 
@@ -396,6 +409,7 @@ impl ts_rs::TS for Outfit {
             "eye-patch",
         ]
         .into_iter()
+        .chain(crate::flock::figures())
         .map(|s| format!("{s:?}"))
         .collect::<Vec<_>>()
         .join(" | ");
@@ -528,6 +542,9 @@ mod tests {
         // No date yet: nothing, rather than a guess.
         assert_eq!(Outfit::Auto.worn(None), None);
         assert_eq!(Outfit::None.worn(halloween), None);
+        assert_eq!(Outfit::Auto.shown(halloween, true), Some(Outfit::Auto));
+        assert_eq!(Outfit::None.shown(halloween, true), Some(Outfit::None));
+        assert_eq!(Outfit::Auto.shown(halloween, false), Some(Outfit::WitchHat));
         assert_eq!(Outfit::Sunglasses.worn(halloween), Some(Outfit::Sunglasses));
         assert_eq!(Outfit::Dreads.worn(halloween), Some(Outfit::Dreads));
         assert_eq!(Outfit::SantaHat.worn(None), Some(Outfit::SantaHat));
@@ -633,6 +650,8 @@ mod tests {
             | ChromeChain
             | EyePatch
             | Combo(_, _) => o,
+            // Not Zeca's own: a drawn cast's, in its own picker (`cast.rs`).
+            Figure(_) => o,
         };
         let all = [
             Auto,

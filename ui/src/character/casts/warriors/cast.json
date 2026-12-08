@@ -1,0 +1,22 @@
+{
+  "id": "warriors",
+  "label": "Vults Warriors",
+  "icon": "knight",
+  "crowns": false,
+  "groups": [
+    { "id": "1", "label": "Era I" },
+    { "id": "2", "label": "Era II" }
+  ],
+  "members": [
+    { "id": "knight", "look": "warrior-knight", "species": "atratus", "group": "1", "label": "Carrion Knight · Black vulture" },
+    { "id": "pyromancer", "look": "warrior-pyromancer", "species": "gypaetus", "group": "1", "label": "Ash Pyromancer · Bearded vulture" },
+    { "id": "hunter", "look": "warrior-hunter", "species": "aura", "group": "1", "label": "Dusk Hunter · Turkey vulture" },
+    { "id": "cleric", "look": "warrior-cleric", "species": "papa", "group": "1", "label": "Pale Sun Cleric · King vulture" },
+    { "id": "sentinel", "look": "warrior-sentinel", "species": "vultur", "group": "1", "label": "Ossuary Sentinel · Andean condor" },
+    { "id": "astromancer", "look": "warrior-astromancer", "species": "aegypius", "group": "1", "label": "Vesper Astromancer · Cinereous vulture" },
+    { "id": "colossus", "look": "warrior-colossus", "species": "gymnogyps", "group": "2", "label": "Thunderfist Colossus · California condor" },
+    { "id": "juggernaut", "look": "warrior-juggernaut", "species": "gyps-himalayensis", "group": "2", "label": "Avalanche Juggernaut · Himalayan vulture" },
+    { "id": "headsman", "look": "warrior-headsman", "species": "torgos", "group": "2", "label": "Gallows Headsman · Lappet-faced vulture" },
+    { "id": "warden", "look": "warrior-warden", "species": "gyps-fulvus", "group": "2", "label": "Gravebell Warden · Griffon vulture" }
+  ]
+}

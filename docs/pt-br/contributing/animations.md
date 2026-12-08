@@ -1,5 +1,5 @@
 # Animações
-<!-- source: e9362d5d09b1 -->
+<!-- source: ed7ca864e158 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -37,10 +37,10 @@ urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes
 |---|---|---|
 | `idle` | ocioso | Observando, piscando, uma respiração de vez em quando, um ajeitar dos pés, uma olhada para trás por cima do ombro |
 | `think` | pensando | Cabeça erguida e parada, piscadas lentas |
-| `read` | lendo | Cabeça baixa, varrendo uma linha e descendo para a próxima |
-| `search` | buscando | Pescoço esticado, viradas rápidas de cabeça, uma inclinada para olhar mais de perto |
-| `edit` | editando | O movimento de comer: inclina, bica, puxa para trás |
-| `run` | executando | Puxões rápidos no fio, pés se ajeitando para firmar |
+| `read` | lendo (um `cat`, `head` ou `git diff` no shell também) | Cabeça baixa, varrendo uma linha e descendo para a próxima |
+| `search` | buscando (um `grep`, `find` ou `ls` no shell também), ferramentas da web e de conectores | Pescoço esticado, viradas rápidas de cabeça, uma inclinada para olhar mais de perto |
+| `edit` | editando (um `sed -i`, `mv`, `rm`, `git commit` ou `> arquivo` no shell também) | O movimento de comer: inclina, bica, puxa para trás |
+| `run` | executando: builds, testes e todo outro comando | Puxões rápidos no fio, pés se ajeitando para firmar |
 | `approval` | aprovação | Pose de banho de sol: olha para você quase o tempo todo, vira a cabeça para um lado e para o outro entre um olhar e outro, e as asas abertas baixam e sobem de novo |
 | `question` | pergunta | A inclinada curiosa de cabeça, mantida |
 | `done` | concluído | Um pulo que pousa com um leve achatamento, um alongamento de asa e perna, se acomoda, depois a assinatura da espécie (veja abaixo) |
@@ -55,7 +55,7 @@ urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes
 | `threat` | uma briga no fio | A disputa pelo poleiro: penas eriçadas, os ombros erguidos, o pescoço baixo e para frente com o bico aberto num chiado, um bote curto, e ele se acomoda; nunca cai, então nunca parece uma falha |
 | `hello` | o app abrindo | Um pouso com achatamento, um quique para cima bem esticado e um pouso mais suave; depois ele vira a cabeça para você e acena com uma asa |
 | `speak` | texto novo chegando ao Chat e, brevemente, o turno concluído | De frente para o chat, o bico abrindo e fechando num ritmo irregular, uma piscada entre as frases |
-| `fly` | web | Uma saída completa: decola, bate-bate-bate-plana para longe, plana de volta, freia, pousa, vira; cada batida para baixo levanta o corpo uma linha |
+| `fly` | um descanso longo | Uma saída completa: decola, bate-bate-bate-plana para longe, plana de volta, freia, pousa, vira; cada batida para baixo levanta o corpo uma linha |
 
 O clipe `idle` inclui uma sessão de limpeza das penas (cabeça na asa, mordiscadas rápidas), e o `done` estica
 uma asa para baixo e para trás, com a perna do mesmo lado, antes da assinatura da espécie: o
@@ -75,7 +75,7 @@ A ilha os toca assim:
   do Nest e o widget do canto (o bando ocioso da própria ilha plana em vez disso). Com movimento
   reduzido a cena mantém uma pose estática.
 - **wake**: o trabalho acorda uma ave dormindo, que se alonga antes do clipe de trabalho (ou antes
-  de decolar, no trabalho na web). Uma permissão, uma pergunta ou uma falha entra direto, sem
+  de decolar). Uma permissão, uma pergunta ou uma falha entra direto, sem
   alongamento.
 - **court**: com uma música tocando (Now playing), as aves ociosas do bando fazem o cortejo no fio em
   vez de planar, e voltam a subir quando ela para. O Zeca sozinho continua dançando.
@@ -398,6 +398,38 @@ pisca), precisa de você um ponto de exclamação no âmbar que pisca escuro e v
 X no vermelho. Os quadros mudam devagar (uma piscada de 0,2 s, fora isso pausas de 0,5 a 4 s), nenhum com
 movimento reduzido. Um clique abre a ilha junto ao painel; o ícone só chama atenção, nunca
 responde a um card. Os quadros são desenhados pelo `zeca.py` em `app/icons/tray/<size>/`, nunca em tempo de execução.
+
+<a id="drawn-characters"></a>
+
+## Personagens desenhados
+
+Os Vults Warriors (Settings → Flock → Type) são desenhados inteiros numa página de design
+(`design/mascots/warriors/v3/`), não montados a partir do rig do Zeca. Eles são um *elenco*: uma pasta em
+`ui/src/character/casts/<id>/` com um `cast.json` e uma ficha por membro. Um elenco novo é uma pasta nova
+e nada mais; o controle Type, os editores de especialistas e de rotinas, os visuais do Zeca e
+o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dali.
+
+- `cast.json` guarda o `id` e o `label` do elenco, `crowns` (se a sessão mais antiga vira o
+  urubu-rei), seus `groups` (as eras dos Warriors) e seus `members`: o `id` de cada um (o nome do
+  arquivo da ficha), `look` (guardado no visual de um perfil ou do Zeca), `species` (a espécie do bando
+  que ele representa), `group` e `label`. Os rótulos são em inglês e precisam das traduções em
+  `ui/src/i18n/`, como qualquer frase.
+
+- O exportador da página escreve um JSON por personagem (`DrawnSheet` em `ui/src/character/drawn/sheet.ts`):
+  o desenho como foi feito, uma cópia `small` reamostrada para 32 linhas acima do fio (a pílula da ilha comporta 33),
+  todo clipe que a ilha toca, `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
+  partes de voo dessa ave desenhadas do jeito dela. `node design/mascots/warriors/v3/export.mjs` escreve as
+  dos guerreiros em `ui/src/character/casts/warriors/`.
+- `drawnPack` (`ui/src/character/drawn/pack.ts`) lista os personagens e carrega cada ficha no primeiro
+  uso; a ave fica no lugar até ela chegar, e `onReady` avisa uma página para desenhar de novo.
+  `ui/src/character/casts/index.ts` monta um pacote de cada pasta de elenco; as páginas perguntam a ele como
+  uma figura é desenhada (`figureSet`), nunca qual elenco está ligado.
+- `wear` transforma uma ficha num conjunto de sprites como o de uma ave. As cenas o posicionam nas células pequenas e desenham
+  o desenho como foi feito, tão grande quanto o espaço acima do fio permite (`fineScale`): todo personagem encolhe
+  igual, então os brutos continuam um terço mais altos, nunca além do desenho nem abaixo das suas células pequenas. Um momento
+  para o qual a página não tem clipe usa o mais próximo (um cochilo é o sono dele, um acordar o seu olá).
+- O diretor toca `takeoff` antes de um voo e `land` depois dele; no ar ele é a sua própria ave,
+  com as batidas de asa da sua espécie.
 
 <a id="where-the-art-lives"></a>
 

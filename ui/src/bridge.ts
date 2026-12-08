@@ -24,7 +24,7 @@ import type {
   EditorFound,
   EventName,
   FilePage,
-  Flock,
+  Flock, Cast,
   GithubGrid,
   IslandSpot,
   IssueAct,
@@ -45,7 +45,7 @@ export type {
   ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
   DictationMusic, DictationOutputLanguage, DictationStyle,
-  EditorFound, EventName, FilePage, Flock, GithubGrid,
+  EditorFound, EventName, FilePage, Flock, Cast, GithubGrid,
   IslandSpot, IssueAct, IssuePage, IssueQuery, ItemDetail, LatestRelease, LineComment, LocalUsage,
   NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs, RestoreSafety, ResumeView, ReviewEvent, RewindPreview, SkippedPath,
   RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
@@ -905,7 +905,7 @@ export const Bridge = {
   /** Zeca's look: "auto" (the calendar), "none", or a look id. The island gets it in the view. */
   setZecaLook: (look: string) => Bridge.applySettingsPatch({ field: "zecaLook", value: look as Outfit }),
   /** Where the other sessions' birds are drawn from; their birds are drawn again at once. */
-  setFlock: (flock: Flock) => Bridge.applySettingsPatch({ field: "flock", value: flock }),
+  setFlock: (flock: Flock) => Bridge.applySettingsPatch({ field: "flock", value: flock }), setCast: (cast: Cast) => Bridge.applySettingsPatch({ field: "cast", value: cast }),
   setNowPlaying: (on: boolean) => Bridge.applySettingsPatch({ field: "nowPlaying", value: on }),
   setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }), setAntigravityUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "antigravityUsage", value: on }), setGrokUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "grokUsage", value: on }),
   setClaudeUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeUsage", value: on }),

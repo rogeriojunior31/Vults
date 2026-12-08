@@ -2,8 +2,7 @@
 //! through [`reduce`], and the UI only renders [`State::view`].
 //!
 //! The rule that must never break: a permission is only answered because a human decided it
-//! ([`Intent::Decide`]). Everything else can at most *release* a request, which leaves the
-//! decision to the agent's terminal.
+//! ([`Intent::Decide`]). Everything else can at most *release* a request, which leaves the decision to the agent's terminal.
 
 #![forbid(unsafe_code)]
 pub mod assignments;
@@ -31,6 +30,7 @@ pub mod redact;
 pub mod risk;
 pub mod routines;
 mod safe_url;
+pub mod shell;
 pub mod silence;
 pub mod specialist;
 pub mod speech;
@@ -817,6 +817,7 @@ pub enum Input {
     SetPolicies(Vec<policies::Active>),
     /// The user chose another pool for the flock: sessions draw their birds again from it.
     SetFlock(flock::Flock),
+    SetCast(flock::Cast),
     /// Zeca's look, as the user chose it in the settings.
     SetOutfit(looks::Outfit),
     /// The user's date, at start-up and on every tick: the seasonal looks follow it.
@@ -1246,6 +1247,8 @@ pub struct State {
     pub season: u64,
     /// The pool the flock draws from, as the user chose it.
     pub flock: flock::Flock,
+    /// What the birds are drawn as, as the user chose it: a drawn cast draws from its members.
+    pub cast: flock::Cast,
     /// Each project's species while its sessions live (`flock::keep`).
     pub breeds: BTreeMap<ProjectKey, &'static str>,
     /// What Zeca wears, as the user chose it.
@@ -1366,7 +1369,7 @@ pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
     // A specialist's bird is its profile's: it never takes or shapes a project's breed.
     flock::keep(
         &mut state.breeds,
-        state.flock,
+        state.cast.pool(state.flock),
         &state.projects,
         state.sessions.values().filter(|s| s.specialist.is_none()),
     );
@@ -1841,14 +1844,8 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             state.policies = policies;
             Vec::new()
         }
-        Input::SetFlock(flock) => {
-            // Another pool is a new flock: every project draws again from it.
-            if flock != state.flock {
-                state.breeds.clear();
-            }
-            state.flock = flock;
-            Vec::new()
-        }
+        Input::SetFlock(flock) => flock::redraw(&mut state.flock, flock, &mut state.breeds),
+        Input::SetCast(cast) => flock::redraw(&mut state.cast, cast, &mut state.breeds),
         Input::SetOutfit(outfit) => {
             state.outfit = outfit;
             Vec::new()

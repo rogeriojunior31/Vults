@@ -297,7 +297,7 @@ mod tests {
         assert!(events.contains(&&AgentEvent::PromptSubmitted));
         assert_eq!(events.last(), Some(&&AgentEvent::SessionEnded));
         assert!(events.contains(&&AgentEvent::ToolStarted(Step {
-            activity: Activity::Run,
+            activity: Activity::Edit,
             detail: Some("echo hi > out.txt".into()),
             tool: "Bash".into(),
         })));

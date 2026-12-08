@@ -4,6 +4,7 @@ import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { specialistSpriteSet } from "../../character/specialist";
+import { fullSet } from "../../character/casts";
 import { drawFrame, frameAt } from "../../character/sprites";
 import { icon, type IconName } from "../../island/icons";
 import { statusText } from "../../island/views";
@@ -169,7 +170,7 @@ function birdFace(profile: AgentProfile, column: SpecialistColumn): HTMLCanvasEl
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return canvas;
 
-  const { set } = specialistSpriteSet(profile.species, profile.look);
+  const set = fullSet(specialistSpriteSet(profile.species, profile.look).set);
   const clip = (column === "asleep" ? set.clips.sleep : undefined) ?? set.clips.idle;
   const frame = frameAt(clip, 0);
   const left = Math.min(...frame.layers.map(([, x]) => x));

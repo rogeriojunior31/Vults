@@ -4,12 +4,15 @@
 import { el } from "../../dom";
 import { drawFrame, frameAt, type SpriteSet } from "../../character/sprites";
 import { pixelRatio } from "../../pixel-ratio";
+import { fullSet } from "../../character/casts";
 
 const SCRATCH = 160;
 /** Zeca's resting width, in cells: the size every face is zoomed for. */
 const BIRD = 22;
 
-export function faceCanvas(set: SpriteSet, size = 48, className = "agent-preview-face"): HTMLCanvasElement {
+export function faceCanvas(figure: SpriteSet, size = 48, className = "agent-preview-face"): HTMLCanvasElement {
+  // A warrior's face is cut from its drawing as made, not the island's small cells.
+  const set = fullSet(figure);
   const scratch = document.createElement("canvas"); scratch.width = scratch.height = SCRATCH;
   const frame = frameAt(set.clips.idle, 0);
   drawFrame(scratch.getContext("2d")!, set, frame, SCRATCH / 4 - frame.dx, SCRATCH / 4 - frame.dy, 1);
@@ -35,6 +38,15 @@ export function faceCanvas(set: SpriteSet, size = 48, className = "agent-preview
   const scale = Math.max(1, Math.floor(px / BIRD));
   const sw = Math.min(w, Math.floor(px / scale)), sh = Math.min(h, Math.floor(px / scale));
   const ctx = canvas.getContext("2d")!; ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(scratch, left + w - sw, top, sw, sh, Math.floor((px - sw * scale) / 2), Math.floor((px - sh * scale) / 2), sw * scale, sh * scale);
+  // A bird's head is at its front; a warrior's is over its body, a weapon often beside it: the
+  // crop centres on the mass of ink in its upper rows, where the head outweighs a thin shaft.
+  let sx = left + w - sw;
+  if (set !== figure) {
+    let sum = 0, n = 0;
+    for (let y = top; y < Math.min(bottom + 1, top + 12); y++) for (let x = left; x <= right; x++)
+      if (ink[(y * SCRATCH + x) * 4 + 3]) { sum += x; n++; }
+    if (n) sx = Math.max(left, Math.min(left + w - sw, Math.round(sum / n - sw / 2)));
+  }
+  ctx.drawImage(scratch, sx, top, sw, sh, Math.floor((px - sw * scale) / 2), Math.floor((px - sh * scale) / 2), sw * scale, sh * scale);
   return canvas;
 }

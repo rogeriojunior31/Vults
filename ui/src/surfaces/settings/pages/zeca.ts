@@ -1,16 +1,32 @@
 import { Bridge, type ZecaSpeaks } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
-import { LOOK_GROUPS, dress } from "../../../character/looks";
+import { LOOK_GROUPS } from "../../../character/looks";
+import { castNow, figureSet, fullSet, memberByLook, memberFor, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastMember } from "../../../character/casts";
 import { drawFrame, frameAt, type Frame } from "../../../character/sprites";
 import { perchOf } from "../../../character/zeca";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
+import { castList, figureCard, liveFigures, splitLabel } from "../figures";
 import { button, disclosure, row, saveSetting, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { dropdown, segmented } from "./controls";
 
 /** Zeca's looks, as crates/core/src/looks.rs names them. */
 const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks);
+
+let redraw: (() => void) | null = null;
+// A character's sheet arrived: its card drew the bird in its place.
+onFigureReady(() => redraw?.());
+
+/** A drawn cast's characters to pick from, each alive and greeting the pointer. */
+function memberGrid(members: readonly CastMember[], picked: CastMember | null, pick: (m: CastMember) => void): HTMLElement {
+  const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+  return el("div", { class: "species-grid" }, ...members.map((m, n) => {
+    const card = figureCard(canvases[n]!, ...splitLabel(m.label), m === picked, () => pick(m));
+    card.dataset.setting = `figure:${m.id}`;
+    return card;
+  }));
+}
 
 /** What Zeca remembers, and what may work on it: Settings → Memory (deep link `chatmemory`,
  *  from the Nest's Memory). */
@@ -117,6 +133,22 @@ export function zecaOnRow(ctx: SettingsPageContext): HTMLElement {
 
 export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
+  setCast(state.cast);
+  redraw = () => { if (state.page === "zeca") ctx.render(); };
+  // `auto` follows Settings → Flock → Type; a character's look is that one; any other keeps his feathers.
+  const look = state.zecaLook || "auto";
+  const follows = look === "auto";
+  const kind = memberByLook(look)?.cast ?? (follows ? castNow() : VULTS);
+  const member = memberByLook(look) ?? (follows ? memberFor(kind, state.zecaSpecies) : null);
+  const choose = async (next: { species: string; look: string }) => {
+    if (next.species !== state.zecaSpecies) {
+      await Bridge.setZecaSpecies(next.species);
+      state.zecaSpecies = next.species;
+    }
+    await Bridge.setZecaLook(next.look);
+    state.zecaLook = next.look;
+    ctx.render();
+  };
   const canvases: { id: string; canvas: HTMLCanvasElement }[] = [];
   // Each preview perches on the same wire line, so their sizes compare at a glance.
   const SCALE = 2;
@@ -172,6 +204,12 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
     );
   labelPreview();
   zecaCanvas.hidden = !state.zeca;
+  // He greets the pointer, as the characters' cards do.
+  let heroHover: number | null = null;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    zecaCanvas.addEventListener("pointerenter", () => { heroHover = performance.now(); });
+    zecaCanvas.addEventListener("pointerleave", () => { heroHover = null; });
+  }
   const shown = new WeakMap<HTMLCanvasElement, Frame>();
   const paint = () => {
     // A hidden window draws nothing; the next tick catches up.
@@ -188,13 +226,24 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       drawFrame(c, set, frame, 10, WIRE - perchOf(set), SCALE);
     }
     if (state.zeca) {
-      const set = dress(speciesSet(state.zecaSpecies), !state.zecaLook || state.zecaLook === "auto" ? null : state.zecaLook);
-      const frame = frameAt(set.clips.idle, performance.now());
+      const figure = figureSet(state.zecaSpecies, follows ? null : look, follows);
+      const set = fullSet(figure);
+      const hello = heroHover !== null ? set.clips.hello : undefined;
+      const frame = hello ? frameAt(hello, performance.now() - heroHover!) : frameAt(set.clips.idle, performance.now());
       if (shown.get(zecaCanvas) !== frame) {
         shown.set(zecaCanvas, frame);
         const c = zecaCanvas.getContext("2d")!;
         c.clearRect(0, 0, zecaCanvas.width, zecaCanvas.height);
-        drawFrame(c, set, frame, 10, WIRE + 6 - perchOf(set), HERO);
+        if (set === figure) drawFrame(c, set, frame, 10, WIRE + 6 - perchOf(set), HERO);
+        else {
+          // A drawn character is drawn as made, as large as the frame holds it (whole pixels), and
+          // centred on its resting ink so a gesture never shifts it.
+          const zoom = Math.max(1, Math.floor(zecaCanvas.height / (perchOf(set) + 8)));
+          let left = Infinity, right = -Infinity;
+          for (const [part, x] of set.clips.idle.frames[0]!.layers) for (const r of set.parts[part] ?? []) { left = Math.min(left, x); right = Math.max(right, x + r.length); }
+          const x = Math.round((zecaCanvas.width / zoom - (right - left)) / 2 - left);
+          drawFrame(c, set, frame, x, Math.floor(zecaCanvas.height / zoom) - 3 - perchOf(set), zoom);
+        }
       }
     }
   };
@@ -214,7 +263,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       el(
         "div",
         { class: "zeca-hero-body" },
-        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
+        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), member && kind !== VULTS ? el("span", { class: "zeca-hero-species", text: splitLabel(member.label)[0] }) : species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
         el("p", {
           class: "row-about",
           text: state.zeca
@@ -236,6 +285,13 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         "section",
         { class: "card rows" },
         row(
+          t("Type"),
+          t("A vulture in his own feathers, or a character of a drawn cast."),
+          // The Flock's own Type is followed (Auto); another one is his alone.
+          castList(kind, (id) => choose(id === castNow() ? { species: state.zecaSpecies, look: "auto" } : id === VULTS ? { species: state.zecaSpecies, look: "none" } : switchCast(id, state.zecaSpecies))),
+          t("Settings → Flock → Type is what he follows on his own; picking another here makes it his alone."),
+        ),
+        kind === VULTS ? row(
           t("What he wears"),
           t("Only Zeca wears it; the flock keeps its feathers."),
           // The looks are labelled with tk(): translated here, where they are shown.
@@ -251,7 +307,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
             },
           ),
           t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
-        ),
+        ) : null,
       ),
       el("h2", { class: "settings-group-title", text: t("Speaking") }),
       el(
@@ -264,10 +320,16 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
           t("Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island."),
         ),
       ),
-      el("h2", { class: "settings-group-title", text: t("Species") }),
-      el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
-      ...group("new-world", t("Vultures of the Americas")),
-      disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
+      ...(kind === VULTS ? [
+        el("h2", { class: "settings-group-title", text: t("Species") }),
+        el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
+        ...group("new-world", t("Vultures of the Americas")),
+        disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
+      ] : [
+        el("h2", { class: "settings-group-title", text: t("Character") }),
+        el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
+        memberGrid(membersOf(kind), member, (m) => void choose({ species: m.species, look: m.lookId })),
+      ]),
     ),
   ];
 }

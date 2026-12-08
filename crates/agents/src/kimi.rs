@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(
             started,
             [
-                (Activity::Run, "echo hi > out.txt".to_string()),
+                (Activity::Edit, "echo hi > out.txt".to_string()),
                 (Activity::Read, "notes.txt".to_string()),
                 (Activity::Edit, "notes.txt".to_string()),
                 (Activity::Edit, "new.txt".to_string()),

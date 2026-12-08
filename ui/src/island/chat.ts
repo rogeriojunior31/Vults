@@ -11,7 +11,7 @@ import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner
 import { sameSession } from "../session-key";
 import { specialistSpriteSet } from "../character/specialist";
 import { type SpriteSet } from "../character/sprites";
-import { ZECA } from "../character/zeca";
+import { zecaFace } from "./flock";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";
 import { createRoomEmptyPerch, renderSuggestionContent, resolveGreetingSet, type RoomEmptyPerch } from "../chat/empty-greeting";
 import { el } from "../dom";
@@ -1609,7 +1609,7 @@ export class ChatPanel {
     const label = c ? (c.paths.length === 1 ? shortName(c.paths[0]) : t("{n} files", { n: c.paths.length })) : "";
     if (phase === "carrying") {
       const bird = el("span", { class: "carry-bird" });
-      bird.style.backgroundImage = `url(${flightStrip()})`;
+      bird.style.backgroundImage = `url(${flightStrip(this.specialistAppearance() ?? zecaFace())})`;
       this.dropBody.replaceChildren(
         el("span", { class: "drop-title", text: t("Taking {name}", { name: label }) }),
         el("span", { class: "carry" }, bird, el("span", { class: "carry-track" }, el("span", { class: "carry-fill" }))),
@@ -2773,7 +2773,7 @@ export class ChatPanel {
   private signature(m: Message): HTMLElement {
     const face = el("img", { class: "msg-face" });
     face.alt = "";
-    face.src = faceImage(this.specialistAppearance() ?? ZECA);
+    face.src = faceImage(this.specialistAppearance() ?? zecaFace());
     face.classList.toggle("msg-face-profile", !!this.opts.specialist);
     return el("div", { class: "msg-who" }, face, el("span", { class: "msg-name", text: this.recipientName() }), el("span", { class: "msg-engine", text: this.writer(m) }));
   }
@@ -3119,7 +3119,7 @@ export class ChatPanel {
       this.input.setAttribute("aria-label", this.input.placeholder);
     }
     this.recipient.textContent = this.recipientName();
-    this.headFace.src = faceImage(this.specialistAppearance() ?? ZECA);
+    this.headFace.src = faceImage(this.specialistAppearance() ?? zecaFace());
     this.headFace.alt = this.recipientName();
     this.headFace.title = this.recipientName();
     this.recipient.hidden = this.compact && !this.opts.specialist;

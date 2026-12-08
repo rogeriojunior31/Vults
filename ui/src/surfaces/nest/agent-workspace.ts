@@ -6,6 +6,7 @@ import { t } from "../../i18n";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
+import { CASTS, castOfLook, figureReady, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
 import { brandTile, packMark } from "../../brands";
@@ -161,6 +162,10 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     scene.canvas.setAttribute("aria-hidden", "true");
     node.replaceChildren(scene.canvas);
     motion();
+    // A drawn character's sheet loads on first use: the bird stood in, it takes its place.
+    void figureReady(species, look, false).then(() => {
+      if (specialistSpriteSet(species, look).set !== set && node.isConnected) syncPortrait(node, species, look);
+    });
   };
   const portrait = (agent: Example) => {
     const node = button("", () => {
@@ -373,6 +378,25 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       .map((l): [string, string] => [l.value, t(l.label)]);
     const looksSlot = el("div", { class: "specialist-identity-looks" });
     const paintLooks = () => {
+      // Each specialist picks its own Type: a vulture (species and accessory) or one of a cast.
+      const kind = castOfLook(agent.look);
+      const typeSelect = select(t("Type"), CASTS.map((c): [string, string] => [c.id, t(c.label)]), kind, value => {
+        if (value === castOfLook(agent.look)) return;
+        ({ species: agent.species, look: agent.look } = switchCast(value, agent.species));
+        syncPortrait(hero, agent.species, agent.look);
+        paintLooks();
+      });
+      if (kind !== VULTS) {
+        const memberSelect = select(t("Character"), membersOf(kind).map((m): [string, string] => [m.lookId, t(m.label)]), agent.look, value => {
+          const m = memberByLook(value);
+          if (!m) return;
+          agent.look = m.lookId;
+          agent.species = m.species;
+          syncPortrait(hero, agent.species, agent.look);
+        });
+        looksSlot.replaceChildren(typeSelect, memberSelect);
+        return;
+      }
       const speciesSelect = select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => {
         agent.species = value;
         syncPortrait(hero, value, agent.look);
@@ -383,7 +407,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         agent.look = value;
         syncPortrait(hero, agent.species, value);
       });
-      looksSlot.replaceChildren(speciesSelect, accessorySelect);
+      looksSlot.replaceChildren(typeSelect, speciesSelect, accessorySelect);
     };
     paintLooks();
     const identity = el("section", { class: `specialist-identity${defaultsOnly ? " is-compact" : ""}` }, hero, el("div", { class: "specialist-identity-body" },

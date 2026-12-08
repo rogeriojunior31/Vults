@@ -4,9 +4,12 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
-### Removed
+### Added
 
-- **Specialists**: the Vults Warriors are gone until they are redrawn. A specialist is always a bird again: the built-in Developer, Reviewer and Researcher wear their species with no accessory, and a profile or scheduled task saved with a Warrior keeps its species, bare.
+- **Flock**: the Vults Warriors are back, redrawn: ten armed figures, one per species, in two eras (Era II's brutes stand taller). **Settings → Flock → Type** draws the whole flock as vultures or as the Warriors, picked from a list where each Type shows its own face. Each one plays every clip the birds do, on the island, in Quick and in the Nest, and after a long rest turns into its own bird to fly and lands back as itself.
+- **Zeca**: **Settings → Zeca → Type** picks his own: the Flock's (he follows it), a vulture in his own feathers, or any character of a drawn Type, from a grid of them. A specialist or scheduled task picks its Type and character in its editor too.
+- **Settings**: the birds and characters on the Flock and Zeca pages move, and greet the pointer resting on them.
+- **Flock**: a shell command is acted out as what it does: a `cat` or `git diff` reads, a `grep`, `find` or `ls` searches, a `sed -i`, `mv`, `rm`, `git commit` or `> file` edits, and only builds, tests and other commands run. It holds for every agent and for the chats of Zeca and the specialists.
 
 ### Changed
 

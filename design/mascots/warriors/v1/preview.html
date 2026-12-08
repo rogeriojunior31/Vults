@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warriors v1</title>
+<style>
+  body { margin: 0; background: #0d0e10; color: #d8d8de; font: 13px/1.45 system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: #8a8a96; }
+  .grid { display: flex; flex-wrap: wrap; gap: 16px; }
+  .card { background: #141518; border: 1px solid #24262b; border-radius: 10px; padding: 14px; width: 238px; }
+  .card h2 { font-size: 14px; margin: 10px 0 2px; }
+  .card .sp { color: #9a9aa6; font-size: 12px; margin-bottom: 6px; }
+  .card .note { color: #b8b8c2; font-size: 12px; }
+  .big { display: block; margin: 0 auto; image-rendering: pixelated; background: radial-gradient(#22242a, #141518 70%); border-radius: 8px; }
+  .grounds { display: flex; gap: 6px; margin-top: 10px; }
+  .grounds canvas { image-rendering: pixelated; border-radius: 6px; flex: 1; }
+</style>
+</head>
+<body>
+<h1>Warriors · v1</h1>
+<p class="sub">Five vulture warriors on the 30×36 grid. Large at 7×; below, at 2× on the island's black, the Nest's grey and the light theme. Idle breathes.</p>
+<div class="grid" id="grid"></div>
+<script>
+const K = "#15141a"; // outline: Zeca's, one step above the island's black
+
+const RAMPS = {
+  iron:   ["#2c2f39", "#474c5a", "#6e7586", "#aab2c2"],
+  ironD:  ["#24262e", "#383c47", "#555b6a", "#7f8798"],
+  cloak:  ["#211a27", "#33283b", "#4a3b54", "#66526f"],
+  gold:   ["#6b4a1e", "#9c7430", "#d0a64a", "#f2d98a"],
+  steel:  ["#4a5260", "#7d8796", "#bcc6d2", "#eef3f7"],
+  leather:["#3a2418", "#5a3a26", "#7e5636", "#a87a50"],
+  ash:    ["#9a9aa2", "#c2c2c8", "#dcdce0", "#f0f0f2"],
+  rust:   ["#3a1a14", "#64291b", "#8c4027", "#b5603a"],
+  rustD:  ["#2a1310", "#461e15", "#62301f", "#80432c"],
+  cream:  ["#8a5a30", "#c98d50", "#e8bb86", "#fae4c0"],
+  bone:   ["#6b6250", "#a39a80", "#d4ccb2", "#f2ecdc"],
+  flesh:  ["#5e1618", "#9a2a28", "#c8463a", "#ea7a60"],
+  moss:   ["#1d2620", "#2c3a2f", "#425440", "#617559"],
+  wine:   ["#3a1016", "#5e1a22", "#862a30", "#b04a48"],
+  robe:   ["#7c7c8a", "#b0b0bc", "#d8d8e0", "#f4f4f8"],
+  plum:   ["#2e2436", "#4a3a58", "#6c5a7c", "#9682a6"],
+  orange: ["#8a3a10", "#d0601e", "#f0902e", "#fcc860"],
+  wood:   ["#3a2614", "#5e4024", "#86603a", "#ab8456"],
+  black:  ["#1e1d24", "#2b2a33", "#3b3a46", "#55545f"],
+  condor: ["#2e1f25", "#47323b", "#644853", "#866470"],
+};
+const flat = (c) => [c, c, c, c];
+
+// Each warrior: rows in run-length ("3. 4h e" = three empty, four h, one e),
+// regions char -> ramp (auto-shaded, light from the top-left) or { ramp, tone } (fixed).
+const WARRIORS = [
+  {
+    name: "Carrion Knight", species: "Black vulture",
+    note: "Heavy plate, a beaked great helm, a grey ruff and a torn cloak; rests on a greatsword. The eyes glow in the slit.",
+    waist: 21,
+    regions: {
+      h: "iron", v: "iron", y: { c: flat("#ffb347") }, r: "ash", c: "cloak", p: "iron", a: "ironD",
+      m: "iron", g: "gold", q: "leather", s: "steel", b: "leather", t: "iron", l: "ironD", k: "iron", f: "iron",
+    },
+    rows: [
+      "", "12. 4h", "10. 8h", "9. 10h", "8. 12h", "8. 9h 5v", "8. 6h 9v", "8. 5h v 2y 8v", "8. 5h 11v",
+      "8. 6h 5v 3. 2v", "9. 6h 3v 5. v", "6. 13r", "4. c 15r",
+      "3. 2c 5p 6a 6p", "3. c 6p 6a 7p", "3. c 6p 6a 7p", "3. 2c 4p 5a 2g a 5p",
+      "3. 3c 2m 6a 2q 2a 3m", "3. 3c 3m 5a 2q 2a 3m", "3. 3c 3a 5m 2q 4m", "3. 3c 3a 12g",
+      "3. 4c 7b 2s 4b c", "3. 4c 7t 2s 4t c", "3. 4c 7t 2s 4t c", "2. 5c 6t c 2s 4t 2c",
+      "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4k 2c 2s 4k 2c",
+      "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c",
+      "1. 7c 4l 2c 2s 4l 3c", "1. 7c 4l 2c 2s 4l 3c", "1. c . 4c 5f 2. s . 6f c", "2. c . 2c . 5f 4. 6f",
+    ],
+  },
+  {
+    name: "Ash Pyromancer", species: "Bearded vulture",
+    note: "A rust hood over the bearded vulture's pale head and black mask, a gold sash, a living flame in the raised hand.",
+    waist: 21,
+    regions: {
+      u: "rustD", o: "rust", w: "cream", k: { c: flat("#1e1a1e") }, e: { c: flat("#e8463c") }, B: "bone",
+      d: "black", n: "leather", z: "gold", L: "leather", i: "rustD", a: "rust", f: "black",
+      R: { c: flat("#a8261a") }, O: { c: flat("#ec6a1e") }, Y: { c: flat("#fbb43a") }, W: { c: flat("#fff1a8") },
+    },
+    flicker: { O: "#f08428", Y: "#ffd25a", W: "#fff1a8" },
+    rows: [
+      "", "11. 5u", "9. 9u 7. R", "8. 11u 5. R O R", "7. 9u 4w 4. R 2O R",
+      "7. 8u 6w 2. R O Y O R", "7. 7u 2w k e k 2w 2. R O 2Y O R", "7. 7u 3w 3k 3B R O Y W Y R",
+      "7. 7u 3w k 5B R O Y W Y O", "7. 6u 4w 2d 2. 2B . O 2Y O", "7. 6u 3w 3d 5. R 2O R",
+      "6. 9u 2d u 6. 3n", "5. 12u d 2u . 4o n",
+      "4. 3u 16o", "4. 2u 15o", "4. 3a 8o 2z 3o", "4. 3a 6o 2z 5o", "4. 3a 4o 2z 7o", "4. 3a 2o 2z 9o",
+      "4. 3a 13o", "5. 2n 13o", "6. 14L",
+      "6. 9o 2i 3o", "5. 10o 2i 3o", "5. 10o 2i 4o", "5. 10o 2i 4o", "4. 11o 2i 4o", "4. 11o 2i 5o",
+      "4. 11o 2i 5o", "3. 12o 3i 5o", "3. 12o 3i 5o", "3. 12o 3i 6o", "2. 13o 3i 6o", "2. 13o 3i 6o",
+      "2. 3o . 9o 3i 3o . 3o", "6. 4f 3. 5f",
+    ],
+  },
+  {
+    name: "Dusk Hunter", species: "Turkey vulture",
+    note: "A wide-brimmed hat over the bare red head, a wine scarf, a long moss coat and a heavy crossbow at the ready.",
+    waist: 21,
+    regions: {
+      H: "leather", b: "wine", h: "flesh", e: { c: flat("#1a1014") }, B: "bone", s: "cloak", c: "moss",
+      C: { ramp: "moss", tone: 0 }, x: "wood", X: "steel", n: "leather", L: "leather", l: "black", f: "leather",
+    },
+    rows: [
+      "", "10. 7H", "9. 9H", "9. 9H", "9. 9b", "6. 17H", "3. 22H",
+      "9. 5h e 2h 4B", "9. 7h 6B", "10. 6h 6B", "8. 10s",
+      "6. 12s", "4. 3s 14c", "3. 2s 16c 2. X", "3. s . 6c 2C 8c 3. X", "5. 6c 2C 8c 3. X", "5. 6c 2C 8c 3. X",
+      "5. 2c 17x X", "5. 2c 3x 2n 6c 3n 3. X", "5. 13c 6. X", "5. 13c 5. X", "5. 13L",
+      "5. 6c 2C 6c", "4. 7c 2C 6c", "4. 7c 2C 7c", "4. 6c 3C 7c", "3. 7c 3C 7c", "3. 7c 3C 8c",
+      "3. 5c 3l 2. 3l 5c", "3. 4c . 3l 2. 3l . 4c", "8. 3l 2. 3l", "8. 3l 2. 3l", "8. 3f 2. 3f", "8. 3f 2. 3f",
+      "7. 4f 2. 5f",
+    ],
+  },
+  {
+    name: "Pale Sun Cleric", species: "King vulture",
+    note: "The king vulture's painted head before a sun halo, a white robe with a gold tabard, and a flanged mace raised in prayer.",
+    waist: 20,
+    regions: {
+      O: { c: flat("#e8c25a") }, h: "plum", w: "orange", e: { c: flat("#f4f0e8") }, B: { ramp: "orange", tone: 2 },
+      k: { c: flat("#24202a") }, v: { ramp: "robe", tone: 0 },
+      r: "flesh", f: "ash", a: "robe", o: "robe", T: "gold", S: { c: flat("#fff1a8") }, n: "leather",
+      m: "steel", x: "wood", L: "leather", g: "leather",
+    },
+    rows: [
+      "10. 7O", "8. 2O 7. 2O", "7. O 3. 4h 4. O", "6. O 3. 6h 4. O", "6. O 2. 8h 3. O",
+      "6. O 2. 5h e h 3w . O", "6. O 2. 3h 3w 3k 2B O", "6. O 2. 4h 2w 2k 2. B O 2. m","6. O 3. 6r 4. O . 3m",
+      "6. O 2. 8f 3. O . 3m", "6. 14f . 5m", "4. 4a 10o 4a 3m",
+      "3. 5a 2o 6T 2o 5a x", "3. 5a 2o 6T 2o 5a x", "3. 4a 3o T 4S T 3o 4a x", "3. 4a 3o T 4S T 3o 4a x",
+      "3. 4a 3o 2T 2S 2T 3o 4a x", "3. 4a 3o 6T 3o 2a 3n", "3. 3n 4o 6T 3o 2a 3n", "5. 5o 6T 5o 2. x",
+      "5. 5L 6T 5L 2. x", "5. 5o 6T 5o 2. x", "5. 5o 6T 6o . x", "4. 6o 6T 6o . x", "4. 6o 6T 6o . x",
+      "4. 6o 6T 6o . x", "3. 7o 6T 6o", "3. 7o 6T 7o", "3. 7o 6T 7o", "2. 8o 6T 7o", "2. 8o 6T 8o",
+      "2. 8o 6T 8o", "1. 9o 6T 8o", "1. 9o 6T 9o", "1. 10o 4T 10o", "7. 4g 4. 4g",
+    ],
+  },
+  {
+    name: "Ossuary Sentinel", species: "Andean condor",
+    note: "The condor's bald, combed head over a white ruff, bone armour, a tower shield with a skull and a spear held upright.",
+    waist: 24,
+    regions: {
+      p: "steel", x: "wood", k: "wine", h: "condor", e: { c: flat("#e8463c") }, B: "bone", r: "robe",
+      b: "bone", a: "black", z: "bone", Z: "ironD", E: { ramp: "bone", tone: 2 }, n: "leather", l: "black", f: "bone",
+    },
+    rows: [
+      "6. p", "5. 3p 6. 2k", "5. 3p 4. 4k", "6. x 4. 2h 3k h", "6. x 3. 8h", "6. x 3. 4h e 3h 3B", "6. x 3. 8h 5B",
+      "6. x 4. 7h 3. 2B", "6. x 4. 6h", "6. x 2. 11r", "6. x . 13r", "4. 2b x 2b 11r 3b",
+      "3. 3b x 3b 8a 5b", "3. 3b x 3b 8a 5b", "3. 3b x 4a 13z", "3. 2b a x 4a z 11Z z", "4. 2a x 4a z 11Z z",
+      "4. a 3n 3a z 11Z z", "4. a 3n 3a z 4Z 3E 4Z z", "4. 2a x 4a z 3Z 5E 3Z z", "4. 2a x 4a z 3Z E Z E Z E 3Z z",
+      "4. 2a x 4a z 3Z 5E 3Z z", "4. 2a x 4a z 4Z 3E 4Z z", "4. 2a x 4a z 4Z E Z E 4Z z", "4. 2a x 4a z 11Z z",
+      "4. 2b x 4b z 11Z z", "6. x 4l z 11Z z", "6. x 4l z 11Z z", "6. x 4l z 11Z z", "6. x 4l z 11Z z",
+      "6. x 4l z 11Z z", "6. x 4l 13z", "6. x 4l 5. 4l", "6. x 4l 5. 4l", "6. x 5f 4. 5f", "6. x",
+    ],
+  },
+];
+
+const W = 30, H = 36;
+
+function expand(row) {
+  let out = "";
+  for (const tok of row.split(" ").filter(Boolean)) {
+    const m = tok.match(/^(\d*)(.)$/);
+    out += m[2].repeat(m[1] ? +m[1] : 1);
+  }
+  return out.padEnd(W, ".").slice(0, W);
+}
+
+function shade(war, flick) {
+  const g = war.rows.map(expand);
+  while (g.length < H) g.push(".".repeat(W));
+  // Folds and seams drawn over a region, only where it already has ink.
+  for (const [x0, y0, x1, y1, ch] of war.marks ?? []) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n);
+      if (g[y][x] !== ".") g[y] = g[y].slice(0, x) + ch + g[y].slice(x + 1);
+    }
+  }
+  const at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W ? "." : g[y][x]);
+  const px = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = g[y][x];
+    if (ch === ".") {
+      const n = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+      px.push(n.some((c) => c !== ".") ? K : null);
+      continue;
+    }
+    const reg = war.regions[ch];
+    if (!reg) { px.push("#ff00ff"); continue; }
+    if (typeof reg === "object" && reg.c) {
+      px.push(flick && war.flicker && war.flicker[ch] ? war.flicker[ch] : reg.c[0]);
+      continue;
+    }
+    const ramp = RAMPS[typeof reg === "string" ? reg : reg.ramp];
+    if (typeof reg === "object") { px.push(ramp[reg.tone]); continue; }
+    const up = at(x, y - 1) !== ch, dn = at(x, y + 1) !== ch, lf = at(x - 1, y) !== ch, rt = at(x + 1, y) !== ch;
+    let t = 1;
+    if ((dn || rt) && !up && !lf) t = 0;
+    else if (up && lf && !dn && !rt) t = 3;
+    else if ((up || lf) && !dn) t = 2;
+    px.push(ramp[t]);
+  }
+  return px;
+}
+
+// Idle: everything above the waist sinks one pixel (a breath).
+function frame(war, n) {
+  const px = shade(war, n === 1);
+  if (n !== 1) return px;
+  const out = px.slice();
+  for (let y = war.waist; y >= 1; y--) for (let x = 0; x < W; x++) {
+    const above = px[(y - 1) * W + x];
+    if (y === war.waist && !above) continue;
+    out[y * W + x] = above;
+  }
+  for (let x = 0; x < W; x++) out[x] = null;
+  return out;
+}
+
+function paint(ctx, px, s, ox = 0, oy = 0) {
+  for (let i = 0; i < px.length; i++) if (px[i]) {
+    ctx.fillStyle = px[i];
+    ctx.fillRect(ox + (i % W) * s, oy + Math.floor(i / W) * s, s, s);
+  }
+}
+
+const grid = document.getElementById("grid");
+const live = [];
+for (const war of WARRIORS) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const big = document.createElement("canvas");
+  big.width = (W + 4) * 7; big.height = (H + 2) * 7; big.className = "big";
+  card.appendChild(big);
+  const gr = document.createElement("div"); gr.className = "grounds";
+  const small = ["#000000", "#141518", "#f4f4f5"].map((bg) => {
+    const c = document.createElement("canvas"); c.width = W * 2 + 8; c.height = H * 2 + 8; c.style.background = bg;
+    gr.appendChild(c); return c;
+  });
+  card.appendChild(gr);
+  card.insertAdjacentHTML("beforeend", `<h2>${war.name}</h2><div class="sp">${war.species}</div><div class="note">${war.note}</div>`);
+  grid.appendChild(card);
+  live.push({ war, big, small });
+}
+
+let n = 0;
+function tick() {
+  for (const { war, big, small } of live) {
+    const px = frame(war, n);
+    const b = big.getContext("2d"); b.clearRect(0, 0, big.width, big.height); paint(b, px, 7, 14, 7);
+    for (const c of small) { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); paint(x, px, 2, 4, 4); }
+  }
+  n ^= 1;
+}
+tick();
+setInterval(tick, 700);
+</script>
+</body>
+</html>

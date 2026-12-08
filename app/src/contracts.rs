@@ -229,6 +229,10 @@ pub(crate) mod ts {
         World,
     }
 
+    /// A cast's id ("vults", or a drawn cast's folder name under ui/src/character/casts).
+    #[derive(Serialize, TS)]
+    pub(crate) struct Cast(pub(crate) String);
+
     #[derive(Serialize, TS)]
     #[serde(rename_all = "lowercase")]
     pub(crate) enum Presence {
@@ -412,6 +416,8 @@ pub(crate) mod ts {
         history: Option<bool>,
         #[ts(optional)]
         flock: Option<Flock>,
+        #[ts(optional)]
+        cast: Option<Cast>,
     }
 
     #[test]
@@ -552,6 +558,17 @@ pub(crate) mod ts {
             };
             assert_eq!(
                 serde_json::to_string(&real).expect("speak"),
+                serde_json::to_string(&twin).expect("twin")
+            );
+        }
+    }
+
+    #[test]
+    fn cast_twin_serializes_the_same() {
+        use vults_core::flock::Cast as Real;
+        for (real, twin) in Real::all().map(|c| (c, Cast(c.id().into()))) {
+            assert_eq!(
+                serde_json::to_string(&real).expect("cast"),
                 serde_json::to_string(&twin).expect("twin")
             );
         }
@@ -703,6 +720,7 @@ pub(crate) mod ts {
             DictationMusic::decl(&cfg),
             ZecaSpeaks::decl(&cfg),
             Flock::decl(&cfg),
+            Cast::decl(&cfg),
             Presence::decl(&cfg),
             PriceOverride::decl(&cfg),
             ProjectPrefs::decl(&cfg),

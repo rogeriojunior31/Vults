@@ -88,6 +88,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         zeca_species: "papa".into(),
         zeca_look: Outfit::Sunglasses,
         flock: Flock::World,
+        cast: vults_core::flock::Cast::VULTS,
         visitors: false,
         presence: crate::panel::Presence::Island,
         notifications: true,
@@ -313,6 +314,10 @@ fn the_flock_and_zecas_species_are_read_and_default() {
         (s.zeca_species.as_str(), s.flock),
         ("atratus", vults_core::flock::Flock::Brazil)
     );
+    assert_eq!(s.cast, vults_core::flock::Cast::VULTS, "the vultures by default");
+    let (s, _) = parse(r#"{ "version": 1, "cast": "warriors" }"#);
+    assert_eq!(s.cast.id(), "warriors");
+    let (s, _) = parse(r#"{ "version": 1 }"#);
     assert!(s.visitors, "rare visitors are on until the user turns them off");
     let (s, _) = parse(r#"{ "version": 1, "visitors": false }"#);
     assert!(!s.visitors);

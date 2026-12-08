@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vults Warriors</title>
+<meta name="claude:search" content="The Vults Warriors, pixel-art vulture fighters in eras, one tab each. Era I, the Alphas: six classes, three who fight and three who cast. Era II, the Brutes: the biggest species of the flock as heavy classes, upright armoured warriors, a thunder brawler with stone gauntlets, a mountain juggernaut with a boulder maul, a hooded headsman with an axe and chains, and a grave warden with a bell staff and a tomb-slab shield. Each with a weapon or spell attack (a sword cut, a fireball, a crossbow bolt, a column of holy light, a spear thrust, a falling star, a thunderclap slam, an avalanche, an execution that splits the ground, a bell toll that raises the dead) and every clip the island plays: idle, think, read, search, edit, run, approval, question, done, fail, listen, speak, dance, sleep, swallow, preen, startle, sun, threat, hello, gape and a leap in place of flight. Each tile reacts to the pointer: it looks, blinks, shows a heart, gets annoyed on a click and dizzy on three. Buttons switch the ground between black, dark grey and light. Dark-fantasy RPG character sprites, a knight, a pyromancer, a hunter, a cleric, a sentinel, a blue astromancer, a California condor brawler, a Himalayan vulture juggernaut, a lappet-faced vulture headsman and a griffon vulture warden.">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0e10; color: #d8d8de; font: 13px/1.45 system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 14px; color: #8a8a96; max-width: 860px; }
+  .bar { display: flex; gap: 6px; margin-bottom: 18px; }
+  .bar button { background: #1b1c20; color: #d8d8de; border: 1px solid #2c2e34; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #2c2e36; border-color: #5a5e6a; }
+  section { margin-bottom: 22px; }
+  section h2 { font-size: 14px; margin: 0 0 8px; }
+  section h2 span { color: #8a8a96; font-weight: 400; }
+  section h2 em { font-style: normal; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; margin-left: 6px; vertical-align: 1px; }
+  section h2 em.melee { color: #ffcfa0; background: #3a2418; } section h2 em.magic { color: #cfe4ff; background: #1c2554; } section h2 em.brute { color: #ffe08a; background: #3a3018; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid #2c2e34; margin: 6px 0 14px; }
+  .tabs button { background: none; color: #8a8a96; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
+  .tabs button[aria-selected="true"] { color: #f2f2f6; border-bottom-color: #d8d8de; }
+  .tabs button:focus-visible { outline: 2px solid #7cc4ff; outline-offset: -2px; border-radius: 4px; }
+  .era p.sub { margin-top: 0; }
+  .check { margin: -4px 0 8px; font-size: 12px; color: #8fd18f; } .check.bad { color: #ff8a7a; }
+  .clips { display: flex; flex-wrap: wrap; gap: 8px; }
+  figure { margin: 0; text-align: center; }
+  figure canvas { display: block; image-rendering: pixelated; border-radius: 6px; }
+  figcaption { color: #8a8a96; font-size: 11px; margin-top: 3px; }
+</style>
+</head>
+<body>
+<h1>Vults Warriors</h1>
+<p class="sub">The Vults Warriors come in eras, as the flock comes in species. Each era is a tab. Point at a tile and the warrior looks your way; rest there for a heart; click to annoy, three quick clicks to make them dizzy. The marks over the head stand in for the island's own.</p>
+
+<div class="bar" role="group" aria-label="Ground">
+  <button data-bg="#000000" aria-pressed="true">Island</button>
+  <button data-bg="#141518" aria-pressed="false">Nest</button>
+  <button data-bg="#f4f4f5" aria-pressed="false">Light</button>
+</div>
+<div class="tabs" role="tablist" aria-label="Eras">
+  <button role="tab" id="tab-1" aria-controls="era-1" aria-selected="true">Era I · Alphas</button>
+  <button role="tab" id="tab-2" aria-controls="era-2" aria-selected="false" tabindex="-1">Era II · Brutes</button>
+</div>
+<div class="era" id="era-1" role="tabpanel" aria-labelledby="tab-1">
+<p class="sub">The first era. Six classes: three fight up close (the Carrion Knight, the Dusk Hunter, the Ossuary Sentinel) and three cast (the Ash Pyromancer, the Pale Sun Cleric, the Vesper Astromancer). First, each warrior's action with its own weapon or spell: a greatsword cut, a fireball, a crossbow bolt, a column of holy light, a spear thrust over the shield, a star called down from a constellation. Then each clip the island plays, at 3×. The work clip (edit, and run at a faster pace) is each warrior's own: the knight plants his sword, the pyromancer's flame swells, the hunter looses a bolt, the cleric raises the mace, the sentinel drives the shield, the astromancer taps his staff and a ring of starlight runs out.</p>
+</div>
+<div class="era" id="era-2" role="tabpanel" aria-labelledby="tab-2" hidden>
+<p class="sub">The second era: the biggest species of the flock, as heavy classes that fill the whole tile. The Thunderfist Colossus, a California condor (the biggest bird in the flock, up to 1.4 m long), fights with his fists in stone gauntlets bound with copper, and the thunder answers them; he carries the wild bird's red wing tag. The Avalanche Juggernaut, a Himalayan vulture (the heaviest Gyps, living above 4,000 m), swings a boulder lashed to a log and brings the mountain's snow down with every blow. The Gallows Headsman, a lappet-faced vulture (the most powerful vulture in Africa, its bare red head hung with folds of skin), carries a headsman's axe under a pointed hood; where it falls the ground splits and chains burst out of it. The Gravebell Warden, a griffon vulture (the great pale Gyps that gathers over the dead), keeps a grave-church: a bronze bell for a helm, a tomb slab with two candles for a shield, and a bell on his staff whose toll raises the dead as pale lights. First each one's attack, a thunderclap slam, an avalanche, an execution and a toll; then every clip the island plays.</p>
+</div>
+<script>
+/*CORE*/
+/*ANIM*/
+const ORDER = ["action", "idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen",
+  "speak", "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "fly"];
+const S = 3, tiles = [];
+const CLASS = { "Thunderfist Colossus": "brute", "Avalanche Juggernaut": "brute", "Gallows Headsman": "brute", "Gravebell Warden": "brute", "Carrion Knight": "melee", "Dusk Hunter": "melee", "Ossuary Sentinel": "melee", "Ash Pyromancer": "magic", "Pale Sun Cleric": "magic", "Vesper Astromancer": "magic" };
+for (const war of WARRIORS) {
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${war.name} <span>· ${war.species}</span><em class="${CLASS[war.name]}">${{ magic: "Magic", melee: "Melee", brute: "Brute" }[CLASS[war.name]]}</em></h2>`;
+  const row = document.createElement("div"); row.className = "clips";
+  const set = { ...clips(ANIM[war.name]), action: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[war.name] },
+    run: { loop: true, frames: runFrames(RUN[war.name]) }, done: { loop: false, frames: DONE[war.name] },
+    idle: { loop: true, frames: IDLE[war.name] }, sleep: { loop: true, frames: SLEEP[war.name] },
+    approval: { loop: true, frames: APPROVAL[war.name] }, search: { loop: true, frames: SEARCH[war.name] }, fail: { loop: true, frames: FAIL[war.name] },
+    hello: { loop: true, frames: [...HELLO[war.name], { ms: 1200 }] }, ...(UNIQUE[war.name] ?? {}) };
+  set.done = { loop: true, frames: [...set.done.frames, { ms: 1400 }] }; // replays here; the island plays it once
+  const wl = weaponLine(war, set);
+  if (wl) sec.insertAdjacentHTML("beforeend", `<p class="check${wl.includes(" change ") ? " bad" : ""}">${wl}</p>`);
+  for (const name of ORDER) {
+    const fig = document.createElement("figure"), c = document.createElement("canvas");
+    useSize(war);
+    c.width = (set[name].cw ?? CW) * S; c.height = CH * S; c.style.background = "#000000";
+    c.setAttribute("role", "button"); c.tabIndex = 0;
+    c.setAttribute("aria-label", `${war.name}, ${name}. Point at it and it looks; click it and it gets annoyed, three clicks make it dizzy.`);
+    fig.appendChild(c); fig.insertAdjacentHTML("beforeend", `<figcaption>${name}</figcaption>`);
+    row.appendChild(fig);
+    const tile = { war, clip: set[name], ctx: c.getContext("2d"), c, last: null, t0: 0, react: newReact(), panel: document.getElementById(`era-${war.era ?? 1}`) };
+    tiles.push(tile);
+    touch(tile);
+  }
+  sec.appendChild(row); document.getElementById(`era-${war.era ?? 1}`).appendChild(sec);
+}
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function pick(t) {
+  for (const o of tabs) { const on = o === t; o.setAttribute("aria-selected", String(on)); o.tabIndex = on ? 0 : -1; document.getElementById(o.getAttribute("aria-controls")).hidden = !on; }
+  for (const tile of tiles) tile.last = null;
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => pick(t);
+  t.onkeydown = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); } };
+});
+for (const b of document.querySelectorAll(".bar button")) b.onclick = () => {
+  for (const o of document.querySelectorAll(".bar button")) o.setAttribute("aria-pressed", String(o === b));
+  for (const t of tiles) { t.c.style.background = b.dataset.bg; }
+};
+
+// The island's touch reactions, as Zeca has them: the gaze follows the pointer (a short lag), blinks come on
+// their own (sometimes twice), a pointer that rests brings a heart, a click annoys, three quick clicks dizzy.
+const GAZE_LAG = 140, HEART_AFTER = 1900, HEART_FOR = 1600, HEART_COOL = 6000, CLICKS_IN = 1700, ANNOYED = 900, DIZZY = 1800;
+function newReact() { return { gaze: 0, want: 0, wantAt: 0, over: 0, heartAt: -1e9, heartTill: 0, clicks: [], kind: null, till: 0, blinkAt: 2400 + Math.random() * 2600, blinkTill: 0, again: false }; }
+function touch(tile) {
+  const c = tile.c, r = tile.react;
+  c.addEventListener("pointermove", (e) => {
+    const b = c.getBoundingClientRect(), mid = b.left + (PADX + (tile.war.size?.[0] ?? 30) / 2) * S;
+    const d = e.clientX < mid - 6 ? -1 : e.clientX > mid + 6 ? 1 : 0;
+    if (d !== r.want) { r.want = d; r.wantAt = performance.now(); }
+    if (!r.over && e.pointerType !== "touch") r.over = performance.now();
+  });
+  c.addEventListener("pointerleave", () => { r.want = 0; r.wantAt = performance.now(); r.over = 0; });
+  const poke = () => {
+    const now = performance.now();
+    r.clicks = r.clicks.filter((t) => now - t < CLICKS_IN).concat(now);
+    if (r.clicks.length >= 3) { r.kind = "dizzy"; r.till = now + DIZZY; r.clicks = []; }
+    else { r.kind = "annoyed"; r.till = now + ANNOYED; }
+  };
+  c.addEventListener("click", poke);
+  c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(); } });
+}
+// The reaction laid over whatever frame the clip is on.
+function react(tile, f, now) {
+  const r = tile.react, [tx, ty] = ANIM[tile.war.name].top;
+  if (r.want !== r.gaze && now - r.wantAt >= GAZE_LAG) r.gaze = r.want;
+  if (now >= r.blinkAt) {
+    r.blinkTill = now + 95;
+    r.again = !r.again && Math.random() < 0.22; // a double blink: open 90 ms, then shut again
+    r.blinkAt = r.again ? now + 185 : now + 2400 + Math.random() * 2600;
+  }
+  if (r.over && now - r.over > HEART_AFTER && now - r.heartAt > HEART_COOL) { r.heartAt = now; r.heartTill = now + HEART_FOR; }
+  if (r.kind && now > r.till) r.kind = null;
+  const out = { ...f, fx: [...(f.fx ?? [])] };
+  if (r.gaze && !f.head) out.head = [r.gaze, 0];
+  if (now < r.blinkTill) out.blink = 1;
+  if (now < r.heartTill) out.fx.push(["heart", tx + 9, ty + 1 - Math.floor((now - r.heartAt) / 500)]);
+  if (r.kind === "annoyed") { out.dx = (f.dx ?? 0) + (Math.floor(now / 70) % 2 ? 1 : -1); out.glow = 1; out.fx.push(["vein", tx + 9, ty + 2]); }
+  if (r.kind === "dizzy") {
+    const k = Math.floor(now / 150), a = (k % 6) * (Math.PI / 3);
+    out.head = [k % 2 ? 1 : -1, 0]; out.blink = 1;
+    out.fx.push(["dizzy", Math.round(tx + 3 + Math.cos(a) * 6), Math.round(ty + 3 + Math.sin(a) * 2)], ["dizzy", Math.round(tx + 3 - Math.cos(a) * 6), Math.round(ty + 3 - Math.sin(a) * 2)]);
+  }
+  return out;
+}
+const t0 = performance.now();
+function draw(now) {
+  const t = now - t0, flick = Math.floor(t / 180) % 2;
+  for (const tile of tiles) {
+    if (tile.panel.hidden) continue;
+    const [f, i] = frameAt(tile.clip, t);
+    const g = react(tile, f, now), r = tile.react;
+    const key = [i, flick, r.gaze, g.blink ? 1 : 0, now < r.heartTill ? Math.floor((now - r.heartAt) / 500) : -1, r.kind ? Math.floor(now / 70) : -1].join();
+    if (key === tile.last) continue;
+    tile.last = key;
+    useSize(tile.war);
+    const cw = tile.clip.cw ?? CW, px = render(tile.war, g, flick, cw);
+    tile.ctx.clearRect(0, 0, tile.c.width, tile.c.height);
+    for (let p = 0; p < px.length; p++) if (px[p]) { tile.ctx.fillStyle = px[p]; tile.ctx.fillRect((p % cw) * S, Math.floor(p / cw) * S, S, S); }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

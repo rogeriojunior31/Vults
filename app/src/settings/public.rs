@@ -147,6 +147,8 @@ pub struct Public {
     pub zeca_look: vults_core::looks::Outfit,
     #[cfg_attr(test, ts(as = "crate::contracts::ts::Flock"))]
     pub flock: vults_core::flock::Flock,
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::Cast"))]
+    pub cast: vults_core::flock::Cast,
     pub visitors: bool,
     #[cfg_attr(test, ts(as = "crate::contracts::ts::Presence"))]
     pub presence: crate::panel::Presence,
@@ -259,6 +261,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         zeca_species: s.zeca_species,
         zeca_look: s.zeca_look,
         flock: s.flock,
+        cast: s.cast,
         visitors: s.visitors,
         presence: s.presence,
         notifications: s.notifications,

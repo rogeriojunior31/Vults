@@ -210,7 +210,7 @@ fn non_card_tool_events_still_emit_during_auto_reviewed_turns() {
         parsed,
         vec![
             AgentEvent::ToolStarted(Step {
-                activity: Activity::Run,
+                activity: Activity::Read,
                 tool: "Bash".into(),
                 detail: Some("wc -l notes.txt".into()),
             }),

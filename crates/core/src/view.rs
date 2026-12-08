@@ -37,6 +37,8 @@ pub struct ViewModel {
     /// What Zeca wears today (`crate::looks`), if anything.
     #[cfg_attr(test, ts(optional = nullable))]
     pub look: Option<crate::looks::Outfit>,
+    /// What every bird is drawn as: a bird of its species, or a drawn cast's figure.
+    pub cast: crate::flock::Cast,
     /// The session the user put in front, if any.
     #[cfg_attr(test, ts(optional = nullable))]
     pub focus: Option<SessionRef>,
@@ -180,8 +182,7 @@ pub struct SessionView {
     /// [`State::diff`] by its step number.
     #[cfg_attr(test, ts(as = "Option<Vec<Option<DiffSummary>>>", optional))]
     pub diffs: Vec<Option<DiffSummary>>,
-    /// The finished edits the session keeps, oldest first, past the ticker's steps: the Nest's
-    /// Changes.
+    /// The finished edits the session keeps, oldest first, past the ticker's steps (the Nest's Changes).
     #[cfg_attr(test, ts(as = "Option<Vec<ChangeView>>", optional))]
     pub changes: Vec<ChangeView>,
     /// Every file it changed so far, the latest last (at most 200).
@@ -478,11 +479,12 @@ impl State {
     pub fn view(&self) -> ViewModel {
         let sessions = self.ordered();
         let species = crate::flock::species(
-            self.flock,
+            self.cast.pool(self.flock),
             self.season,
             &self.breeds,
             &self.projects,
             self.sessions.values().filter(|s| s.specialist.is_none()),
+            self.cast.crowns(),
         );
         let card = self.card_session();
         let sessions: Vec<SessionView> = sessions
@@ -643,7 +645,8 @@ impl State {
                 })
                 .collect(),
             boards,
-            look: self.outfit.worn(self.today),
+            look: self.outfit.shown(self.today, self.cast.is_drawn()),
+            cast: self.cast,
             focus: self.focus.as_ref().map(SessionRef::from),
             front: self.front().map(SessionRef::from),
             dnd: self.dnd_until.is_some(),
@@ -858,6 +861,7 @@ pub(crate) mod ts {
             EndedView::decl(&cfg),
             SessionRef::decl(&cfg),
             Outcome::decl(&cfg),
+            crate::flock::Cast::decl(&cfg),
             crate::silence::Silence::decl(&cfg),
             crate::policies::AskWhy::decl(&cfg),
             crate::risk::Risk::decl(&cfg),

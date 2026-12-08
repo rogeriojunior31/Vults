@@ -174,7 +174,10 @@ pub(crate) fn apply(state: &mut State, run: Run, event: Event, now: Instant) {
             session.activity = None;
         }
         Event::Step { tool, detail } => {
-            let activity = activity(&tool);
+            let activity = match (activity(&tool), detail.as_deref()) {
+                (Activity::Run, Some(command)) => crate::shell::activity(command),
+                (activity, _) => activity,
+            };
             // The chat's detail is whole (a command, a path): the ticker keeps a line of it.
             let detail = detail
                 .map(|d| {

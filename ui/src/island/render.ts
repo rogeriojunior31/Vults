@@ -410,7 +410,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
 
   /** The view as drawn: empty while paused. */
-  let last: ViewModel = { sessions: [], approval: null, alerts: [] };
+  let last: ViewModel = { sessions: [], approval: null, alerts: [], cast: "vults" };
   /** The view as core sent it, drawn again whole once the pause ends. */
   let raw: ViewModel = last;
   /** The paused view, made once per view (a new one would be news to `cues` each time). */
