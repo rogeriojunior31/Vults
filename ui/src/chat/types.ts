@@ -121,7 +121,7 @@ export interface ChatBackend {
   worktreePlan?: (folder: string) => Promise<WorktreePlan>;
   worktreeAdd?: (folder: string, path: string, branch: string) => Promise<string>;
   /** Claude Code's skills for this folder, read locally. */
-  skills?: (folder: string | null) => Promise<{ name: string; about: string }[]>;
+  skills?: (folder: string | null) => Promise<{ name: string; about: string; command?: boolean }[]>;
   /** A no with the user's own words, for the card waiting: why not, or what they chose. */
   reply?: (id: string, text: string) => Promise<void>;
   /** Writes something pasted (an image, long text) to the inbox; its copy's path. */
@@ -164,6 +164,10 @@ export interface ChatPanelOptions {
   workLog?: ChatWorkLog;
   /** How a reply is drawn: the island's light Markdown, or the Nest's full one. */
   render?: (text: string) => DocumentFragment;
+  /** A web link in a reply, on a click; the app opens only a web address. */
+  openLink?: (url: string) => void;
+  /** A file a reply names (relative to the chat's folder), at its line, in the user's editor. */
+  openFile?: (path: string, line: number | null) => void;
   /** Jumps straight to a scheduled task in the editor from a scheduled conversation's banner (S11). */
   onEditTask?: (taskId: number) => void;
 }

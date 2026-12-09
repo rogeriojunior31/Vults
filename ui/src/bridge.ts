@@ -488,7 +488,7 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; /** Replying behind the one shown with a card that waits for an answer (R7). */ waiting?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string; schedule?: ScheduleOrigin };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; /** Replying behind the one shown with a card that waits for an answer (R7). */ waiting?: boolean; /** Its last turn ended in an error. */ failed?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string; schedule?: ScheduleOrigin };
 /** A new worktree, as the chat shows it before it is made. */
 export type WorktreePlan = { path: string; branch: string; base: string | null };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };
@@ -505,7 +505,7 @@ export type OpenedConversation = {
   partial: string;
   tools?: boolean;
   activity?: ChatActivity;
-  waiting: { id: string; tool: string; target: string; outside: string | null; fetches?: boolean; description?: string | null; full?: string | null; plan?: string | null; added?: number; removed?: number; always?: boolean }[];
+  waiting: { id: string; tool: string; target: string; outside: string | null; fetches?: boolean; description?: string | null; full?: string | null; plan?: string | null; added?: number; removed?: number; always?: boolean; questions?: { question: string; options: string[] }[] }[];
   provider: ChatProvider;
   /** Who it talks to: Claude, Codex, or the API provider it was pinned to. */
   label: string;
@@ -1103,7 +1103,7 @@ export const Bridge = {
   chatCheckFolder: (path: string) => invoke<string>("chat_check_folder", { path }),
   /** The folders the chat last worked in that are still there, newest first. */
   chatRecentFolders: () => invoke<string[]>("chat_recent_folders"),
-  chatSkills: (folder: string | null) => invoke<{ name: string; about: string }[]>("chat_skills", { folder }),
+  chatSkills: (folder: string | null) => invoke<{ name: string; about: string; command?: boolean }[]>("chat_skills", { folder }),
   diagnosticReport: () => invoke<string>("diagnostic_report"),
   openLogs: () => invoke<void>("open_logs"),
   spaceUsed: () => invoke<{ voiceModels: number; meetings: number; database: number; logs: number }>("space_used"),
@@ -1114,6 +1114,8 @@ export const Bridge = {
   chatFolderFor: (repository: string) => invoke<string | null>("chat_folder_for", { repository }),
   editorsFound: () => invoke<EditorFound[]>("editors_found"),
   openIn: (id: string, path: string, line: number | null) => invoke<void>("open_in", { id, path, line }),
+  /** A web link in a chat reply, on a click: where links open (Settings), the system browser on a Ctrl+click. */
+  chatOpenLink: (url: string) => invoke<void>("chat_open_link", { url, system: systemBrowser() }),
   chatWorktrees: (folder: string | null) => invoke<WorktreeRow[]>("chat_worktrees", { folder }),
   /** Where a new worktree of the folder's repository would go, and its branch (section 4, step 8). */
   chatWorktreePlan: (folder: string) => invoke<WorktreePlan>("chat_worktree_plan", { folder }),
@@ -1172,9 +1174,7 @@ export const Bridge = {
   onNestFull(cb: (full: boolean) => void): Dispose {
     return onEvent("nest-full", cb);
   },
-  onChatSync(cb: (s: ChatSync) => void): Dispose {
-    return onEvent("chat-sync", cb);
-  },
+  onChatSync: (cb: (s: ChatSync) => void): Dispose => onEvent("chat-sync", cb),
   onSpecialistChat(cb: (event: SpecialistChatEvent) => void): Dispose {
     return onEvent("specialist-chat", cb);
   },

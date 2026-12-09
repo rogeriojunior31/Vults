@@ -69,6 +69,15 @@ export function prStepDisabledReason(state: GitShipState): string | null {
   return null;
 }
 
+/** What the button does now, as the dialog will: commit only when something is uncommitted, and
+ *  a pull request only when one can be opened (the same test that ticks it in the dialog). */
+export function gitShipLabel(state: GitShipState, canPr: boolean): string {
+  const pr = canPr && !prStepDisabledReason(state);
+  if (state.uncommittedCount > 0) return pr ? t("Commit, push & PR…") : t("Commit & push…");
+  if (state.ahead > 0) return pr ? t("Push & create PR…") : t("Push…");
+  return t("Commit, push & PR…");
+}
+
 function slugBranch(seed: string): string {
   const clean = seed
     .toLowerCase()
@@ -515,7 +524,7 @@ export function createGitShip(backend: GitShipBackend): {
 
   function paint(force = false): void {
     const why = gitShipDisabledReason(state);
-    trigger.textContent = t("Commit, push & PR…");
+    trigger.textContent = gitShipLabel(state, Boolean(backend.proposePr && backend.confirmPr));
     trigger.disabled = Boolean(why);
     trigger.title = why ?? "";
     trigger.setAttribute("aria-haspopup", "dialog");

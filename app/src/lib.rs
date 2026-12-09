@@ -85,7 +85,6 @@ mod worktree;
 mod writer;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-
 use tauri::{AppHandle, Manager, WebviewUrl};
 
 pub const ISLAND: &str = "island";
@@ -225,6 +224,7 @@ pub fn run() {
                     runtime::step_diff,
                     runtime::workspace_diff,
                     runtime::open_local_server,
+                    preview::chat_open_link,
                     preview::preview_state,
                     preview::preview_go,
                     preview::preview_step,

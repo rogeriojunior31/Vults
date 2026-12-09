@@ -59,7 +59,7 @@ export function firstLine(diffs: string[]): number | null {
 }
 
 /** A path the agent named, made absolute in the conversation's folder. */
-const inFolder = (folder: string, path: string) =>
+export const inFolder = (folder: string, path: string) =>
   /^([a-zA-Z]:[\\/]|[\\/])/.test(path) ? path : `${folder.replace(/[\\/]+$/, "")}${folder.includes("\\") ? "\\" : "/"}${path}`;
 
 type Change = { path: string; added: number; removed: number; diffs: string[] };
@@ -718,7 +718,9 @@ export function createWorkspace(
     notesBox.placeholder = t("For example: use pnpm, never touch the migrations folder, answer in Portuguese.");
     notesBox.setAttribute("aria-label", t("Project instructions"));
     // Labels only: the folder, its draft and the actions being edited stay as they are.
-    if (tab === "project" && notesFor) { paintNotes(); actionsEditor?.relabel(); defaultsEditor?.relabel(); } else if (tab === "project") readNotes();
+    // The editors relabel on every tab: the language often arrives while another tab is shown.
+    actionsEditor?.relabel(); defaultsEditor?.relabel();
+    if (tab === "project" && notesFor) paintNotes(); else if (tab === "project") readNotes();
   };
   relabel();
   // The conversation changed (a turn ended, another opened): git is read again too.

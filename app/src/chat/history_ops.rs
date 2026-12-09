@@ -30,6 +30,9 @@ pub struct ConversationView {
     pub(crate) running: bool,
     /// Replying behind with a card waiting for the user's answer.
     pub(crate) waiting: bool,
+    /// Its last turn ended in an error (Recent's *Failed*).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) failed: bool,
     /// Kept at the top of the list (T2).
     pub(crate) pinned: bool,
     /// Put away: shown only under Archived (T2).
@@ -143,7 +146,8 @@ pub(crate) async fn zeca_conversations(app: AppHandle) -> Result<Vec<Conversatio
     let waiting = host.waiting();
     let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
-    let list = super::store(|s| s.conversations(u32::MAX)).await?;
+    let (list, failed) =
+        super::store(|s| Ok((s.conversations(u32::MAX)?, s.conversations_failed()?))).await?;
     // A worktree Vults made groups under its repository's main checkout in Recent's By project.
     let trees: Vec<String> = list
         .iter()
@@ -181,6 +185,7 @@ pub(crate) async fn zeca_conversations(app: AppHandle) -> Result<Vec<Conversatio
                 current: current == Some(c.id),
                 running: running.contains(&c.id),
                 waiting: waiting.contains(&c.id),
+                failed: failed.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
                 worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),

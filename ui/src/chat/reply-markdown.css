@@ -1,0 +1,50 @@
+/* A reply's links, files and alerts (island/markdown.ts). They look clickable only where the chat
+   opens them (`.opens-links`, `.opens-files` on the panel); elsewhere they read as text. */
+.chat .chat-link { color: var(--fg); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.chat .chat-link > svg { display: inline-block; margin-right: 4px; vertical-align: -1px; }
+/* The host is part of the link and never underlined: it says where the click goes. */
+.chat .chat-link .link-host { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--float); color: var(--fg-muted); font-size: 11px; line-height: 18px; text-decoration: none; vertical-align: 1px; }
+.chat.opens-links .chat-link { cursor: pointer; }
+.chat.opens-links .chat-link:hover { color: var(--fg-bright); text-decoration-color: currentColor; }
+.chat.opens-links .chat-link:hover .link-host { color: var(--fg-dim); }
+.chat code.file-ref { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; vertical-align: bottom; }
+.chat code.file-ref > svg { flex: none; color: var(--fg-muted); }
+.chat code.file-ref > span { min-width: 0; overflow-wrap: anywhere; }
+.chat.opens-files code.file-ref { cursor: pointer; }
+.chat.opens-files code.file-ref:hover { color: var(--fg-bright); background: var(--raised); }
+.chat.opens-files code.file-ref:hover > svg { color: var(--fg-dim); }
+.chat :is(.chat-link, code.file-ref):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* A quote holds its own paragraphs and lists now. */
+.chat .msg.zeca blockquote > :first-child { margin-top: 0; }
+.chat .msg.zeca blockquote > * + * { margin-top: 8px; }
+
+.chat .md-alert { --alert: var(--info); margin: 0; padding: 8px 12px; border-left: 2px solid var(--alert); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: color-mix(in srgb, var(--alert) 8%, transparent); }
+.chat .md-alert-tip { --alert: var(--ok); }
+.chat .md-alert-important { --alert: var(--accent); }
+.chat .md-alert-warning { --alert: var(--warn); }
+.chat .md-alert-caution { --alert: var(--error); }
+.chat .md-alert-title { margin: 0 0 4px; color: var(--alert); font-size: 12px; font-weight: 600; }
+.chat .md-alert > :not(.md-alert-title) + * { margin-top: 8px; }
+
+/* Wrap: long lines fold inside the block instead of scrolling sideways. */
+.codeblock .code-tools { display: inline-flex; gap: 2px; flex: none; }
+.codeblock.wrapped pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.codeblock .code-wrap[aria-pressed="true"] { color: var(--fg); background: var(--hover, color-mix(in srgb, var(--fg) 10%, transparent)); }
+
+/* Your long message, folded to its first six lines with a fade; Show whole message opens it. */
+.msg.you .you-long { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.msg.you .you-long.folded .you-text {
+  max-height: calc(1.5em * 6);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.msg.you .you-more { font-size: 12px; color: var(--fg-muted); }
+.msg.you .you-more:hover { color: var(--fg); }
+
+/* Several questions, one at a time: "Question 2 of 3" and its arrows over the one shown. */
+.ask-questions .ask-steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg-muted); font-size: 12px; }
+.ask-questions .ask-step-arrows { display: inline-flex; gap: 4px; }
+.ask-questions .ask-step { min-height: 24px; padding: 2px 6px; }
+.ask-questions .ask-step.back svg { transform: rotate(180deg); }

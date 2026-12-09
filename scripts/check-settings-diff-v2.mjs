@@ -379,7 +379,14 @@ const tick = () => new Promise((r) => setImmediate(r));
 
 // 4. Combined Commit, push & PR with explicit disabled reasons and default-branch push guard.
 {
-  const { createGitShip } = await load("src/surfaces/nest/git-ship.ts");
+  const { createGitShip, gitShipLabel } = await load("src/surfaces/nest/git-ship.ts");
+  // The button says what a click does now, as the dialog will.
+  const shipping = { folder: "/r", isRepo: true, branch: "feat/x", githubRepo: "o/r", ahead: 0, uncommittedCount: 2, cut: false, replying: false, githubSignedIn: true };
+  assert.equal(gitShipLabel(shipping, true), "Commit, push & PR…");
+  assert.equal(gitShipLabel({ ...shipping, openPrNumber: 4 }, true), "Commit & push…", "an open PR is not opened again");
+  assert.equal(gitShipLabel(shipping, false), "Commit & push…", "no PR without a way to open one");
+  assert.equal(gitShipLabel({ ...shipping, uncommittedCount: 0, ahead: 1 }, true), "Push & create PR…");
+  assert.equal(gitShipLabel({ ...shipping, uncommittedCount: 0, ahead: 1, githubRepo: null }, true), "Push…");
   const calls = [];
   let branchNow = "main";
   const ship = createGitShip({

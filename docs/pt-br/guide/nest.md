@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: e084a51beb3c -->
+<!-- source: 9a0c74a593ad -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -249,8 +249,8 @@ anexos e a origem, incluindo texto digitado durante a preparação. Outro destin
 de conversa recusa a preparação sem reiniciar uma conversa nem enviar nada. Erros de preparação
 mantêm a resposta em andamento e seus cards de permissão ativos.
 
-A conversa da ilha com o Zeca, larga, com respostas em Markdown completo (um link mostra o endereço
-e nunca é seguido); uma mensagem, **New** ou outro motor em qualquer um aparece nos dois. Os cards
+A conversa da ilha com o Zeca, larga, com respostas em Markdown completo (um link da web abre com
+um clique, com o domínio ao lado, e um arquivo que a resposta cita abre no seu editor); uma mensagem, **New** ou outro motor em qualquer um aparece nos dois. Os cards
 são respondidos aqui também, com **Deny**, **Allow** e **Always in this chat**, como na ilha.
 A barra de título traz o título da conversa, a pílula do motor (como na ilha: o motor na cor dele e
 o modelo; o menu dela traz os motores, os modelos e o esforço), a pasta e os controles de painel disponíveis. O

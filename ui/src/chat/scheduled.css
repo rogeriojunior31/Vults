@@ -19,7 +19,7 @@
 }
 
 .nest-recent-title .scheduled-badge {
-  margin-left: 6px;
+  flex: none;
 }
 
 .saved-title .scheduled-badge {

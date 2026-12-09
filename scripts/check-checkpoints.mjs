@@ -149,6 +149,20 @@ const makeConversation = (generation) => ({
   assert.deepEqual(rewindCalls, [{ keepTurns: 1, restoreFiles: false, seenMark: null, generation: 5 }]);
   assert.equal(byClass(panel.element, "rewind-dialog").length, 0, "dialog closes after rewind");
   assert.equal(byClass(panel.element, "msg-rewind").length, 2, "truncated conversation now shows 1 turn");
+
+  // Edit from here: an earlier message of yours goes back to before it, its words in the composer.
+  panel.load(makeConversation(6));
+  const again = byClass(panel.element, "msg-rewind");
+  assert.ok(again[0].className.includes("msg-edit-from"), "an earlier message of yours offers Edit from here");
+  assert.ok(!again[2].className.includes("msg-edit-from"), "the last one keeps Rewind to here");
+  again[0].click();
+  await tick();
+  const editDialog = byClass(panel.element, "rewind-dialog")[0];
+  assert.ok(editDialog.textContent.includes("Edit from here"), "the dialog says what it does");
+  byClass(editDialog, "rewind-conv-only")[0].click();
+  await tick();
+  assert.deepEqual(rewindCalls.at(-1), { keepTurns: 0, restoreFiles: false, seenMark: null, generation: 6 });
+  assert.equal(panel.input.value, "Turn 0 prompt", "its words come back in the composer");
 }
 
 // 2. ConversationAndFiles: shows diff preview (+N -M / file list) and passes seenMark; stale mark surfaces error.

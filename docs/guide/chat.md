@@ -137,7 +137,9 @@ In a git folder Vults saves the files before and after each turn, in hidden refs
 repository (`refs/vults/checkpoints/…`): no commit, no branch, and the index is never touched.
 **Rewind to here** on a message keeps the conversation up to that turn. It can also put the files
 back as they were then, but only in a worktree of its own (see above) where no other conversation or
-subagent is working; anywhere else it rewinds the conversation only, and says why.
+subagent is working; anywhere else it rewinds the conversation only, and says why. On a message of
+yours before the last, the same button reads **Edit from here**: the conversation goes back to before
+that message, and its words come back in the composer, to change and send again.
 
 Before anything changes, the dialog lists every file the rewind would change: a diff where one can be
 shown, and a row for each binary file, file too large to show, symbolic link or folder, restored all
@@ -194,8 +196,9 @@ and the conversation goes on; a reply already streaming keeps the one it started
 
 ## Referencing the flock
 
-In a conversation with a folder, **@** and a few letters also list that folder's files and folders
-(`File: src/main.rs`, `Folder: src/auth`), first. Picking one puts its path in the draft as plain
+In a conversation with a folder, **@** alone lists the folder's top level (folders first, hidden
+ones last), and **@** with a few letters its files and folders (`File: src/main.rs`,
+`Folder: src/auth`), first, each with its file or folder mark. Picking one puts its path in the draft as plain
 text, such as `@src/main.rs`, for the agent to open where it runs; version control, dependencies
 and build folders are left out. A folder dropped on the chat goes in the same way, by its full
 path, and is never copied.
@@ -350,6 +353,8 @@ In the Nest's list each conversation has a menu (**⋯**): **Pin** keeps it at t
 *Pinned conversations*, and past the 200 kept; **Rename**; **Archive** puts it away under
 *Archived* at the end of the list, where **Unarchive** brings it back; **Delete…** asks first, with
 *Keep* as the default answer. Quick lists the pinned ones first and leaves the archived ones out.
+A double-click on the conversation's title at the top (or **F2** on it) renames it in place:
+**Enter** or clicking away keeps the new name, **Escape** the old one.
 
 The Nest's search looks through titles, folders and engines at once, and from two letters on also
 through what was said in every conversation, read from the local database: a conversation found by
@@ -396,7 +401,8 @@ search still finds them.
 While Zeca or a specialist replies you can open another of that chat's conversations or start a new one: the reply goes on behind
 it, *Replying…* beside it in Recent (*Waiting for you* while a card of its waits for your answer), and
 opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply waits for
-the reply to end.
+the reply to end. When a reply ends while you are in another conversation, Recent marks it *Done*, or
+*Failed* when its turn ended in an error, until you open it.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
 stops the turn; what it said so far is kept in the conversation, marked as stopped, and a message
@@ -448,10 +454,15 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
   `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. A
   specialist's chat lists only `/new`: Zeca's memory and other sessions stay out of it. With Claude
-  Code and **Your Claude Code and Codex setup** on, it also lists your skills (`~/.claude/skills` and the
-  folder's `.claude/skills`, read locally) by name and description; picking one puts `/name` in the draft.
-- When the agent asks you something (Claude Code's `AskUserQuestion`), its card shows each question
-  with its options: a click on each goes back as your answer, or type your own and press **Enter**.
+  Code and **Your Claude Code and Codex setup** on, it also lists your custom commands
+  (`~/.claude/commands` and the folder's `.claude/commands`) and your skills (`~/.claude/skills` and
+  the folder's `.claude/skills`), read locally, under their own headings, with their whole
+  description; what you type finds a name or words of its description. Picking one puts `/name` in
+  the draft.
+- When the agent asks you something (Claude Code's `AskUserQuestion`), its card shows one question
+  at a time (*Question 1 of 2*, with arrows to go back and forth), each option a row with its number:
+  a click on each, or its number, answers it and shows the next; the answers go back together, or
+  type your own and press **Enter**. Once answered it reads *Question answered* in the conversation.
   Full access never answers a question for you. While a permission card waits, typing and **Enter**
   answers it too: a no with your words, which Claude Code reads (Codex and ACP agents get a plain no).
 - While Zeca answers, the send button becomes **Stop**: it ends the turn there, and anything the turn
@@ -467,8 +478,13 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   reply shows it when the pointer is over it. A code block has its own **Copy**. A failed copy
   says so and can be retried.
 - Both Quick and Room show headings, lists, quotes, code and tables. Code and wide tables have
-  their own keyboard-focusable scrolling area. Links stay text, with their address beside the label;
-  a bare address shows as one. `~~text~~` strikes through, and `- [ ]` / `- [x]` lists get their boxes.
+  their own keyboard-focusable scrolling area. In the Nest, a link to a web address opens on a click
+  where Settings → General opens links (the system browser on a Ctrl+click), with its host beside
+  the words so it cannot pass for another; anything else (`javascript:`, `file:`) stays text. A file
+  a reply names in code, such as `src/main.ts:12`, gets a file icon and opens at that line in the
+  editor **Open in** uses. Quotes hold their own lists and paragraphs, and GitHub's `> [!NOTE]`,
+  `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]` show as titled, colored notes.
+  `~~text~~` strikes through, and `- [ ]` / `- [x]` lists get their boxes.
   Code is colored by its fence's language (comments, strings, numbers, keywords; a `diff` block by
   its lines), and a block past 20,000 characters stays plain.
 - A turn that fails says why, with **Try again**: it sends the same words and files once more.
@@ -483,7 +499,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 - **Ctrl+F** (**⌘F**) finds in the conversation: it counts the messages that match, **Enter** and
   **Shift+Enter** step through them, **Escape** closes it.
 - In the Nest, **Ctrl+N** starts a new conversation and **Ctrl+B** shows or folds the list of
-  conversations beside the Chat, as the button at the left of its header does. **Settings →
+  conversations beside the Chat, as the button at the left of its header does. **Alt+↑** and
+  **Alt+↓** open the conversation above or below in that list. **Settings →
   Keyboard shortcuts** lists every key of the Nest and the chat.
 - **Ctrl+K** opens the palette: sessions, the Nest's tabs, **New conversation**, your saved
   conversations, Settings pages and the themes (**Theme: Light**…, switched at once). Once you type,
@@ -545,11 +562,16 @@ An edit shows its change as colored lines, with the lines it added and removed o
 Vults does not invent thought text or treat elapsed turn time as measured thinking time. Codex
 shows its public reasoning summaries; engines that do not supply details say so.
 
-Only one pending approval is expanded at a time. **Review approval** returns to that exact
-request; Previous/Next selects another without answering it. New cards enter upward with a short
-transition, disabled with reduced motion. Answered cards collapse into receipts with their scope
-available in detail. A turn ending expires unanswered cards as **Cancelled**. Reading older text
-keeps your scroll position; the review control remains available above the transcript.
+A card waiting on you sits right above the composer, as in any chat, and the conversation above
+it keeps scrolling; once answered, it becomes a receipt in the conversation, where it was asked.
+Only one waiting card shows at a time: with more than one, **Review approval** and Previous/Next
+over it select another without answering it. While a permission waits, the composer says that
+what you write denies it and tells the agent what to do instead (engines that take words with a
+no). When another conversation waits on a card, a line over the composer says **Waiting for you**
+with its title, and **Open conversation** takes you there. New cards enter upward with a short
+transition, disabled with reduced motion. Answered cards
+collapse into receipts with their scope available in detail. A turn ending expires unanswered
+cards as **Cancelled**.
 
 Activity is stored locally with the conversation, with recognized secrets redacted, bounded detail
 size and an explicit notice when shortened. Reopening it shows history only: it never replays a command or permission answer.

@@ -87,13 +87,15 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
         model.answer ? null : el("p", { class: "ask-hint", text: t("Or type your own answer below and press Enter.") }),
       )
     : null;
+  if (questions && !model.answer && model.questions!.length > 1) oneAtATime(questions, model);
 
   const operation = el("pre", { class: "code", text: model.full ? `${model.tool} · ${model.full}` : model.target });
   operation.tabIndex = 0;
   operation.setAttribute("role", "region");
   operation.setAttribute("aria-label", t("Code"));
 
-  const resolvedClass = model.answer === "always" || model.answer === "accept-edits" ? "allow" : model.answer;
+  // A question answered in words travels as a no with a message: it reads as answered, not denied.
+  const resolvedClass = asking && model.replied ? "answered" : model.answer === "always" || model.answer === "accept-edits" ? "allow" : model.answer;
   const card = el(
     "div",
     { class: `ask${resolvedClass ? ` ${resolvedClass}` : ""}` },
@@ -125,7 +127,7 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
       ? el(
           "div",
           { class: `settled-label ${resolvedClass}` },
-          icon(model.answer === "deny" ? "close" : "check", 12, 2.6),
+          icon(resolvedClass === "deny" ? "close" : "check", 12, 2.6),
           el("span", { text: model.cancelled ? t("Cancelled") : model.replied ? t("Answered: {text}", { text: model.replied }) : settled[model.answer] }),
         )
       : el(
@@ -137,15 +139,49 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
             : !model.always || model.outside
               ? (() => { const b = btn(t("Allow"), "secondary allow-by-click", "allow", undefined); b.append(clickOnly()); return b; })()
               : btn(t("Allow"), "primary", "allow", actions.keys.allow),
-          model.always ? el("details", { class: "ask-more" }, el("summary", { class: "btn secondary", text: t("More choices") }), always) : null,
+          model.always && !asking ? el("details", { class: "ask-more" }, el("summary", { class: "btn secondary", text: t("More choices") }), always) : null,
         ),
   );
 
   if (!model.answer && model.armKey) markArmed(card, model.armKey, "chat");
   if (model.answer) {
-    const receipt = el("details", { class: "approval-receipt" }, el("summary", { text: `${model.cancelled ? t("Cancelled") : settled[model.answer]} · ${model.tool}` }), card);
+    const receipt = el("details", { class: "approval-receipt" }, el("summary", { text: model.cancelled ? `${t("Cancelled")} · ${model.tool}` : asking && model.replied ? t("Question answered") : `${settled[model.answer]} · ${model.tool}` }), card);
     if (actions.onToggle) receipt.addEventListener("toggle", () => actions.onToggle?.());
     return receipt;
   }
   return card;
+}
+
+/** The question each waiting card shows, when the user moved off the first unanswered one. */
+const shown = new Map<string, number>();
+
+/** Several questions read one at a time, as a chat asks them: "Question 2 of 3" with ‹ ›, the
+ *  first unanswered shown first. The others stay in the card, hidden, so a pick keeps its place. */
+function oneAtATime(box: HTMLElement, model: ChatAskCardModel): void {
+  const items = [...box.querySelectorAll<HTMLElement>(".ask-question")];
+  const key = model.armKey ?? model.questions!.map((q) => q.question).join("\n");
+  const firstOpen = Math.max(0, items.findIndex((q) => !q.dataset.picked));
+  let at = shown.get(key) ?? firstOpen;
+  // A pick moves on: what was shown is answered now, the next unanswered is.
+  if (items[at]?.dataset.picked && shown.get(key) === undefined) at = firstOpen;
+  const count = el("span", { class: "ask-step-count" });
+  const back = el("button", { class: "btn secondary ask-step", onclick: () => go(at - 1) }, icon("chevron", 12, 2.4));
+  const next = el("button", { class: "btn secondary ask-step", onclick: () => go(at + 1) }, icon("chevron", 12, 2.4));
+  back.classList.add("back");
+  const go = (to: number) => {
+    at = Math.max(0, Math.min(items.length - 1, to));
+    if (at === firstOpen) shown.delete(key); else shown.set(key, at);
+    items.forEach((q, i) => { q.hidden = i !== at; });
+    count.textContent = t("Question {n} of {total}", { n: at + 1, total: items.length });
+    back.disabled = at === 0;
+    next.disabled = at === items.length - 1;
+    back.setAttribute("aria-label", t("Previous question"));
+    next.setAttribute("aria-label", t("Next question"));
+  };
+  // Captured before the option's own click, which repaints the card with the next question.
+  box.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement | null)?.closest?.(".ask-options")) shown.delete(key);
+  }, true);
+  box.replaceChildren(el("div", { class: "ask-steps" }, count, el("span", { class: "ask-step-arrows" }, back, next)), ...Array.from(box.children));
+  go(at);
 }

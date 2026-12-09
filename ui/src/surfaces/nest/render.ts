@@ -7,7 +7,7 @@ import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createActionBar } from "./project-actions";
-import { createOpenIn } from "./open-in";
+import { createOpenIn, replyOpeners } from "./open-in";
 import { createForge } from "./workspace-forge";
 import { matchNestShortcut, type ShortcutContext } from "./shortcuts";
 import { createUsagePage } from "./usage-page";
@@ -38,6 +38,7 @@ import { createNestFoot, createNestHead, NEST_TABS, tabByKey, type NestTab } fro
 import { spentLine } from "../../cost";
 import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
+import { renameOnTitle, stepConversation } from "./chat-title";
 import { createRecent, shownMoved } from "./recent";
 import { createAudit, createHistory, createTraces, createUsage, type RecordsBackend } from "./records";
 import { createRoosts, type RoostsBackend } from "./roosts";
@@ -139,6 +140,7 @@ export interface NestBackend {
   forge?: import("./workspace-forge").ForgeBackend;
   /** *Open in*: the editors on this computer. */
   openIn?: import("./open-in").OpenInBackend;
+  openLink?: (url: string) => Promise<void>; // a web link a chat reply shows, on a click
   memory: MemoryBackend;
   records: RecordsBackend;
   spend: () => Promise<SpendToday>;
@@ -247,10 +249,8 @@ export function createNest(
     window.clearTimeout(recentTimer);
     if (shownMoved(chat, chat.shownGeneration())) refreshRecent(); else recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
-  let chat = new ChatPanel(backend.chat, chatChanged, {
-    window: "nest",
-    render: renderFull,
-  });
+  const replyLinks = replyOpeners(backend.openLink, () => openIn, () => chat.workFolder()); // openIn: built below, before a click
+  let chat = new ChatPanel(backend.chat, chatChanged, { window: "nest", render: renderFull, ...replyLinks });
   const companionChat = chat;
   let activeProfile: AgentProfile | null = null;
   const profilePanels = new Map<string, ChatPanel>();
@@ -400,6 +400,7 @@ export function createNest(
   // The title bar, as the prototype draws it: the conversations' column, the conversation's title,
   // the chat's own pickers (moved here from its head) and the Memory panel.
   const chatTitle = el("h2", { class: "chat-title" });
+  renameOnTitle(chatTitle, () => chat, () => refreshTitle());
   workspaceBar = backend.workspace
     ? createWorkspaceBar(backend.workspace, {
       folder: () => chat.workFolder(),
@@ -429,12 +430,7 @@ export function createNest(
   let titled = 0;
   const refreshTitle = () => {
     const mine = ++titled;
-    void chat.conversations().then(
-      (rows) => {
-        if (mine === titled) chatTitle.textContent = rows.find((c) => c.current)?.title || t("New conversation");
-      },
-      () => {},
-    );
+    void chat.conversations().then(rows => { if (mine === titled) chatTitle.textContent = rows.find(c => c.current)?.title || t("New conversation"); }, () => {});
   };
   const refreshRecent = () => {
     if (tab !== "chat") return;
@@ -635,7 +631,7 @@ export function createNest(
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
           adapter.openSettings = () => { profiles.select(selectedProfile.id); show("specialists"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, ...replyLinks, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -1148,6 +1144,7 @@ export function createNest(
       else if (matched.id === "answer-deny") { if (tab === "chat") chat.answerWaiting(false); else if (tab === "flock") flock.shortcut(false); }
       else if (matched.id === "exit-full") backend.size("room", currentPlace());
       else if (matched.id === "toggle-plan") chat.togglePlanMode();
+      else if (matched.id === "prev-chat" || matched.id === "next-chat") void stepConversation(chat, matched.id === "next-chat" ? 1 : -1);
       return;
     }
     if (typing) return;

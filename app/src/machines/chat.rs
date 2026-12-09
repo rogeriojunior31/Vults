@@ -644,10 +644,8 @@ pub fn skills_of(found: ops::Skills) -> Vec<vults_agents::skills::Skill> {
         if !is_name(&skill.name) || kept.iter().any(|k| k.name == skill.name) {
             continue;
         }
-        kept.push(Skill {
-            name: skill.name,
-            about: skill.about.chars().take(MAX_ABOUT).collect(),
-        });
+        let about = skill.about.chars().take(MAX_ABOUT).collect();
+        kept.push(Skill { about, ..skill });
     }
     kept.sort_by(|a, b| a.name.cmp(&b.name));
     kept.truncate(MAX_SKILLS);
@@ -769,6 +767,7 @@ mod tests {
         let skill = |name: &str, about: &str| ops::Skill {
             name: name.into(),
             about: about.into(),
+            command: false,
         };
         let kept = skills_of(ops::Skills {
             skills: vec![

@@ -810,6 +810,30 @@ assert.deepEqual(opened, [34], "Even an old row cannot switch conversations duri
 recentBusy = false; search.value = ""; search.fire("input");
 assert.equal(recent.element.querySelector(".nest-recent-busy"),recentBusyNotice,"Updates retain one live-status node");
 assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySelector(".nest-new-chat").disabled,false);
+// Each row's status: waiting, replying, or a turn that ended while the user was elsewhere (Done,
+// Failed) until it is opened; never on rows met for the first time.
+{
+  let list = [
+    { id: 900, title: "Here", label: "API", folder: null, updatedMs: 1, current: true },
+    { id: 901, title: "Behind", label: "API", folder: null, updatedMs: 1, current: false, running: true },
+    { id: 902, title: "Asks", label: "API", folder: null, updatedMs: 1, current: false, running: true, waiting: true },
+    { id: 903, title: "Broke", label: "API", folder: null, updatedMs: 1, current: false },
+  ];
+  const statuses = createRecent({ list: async () => list, open() {}, fresh() {}, busy: () => false });
+  document.body.replaceChildren(statuses.element);
+  const said = () => Object.fromEntries([...statuses.element.querySelectorAll(".nest-recent-row")]
+    .map(r => [r.dataset.conversation, r.querySelector(".nest-recent-status-badge")?.textContent ?? ""]));
+  statuses.refresh(); await tick();
+  assert.deepEqual(said(), { 900: "", 901: "Replying…", 902: "Waiting for you", 903: "" }, "old rows read as seen");
+  list = list.map(c => c.id === 900 ? c : { ...c, running: false, waiting: false, updatedMs: 5, failed: c.id === 903 });
+  statuses.refresh(); await tick();
+  assert.deepEqual(said(), { 900: "", 901: "Done", 902: "Done", 903: "Failed" }, "a turn that ended elsewhere");
+  list = list.map(c => ({ ...c, current: c.id === 901 }));
+  statuses.refresh(); await tick();
+  list = list.map(c => ({ ...c, current: c.id === 900 }));
+  statuses.refresh(); await tick();
+  assert.deepEqual(said(), { 900: "", 901: "", 902: "Done", 903: "Failed" }, "opening it marks it seen");
+}
 // By project (section 4): each folder heads its conversations, the latest five shown, with a new
 // conversation there beside its name; the choice is kept.
 {

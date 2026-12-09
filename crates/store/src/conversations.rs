@@ -351,6 +351,16 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The conversations whose last saved line is an error: their last turn failed (Recent's *Failed*).
+    pub fn conversations_failed(&self) -> Result<Vec<ConversationId>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT conversation FROM chat_messages WHERE who = 'error'
+             AND id IN (SELECT MAX(id) FROM chat_messages GROUP BY conversation)",
+        )?;
+        let rows = stmt.query_map([], |r| Ok(ConversationId(r.get(0)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     pub fn conversation(&self, id: ConversationId) -> Result<Option<Conversation>, Error> {
         Ok(self
             .conn
@@ -649,6 +659,16 @@ mod engine_session_tests {
             "capped"
         );
         assert!(s.conversation_page(id, 61, 5).unwrap().lines.is_empty());
+        assert!(
+            s.conversations_failed().unwrap().is_empty(),
+            "an error before the last line is not a failure"
+        );
+        s.conversation_say(other, "error", "boom", &[], 4).unwrap();
+        assert_eq!(
+            s.conversations_failed().unwrap(),
+            vec![other],
+            "a turn that ended in an error"
+        );
         let theirs = s.conversation_page(other, 1, 50).unwrap();
         assert_eq!(theirs.total, 1);
         assert_eq!(theirs.lines[0].2, "not this one");

@@ -1,5 +1,6 @@
 //! Claude Code's skills, as the chat's `/` menu lists them: the user's own
-//! (`~/.claude/skills/*/SKILL.md`), then the folder's (`.claude/skills`). One implementation for
+//! (`~/.claude/skills/*/SKILL.md`), then the folder's (`.claude/skills`), and its custom commands
+//! (`~/.claude/commands/*.md`, then the folder's). One implementation for
 //! this computer and for a WSL distro's bridge (docs/dev/wsl.md, D14). Reads only, each file
 //! bounded: names and descriptions, never a skill's body.
 
@@ -17,12 +18,8 @@ const MAX_READ: u64 = 16 * 1024;
 /// Most entries of one skills folder looked at.
 const MAX_ENTRIES: usize = 500;
 
-/// A skill the `/` menu offers: its name, and what its own description says.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Skill {
-    pub name: String,
-    pub about: String,
-}
+/// A skill the `/` menu offers: one type for this computer's read and a distro bridge's answer.
+pub use vults_protocol::bridge::ops::Skill;
 
 /// The folders Claude Code reads skills from, for `home` and, when given, the conversation's
 /// `folder`.
@@ -43,8 +40,9 @@ pub fn is_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'))
 }
 
-/// The skills in `dirs`, the first of a name kept, sorted by name, at most [`MAX_SKILLS`]. A
-/// file with no front matter, or a name the CLI could not take, is left out.
+/// The skills in `dirs`, then the commands beside each (`../commands/*.md`): the first of a
+/// name kept, sorted by name, at most [`MAX_SKILLS`]. A skill with no front matter, or a name the
+/// CLI could not take, is left out; a command needs none (its description, when it has one).
 pub fn read(dirs: &[PathBuf]) -> Vec<Skill> {
     let mut found: Vec<Skill> = Vec::new();
     for dir in dirs {
@@ -52,43 +50,99 @@ pub fn read(dirs: &[PathBuf]) -> Vec<Skill> {
             continue;
         };
         for entry in entries.flatten().take(MAX_ENTRIES) {
-            let mut text = String::new();
-            let path = entry.path().join("SKILL.md");
-            // A FIFO planted as `SKILL.md` must not hang the read: opening one waits for a writer.
-            if !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
-                continue;
-            }
-            let Ok(file) = std::fs::File::open(&path) else {
+            let Some(text) = bounded(&entry.path().join("SKILL.md")) else {
                 continue;
             };
-            if file.take(MAX_READ).read_to_string(&mut text).is_err() {
-                continue;
-            }
-            let field = |key: &str| {
-                text.lines()
-                    .skip(1)
-                    .take_while(|l| l.trim() != "---")
-                    .find_map(|l| {
-                        l.strip_prefix(key)?
-                            .strip_prefix(':')
-                            .map(|v| v.trim().trim_matches('"').to_string())
-                    })
-            };
-            let name = field("name").unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
+            let name =
+                field(&text, "name").unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
             if !text.starts_with("---") || !is_name(&name) || found.iter().any(|s| s.name == name) {
                 continue;
             }
-            let about: String = field("description")
-                .unwrap_or_default()
-                .chars()
-                .take(MAX_ABOUT)
-                .collect();
-            found.push(Skill { name, about });
+            let about = about(&text);
+            found.push(Skill {
+                name,
+                about,
+                command: false,
+            });
+        }
+    }
+    for dir in dirs.iter().filter_map(|d| d.parent()).map(|d| d.join("commands")) {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten().take(MAX_ENTRIES) {
+            let path = entry.path();
+            let name = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if path.extension().is_none_or(|e| e != "md")
+                || !is_name(&name)
+                || found.iter().any(|s| s.name == name)
+            {
+                continue;
+            }
+            let Some(text) = bounded(&path) else { continue };
+            let about = about(&text);
+            found.push(Skill {
+                name,
+                about,
+                command: true,
+            });
         }
     }
     found.sort_by(|a, b| a.name.cmp(&b.name));
     found.truncate(MAX_SKILLS);
     found
+}
+
+/// The start of a file, never more than [`MAX_READ`]; none for anything but a regular file.
+fn bounded(path: &Path) -> Option<String> {
+    // A FIFO planted as `SKILL.md` must not hang the read: opening one waits for a writer.
+    if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
+        return None;
+    }
+    let mut text = String::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(MAX_READ)
+        .read_to_string(&mut text)
+        .ok()?;
+    Some(text)
+}
+
+/// The description of the front matter, at most [`MAX_ABOUT`] characters.
+fn about(text: &str) -> String {
+    field(text, "description")
+        .unwrap_or_default()
+        .chars()
+        .take(MAX_ABOUT)
+        .collect()
+}
+
+/// One key of the front matter. A folded or literal block (`description: >`, `|-`…) reads as
+/// its indented lines joined by spaces, as YAML folds them.
+fn field(text: &str, key: &str) -> Option<String> {
+    if !text.starts_with("---") {
+        return None;
+    }
+    let mut lines = text.lines().skip(1).take_while(|l| l.trim() != "---");
+    while let Some(line) = lines.next() {
+        let Some(value) = line.strip_prefix(key).and_then(|v| v.strip_prefix(':')) else {
+            continue;
+        };
+        let value = value.trim();
+        if matches!(value, ">" | "|" | ">-" | "|-" | ">+" | "|+") {
+            let block: Vec<&str> = lines
+                .take_while(|l| l.starts_with(' ') || l.starts_with('\t') || l.trim().is_empty())
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            return Some(block.join(" "));
+        }
+        return Some(value.trim_matches('"').trim_matches('\'').to_string());
+    }
+    None
 }
 
 #[cfg(test)]
@@ -126,10 +180,33 @@ mod tests {
             "deploy",
             &format!("---\nname: deploy\ndescription: {}\n---\n", "d".repeat(300)),
         );
+        write(
+            &user,
+            "lazy",
+            "---\r\nname: lazy\r\ndescription: >\r\n  Lazy senior dev mode:\r\n  the smallest change.\r\nlicense: MIT\r\n---\r\n",
+        );
+        let commands = home.join(".claude").join("commands");
+        std::fs::create_dir_all(&commands).unwrap();
+        std::fs::write(
+            commands.join("ship.md"),
+            "---\ndescription: Commit and push\n---\nDo it",
+        )
+        .unwrap();
+        std::fs::write(commands.join("review.md"), "a command named as a skill").unwrap();
+        std::fs::write(commands.join("notes.txt"), "not a command").unwrap();
         let got = read(&dirs(&home, Some(&folder)));
         let names: Vec<_> = got.iter().map(|s| s.name.as_str()).collect();
-        assert_eq!(names, ["bare", "deploy", "review"]);
-        assert_eq!(got[2].about, "Reviews a change", "the user's own comes first");
+        assert_eq!(names, ["bare", "deploy", "lazy", "review", "ship"]);
+        assert_eq!(
+            got[2].about, "Lazy senior dev mode: the smallest change.",
+            "a folded description reads whole"
+        );
+        assert!(
+            got[4].command && got[4].about == "Commit and push",
+            "a custom command, with its description"
+        );
+        assert!(!got[3].command, "a skill wins over a command of its name");
+        assert_eq!(got[3].about, "Reviews a change", "the user's own comes first");
         assert_eq!(got[1].about.chars().count(), MAX_ABOUT);
         assert!(read(&dirs(&root.join("nobody"), None)).is_empty());
         let _ = std::fs::remove_dir_all(&root);

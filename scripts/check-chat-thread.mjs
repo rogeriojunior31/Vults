@@ -104,7 +104,15 @@ panel.receive({ kind: "done" });
 await tick();
 assert.ok(byClass("activity-took").length === 1, "the turn's activity says how long it ran");
 assert.ok(nodes(panel.element).some(n => n.tag === "s" && n.textContent === "old"), "~~ strikes through");
-assert.ok(byClass("link").some(n => n.textContent === "https://example.com/x"), "a bare address shows as one, without the period");
+assert.ok(byClass("chat-link").some(n => n.textContent === "https://example.com/x" && n.dataset.href === "https://example.com/x" && !n.href), "a bare address is a link without the period, and no href: the chat opens it");
+panel.receive({ kind: "text", text: "Read [the docs](https://docs.example.com/a), not [this](javascript:alert(1)); see `src/main.ts:12` and `obj.method`." });
+panel.receive({ kind: "done" });
+await tick();
+const named = byClass("chat-link").find(n => n.dataset.href === "https://docs.example.com/a");
+assert.ok(named && byClass("link-host").some(n => n.textContent === "docs.example.com"), "a named link shows its host beside its words");
+assert.ok(!byClass("chat-link").some(n => /javascript/.test(n.dataset.href ?? "")), "only a web address becomes a link");
+assert.ok(byClass("file-ref").some(n => n.dataset.path === "src/main.ts" && n.dataset.line === "12"), "a named file and its line open in the editor");
+assert.ok(!byClass("file-ref").some(n => n.textContent.includes("obj.method")), "a method is code, not a file");
 assert.ok(byClass("task").length === 2 && byClass("done").length >= 1, "task lists get their boxes");
 
 // A repaint keeps every message's node: nothing is drawn again.

@@ -1,0 +1,66 @@
+/* The card waiting by the composer, and the same card kept in the thread once answered, in the
+   theme's roles (DESIGN.md): a neutral card, its state in its label only (a permission warns, a
+   question informs, an answered one is quiet), options as rows, quiet actions. */
+.chat :is(.approval-dock, .approval-receipt) > .ask {
+  --ask-tone: var(--warn);
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--float);
+  border: 1px solid var(--border-hover, var(--control-border));
+  border-radius: 10px;
+}
+.chat :is(.approval-dock, .approval-receipt) > .ask:has(.ask-questions) { --ask-tone: var(--info); }
+.chat .approval-receipt > .ask, .chat .approval-receipt > .ask:has(.ask-questions) { --ask-tone: var(--fg-muted); }
+/* What was decided: a word and its mark, red only for a no. */
+.chat .approval-receipt .ask .settled-label { color: var(--fg-dim); font-weight: 500; }
+.chat .approval-receipt .ask .settled-label > svg { color: var(--ok); }
+.chat .approval-receipt .ask .settled-label.deny > svg { color: var(--error-text); }
+.chat :is(.approval-dock, .approval-receipt) .ask .who { align-items: baseline; }
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-state {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--ask-tone); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+}
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chat :is(.approval-dock, .approval-receipt) .ask .who .label { color: var(--fg-bright); font-size: var(--text-m); font-weight: 600; }
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-context { color: var(--fg-muted); font-size: 12px; }
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-context code { color: var(--fg-dim); }
+.chat :is(.approval-dock, .approval-receipt) .ask > pre.code {
+  margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-deep);
+}
+
+/* Questions: each option a row the width of the card, its number inside it. */
+.chat :is(.approval-dock, .approval-receipt) .ask-questions { margin: 0; gap: 8px; }
+.chat :is(.approval-dock, .approval-receipt) .ask-question-text { margin: 0 0 8px; color: var(--fg-bright); }
+.chat :is(.approval-dock, .approval-receipt) .ask-options { flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+.chat :is(.approval-dock, .approval-receipt) .ask-option-row { position: relative; display: flex; width: 100%; }
+.chat :is(.approval-dock, .approval-receipt) .ask-options .btn {
+  flex: 1; justify-content: flex-start; min-height: 34px; padding: 6px 12px 6px 46px;
+  border: 1px solid var(--control-border); border-radius: 7px;
+  background: var(--raised); color: var(--fg); white-space: normal; text-align: left;
+}
+.chat :is(.approval-dock, .approval-receipt) .ask-options .btn:hover:not(:disabled) { border-color: var(--border-hover, var(--control-border)); background: color-mix(in srgb, var(--fg) 6%, var(--raised)); }
+/* The chosen one carries the mark's line, never a fill. */
+.chat :is(.approval-dock, .approval-receipt) .ask-options .btn.primary { border-color: var(--mark); background: var(--raised); color: var(--fg-bright); box-shadow: inset 2px 0 0 var(--mark); }
+.chat :is(.approval-dock, .approval-receipt) .ask-option-row .ask-keycap { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.chat :is(.approval-dock, .approval-receipt) .ask-hint { font-size: 12px; }
+.chat :is(.approval-dock, .approval-receipt) .ask-steps { padding-bottom: 2px; }
+
+/* Actions: on the right, the card's size, not bars across it. */
+.chat :is(.approval-dock, .approval-receipt) .ask .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.chat :is(.approval-dock, .approval-receipt) .ask .actions > .btn { min-height: 30px; padding: 5px 14px; font-size: 13px; }
+.chat :is(.approval-dock, .approval-receipt) .ask .actions > .btn:only-child { justify-self: auto; }
+.chat :is(.approval-dock, .approval-receipt) .ask .ask-more > summary.btn { min-height: 30px; padding: 5px 12px; font-size: 13px; }
+
+/* Another conversation waits on a card: a quiet line over the composer that opens it. */
+.chat .approval-elsewhere { display: flex; flex-direction: column; gap: 4px; }
+.chat .approval-elsewhere-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border-hover, var(--control-border)); border-radius: 9px; background: var(--float);
+  color: var(--fg); font-size: 12.5px;
+}
+.chat .approval-elsewhere-row > svg { flex: none; color: var(--warn); }
+.chat .approval-elsewhere-label { flex: none; color: var(--fg-bright); font-weight: 600; }
+.chat .approval-elsewhere-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); }
+.chat .approval-elsewhere-open { flex: none; padding: 3px 10px; border-radius: 6px; background: var(--raised); color: var(--fg-bright); font-size: 12px; }
+.chat .approval-elsewhere-open:hover { background: color-mix(in srgb, var(--fg) 10%, var(--raised)); }
