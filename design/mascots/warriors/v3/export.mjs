@@ -24,7 +24,10 @@ const idOf = (name) => name.split(" ").at(-1).toLowerCase();
 // The island's clips, and which of the page's clips plays each. `signature` is the warrior's attack.
 const CLIPS = ["idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen", "speak",
   "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "plan", "subagent", "web", "signature"];
-const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web"]);
+// The later clips, exported when a warrior has them: the island plays its nearest clip for one who
+// does not (director.ts, NEAREST_STEP).
+const EXTRA = ["heavy", "stumble", "yawn", "stopped", "waiting", "celebrate", "cops", "hurry"];
+const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web", "heavy", "waiting", "cops", "hurry"]);
 // Cells for the palette ('.' is empty): ASCII, then Greek and Cyrillic letters for the effects' many tints.
 // No A, K or z: the island paints A in the agent's band colour and K, z as the line (character/edge.ts).
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).filter((c) => c !== "΢");
@@ -210,7 +213,7 @@ for (const war of V.WARRIORS) {
     }
     return k;
   };
-  for (const name of [...CLIPS, "takeoff", "land"]) {
+  for (const name of [...CLIPS, ...EXTRA.filter((k) => set[k]), "takeoff", "land"]) {
     const clip = set[name];
     if (!clip?.frames.length) throw new Error(`${n}: no ${name}`);
     // The fly's frames stand in the middle of a wide tile: back to the warrior's own columns.

@@ -103,36 +103,37 @@ const ANIM = {
     ],
   },
   "Dusk Hunter": {
-    head: { chars: "HqbheB", rows: [0, 9] }, eyes: { chars: "e", to: "h" }, top: [12, -6],
-    gear: { chars: "xXTtn", rows: [12, 21] },
-    // Raises the crossbow, looses a bolt, takes the kick.
+    head: { chars: "bcdefgyYnvJRrstkwBpq", rows: [0, 13] }, eyes: { chars: "wk", to: "r" }, glow: { y: "#ffe08a", Y: "#ffffff" }, top: [12, -7],
+    gear: { chars: "xXSZWijCDF", rows: [0, 35], cols: [20, 29] },
+    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top.
     work: [
-      { ms: 320 }, { gear: [0, -1], ms: 420 },
-      { gear: [0, -1], hide: "T", fx: [["streak", 26, 16]], dx: -1, ms: 90 },
-      { gear: [0, -1], hide: "T", fx: [["streak", 29, 16]], ms: 90 },
-      { hide: "T", ms: 320 }, { ms: 260 },
+      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -2], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
+      { gear: [0, -1], ms: 100 }, { fx: [["dot", 23, 35]], ms: 140 }, { ms: 420 },
     ],
   },
   "Pale Sun Cleric": {
-    head: { chars: "hweEBkr", rows: [0, 8] }, eyes: { chars: "eE", to: "h" }, glow: { O: "#fff1a8" }, top: [12, -7],
-    gear: { chars: "mxn", rows: [0, 26], cols: [20, 29] },
-    // Raises the mace in prayer: the halo and the sun on the tabard flare.
+    head: { chars: "OoKJHRrtycqewkPp", rows: [0, 12] }, eyes: { chars: "wk", to: "J" }, glow: { O: "#fff1a8", o: "#ffffff" }, top: [12, -7],
+    gear: { chars: "xXjvYCDF", rows: [0, 36], cols: [20, 29] },
+    // Raises the mace in prayer: the sun on its head and the halo flare.
     work: [
       { ms: 240 }, { gear: [0, -1], ms: 120 },
-      { gear: [0, -2], recolor: { O: "#fff1a8", S: "#ffffff" }, fx: [["star", 23, 1]], ms: 260 },
-      { gear: [0, -2], recolor: { O: "#fff6c8", S: "#ffffff" }, ms: 220 },
+      { gear: [0, -2], recolor: { O: "#fff1a8", v: "#fff1a8", Y: "#ffffff", s: "#ffffff" }, fx: [["star", 23, 0]], ms: 260 },
+      { gear: [0, -2], recolor: { O: "#fff6c8", Y: "#ffffff" }, ms: 220 },
       { gear: [0, -1], ms: 120 }, { ms: 320 },
     ],
   },
+
   "Ossuary Sentinel": {
-    head: { chars: "kheBD", rows: [0, 8] }, eyes: { chars: "e", to: "h" }, glow: { e: "#ff8a6a" }, top: [13, -6],
-    gear: { chars: "zZE", rows: [14, 31] },
-    // Draws the tower shield back and drives it forward.
+    head: { chars: "kKhHjeDBbw", rows: [0, 8] }, eyes: { chars: "ew", to: "h" }, glow: { e: "#ff8a6a" }, top: [13, -6],
+    gear: { chars: "tTqsSQn", rows: [11, 33], cols: [14, 26] },
+    // Draws the tower shield back and drives it forward; the skull on it flares.
     work: [
-      { ms: 300 }, { gear: [-1, 0], ms: 140 },
-      { gear: [1, 0], fx: [["spark", 25, 20]], ms: 110 }, { gear: [1, 0], fx: [["star", 25, 20]], ms: 150 }, { ms: 340 },
+      { ms: 240 }, { gear: [-1, 0], ms: 140 },
+      { gear: [1, 0], recolor: { n: "#9fe8d0" }, vfx: [["burst", 27, 22, 2, "#d4ccb2"]], ms: 200 },
+      { gear: [1, 0], recolor: { n: "#9fe8d0" }, ms: 220 }, { ms: 360 },
     ],
   },
+
 };
 
 // The clips the island plays (a missing one falls back to idle), built from each warrior's poses.

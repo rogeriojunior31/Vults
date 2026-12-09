@@ -1,6 +1,10 @@
-// Era II. The Avalanche Juggernaut: the Himalayan vulture, the heaviest Gyps, which lives above 4,000 m,
-// as a walking mountain. His weapon is a boulder lashed to a log; his gift is the snow and the
-// rockfall: frost on his breath, snow on his shoulders, an avalanche at the end of every blow.
+// Era II. The Avalanche Juggernaut's own clips, every one of them here. Who he is, in every clip: the
+// Himalayan vulture, the heaviest Gyps, which lives above 4,000 m, as a walking mountain: slow, patient,
+// few words, never in a hurry until the mountain is. His weapon is a boulder lashed to a log; his gift
+// is the snow and the rockfall: frost on his breath, snow on his shoulders, an avalanche at the end of
+// every blow. Stand him still long enough and the snow settles on him and the icicles grow; when he
+// must not be seen he crouches and is one more boulder under the snow. His crew is the high snow's: a
+// snow-leopard cub batting at flakes, a yak calf chewing, a pika stacking its hay.
 {
   // transform.js (which has hash01) loads after this file: a copy of it, for the jagged and scattered effects.
   const h01 = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -31,7 +35,7 @@
   WEAPONS[NAME] = { name: "maul", chars: "xmqZM", cols: [19, 29], pivot: [25.5, 21.75], angle: 90 };
 
   ANIM[NAME] = {
-    head: { chars: "hHwEPpuO", rows: [0, 6] }, eyes: { chars: "E", to: "w" }, glow: { E: ICE }, top: [10, -7],
+    head: { chars: "hHwEPpuOo", rows: [0, 6] }, eyes: { chars: "E", to: "w" }, glow: { E: ICE }, top: [10, -7],
     gear: { chars: "xmqZMn", rows: [10, 35], cols: [19, 29] },
     // Lifts the boulder a hand's breadth and drops it: the ground jumps, snow flies off it.
     work: [
@@ -55,7 +59,7 @@
   ];
 
   RUN[NAME] = {
-    back: { rows: [29, 35], cols: [4, 10], chars: "lLk" }, front: { rows: [29, 35], cols: [11, 18], chars: "lLk" }, top: 28, dust: [6, 15],
+    back: { rows: [29, 35], cols: [4, 10], chars: "lLkr" }, front: { rows: [29, 35], cols: [11, 18], chars: "lLkr" }, top: 28, dust: [6, 15],
     // He runs with the maul on his shoulder, the boulder riding behind his head.
     extra: swing(22.5, 12, -110),
   };
@@ -263,8 +267,8 @@
     const RS = (dx, dy) => [{ rows: [5, 15], cols: [24, 31], chars: "SIfFaA", dx, dy }, ...RA(dx, dy)];
     // The maul arm: the arm, and the hand with the maul in it (the gear), moved together.
     const RH = (dx, dy) => ({ moves: RA(dx, dy), gear: [dx, dy] });
-    const LL = (dx, dy) => ({ rows: [38, 47], cols: [6, 15], chars: "flLk", dx, dy });
-    const RL = (dx, dy) => ({ rows: [38, 47], cols: [16, 26], chars: "flLk", dx, dy });
+    const LL = (dx, dy) => ({ rows: [38, 47], cols: [6, 15], chars: "flLkr", dx, dy });
+    const RL = (dx, dy) => ({ rows: [38, 47], cols: [16, 26], chars: "flLkr", dx, dy });
     const mitt = (x, y, c) => pix(x, y, [".nn.", "nNNn", "nNNn", ".nn."], { n: "#3a2418", N: c ?? "#7e5636" });
     // The free hand out of the drawing, on a drawn arm from his left shoulder; snow in it if asked.
     const LD = (hx, hy, full) => ({ drop: [{ chars: "fFbrnN", rows: [16, 34], cols: [0, 6] }], draw: [["limb", 3, 17, hx, hy, 5, "yak", "leather"]], vfx: mitt(hx - 1, hy - 1, full ? SNOW : null) });
@@ -288,8 +292,8 @@
     // In profile (side: 1), facing right: the near arm lies over the slate body (a moved one leaves
     // slate behind it), the maul stands in his far hand in the front view's cells.
     const S = { side: 1 };
-    const SNL = (dx, dy) => ({ rows: [38, 47], cols: [15, 27], chars: "lLk", dx, dy });
-    const SFL = (dx, dy) => ({ rows: [38, 47], cols: [6, 14], chars: "lLk", dx, dy });
+    const SNL = (dx, dy) => ({ rows: [38, 47], cols: [15, 27], chars: "lLkr", dx, dy });
+    const SFL = (dx, dy) => ({ rows: [38, 47], cols: [6, 14], chars: "lLkr", dx, dy });
     const SNA = (dx, dy) => [{ rows: [16, 30], cols: [9, 15], chars: "fFbrnN", dx, dy, to: "a" }];
     const SFA = (dx, dy) => [{ rows: [17, 28], cols: [24, 32], chars: "F", dx, dy }];
     const SPA = (dx, dy) => [{ rows: [5, 15], cols: [6, 17], chars: "SIfF", dx, dy }];
@@ -402,13 +406,15 @@
         ...P({ ...RH(-3, -4) }, LD(27, 18 + 2 * n)), head: [2, 1 + (n % 2)],
         vfx: [...mitt(26, 17 + 2 * n), ["dots", "#3a2614", ...[18, 20, 22, 24].slice(0, n + 1).flatMap((y) => [31, y])]], ms: n === 3 ? 600 : 420,
       })).concat([{ ...RH(-3, -4), head: [2, 1], blink: 1, ms: 140 }]) },
-      // Asking: a palm held out, a small shrug, the head tipping one way and the other under a "?" of
-      // snow; a flake lands on his beak while he waits.
+      // Asking: a palm held out and a slow shrug that shakes the snow off his shoulders; his head tips one
+      // way and the other under a "?" of snow, a flake lands on his beak, he snorts it off and waits.
       question: { loop: true, frames: [
-        { ...LD(9, 26), moves: [...RS(0, -1)], head: [1, 0], fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 25), ["dots", SNOW, 16, -2]], ms: 420 },
-        { ...LD(9, 25), head: [1, 0], fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 24), ["dots", SNOW, 16, 6]], ms: 380 },
-        { ...LD(9, 26), head: [-1, 0], lean: -1, fx: [["ask", 15, -9, ICE]], vfx: [...mitt(8, 25), ["dots", SNOW, 16, 13]], ms: 380 },
+        { ...LD(9, 26), head: [1, 0], fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 25), ["dots", SNOW, 16, -2]], ms: 380 },
+        { ...LD(9, 25), moves: [...LS(0, -2), ...RS(0, -2)], head: [1, 1], fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 24), ["dots", SNOW, 16, 5], ["dots", SNOW, 1, 7, 3, 9, 28, 7, 30, 9]], ms: 300 },
+        { ...LD(9, 26), head: [-1, 0], lean: -1, fx: [["ask", 15, -9, ICE]], vfx: [...mitt(8, 25), ["dots", SNOW, 16, 12], ["dots", SNOW, 0, 13, 31, 14]], ms: 360 },
         { ...LD(9, 26), head: [-1, 0], lean: -1, blink: 1, fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 25), ["dots", SNOW, 16, 13]], ms: 140 },
+        { ...LD(9, 26), head: [0, -1], fx: [["ask", 15, -9, SNOW]], vfx: [...mitt(8, 25), ...snow(19, 12, 1), ...fog(2)], ms: 260 },
+        { ...LD(9, 26), head: [0, 0], legs: [RL(0, -1)], fx: [["ask", 15, -9, ICE]], vfx: [...mitt(8, 25)], ms: 320 },
       ] },
       // Listening: a far peak sheds its snow; he stops in mid-step, foot up, turned to the rumble, eyes cold.
       listen: { loop: true, frames: [
@@ -418,12 +424,16 @@
         { legs: [LL(0, -2)], lean: 1, head: [2, 0], blink: 1, vfx: PEAK(35, -6, 3), ms: 140 },
         { lean: 0, head: [1, 0], vfx: [...PEAK(35, -6), ["dots", SNOWD, 6, 47, 24, 47]], ms: 320 },
       ] },
-      // Speaking: a slow deep voice, each word a puff of frost; his free hand weighs the words.
+      // Speaking: a slow deep voice from the mountain, each word a puff of frost that drifts away; his free
+      // hand weighs the words, and at the end the maul's head thumps the ground and the snow jumps.
       speak: { loop: true, frames: [
         { moves: LA(0, -3), fx: [["talk", 22, -7, SNOW]], vfx: fog(0), ms: 200 },
         { moves: LA(0, -1), band: 1, head: [0, 1], fx: [["talk", 22, -7, SNOW]], vfx: fog(2), ms: 180 },
-        { moves: LA(0, -4), head: [1, 0], fx: [["talk", 22, -7, ICE]], vfx: fog(4), ms: 200 },
-        { blink: 1, ms: 110 }, { ms: 280 },
+        { ...LD(6, 16), head: [1, 0], fx: [["talk", 22, -7, ICE]], vfx: [...fog(4), ...mitt(5, 15)], ms: 220 },
+        { ...LD(7, 19), head: [1, 1], fx: [["talk", 22, -7, SNOW]], vfx: [...fog(1), ...mitt(6, 18)], ms: 200 },
+        { ...RH(0, -2), fx: [["talk", 22, -7, SNOW]], vfx: fog(3), ms: 160 },
+        { ...RH(0, 0), dy: 1, vfx: [...snow(34, 46, 2), ...cap(1)], ms: 160 },
+        { blink: 1, vfx: fog(4), ms: 110 }, { ms: 280 },
       ] },
       // Dancing: a mountain's dance: stamp and stamp, snow jumping off him; then the maul twirled
       // round over his head.
@@ -464,12 +474,12 @@
         { ...SINK(2), ...RH(0, -4), legs: [LL(-1, 0), RL(1, 0)], head: [-1, 0], ms: 200 },
         { band: 1, ...RH(0, -2), head: [1, 0], blink: 1, ms: 200 }, { ms: 400 },
       ] },
-      // Sun: he turns his face up to it, shoulders open; the snow on him melts and drips away.
-      sun: { loop: true, frames: [
-        { head: [0, -2], band: -1, lean: -1, moves: [...LS(0, -1), ...RS(0, -1)], blink: 1, vfx: [...SUNB, drip(10)], ms: 800 },
-        { head: [0, -2], band: -1, moves: [...LS(0, -1), ...RS(0, -1)], blink: 1, recolor: { S: "#d8e0ea" }, vfx: [...SUNB, drip(13)], ms: 800 },
-        { head: [0, -1], band: 0, lean: -1, blink: 1, recolor: { S: "#b8c4d4" }, vfx: [...SUNB, drip(16)], ms: 800 },
-      ] },
+      // Sun: he turns his face up to it, shoulders open; the snow on him melts and drips away, the icicles
+      // shrink, his breath stops smoking and his blue face warms a shade.
+      sun: { loop: true, frames: [0, 1, 2, 3, 4].map((k) => ({ head: [0, k > 3 ? -1 : -2], band: k % 2 ? 0 : -1, lean: k % 2 ? 0 : -1,
+        moves: k < 4 ? [...LS(0, -1), ...RS(0, -1)] : [], blink: 1,
+        recolor: { S: ["#f4f6fa", "#e2e8f0", "#d0d8e4", "#b8c4d4", "#a8b4c4"][k], w: k > 2 ? "#a8c0e0" : undefined },
+        vfx: [...SUNB, drip(10 + k * 3), ...(k < 3 ? [["dots", "#a8c8e8", ...[[3, 16], [7, 16], [25, 16]].slice(0, 3 - k).flatMap(([x, y]) => [x, y, x, y + 1])]] : []), ...(k < 2 ? fog(k * 2) : [])], ms: 750 })).map((f) => { if (!f.recolor.w) delete f.recolor.w; return f; }) },
       // Threat, in profile: the maul up and back over his shoulder, a crouch with his feet wide, eyes
       // like ice, a plume of frost off the beak.
       threat: { loop: true, frames: [
@@ -517,5 +527,120 @@
         { ...S, band: 1, vfx: [fall(10, 8, 30, 47)], ms: 220 }, { ms: 600 },
       ] },
     });
+    // The clips the island gained last, his own as well.
+    const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a";
+    const icicles = (n) => ["dots", "#a8c8e8", ...[[3, 16], [7, 16], [25, 16], [29, 16], [10, 34], [22, 34]].slice(0, n).flatMap(([x, y]) => [x, y, x, y + 1])];
+    const snowball = (x, y, r) => pix(x, y, r > 1 ? [".ss.", "sSSs", "sSSs", ".ss."] : ["ss", "sS"], { s: SNOWD, S: SNOW });
+    // His crew in the high snow beside him: a snow-leopard cub batting at flakes, a yak calf chewing, a
+    // pika stacking its hay.
+    const CUB = { w: "#d8d4cc", W: "#f0ece4", k: "#3a3430", e: "#7ad8a8", p: "#e8a0a8" };
+    const cub = (x, f) => pix(x, f % 4 === 1 ? 37 : 38, [
+      f % 4 === 1 ? "w.w....." : ".w.w....", f % 4 === 1 ? "wWw....." : ".wWw....", "wekWw...", "WWpWw.ww", ".wkwwwwk", "..wWkwWw", "..w.w.w.", "..k.k.k.",
+    ].map((r) => r), CUB);
+    const YAK = { h: "#3a2a20", H: "#5a4430", w: "#e8e4d8", k: "#1a1410", e: "#0c0a08", g: GREEN };
+    const yak = (x, f) => pix(x, 35, [
+      "w...w.........", ".hHHh.........", "hHeHHhhhhhhh..", "hHHHHHHHHHHHh.", (f % 2 ? "kg" : "k.") + "HHHHHHHHHHHh", "..hHHHHHHHHHh.", "..hhHhhhhHhh..", "..h.h....h.h..", "..k.k....k.k..",
+    ], YAK);
+    const PIKA = { p: "#a8907a", P: "#c8b49a", k: "#2a1a10", y: "#d8c070", Y: "#a89040" };
+    const pika = (x, f) => [...pix(x, 40, ["p..p.", "pppp.", "pkPPp", "pPPPp", ".pppp"], PIKA), ...pix(x + 5, 47 - Math.min(3, (f >> 1) + 1), ["yYy", "YyY", "yYy"].slice(0, Math.min(3, (f >> 1) + 1)), PIKA)];
+    const crewClip = (n) => ({ loop: true, cw: Math.round(AW * 4 / 3), frames: Array.from({ length: 8 }, (_, f) => ({
+      head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, vfx: [...fog(f % 4),
+        ...cub(44, f), ["dots", SNOW, 45 + (f % 3), 33 - (f % 4)],
+        ...(n >= 2 ? yak(56, f) : []),
+        ...(n === 3 ? pika(73, f) : [])],
+      fx: n >= 2 && f === 6 ? [["note", 62, 28, ICE]] : [], ms: 260 })) });
+
+    Object.assign(UNIQUE[NAME], {
+      // Context nearly full: the snow piles up on him, on his helm, his shoulders, his arms, and he sinks
+      // under the weight of it, breathing hard.
+      heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ ...SINK(n), head: [0, n > 1 ? 1 : 0],
+        vfx: [...cap(Math.min(3, n + 1)), fall(20 + n, 5 + n * 2), ...fog(n), ...(n === 3 ? [icicles(4)] : [])], ms: n === 3 ? 520 : 380 })) },
+      // A tool failed and the job goes on: his foot goes out on a patch of ice, he catches himself on the
+      // maul, snow shaken off him, and looks down at the ice, grim.
+      stumble: { loop: false, frames: [
+        { vfx: ice(16, 45, 0), legs: [RL(2, 0)], ms: 140 },
+        { lean: -2, dx: -1, head: [-1, 1], legs: [RL(4, -2)], ...RH(0, 3), fx: [BJ], vfx: [...ice(16, 45, 0), fall(30, 9)], ms: 140 },
+        { lean: -1, ...RH(0, 2), vfx: [...ice(16, 45, 0), ...snow(16, 46, 2)], ms: 200 },
+        { head: [0, 2], vfx: ice(16, 45, 0), ms: 360 }, { head: [0, 2], blink: 1, vfx: ice(16, 45, 0), ms: 140 }, { vfx: fog(2), ms: 400 },
+      ] },
+      // Before he sleeps: a slow frosty yawn, head back, the fog rolling out; and it starts to snow.
+      yawn: { loop: false, frames: [
+        { vfx: fog(0), ms: 200 },
+        { head: [0, -2], band: -1, blink: 1, moves: [...LS(0, -1), ...RS(0, -1)], vfx: [...fog(1), ...fog(3), ["dots", BREATH, 16, 9, 17, 8]], ms: 600 },
+        { head: [0, -1], blink: 1, vfx: [...fog(4), fall(41, 4)], ms: 300 },
+        { head: [0, 1], band: 1, blink: 1, vfx: [fall(42, 8), ...cap(1)], ms: 900 },
+      ] },
+      // The user stopped him: he sets the maul's head down on the ground before him and both hands on
+      // the haft, and stands as still as the mountain; even his breath stops.
+      stopped: { loop: false, frames: [
+        { ...RH(0, -2), ms: 160 },
+        { ...RH(0, 1), dy: 1, vfx: snow(34, 46, 3), fx: [BJ], ms: 200 },
+        { ...RH(0, 1), ...LD(28, 22), head: [0, 1], ms: 700 },
+        { ...RH(0, 1), ...LD(28, 22), head: [0, 1], blink: 1, ms: 160 },
+        { ...RH(0, 1), ...LD(28, 22), head: [0, 1], ms: 700 },
+      ] },
+      // Out of turns until the plan resets: he waits as a mountain waits. Snow falls and settles on him,
+      // icicles grow; now and then a breath of fog.
+      waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({
+        head: [0, k > 2 ? 1 : 0], blink: k === 5 ? 1 : 0, vfx: [fall(50 + k, 6), ...cap(1 + Math.floor(k / 2)), icicles(k), ...(k % 3 === 2 ? fog(1) : [])], ms: 420 })) },
+      // The checks passed: he throws a great snowball high; it bursts over him and the snow comes down
+      // like confetti; a laugh of fog.
+      celebrate: { loop: false, frames: [
+        { ...LD(6, 30, 1), band: 1, ms: 160 },
+        { ...LD(2, 6, 1), head: [-1, -1], lean: -1, ms: 140 },
+        { ...LD(2, 2), head: [0, -1], vfx: snowball(6, -6, 2), ms: 140 },
+        { head: [0, -1], vfx: [["burst", 16, -8, 7, SNOW], ...fog(2)], fx: [["note", 26, -8, ICE]], ms: 200 },
+        { head: [0, -1], vfx: [fall(60, 14, -8, 20), ...fog(3)], fx: [["star", 16, -8, GREEN]], ms: 260 },
+        { vfx: [fall(61, 12, 10, 46)], ms: 300 }, { ms: 400 },
+      ] },
+      // The checks failed: sirens. He crouches down low, the head pulled in, and the snow buries him: one
+      // more snowy boulder on the mountainside.
+      cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ ...SINK(5), head: [0, 2], blink: 1,
+        moves: [...LS(0, 2), ...RS(0, 2)], vfx: [...cap(3), gust(70 + (k % 2)), fall(80 + k, 10, -4, 40)],
+        recolor: { a: "#c8d0dc", A: "#a8b0bc", d: "#8890a0", f: SNOWD, F: SNOW },
+        fx: k ? [] : [["bang", 15, -8, SIREN]], ms: 200 })).map((f, k) => ({ ...f, vfx: [...f.vfx, ["dots", k % 2 ? SIREN : COP, 0, -2, 1, -2, 0, -1, 1, -1], ["dots", k % 2 ? COP : SIREN, 38, -2, 39, -2, 38, -1, 39, -1]] })) },
+      // An answer about to run out of time: the mountain rumbles; snow and rocks come down round him, and
+      // he stamps, his eyes gone amber.
+      hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ legs: k % 2 ? [RL(0, -2)] : [], dy: k % 2 ? 0 : 1, recolor: { E: AMBER },
+        vfx: [fall(90 + k, 8), ["dots", ROCK, 4 + k * 7, -3 + k * 5, 33 - k * 6, 2 + k * 4], ...(k % 2 ? [] : snow(21, 46, 2))], fx: [B(15, -8)], ms: 180 })) },
+      // His crew in the snow beside him: the leopard cub, then the yak calf, then the pika.
+      crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+    });
   }
+}
+
+// The newer clips planned in his full grid: plan, subagent and web.
+{
+  const NAME = "Avalanche Juggernaut";
+  const ICE = "#a8e0ff", ICE2 = "#e8fffa", SNOW = "#f4f6fa", SNOWD = "#c8d0dc";
+  const shard = (x, y, c = ICE) => ["dots", c, x, y, x, y + 1, x + 1, y + 1, x, y + 2];
+  const ARROW = [[4, -2], [10, -4], [16, -5], [22, -4], [28, -2], [25, -5], [26, 0]];
+  const BALLS = [["sS", "ss"], [".s.", "sSs", ".s."], [".ss.", "sSSs", "sSSs", ".ss."]];
+  const ball = (x, r) => pix(x, 48 - BALLS[r - 1].length, BALLS[r - 1], { s: SNOWD, S: SNOW });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: ice shards hang in the air above him, one by one, and form an arrow: that way.
+    plan: { loop: true, frames: [2, 3, 4, 5, 7, 7].map((n, k) => ({
+      head: [1, -1], vfx: ARROW.slice(0, n).map(([x, y], i) => shard(x, y, i === n - 1 && k < 5 ? ICE2 : ICE)),
+      recolor: k === 5 ? { E: ICE2 } : {}, glow: k === 5 ? 1 : 0, ms: k === 4 ? 400 : 220,
+    })) },
+    // A helper: a snowball rolls off his boot and away, getting bigger as it goes.
+    subagent: { loop: true, frames: [
+      { head: [-1, 1], vfx: ball(12, 1), ms: 200 },
+      { head: [-1, 1], vfx: ball(9, 1), ms: 160 },
+      { head: [-1, 1], vfx: ball(6, 2), ms: 160 },
+      { head: [-1, 1], vfx: [...ball(3, 2), ["dots", SNOWD, 8, 47, 10, 46]], ms: 160 },
+      { head: [-1, 1], vfx: [...ball(0, 3), ["dots", SNOWD, 6, 47]], ms: 200 },
+      { ms: 300 },
+    ] },
+    // The web: a plume of frost breath goes straight up as a signal; snow comes back down.
+    web: { loop: true, frames: [
+      { head: [0, -1], ms: 200 },
+      { head: [0, -1], vfx: [["dots", ICE2, 17, -1, 18, -3, 17, -5]], ms: 140 },
+      { head: [0, -1], vfx: [["dots", ICE2, 18, -3, 17, -5, 18, -7], ["dots", ICE, 17, -1, 19, -2]], ms: 140 },
+      { head: [0, -1], vfx: [["burst", 18, -6, 3, ICE]], ms: 200 },
+      { vfx: [["dots", SNOW, 6, -2, 14, 0, 26, -3, 32, 1, 21, 2]], ms: 220 },
+      { vfx: [["dots", SNOW, 6, 2, 14, 4, 26, 1, 32, 5, 21, 6]], recolor: { E: ICE2 }, glow: 1, ms: 300 },
+      { ms: 200 },
+    ] },
+  });
 }

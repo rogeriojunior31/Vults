@@ -1,6 +1,6 @@
 // Fly: each warrior takes off the way he already did, then burns away into the flock's own vulture of
 // his species (flock.js: the island's sprites and wingbeats, never redrawn), marked with what makes him
-// him: the Knight's steel helm, the Pyromancer's fire, the Hunter's hat, the Cleric's halo, the
+// him: the Knight's steel helm, the Pyromancer's fire, the Hunter's wolf hood, the Cleric's halo, the
 // Sentinel's skull. The bird flies out of the tile and back in, and the warrior forms again.
 
 // A stable 0..1 per cell: the order in which a body burns away and a bird burns in.
@@ -40,11 +40,11 @@ const BIRDS = {
     aura: (nx, ny, w, f) => [["dots", "#fbb43a", ...scatter(nx, ny - 2, w / 2, 5, 7, f % 5)], ["dots", "#a8261a", ...scatter(nx, ny - 4, w / 2 - 2, 4, 5, 20 + (f % 5))]],
   },
   "Dusk Hunter": {
-    id: "aura", edge: ["#4a3c58"], essence: ["#6c5a7c", "#c08a3a"], trail: ["#c08a3a", "#86603a"],
-    colours: () => ({ v: "#c08a3a" }), // the silver flight feathers turn to autumn leaves
+    id: "aura", edge: ["#22263a"], essence: ["#3c4662", "#ff9a2a"], trail: ["#3c4662", "#701e28"],
+    colours: () => ({ v: "#3c4662" }), // the flight feathers turn to the black wolf's fur
     marks: () => {},
-    // The dusk goes with him: violet motes, a leaf falling off each wing.
-    aura: (nx, ny, w, f) => [["dots", "#6c5a7c", ...scatter(nx, ny + 3, w / 2 + 3, 9, 6, f % 4)], ["dots", "#c08a3a", nx - w / 2 + 3, ny + 10 + (f % 3), nx + w / 2 - 3, ny + 11 + ((f + 1) % 3)]],
+    // The dusk goes with him: dark fur drifting off the wings and a few embers.
+    aura: (nx, ny, w, f) => [["dots", "#22263a", ...scatter(nx, ny + 3, w / 2 + 3, 9, 6, f % 4)], ["dots", "#ff9a2a", ...scatter(nx, ny + 1, w / 2, 6, 3, 11 + (f % 4))]],
   },
   "Pale Sun Cleric": {
     id: "papa", edge: ["#d0a64a", "#8a6a2a"], essence: ["#fff1a8", "#f2d98a"], trail: ["#fff1a8", "#f2d98a", "#d0a64a"],
@@ -124,7 +124,7 @@ const BIRDS = {
 
 // Each warrior's head at the bird's scale, on the flock's own head (hhh / hHHHh / HHHEePp / wHHHRPp,
 // over the neck's wHw), with what makes it his: the Knight's helm and crest, the Pyromancer's hood and
-// flames, the Hunter's hat, the Cleric's halo, the Sentinel's comb and white ruff. Column 4 of the last
+// flames, the Hunter's wolf hood, the Cleric's halo, the Sentinel's comb and white ruff. Column 4 of the last
 // row is the middle of the neck.
 const HEADS = {
   "Carrion Knight": { rows: [
@@ -134,18 +134,18 @@ const HEADS = {
     "...F.f...", "...dhh...", "..ddhHh..", "..dHkEePp", "..dHHHbPp", "...wHw...",
   ], pal: { f: "#ec6a1e", F: "#fbb43a", d: "#6a3a24", h: "#f6ecd6", H: "#efe2c4", k: "#17181b", E: "#d43a2e", e: "#f3e7c0", P: "#5b5a5c", p: "#3a393b", b: "#2a282e", w: "#16130f" } },
   "Dusk Hunter": { rows: [
-    "...ccq...", ".BBbbbBB.", "..hHHHh..", "..HHHEePp", "..wHHHRPp", "...wHw...",
-  ], pal: { c: "#5a3a26", q: "#e0c070", b: "#862a30", B: "#a87a50", H: "#bb3a2d", h: "#e0705a", E: "#090706", e: "#6a5444", P: "#e9dfcc", p: "#fbf6ea", R: "#2a1416", w: "#7e231c" } },
+    "...f.f...", "..dffddd.", "..dyddddn", ".dHHHeEPp", ".dwHHHRPp", "..dwHw...",
+  ], pal: { f: "#3c4662", d: "#22263a", y: "#ff9a2a", n: "#08080c", H: "#a82c28", e: "#f2e8d0", E: "#120e10", P: "#bcae8c", p: "#ece2c6", R: "#6a1a1c", w: "#6a1a1c" } },
   "Pale Sun Cleric": { rows: [
-    "...ggg...", ".........", "...hhh...", "..hHHHho.", "..HHHEeop", "..wHHHRPp", "...wHw...",
-  ], pal: { g: "#f2d98a", h: "#d9452f", H: "#f0952e", w: "#6f4b91", E: "#f6f1e6", e: "#d2302f", o: "#f7a12b", P: "#1d1a19", p: "#e8582f", R: "#2a1416" } },
+    "...ggg...", ".........", "...hhh...", "..hHHHhc.", "..HHeEqqp", "..rRHHq.p", "...tyt...",
+  ], pal: { g: "#f2d98a", h: "#4e3a68", H: "#7a5a98", e: "#d2302f", E: "#f6f1e6", c: "#f7a12b", q: "#3a3240", p: "#e8582f", r: "#d9452f", R: "#f0952e", t: "#f0952e", y: "#f7c84a" } },
   "Ossuary Sentinel": { rows: [
     "...kk....", "...kkh...", "..hHHHh..", "..HHHEeBB", "..wHHHDBb", ".rrwHwrr.",
-  ], pal: { k: "#a33a3c", h: "#5c2a2a", H: "#7a3a36", E: "#e8463c", e: "#c99a6a", B: "#d4ccb2", b: "#a39a80", D: "#2a2228", w: "#4a2424", r: "#f2f2f6" } },
-  // The monk vulture's bare blue face in a pointed cowl, its tip falling back with a star on it.
+  ], pal: { k: "#b03440", h: "#4a3238", H: "#7a5a60", E: "#ff5a3c", e: "#f2f2f6", B: "#e8dcc0", b: "#b0a488", D: "#6a5a60", w: "#3a2a30", r: "#f2f2f6" } },
+  // The monk vulture's dark head in a pointed cowl rimmed with silver, its tip falling back with a star on it.
   "Vesper Astromancer": { rows: [
-    "S........", ".cc......", "..cccc...", "..ccfff..", "..cfEePPp", "..cffRPpp", "...wHw...",
-  ], pal: { S: "#cfe4ff", c: "#2b3a7c", f: "#9aa3c8", E: "#1a1210", e: "#7cc4ff", P: "#8a90b8", p: "#2a2522", R: "#2a1416", w: "#1c2554", H: "#3e332c" } },
+    "S........", ".QC......", "..QCcc...", "..QTTTTd.", "..TGhhfPk", "..TgefKkk", "..cTggcc.",
+  ], pal: { S: "#cfe4ff", Q: "#4a62b4", C: "#2a3a80", c: "#1a2456", d: "#0c1030", T: "#c4cede", G: "#4a3e36", g: "#2e2620", h: "#6e6480", f: "#4e4458", e: "#7cc4ff", P: "#a8b0e0", K: "#4a4248", k: "#1e1a1c" } },
   // The condor's bare orange head over its black ruff, a spark in the eye.
   "Thunderfist Colossus": { rows: [
     "...hhh...", "..hHHHh..", "..HHHeHpp", "..nHHHHp.", ".RRwHwRR.",

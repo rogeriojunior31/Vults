@@ -40,6 +40,23 @@ function drawGear(out, cw, items, ox, oy, war) {
     } else if (kind === "arm") {
       const [, sx, sy, hx, hy, ramp] = it, r = RAMPS[ramp];
       thick(sx, sy, hx, hy, r[1], r[0]);
+    } else if (kind === "sleeve") {
+      // A jacket arm that bends: shoulder, an elbow that hangs low (a straight 2 px line read as a
+      // stick), the lit edge outside so it reads over a dark coat, and a shirt cuff at the wrist.
+      const [, sx, sy, hx, hy, ramp, cuff, wide] = it, r = RAMPS[ramp], L = 10, d = Math.hypot(hx - sx, hy - sy) || 1;
+      const mx = (sx + hx) / 2, my = (sy + hy) / 2, h = d < L ? Math.min(4, Math.sqrt((L / 2) ** 2 - (d / 2) ** 2)) : 0;
+      let px = -(hy - sy) / d, py = (hx - sx) / d;
+      if (py < 0 || (py === 0 && px * (mx - 14) < 0)) { px = -px; py = -py; }
+      const ex = Math.round(mx + px * h), ey = Math.round(my + py * h);
+      thick(sx, sy, ex, ey, r[3], r[1]);
+      thick(ex, ey, hx, hy, r[3], r[1]);
+      // A wide sleeve (a loose shirt): a third, shaded row under the lit edge.
+      if (wide) { const sh = (x0, y0, x1, y1) => { const st = Math.abs(y1 - y0) > Math.abs(x1 - x0); for (const [x, y] of lineOf(x0, y0, x1, y1)) P(x + (st ? 2 : 0), y + (st ? 0 : 2), r[0]); }; sh(sx, sy, ex, ey); sh(ex, ey, hx, hy); }
+      if (cuff) { const cx = Math.round(hx - (hx - ex) / (Math.hypot(hx - ex, hy - ey) || 1)), cy = Math.round(hy - (hy - ey) / (Math.hypot(hx - ex, hy - ey) || 1)); P(cx, cy, RAMPS[cuff][2]); }
+    } else if (kind === "glove") {
+      // A 3 x 3 glove with a thumb; `up` turns the palm to you.
+      const [, hx, hy, ramp, up] = it, r = RAMPS[ramp];
+      (up ? ["g.g", "GGg", "gGg"] : [".Gg", "GGg", "gg."]).forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") P(hx + x - 1, hy + y - 1, c === "G" ? r[3] : r[1]); }));
     } else if (kind === "limb") {
       // A brute's arm as wide as the drawn one (a 2 px "arm" reads as a stick on a 40 x 48 body): `w` px
       // across, the upper half in `upper`'s ramp, the forearm in `lower`'s ("chain" for a wound chain),
@@ -139,67 +156,7 @@ const held = (shoulder, ramp, hx, hy, ang, fist) => [
   ...(shoulder ? [["arm", shoulder[0], shoulder[1], hx, hy, ramp]] : []),
   ["weapon", hx, hy, ang], ["hand", Math.floor(hx) - 1, Math.floor(hy) - 1, fist],
 ];
-const KW = (hx, hy, ang) => held([19, 15], "iron", hx, hy, ang, "iron");
-const CM = (hx, hy, ang) => held([19, 13], "robe", hx, hy, ang, "leather");
-const SP = (hx, hy, ang) => held(null, null, hx, hy, ang, "leather");
-const MACE = { chars: "mxn", cols: [20, 29] }; // the mace and the hand that holds it, not the far hand
 
 // One action per warrior, frame by frame. Coordinates are the figure's cells; the tile is AW wide.
 const ACTIONS = {
-  // A two-handed overhead cut: wind up behind the helm, a smear across, the point bites the ground.
-  "Carrion Knight": [
-    { hide: "sgqm", lean: -1, draw: KW(21, 10, -90), ms: 220 },
-    { hide: "sgqm", lean: -1, draw: KW(18, 8, -135), glow: 1, ms: 180 },
-    { hide: "sgqm", lean: 1, draw: KW(26, 14, 0), vfx: [["arc", 19, 15, 19, -150, 0, "#eef3f7", 3]], glow: 1, ms: 70 },
-    { hide: "sgqm", lean: 1, draw: KW(25, 18, 45), vfx: [["arc", 19, 15, 19, -60, 45, "#dfe6ee", 2]], ms: 80 },
-    { hide: "sgqm", lean: 1, draw: KW(25, 19, 90), vfx: [["burst", 25, 35, 4, "#ffd25a"]], ms: 140 },
-    { hide: "sgqm", lean: 1, draw: KW(25, 19, 90), vfx: [["puff", 27, 34, 2]], ms: 380 },
-    { ms: 400 },
-  ],
-  // A fireball: the flame gathers in a rune circle, the arm drives it out, it bursts far off.
-  "Ash Pyromancer": [
-    { drop: "ROYW", draw: [["ball", 25, 6, 1]], vfx: [["ring", 25, 6, 4, 4, "#ec6a1e", true]], lamp: { x: 25, y: 6, r: 10, c: "#ffa040" }, ms: 200 },
-    { drop: "ROYW", draw: [["ball", 25, 5, 2]], vfx: [["ring", 25, 5, 6, 6, "#fbb43a", true]], lamp: { x: 25, y: 5, r: 13, c: "#ffa040" }, ms: 200 },
-    { drop: "ROYW", draw: [["ball", 25, 4, 3]], vfx: [["ring", 25, 4, 7, 7, "#fff1a8", true], ["ring", 25, 4, 5, 5, "#ec6a1e", false]], lamp: { x: 25, y: 4, r: 16, c: "#ffb050" }, ms: 220 },
-    { drop: "ROYWn", lean: 1, draw: [["arm", 20, 13, 26, 11, "rust"], ["hand", 26, 10, "leather"], ["ball", 33, 9, 3]],
-      vfx: [["trail", 22, 6, 29, 9, "#ec6a1e"]], lamp: { x: 30, y: 9, r: 12, c: "#ffa040" }, ms: 70 },
-    { drop: "ROYWn", lean: 1, draw: [["arm", 20, 13, 26, 11, "rust"], ["hand", 26, 10, "leather"], ["ball", 42, 11, 3]],
-      vfx: [["trail", 30, 9, 38, 11, "#ec6a1e"]], lamp: null, ms: 70 },
-    { drop: "ROYWn", draw: [["arm", 20, 13, 25, 11, "rust"], ["hand", 25, 10, "leather"], ["ball", 51, 13, 3]],
-      vfx: [["trail", 39, 11, 47, 13, "#a8261a"]], lamp: null, ms: 70 },
-    { drop: "ROYW", vfx: [["burst", 55, 14, 6, "#ec6a1e"], ["ring", 55, 14, 4, 4, "#fbb43a", false]], lamp: null, ms: 110 },
-    { drop: "ROYW", vfx: [["ring", 55, 14, 7, 7, "#a8261a", true], ["puff", 55, 14, 3]], lamp: null, ms: 160 },
-    { drop: "ROYW", vfx: [["puff", 55, 13, 4]], lamp: null, ms: 220 },
-    { ms: 380 },
-  ],
-  // Aims, looses a bolt that crosses the tile and strikes, then spans the bow again.
-  "Dusk Hunter": [
-    { gear: [0, -1], ms: 360 },
-    { gear: [0, -1], drop: "T", dx: -1, draw: [["bolt", 30, 16]], vfx: [["burst", 26, 16, 3, "#ffd25a"]], ms: 60 },
-    { gear: [0, -1], drop: "T", draw: [["bolt", 40, 16]], vfx: [["trail", 30, 16, 38, 16, "#8a8a96"]], ms: 60 },
-    { gear: [0, -1], drop: "T", draw: [["bolt", 52, 16]], vfx: [["trail", 42, 16, 50, 16, "#8a8a96"], ["burst", 57, 16, 3, "#bcc6d2"]], ms: 80 },
-    { gear: [0, -1], drop: "T", vfx: [["puff", 56, 16, 2]], ms: 160 },
-    { drop: "T", hide: "t", draw: [["string", 22, 14, 14, 17, 22, 20], ["hand", 13, 16, "leather"]], ms: 260 },
-    { hide: "t", draw: [["string", 22, 14, 17, 17, 22, 20], ["hand", 16, 16, "leather"]], ms: 160 },
-    { ms: 400 },
-  ],
-  // Smite: the mace goes up, light falls on it, it comes down and a column of light strikes the ground.
-  "Pale Sun Cleric": [
-    { drop: MACE, draw: CM(21.5, 7, -90), glow: 1, ms: 240 },
-    { drop: MACE, draw: CM(21.5, 7, -90), vfx: [["pillar", 19, 23, -8, -5], ["ring", 21, -4, 3, 3, "#fff1a8", true]], glow: 1, recolor: { S: "#ffffff" }, ms: 200 },
-    { drop: MACE, lean: 1, draw: CM(25.5, 15, 0), vfx: [["arc", 19, 13, 14, -90, 45, "#fff1a8", 2]], glow: 1, ms: 70 },
-    { drop: MACE, lean: 1, draw: CM(25.5, 15, 0), vfx: [["pillar", 31, 35, -8, 34], ["ring", 33, 35, 4, 1, "#fff1a8", false]], glow: 1, recolor: { S: "#ffffff" }, ms: 110 },
-    { drop: MACE, lean: 1, draw: CM(25.5, 15, 0), vfx: [["pillar", 30, 36, -8, 34], ["ring", 33, 35, 8, 2, "#f2d98a", true], ["burst", 33, 30, 5, "#f2d98a"]], glow: 1, ms: 150 },
-    { drop: MACE, draw: CM(24.5, 15, 0), vfx: [["pillar", 32, 34, -8, 34], ["ring", 33, 35, 11, 2, "#d0a64a", true]], ms: 150 },
-    { ms: 420 },
-  ],
-  // A spear thrust over the tower shield: drawn back, driven out, a spark at the point.
-  "Ossuary Sentinel": [
-    { hide: "xpn", gear: [-1, 0], draw: SP(8.5, 12, 0), ms: 220 },
-    { hide: "xpn", gear: [-1, 0], lean: -1, draw: SP(5.5, 12, 0), ms: 160 },
-    { hide: "xpn", gear: [1, 0], lean: 1, draw: SP(16.5, 12, 0), vfx: [["trail", -1, 10, 12, 10, "#8a8a96"], ["trail", 0, 14, 12, 14, "#8a8a96"]], ms: 70 },
-    { hide: "xpn", gear: [1, 0], lean: 1, draw: SP(16.5, 12, 0), vfx: [["burst", 37, 12, 4, "#ffd25a"]], ms: 130 },
-    { hide: "xpn", draw: SP(11.5, 12, 0), ms: 200 },
-    { ms: 400 },
-  ],
 };

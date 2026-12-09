@@ -1,4 +1,4 @@
-// Era III, the Crypt: the dead who came back. Four warriors bound by one fire: ghost-fire burns in
+// Era III, the Crypt: the dead who came back. Six warriors bound by one fire: ghost-fire burns in
 // each one's eyes, and bone shows where the feathers and the flesh are gone. Idle only, for now.
 {
   // The era's fire: pale at its heart, deep at its edge, shared by all four.
@@ -328,6 +328,340 @@
       { recolor: DIM, ms: 200 },
       { ...HEM(1), blink: 1, ms: 120 },
       { ...HEM(1), ms: 260 },
+    ]);
+  }
+  // ── The Ramskull Reaver: a white-backed vulture who dug himself out of the barrow and armed himself
+  //    from it: a ram's skull for a helm, a ribcage for a breastplate with a ghost-fire ember for a
+  //    heart, a round shield rimmed with vertebrae, a jawbone axe on a femur. Hand-shaded, light from
+  //    the upper left, so every region is a flat colour; the axe and the shield have chars of their own.
+  {
+    const NAME = "Ramskull Reaver";
+    WARRIORS.push({
+      name: NAME, species: "White-backed vulture", waist: 33, era: 3,
+      regions: {
+        // bone: highlight to crevice
+        t: flat("#fff8e8"), o: flat("#ece2c8"), O: flat("#c4b896"), R: flat("#a8966e"), r: flat("#6e5e42"), q: flat("#3e3424"),
+        // the ram's horn
+        z: flat("#4e4028"), Z: flat("#7e6a44"), x: flat("#b09868"),
+        // the ember in his ribs, and its dark
+        n: flat("#141016"), y: flat("#6af0c8"), Y: flat("#d2fff2"), G: flat("#24a088"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // his bare face, the eyes, the beak
+        h: flat("#3a3236"), H: flat("#5e5458"), j: flat("#7e7478"), B: flat("#d8d0d2"), b: flat("#9a9298"), D: flat("#5a5258"),
+        // the white ruff
+        w: flat("#ece4d4"), W: flat("#bfb6a6"), g: flat("#857e72"),
+        // the cape, its grave-green lining
+        c: flat("#121016"), a: flat("#201e28"), A: flat("#2c2a36"), V: flat("#3e3c4c"), E: flat("#2e413a"),
+        // the shield's hide and stitches
+        s: flat("#2e2620"), S: flat("#463a2e"), K: flat("#6a5440"),
+        // boots
+        L: flat("#221c20"), M: flat("#3e363a"),
+        // the jawbone axe: blade, teeth, femur haft, leather wrap
+        P: flat("#ece2c8"), p: flat("#c4b896"), Q: flat("#a8966e"), v: flat("#6e5e42"), T: flat("#fff8e8"), N: flat("#141016"), I: flat("#ece2c8"), i: flat("#c4b896"), J: flat("#fff8e8"), d: flat("#6e4a30"), k: flat("#3a2a20"),
+        // the shield's rim of vertebrae, the skull boss
+        "<": flat("#fff8e8"), ">": flat("#ece2c8"), "{": flat("#c4b896"), "}": flat("#a8966e"), "~": flat("#6e5e42"), "^": flat("#fff8e8"), "*": flat("#ece2c8"), "%": flat("#c4b896"), "&": flat("#141016"), "@": flat("#6af0c8"), "$": flat("#a8966e"), "#": flat("#6e5e42"),
+        // the sleeve, a step lighter than the cape
+        u: flat("#46445a"), l: flat("#5e5c74"), m: flat("#7a7892"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+      },
+      rows: [
+        "3. v 2p 5. 2t 4o",
+        "2. T 3p 3. 2t 3o r 2o O o",
+        ". N 3P p 2. t o O 4o r 2q 2O",
+        "T p 2P p Q 2. o O z 3Z 4o 3O o",
+        "N p P p P Q 2. z Z z 2. Z x O 7o O",
+        "T p P 2p Q 2. z Z . z x . Z h H h 3O R O o",
+        "N 3p Q v 2. z Z . z 2Z x h H j 2h U f h D 2B",
+        ". T p Q . i 3. z Z x 2. h 2H 2h n 3h D 4B",
+        "2. T p . I 4. 2z x . h 2H 5h 2. 2b B b",
+        "3. v . i 8. h H 5h 5. b B",
+        "5. d 8. g W w W 2h",
+        "5. d a A 2t o a g W 4w W",
+        "5. k a t 3o g W w W 3w W g",
+        "4. u l m o 3O r 3n o",
+        "3. c u l m 2O 2r G 2o 2O",
+        "3. c u l m 2r R 2o y G n o 5. > < >",
+        "3. c u l m a r G y Y 2o 2O 3. 2< > < 2> <",
+        "3. c C F C a O R 2o y G n o . < > 2~ S K S 2~ 2>",
+        "3. c 3C a r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+        "3. c W i A a O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+        "3. c g I A a r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+        "2. r o r i r o r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+        "2. 2c A I c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+        "2. 2c A i c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+        "2. 2c A I c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+        "2. 2c A i c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+        "2. 2c A I c A a c A a c A a c . { ~ 3s K 3s ~ {",
+        "2. 2c A i c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+        ". c g . A I . t O r A 2. t O r 3. 2{ } { 2} {",
+        ". c W 2A i V a o R V 3a o R 5. } { }",
+        ". c E 2A I V a o R V 3a o R",
+        ". c . 2A i V a O r V 3a O r",
+        "2. E A . I V t O r V 2a t O r",
+        "5. i . L 3M t . L 3M t",
+        "5. J 6L t 6L",
+        "6. 6L . 6L",
+      ],
+      // "bare": the axe put away and the far arm hanging; "front": turned to you, the shield before
+      // him, the axe drawn by the clips.
+      views: {
+        bare: [
+          "11. 2t 4o",
+          "9. 2t 3o r 2o O o",
+          "8. t o O 4o r 2q 2O",
+          "8. o O z 3Z 4o 3O o",
+          "8. z Z z 2. Z x O 7o O",
+          "8. z Z . z x . Z h H h 3O R O o",
+          "8. z Z . z 2Z x h H j 2h U f h D 2B",
+          "9. z Z x 2. h 2H 2h n 3h D 4B",
+          "10. 2z x . h 2H 5h 2. 2b B b",
+          "14. h H 5h 5. b B",
+          "14. g W w W 2h",
+          "5. c a A 2t o a g W 4w W",
+          "5. c a t 3o g W w W 3w W g",
+          "5. u l m 3O r 3n o",
+          "3. c a u l m O 2r G 2o 2O",
+          "3. c W u l m r R 2o y G n o 5. > < >",
+          "3. c g u l m r G y Y 2o 2O 3. 2< > < 2> <",
+          "3. c W u l m O R 2o y G n o . < > 2~ S K S 2~ 2>",
+          "3. c W u l m r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+          "3. c W u l m O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+          "3. c g C F C r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+          "2. r o r 3C r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+          "2. 2c A a c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A a c . { ~ 3s K 3s ~ {",
+          "2. 2c A a c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+          ". c g . A 2. t O r A 2. t O r 3. 2{ } { 2} {",
+          ". c W 2A c V a o R V 3a o R 5. } { }",
+          ". c E 2A c V a o R V 3a o R",
+          ". c . 2A c V a O r V 3a O r",
+          "2. E A . c V t O r V 2a t O r",
+          "7. L 3M t . L 3M t",
+          "6. 6L t 6L",
+          "6. 6L . 6L",
+        ],
+        front: [
+          "9. 2t 10o",
+          "7. 2t 3o r 4o r 5o",
+          "6. t O 14o O o",
+          "5. z 2Z z O 4o 2O 4o O z 2Z z",
+          "4. z Z 2. Z x 2O o 4O o 2O 2Z 2. Z z",
+          "4. z Z . z . Z 3h 4O 3h Z . z . Z z",
+          "4. z Z . z Z x h U f h 2O h f U h 2Z z . Z z",
+          "5. z Z x . h H 10h . 2Z z",
+          "6. 2z . h H j 2h 2D 2h H 2h . 2z",
+          "9. 5h 2B 5h",
+          "5. 2t o 2. 4h 2B 4h 2. 3o",
+          "4. t 3o 2a g W 2w B b 2W 2g 2a 4o",
+          "3. t o 3O g W 2w W w O b W g 2W 2g 3O 2o",
+          "2. t o 2O 2r 2n 10o 2n 2r 2O 2o",
+          "2. r m l u 2a 2R 3n G 2O G 3n 2R 2a u 2l r",
+          "3. m l u 2a 2n 10o 2n 2a u 2l",
+          "3. m l u 2a 2R 2n G y 2O y G 2n > < > a u 2l",
+          "3. m l u 2a 2n 8o 2< > < 2> < 2l",
+          "3. m l u 2a 2R 2n G y 2O < > 2~ S K S 2~ 2>",
+          "3. m l u 2a 2n 6o < ~ S ^ 3* 2s ~ <",
+          "3. F 2C 2a 2R 4n o > ~ S ^ 3* 2% K s ~ >",
+          "3. o r o r o r o r o r o n < ~ S * & 2* & % 2s ~ <",
+          "3. c A a c A a c A a c A 2< 2S * @ * % @ % 3s 2<",
+          "3. c A a c A a c A a c A 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A 2a { ~ 3s K 3s ~ { c",
+          "2. c . A 2. A . t O r . A 2. { } 2~ s K s 2~ 2} c",
+          "2. c E A V 4a o R 6a 2{ } { 2} { a E c",
+          "2. c E A V 4a o R 6a R o } { } a A a E c",
+          "2. c E A V 4a O r 6a r O 4a A a E c",
+          "2. c E A V 3a t O r 6a r O o 3a A a E c",
+          "7. L 3M t 6. o 3M L",
+          "6. 6L t 4. o 6L",
+          "6. 6L 6. 6L",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "toORrqzZxnfUhHjBbD", rows: [0, 10], cols: [6, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~sSK^*%&@$#", rows: [14, 30], cols: [14, 30] },
+      // Raps the shield's rim with the axe haft; the ember in his ribs answers.
+      work: [{ ms: 260 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { y: GF2, G: GF }, vfx: [["burst", 28, 22, 2, "#c4b896"]], ms: 200 }, { ms: 320 }],
+    };
+    // Idle: the ember in his ribs breathes, brightening and dimming; he looks back over his shoulder,
+    // the horns turning with him.
+    IDLE[NAME] = idleOf([
+      { ms: 420 },
+      { recolor: { G: GF, y: GF2 }, ms: 360 },
+      { recolor: { G: GF, y: GF2, Y: "#ffffff" }, band: 1, ms: 300 },
+      { recolor: { G: GF }, ms: 300 },
+      { head: [-1, 0], ms: 460 }, { head: [-1, 0], blink: 1, ms: 120 }, { head: [-1, 0], ms: 260 },
+      { ms: 300 },
+    ]);
+  }
+  // ── The Stonegate Keeper: a slender-billed vulture who has kept the crypt's door so long the stone
+  //    has crept up him: a stone collar and shoulder under a mantle of grave-moss, his robe gone to
+  //    stone below the knee, his feet stone. The door itself is his tower shield, a carved skull under
+  //    its burning keyhole; his weapon a headstone bound to a haft. Hand-shaded, light from the upper
+  //    left, so every region is a flat colour; the hammer and the door have chars of their own.
+  {
+    const NAME = "Stonegate Keeper";
+    WARRIORS.push({
+      name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
+      regions: {
+        // stone: crevice to highlight; grave-moss and a mushroom cap
+        k: flat("#1c1a22"), s: flat("#3e3c48"), S: flat("#5a5866"), T: flat("#7a7886"), X: flat("#a2a0ae"), g: flat("#243c2a"), G: flat("#3e6040"), H: flat("#6a9050"), q: flat("#d8c8a0"),
+        // his bare head, the slender beak, the eyes
+        h: flat("#2a282e"), j: flat("#48464e"), J: flat("#6a6872"), K: flat("#8a8892"), D: flat("#56535e"), E: flat("#a6a2ac"), B: flat("#d8ceb8"), b: flat("#a49a84"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // ghost-fire in the stone's cracks
+        n: flat("#0c0a10"), e: flat("#24a088"), w: flat("#3e6040"), W: flat("#6a9050"),
+        // the robe, its folds
+        c: flat("#101614"), a: flat("#18221e"), A: flat("#22302a"), V: flat("#30443a"), O: flat("#405848"),
+        // the belt cord and the ring of keys
+        x: flat("#3a2a1c"), i: flat("#7a7a88"), I: flat("#a8a8b6"),
+        // the sleeve
+        u: flat("#30443a"), l: flat("#405848"), m: flat("#56705e"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+        // the headstone hammer: stone, moss, iron bands, the haft
+        N: flat("#1c1a22"), P: flat("#5a5866"), Z: flat("#a2a0ae"), p: flat("#7a7886"), t: flat("#3e3c48"), v: flat("#243c2a"), Q: flat("#a8a8b6"), R: flat("#7a7a88"), d: flat("#3a2a1c"), z: flat("#5a4430"),
+        // the crypt door: stone, moss, the keyhole's fire, the iron hinges
+        "<": flat("#1c1a22"), ">": flat("#5a5866"), "{": flat("#7a7886"), "}": flat("#a2a0ae"), "~": flat("#3e3c48"), "&": flat("#0c0a10"), "@": flat("#6af0c8"), "$": flat("#24a088"), "^": flat("#3e6040"), "*": flat("#243c2a"), "%": flat("#6a9050"), "#": flat("#a8a8b6"),
+      },
+      rows: [
+        "3. 5N 5. 5h",
+        "2. N P 2Z p P N 2. 2h 2j 3J h",
+        ". N P Z p N 2p P N h 2j J 2K 2J j h",
+        ". N P Z 3N p P N h j J K 2J 2j 2k h",
+        ". N P 2p N 2p P N 2j 2J 3j n U j h 2D 3E",
+        ". N P 2p N p P t N 7j n f j h D 4E 2B",
+        ". N v w W w v w v N h 9j h . D 3E B b",
+        ". N Q R Q R Q R Q N . h 7j h 6. b",
+        "4. N d N 4. k 2h 3j 2h",
+        "5. d 4. k S 5T S k",
+        "5. z 2. s 2k S s S s S s S 2k",
+        "5. d g 2H g 2T S s g 5. 4<",
+        "5. z 3H G g S s g H g & # 2& # & } > 2<",
+        "4. u l m G g 2H g G 2H G g < > { } 2{ } { > <",
+        "3. g u l m G H 2G q 4G < > { 6< { > <",
+        "3. g u l m g G g G g G g A g < > { < > 2{ > < { ~ <",
+        "3. g u l m a g V 2g O g 2A < > < > { 2} { > < > <",
+        "3. g C F C a O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+        "4. 3C a O g A a O V 2A < > < { > 2@ > { < ~ <",
+        "4. c d A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+        "4. c z A a O V 2A a O V A < > < > { @ $ { > < ~ <",
+        "4. c d A a O V 2A a O V A < > < > 4{ > < ~ <",
+        "3. T x z T 2x T i I i 2x T < > { 6< { ~ <",
+        "3. c a d a O V i A a O I 2A & # 2& # & { > { > ~ <",
+        "3. c a R a O V A i I i V 2A < > 5} > { $ ~ <",
+        "3. c a d a G V A x a x V G A < > } & 2} & > { $ ~ <",
+        "3. c G z a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+        "3. c s d G X G S I S i G T G < > { 4} > { > ~ <",
+        "2. k G S z k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+        "2. k s S d e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S z e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S d X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+        "2. k s S R s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+        "5. d k S 2T S k S 2T S k 10<",
+        "5. z 11k",
+        "",
+      ],
+      // "bare": the hammer put away and the far arm hanging; "front": turned to you, the door before
+      // him, the hammer drawn by the clips.
+      views: {
+        bare: [
+          "13. 5h",
+          "11. 2h 2j 3J h",
+          "10. h 2j J 2K 2J j h",
+          "10. h j J K 2J 2j 2k h",
+          "9. h 2j 2J 3j n U j h 2D 3E",
+          "9. h 7j n f j h D 4E 2B",
+          "10. h 9j h . D 3E B b",
+          "11. h 7j h 6. b",
+          "11. k 2h 3j 2h",
+          "10. k S 5T S k",
+          "8. s 2k S s S s S s S 2k",
+          "6. g 2H g 2T S s g 5. 4<",
+          "5. g 3H G g S s g H g & # 2& # & } > 2<",
+          "4. g u l m g 2H g G 2H G g < > { } 2{ } { > <",
+          "3. g G u l m H 2G q 4G < > { 6< { > <",
+          "3. g G u l m G g G g G g A g < > { < > 2{ > < { ~ <",
+          "3. g c u l m g V 2g O g 2A < > < > { 2} { > < > <",
+          "3. g c u l m O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+          "4. c u l m O g A a O V 2A < > < { > 2@ > { < ~ <",
+          "4. c u l m O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+          "4. c C F C O V 2A a O V A < > < > { @ $ { > < ~ <",
+          "4. c 3C O V 2A a O V A < > < > 4{ > < ~ <",
+          "3. T 2x T 2x T i I i 2x T < > { 6< { ~ <",
+          "3. c a A a O V i A a O I 2A & # 2& # & { > { > ~ <",
+          "3. c a A a O V A i I i V 2A < > 5} > { $ ~ <",
+          "3. c a G a G V A x a x V G A < > } & 2} & > { $ ~ <",
+          "3. c G S a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+          "3. c s S G X G S I S i G T G < > { 4} > { > ~ <",
+          "2. k G S s k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+          "2. k s S s e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+          "2. k s S 2s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+          "6. k S 2T S k S 2T S k 10<",
+          "6. 11k",
+          "",
+        ],
+        front: [
+          "13. 4h",
+          "11. 2h j J 2j 2h",
+          "10. h j J 2K 2J 2j h",
+          "10. h j 2k 2D 2k j h",
+          "9. h 2j n U 2E f n 2j h",
+          "9. h 2j n f 2E f n 2j h",
+          "10. h 3j 2E 3j h",
+          "11. h 2j 2E 2j h",
+          "11. k 2h 2E 2h k",
+          "10. k S 2T 2B 2T S k",
+          "4. s S T X s 2k S s S 2b S s S 2k s 2T S s",
+          "3. g 2H g T S s g 2H g 2. g 2G g s S T g 2G g",
+          "2. g 3H G g S g 2H 2G 2g 4G g S g 4G g",
+          ". g H 2G g 2H g G H 2G g 2G g 2G 4< G g 3G g",
+          ". g 2G g G H 2G q 2G g 2G & # 2& # & } > 2< g 2G g",
+          ". g G g a g G g G g G g V g 2G < > { } 2{ } { > < g G g",
+          ". g m l u A g O 2g a g V A g < > { 6< { > < l g",
+          ". g m l u A a g V A a O g 2A < > { < > 2{ > < { ~ < l g",
+          "2. m l u A a O V A a O V 2A < > < > { 2} { > < > < l",
+          "2. m l u A a O V 2A a O V A < > < 2{ 2& 2{ < ~ < l",
+          "2. m l u A a O V 2A a O V A < > < { > 2@ > { < ~ < l",
+          "2. F 2C A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ < C",
+          "2. 3C x T 2x i I i T 2x < > < > { @ $ { > < ~ < C",
+          "2. c a A a O V i A a O V 2A < > < > 4{ > < ~ < c",
+          "2. c a A a O V A i I i V 2A < > { 6< { ~ < c",
+          "2. c a A G O G A x a x G A G & # 2& # & { > { > ~ < c",
+          "2. G a G s O T A i A I X V S < > 5} > { $ ~ < G",
+          "2. k a S s G T G S A s X G S < > } & 2} & > { $ ~ < k",
+          ". k s G s X T 3S G k T 2S < > } @ 2} @ > { > ~ < s k",
+          ". k s S s X k 3S k X T 2S < > { 4} > { > ~ < s k",
+          ". k s S s X T k 2S k X T 2S < > { } 2& } { 2> ~ < s k",
+          ". k s S s X T S s S T X T 2S < > $ > 2{ > { > 2~ < s k",
+          ". k s S s X T s S T X s T 2S < > $ > 2{ > { > 2~ < s k",
+          "7. k S 2T S k 2. < ^ > { 2> { > ~ ^ ~ <",
+          "7. 6k 2. < * ^ % ^ * ^ % ^ 2* <",
+          "16. 10<",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hjJKDEBbnfU", rows: [0, 8], cols: [8, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~&@$^*%#", rows: [11, 33], cols: [15, 28] },
+      // Knocks on his door with the hammer's foot; the keyhole answers.
+      work: [{ ms: 300 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { "@": GF2, $: GF }, vfx: [["burst", 28, 20, 2, "#7a7886"]], ms: 200 }, { ms: 340 }],
+    };
+    // Idle: he stands so still the stone could take him. The keyhole on his door flickers; he turns
+    // his head to it and back; a drop of water falls from the moss.
+    IDLE[NAME] = idleOf([
+      { ms: 500 },
+      { recolor: { "@": GF2, $: GF }, ms: 200 }, { ms: 300 },
+      { head: [1, 1], ms: 520 }, { head: [1, 1], blink: 1, ms: 140 }, { head: [1, 1], ms: 300 },
+      { vfx: [["dots", "#8ab4ff", 4, 19]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 4, 23]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 3, 27]], ms: 160 },
+      { ms: 300 },
     ]);
   }
 }

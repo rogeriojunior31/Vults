@@ -1,6 +1,11 @@
-// Era II. The Thunderfist Colossus: the California condor, the biggest bird of the flock, as a brawler.
-// No weapon: his fists, in stone gauntlets bound with copper. His gift is thunder (the condor is the
-// thunder's bird in old stories): the copper crackles, lightning answers his fists, the ground shakes.
+// Era II. The Thunderfist Colossus's own clips, every one of them here. Who he is, in every clip: the
+// California condor, the biggest bird of the flock, as a brawler: loud, proud, quick to flush red and
+// quicker to laugh, and soft on anything small. No weapon: his fists, in stone gauntlets bound with
+// copper. His gift is thunder (the condor is the thunder's bird in old stories): the copper crackles
+// with his mood and goes dark when he is told to stop, lightning answers his fists, the ground shakes,
+// and a little storm cloud of his own follows him about (it dozes over him, rains on him while he
+// waits). His crew is the mountain's: Tinder, a condor chick with a spark for a crest, a goat that butts
+// boulders, and a stormling, a cloud no bigger than a sheep, watering a sprout.
 {
   // transform.js (which has hash01) loads after this file: a copy of it, for the jagged and scattered effects.
   const h01 = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -30,11 +35,11 @@
   };
   // Crackle on the copper bands: a few bright points that jump about with the seed.
   const crackle = (seed) => ["dots", BOLT, ...[[18, 17], [19, 21], [3, 18], [24, 24], [5, 23]].filter((_, i) => (i + seed) % 2).flat()];
-  const HOT = { c: BOLT, z: BOLT };
+  const HOT = { c: BOLT, z: BOLT, Q: BOLT };
   const groundRing = (cx, r, c) => ["ring", cx, 35, r, 1, c, true];
 
   ANIM[NAME] = {
-    head: { chars: "hHepnrE", rows: [0, 6] }, eyes: { chars: "eE", to: "H" }, glow: { e: ZAP, c: "#f0b070" }, top: [17, -1],
+    head: { chars: "hHepnrEj", rows: [0, 6] }, eyes: { chars: "eE", to: "H" }, glow: { e: ZAP, c: "#f0b070" }, top: [17, -1],
     gear: { chars: "gcGa", rows: [14, 27], cols: [17, 29] },
     // Pounds the ground with the front fist: the copper sparks where it lands.
     work: [
@@ -264,10 +269,10 @@
     const LA = (dx, dy) => [{ rows: [13, 19], cols: [0, 6], chars: "TtBw", dx, dy }, { rows: [20, 30], cols: [0, 8], chars: "cgGa", dx, dy }];
     const RA = (dx, dy) => [{ rows: [13, 19], cols: [33, 39], chars: "Bw", dx, dy }, { rows: [20, 30], cols: [31, 39], chars: "cgGa", dx, dy }];
     // A shoulder is the pauldron and the arm under it; the pauldron moves first so the arm never takes it along.
-    const LS = (dx, dy) => [{ rows: [3, 12], cols: [0, 11], chars: "gGac", dx, dy }, ...LA(dx, dy)];
-    const RS = (dx, dy) => [{ rows: [3, 12], cols: [28, 39], chars: "gGac", dx, dy }, ...RA(dx, dy)];
-    const LL = (dx, dy) => ({ rows: [36, 47], cols: [8, 16], chars: "dlLkK", dx, dy });
-    const RL = (dx, dy) => ({ rows: [36, 47], cols: [23, 31], chars: "dlLkK", dx, dy });
+    const LS = (dx, dy) => [{ rows: [3, 12], cols: [0, 11], chars: "gGacQ", dx, dy }, ...LA(dx, dy)];
+    const RS = (dx, dy) => [{ rows: [3, 12], cols: [28, 39], chars: "gGacQ", dx, dy }, ...RA(dx, dy)];
+    const LL = (dx, dy) => ({ rows: [36, 47], cols: [8, 16], chars: "dlLkKfuq", dx, dy });
+    const RL = (dx, dy) => ({ rows: [36, 47], cols: [23, 31], chars: "dlLkKfuq", dx, dy });
     const ring = (cx, r, c) => ["ring", cx, 47, r, 1, c, true];
     const crk = (seed) => ["dots", BOLT, ...[[3, 12], [8, 12], [31, 12], [36, 12], [2, 20], [5, 20], [34, 20], [37, 20]].filter((_, i) => (i + seed) % 2).flat()];
     // A fist out of the drawing on a drawn arm: the right from his right shoulder, the left from his left.
@@ -294,12 +299,12 @@
     // In profile (side: 1), facing right: the near pauldron and gauntlet toward us, the far fist's
     // knuckles past the chest. The near upper arm lies over the body, so only the gauntlet moves.
     const S = { side: 1 };
-    const SNL = (dx, dy) => ({ rows: [36, 47], cols: [17, 28], chars: "dlLkK", dx, dy });
-    const SFL = (dx, dy) => ({ rows: [36, 47], cols: [8, 16], chars: "dlLkK", dx, dy });
+    const SNL = (dx, dy) => ({ rows: [36, 47], cols: [17, 28], chars: "dlLkKfuq", dx, dy });
+    const SFL = (dx, dy) => ({ rows: [36, 47], cols: [8, 16], chars: "dlLkKfuq", dx, dy });
     const SNF = (dx, dy) => [{ rows: [20, 30], cols: [10, 22], chars: "cgGao", dx, dy, to: "B" }];
     const SFF = (dx, dy) => [{ rows: [20, 29], cols: [26, 32], chars: "cgGa", dx, dy }];
     // The shoulders: the pauldrons first, so a fist never takes one along.
-    const SSH = (dx, dy) => [{ rows: [3, 12], cols: [7, 26], chars: "gGac", dx, dy }, ...SNF(dx, dy), ...SFF(dx, dy)];
+    const SSH = (dx, dy) => [{ rows: [3, 12], cols: [7, 26], chars: "gGacQ", dx, dy }, ...SNF(dx, dy), ...SFF(dx, dy)];
     // The near fist out of the drawing on a drawn arm from the near shoulder.
     const SNF2 = (fx, fy, hot) => ({ side: 1, drop: [{ chars: "cgGao", rows: [20, 30], cols: [10, 22], to: "B" }], draw: [["limb", 16, 14, fx + 5, fy + 4, 5, "vamb", "vamb"]], vfx: fist(fx, fy, hot) });
     const scrk = (seed) => ["dots", BOLT, ...[[9, 12], [14, 12], [19, 12], [12, 20], [17, 20], [21, 20], [28, 20]].filter((_, i) => (i + seed) % 2).flat()];
@@ -405,12 +410,16 @@
       // Reading: a scroll held out in both fists; his eyes go down it line by line, then he nods.
       read: { loop: true, frames: [0, 1, 2, 3, 4].map((l) => ({ moves: [...LA(4, -4), ...RA(-4, -4)], head: [l % 2 ? 1 : -1, 1], vfx: page(13, 16, l), ms: l === 4 ? 500 : 420 }))
         .concat([{ moves: [...LA(4, -4), ...RA(-4, -4)], head: [0, 2], band: 1, blink: 1, vfx: page(13, 16, -1), ms: 220 }]) },
-      // Asking: a huge shrug, the head sunk between the shoulders, tipped one way then the other.
+      // Asking: a huge shrug, the head sunk between the shoulders, tipped one way then the other; he
+      // scratches his bare head with a gauntlet, and his storm cloud puts out a little "?" of lightning.
       question: { loop: true, frames: [
-        { moves: [...LS(0, -2), ...RS(0, -2)], head: [1, 1], fx: [["ask", 19, -7, COPPER]], ms: 520 },
+        { moves: [...LS(0, -2), ...RS(0, -2)], head: [1, 1], fx: [["ask", 19, -7, COPPER]], ms: 420 },
         { moves: [...LS(0, -2), ...RS(0, -2)], head: [1, 1], blink: 1, fx: [["ask", 19, -7, BOLT]], ms: 120 },
-        { head: [1, 0], fx: [["ask", 19, -7, COPPER]], ms: 300 },
-        { moves: [...LA(1, 0), ...RA(-1, 0)], lean: -1, head: [-1, 0], fx: [["ask", 19, -7, COPPER]], ms: 460 },
+        { head: [1, 0], fx: [["ask", 19, -7, COPPER]], vfx: [...cloud(26, -7)], ms: 260 },
+        { ...RF2(22, -3), head: [-1, 0], vfx: [...fist(22, -3), ...cloud(26, -7)], ms: 200 },
+        { ...RF2(23, -4), head: [-1, 1], vfx: [...fist(23, -4), ...cloud(26, -7), ["dots", "#55545f", 21, 0]], ms: 200 },
+        { ...RF2(22, -3), head: [-1, 0], vfx: [...fist(22, -3), ...cloud(26, -7, 1), zig(29, -3, 28, 1, 4, ZAP)], recolor: HOT, ms: 160 },
+        { moves: [...LA(1, 0), ...RA(-1, 0)], lean: -1, head: [-1, 0], fx: [["ask", 19, -7, COPPER]], ms: 420 },
       ] },
       // Listening: he leans in, his fist raised by his head, and the sound comes in to him in copper rings.
       listen: { loop: true, frames: [
@@ -465,12 +474,11 @@
         { band: 1, lean: -1, dx: -1, moves: [...LS(0, -1), ...RS(0, -1)], legs: [LL(-1, 0)], head: [1, -1], ms: 260 },
         { dx: -1, legs: [LL(-1, 0)], head: [1, 0], blink: 1, ms: 160 }, { band: 1, ms: 300 }, { ms: 400 },
       ] },
-      // Sun: as the condor does, he opens up: shoulders lifted wide, chest out, head back, eyes shut,
-      // the white feathers lit, breathing slow.
-      sun: { loop: true, frames: [
-        { moves: [...LS(0, -2), ...RS(0, -2)], band: -1, head: [0, -1], blink: 1, recolor: { w: "#ffffff" }, vfx: [...sunb, ["dots", "#f2d98a", 4, 0, 6, 2]], ms: 1000 },
-        { moves: [...LS(0, -1), ...RS(0, -1)], band: 0, lean: -1, head: [0, -1], blink: 1, recolor: { w: "#ffffff" }, vfx: [...sunb, ["dots", "#f2d98a", 6, 1, 8, 3]], ms: 1000 },
-      ] },
+      // Sun: as the condor does, he opens up: shoulders lifted wide, chest out, head back, eyes shut, the
+      // feathers lit; he breathes slow, the copper cools to a warm glow, and his storm cloud drifts off.
+      sun: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ moves: [...LS(0, k % 2 ? -1 : -2), ...RS(0, k % 2 ? -1 : -2)], band: k % 2 ? 0 : -1, lean: k % 2 ? -1 : 0,
+        head: [0, -1], blink: 1, recolor: { w: "#ffffff", Y: "#5a5966" },
+        vfx: [...sunb, ["dots", "#f2d98a", 4 + k, k, 6 + k, 2 + k], ...(k < 3 ? cloud(28 + k * 4, -8 + k) : [])], ms: 900 })) },
       // Threat, in profile: his bare head flushes red, as the real bird's does; he drops into a guard,
       // the near fist up before his beak, the far one out ahead, lightning arcing between them.
       threat: { loop: true, frames: [
@@ -520,5 +528,132 @@
         { ...S, band: 1, vfx: [scrk(1)], recolor: HOT, ms: 200 }, { ms: 600 },
       ] },
     });
+    // The clips the island gained last, his own as well.
+    const AMBER = "#ffb347", SWEAT = "#8ab4ff", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a";
+    const COLD = { c: "#4a3a30", z: "#4a3a30", Q: "#4a3a30" }; // the copper gone dark: no thunder in him
+    const boulder = (x, y) => pix(x, y, ["..dddd..", ".dDDddd.", "dDdddddd", "ddddddDd", ".dddddd."], { d: ROCK, D: "#a4a4ae" });
+    const rain = (x0, x1, y, k) => ["dots", "#7cc4ff", ...Array.from({ length: Math.floor((x1 - x0) / 3) }, (_, i) => [x0 + i * 3 + (k % 2), y + ((i + k) % 3)]).flat()];
+    const BUSH = { g: "#3a6a2a", G: "#5a9a3a", H: "#8ac45a", b: "#5a3a1a" };
+    const bush = (x, y, k) => pix(x, y, [".gGg.gg..", "gGHGgGHg.", "gGGgHGGgg", ".gGGgGHGg", "gGgGGgGg.", ".gg.bgg..", "....b...."].map((r) => (k ? r.split("").reverse().join("") : r)), BUSH);
+    // His crew on the mountain beside him: Tinder, a condor chick with a spark for a crest, hopping on a
+    // rock; a mountain goat butting a boulder; a stormling, a cloud no bigger than a sheep, raining on a sprout.
+    const CHICK = { k: "#1d1d22", K: "#3a3a44", w: "#f5f5f5", h: "#efa27a", H: "#e8894a", p: "#e9d6b0", e: "#1a1410", y: BOLT, Y: ZAP };
+    const chick = (x, f) => pix(x, f % 2 ? 31 : 32, [
+      "...yY...", "..YyY...", "..hHHh..", ".hHeHHpp", ".hHHHhp.", "..kkkk..", ".kKKKKk.", "kKwwKKKk", "kKwKKKkk", ".kKKKkk.", "..k..k..", ".kk.kk..",
+    ], CHICK);
+    const GOAT = { w: "#e8e4d8", W: "#c4bca8", D: "#9a9080", h: "#7a6a50", k: "#2a2420", e: "#1a1410", b: "#d8d0bc" };
+    const goat = (x, f) => pix(x - (f % 4 === 2 ? 2 : 0), 33, [
+      "hh.hh.........", ".hhh..........", ".wwwb.........", "wweww.........", "wwww.wwwwwwww.", ".bb.wWwwwwWwww", "....wWWwwwWWw.", "....wWw..wWw..", "....W.W..W.W..", "....k.k..k.k..",
+    ], GOAT);
+    const stormling = (x, f) => [...pix(x, 27 + (f % 2), ["..cCCc...", ".cCCCCCc.", "cCCCCCCCc", ".cCeCCeC.", "..ccccc.."], { c: "#55545f", C: "#7c7b86", e: "#ffd25a" }),
+      rain(x + 1, x + 8, 33 + (f % 2), f), ...(f % 4 === 3 ? [zig(x + 4, 32, x + 5, 38, f, BOLT)] : []),
+      ...pix(x + 3, 41, f % 4 < 2 ? ["g.g", ".g.", ".g.", "sss"] : [".gg", "gg.", ".g.", "sss"], { g: GREEN, s: "#5a3a1a" })];
+    const crewClip = (n) => ({ loop: true, cw: Math.round(AW * 4 / 3), frames: Array.from({ length: 8 }, (_, f) => ({
+      head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, moves: f % 4 === 1 ? RA(-1, 0) : [],
+      vfx: [...boulder(43, 42), ...boulder(46, 42), ...chick(44, f), ...(f % 4 === 1 ? [["dots", BOLT, 48, 28, 47, 27]] : []),
+        ...(n >= 2 ? [...pix(68, 38, ["..dddd..", ".dDdddd.", "dddddDdd", "dDdddddd", ".dddddd."], { d: ROCK, D: "#a4a4ae" }), ...goat(55, f), ...(f % 4 === 2 ? [["puff", 67, 40, 1], ["dots", ROCK, 76, 39]] : [])] : []),
+        ...(n === 3 ? stormling(74, f) : [])],
+      fx: n >= 2 && f === 6 ? [["note", 60, 26, COPPER]] : [], ms: 240 })) });
+
+    Object.assign(UNIQUE[NAME], {
+      // Context nearly full: boulders piled on his shoulders, one more each beat, until his knees give
+      // and he sweats; his copper crackles with the strain.
+      heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({
+        band: n, moves: [...LS(0, n > 1 ? 1 : 0), ...RS(0, n > 1 ? 1 : 0)], head: [0, n > 1 ? 1 : 0],
+        vfx: [...[[1, 1], [31, 1], [2, -4], [30, -4]].slice(0, n + 1).flatMap(([x, y]) => boulder(x, y)), ...(n > 1 ? [["dots", SWEAT, 27, 3, 27, 5]] : []), ...(n === 3 ? [crk(n)] : [])],
+        recolor: n === 3 ? HOT : {}, ms: n === 3 ? 520 : 380 })) },
+      // A tool failed and the job goes on: he catches his foot on a rock, lurches, glares at it with his
+      // head flushed red, and stamps it to dust.
+      stumble: { loop: false, frames: [
+        { vfx: boulder(26, 44), legs: [RL(2, 0)], ms: 140 },
+        { lean: 2, dx: 1, head: [2, 1], legs: [RL(2, -1)], moves: [...LA(2, -3), ...RA(2, -4)], fx: [["bang", 20, -7]], vfx: [...boulder(26, 44), ["puff", 28, 46, 1]], ms: 140 },
+        { lean: 1, head: [1, 1], vfx: boulder(26, 44), ms: 200 },
+        { head: [1, 2], recolor: RED, vfx: boulder(26, 44), ms: 300 },
+        { head: [1, 2], recolor: RED, legs: [RL(2, -4)], vfx: boulder(26, 44), ms: 160 },
+        { band: 1, dy: 1, legs: [RL(2, 0)], vfx: [ring(28, 6, DUST), ["dots", ROCK, 23, 44, 33, 43, 26, 41, 31, 40]], ms: 160 }, { ms: 400 },
+      ] },
+      // Before he sleeps: he rubs an eye with his fist, and his own little storm cloud rolls up over him
+      // and settles there, grumbling.
+      yawn: { loop: false, frames: [
+        { ...RF2(22, 2), head: [-1, 1], blink: 1, ms: 300 },
+        { ...RF2(23, 1), head: [-1, 1], blink: 1, ms: 200 },
+        { ...RF2(22, 2), head: [-1, 1], blink: 1, vfx: [...fist(22, 2), ...cloud(30, -4)], ms: 300 },
+        { head: [0, -1], band: -1, blink: 1, vfx: [MOUTH, ...cloud(26, -6)], ms: 500 },
+        { head: [0, 2], band: 1, blink: 1, vfx: cloud(22, -7), ms: 900 },
+      ] },
+      // The user stopped him: he brings his fists together before his chest, knuckle to knuckle, and the
+      // copper goes dark: no more thunder.
+      stopped: { loop: false, frames: [
+        { ...P(RF2(20, 15), LF2(9, 15)), vfx: [...fist(20, 15), ...fist(9, 15)], ms: 200 },
+        { ...P(RF2(19, 15, 1), LF2(10, 15, 1)), band: 1, fx: [["bang", 20, -7]], vfx: [...fist(19, 15, 1), ...fist(10, 15, 1), ["burst", 20, 19, 2, ZAP]], ms: 160 },
+        { ...P(RF2(19, 15), LF2(10, 15)), recolor: COLD, vfx: [...fist(19, 15), ...fist(10, 15)], ms: 600 },
+        { recolor: COLD, head: [0, 1], ms: 700 },
+      ] },
+      // Out of turns until the plan resets: arms folded, he waits under his own storm cloud; it rains on
+      // him, harder and harder, and he taps a foot.
+      waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({
+        moves: [...LA(4, -3), ...RA(-4, -3)], legs: k % 2 ? [RL(0, -1)] : [], head: [0, k > 2 ? 1 : 0], blink: k === 5 ? 1 : 0,
+        vfx: [...cloud(16, -9, k > 2), ...(k > 0 ? [rain(16, 23, -4, k), rain(14, 26, 0, k + 1)] : []), ...(k % 2 ? [] : [ring(27, 2, DUST)])], ms: 380 })) },
+      // The checks passed: he leaps with both fists up; two bolts answer, and the sky over him bursts
+      // like fireworks.
+      celebrate: { loop: false, frames: [
+        { band: 2, moves: [...LS(0, 1), ...RS(0, 1)], ms: 160 },
+        { ...P(RF2(28, -6, 1), LF2(1, -6, 1)), dy: -4, head: [0, -1], vfx: [...fist(28, -6, 1), ...fist(1, -6, 1), MOUTH, zig(34, -12, 33, -6, 2), zig(6, -12, 6, -6, 3)], recolor: HOT, glow: 1, ms: 180 },
+        { ...P(RF2(28, -4, 1), LF2(1, -4, 1)), dy: -2, vfx: [...fist(28, -4, 1), ...fist(1, -4, 1), ["burst", 20, -10, 6, ZAP], ["burst", 6, -12, 3, BOLT]], recolor: HOT, glow: 1, fx: [["note", 30, -8, COPPER]], ms: 200 },
+        { band: 2, vfx: [ring(20, 12, ROCK), ["burst", 34, -10, 5, BOLT], ["dots", ZAP, 12, -9, 28, -12]], recolor: HOT, fx: [["star", 20, -9, GREEN]], ms: 240 },
+        { vfx: [crk(0), crk(1)], recolor: HOT, ms: 300 }, { ms: 400 },
+      ] },
+      // The checks failed: sirens. Far too big to hide, he holds a little bush up before his face and
+      // stands very still.
+      cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({
+        ...RF2(14, 8), recolor: COLD, blink: k === 4 ? 1 : 0, moves: LA(0, 1),
+        vfx: [...fist(14, 8), ...bush(14, 1, k === 3 ? 1 : 0), ["dots", k % 2 ? SIREN : COP, 0, 0, 1, 0, 0, 1, 1, 1], ["dots", k % 2 ? COP : SIREN, 38, 0, 39, 0, 38, 1, 39, 1]],
+        fx: k ? [] : [["bang", 28, -8, SIREN]], ms: 200 })) },
+      // An answer about to run out of time: fist into palm, fast, sparks gone amber, his foot drumming.
+      hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => (k % 2
+        ? { ...P({ moves: LA(3, -5) }, RF2(10, 15, 1)), band: 1, legs: [RL(0, -1)], vfx: [...fist(10, 15, 1), ["burst", 12, 19, 3, AMBER]], recolor: { c: AMBER, z: AMBER }, fx: [B(20, -8)], ms: 140 }
+        : { moves: [...LA(3, -5), ...RA(0, -3)], vfx: [ring(27, 2, DUST)], fx: [B(20, -8)], ms: 160 })) },
+      // His crew at work beside him: Tinder, then the goat, then the stormling.
+      crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+    });
   }
+}
+
+// The newer clips planned in his full grid: plan, subagent and web.
+{
+  const NAME = "Thunderfist Colossus";
+  const BOLT = "#fff1a8", ZAP = "#ffd25a", SCORCH = "#3a3a44", CLOUD = "#6e6d7a", CLOUD2 = "#a4a3b0", RAIN = "#7cc4ff";
+  // A lightning bolt from (x, y0) down to (x, y1), kinked every 3 px.
+  const strike = (x, y0, y1) => ["dots", BOLT, ...Array.from({ length: y1 - y0 + 1 }, (_, i) => { const o = [0, 1, 2, 1][Math.floor(i / 3) % 4]; return [x + o, y0 + i, x + o + 1, y0 + i]; }).flat()];
+  const SPOTS = [40, 42, 44];
+  const cloud = (x, y, rain) => [...pix(x, y, ["..cCc....", ".cCCCcCc.", "cCCCCCCCc", ".ccccccc."], { c: CLOUD, C: CLOUD2 }), ...(rain ? [["dots", RAIN, x + 1, y + 5, x + 4, y + 6, x + 7, y + 5]] : [])];
+  Object.assign(UNIQUE[NAME], {
+    // Planning: he calls three small strikes down where the fight will be, one after another, and the
+    // scorch marks stay.
+    plan: { loop: true, frames: [1, 2, 3, 3].map((n, k) => ({
+      head: [1, 1], recolor: { e: BOLT, E: BOLT }, glow: 1,
+      vfx: [...(k < 3 ? [strike(SPOTS[n - 1], 30, 46)] : []), ["dots", SCORCH, ...SPOTS.slice(0, k < 3 ? n - 1 : 3).flatMap((x) => [x - 1, 47, x, 47, x + 1, 47])],
+        ...(k < 3 ? [["dots", ZAP, SPOTS[n - 1] - 1, 47, SPOTS[n - 1] + 1, 47]] : [])],
+      lamp: k < 3 ? { x: SPOTS[n - 1], y: 44, r: 10, c: "#ffd25a" } : null, ms: k === 3 ? 500 : 220,
+    })) },
+    // A helper: a little thundercloud comes off his fist and drifts away, raining as it goes.
+    subagent: { loop: true, frames: [
+      { gear: [0, -2], vfx: [["dots", BOLT, 34, 2, 36, 1]], ms: 200 },
+      { vfx: cloud(32, -2, false), ms: 160 },
+      { vfx: cloud(34, -5, true), ms: 160 },
+      { vfx: cloud(36, -7, false), ms: 160 },
+      { vfx: [...cloud(37, -8, true), strike(41, -3, 8)], lamp: { x: 43, y: 0, r: 8, c: "#ffd25a" }, ms: 160 },
+      { head: [1, -1], ms: 300 },
+    ] },
+    // The web: the right fist goes up and a bolt leaves it for the sky; far off, the sky answers.
+    web: { loop: true, frames: [
+      { gear: [0, -3], ms: 200 },
+      { gear: [0, -3], vfx: [strike(34, -8, 2)], lamp: { x: 34, y: -2, r: 12, c: "#ffd25a" }, recolor: { e: BOLT, E: BOLT }, glow: 1, ms: 120 },
+      { gear: [0, -3], vfx: [["dots", ZAP, 34, -8, 35, -6]], ms: 200 },
+      { head: [1, -1], ms: 260 },
+      { head: [1, -1], vfx: [strike(43, -8, 8)], lamp: { x: 43, y: 0, r: 10, c: "#ffd25a" }, ms: 120 },
+      { head: [1, -1], fx: [["star", 40, -6, BOLT]], ms: 360 },
+      { ms: 200 },
+    ] },
+  });
 }

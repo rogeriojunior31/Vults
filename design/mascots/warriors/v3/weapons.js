@@ -3,8 +3,10 @@
 // (nearest-pixel at each output pixel's centre, so it keeps its length, width, guard and colours).
 const WEAPONS = {
   "Carrion Knight": { name: "greatsword", chars: "sgq", pivot: [15, 19], angle: 90 },
-  "Pale Sun Cleric": { name: "mace", chars: "mx", cols: [20, 29], pivot: [23.5, 18], angle: -90 },
-  "Ossuary Sentinel": { name: "spear", chars: "px", pivot: [6.5, 18], angle: -90 },
+  "Dusk Hunter": { name: "glaive", chars: "xXSZWij", pivot: [23.5, 20], angle: -90 },
+  "Pale Sun Cleric": { name: "mace", chars: "xXjvY", pivot: [23.5, 19], angle: -90 },
+  // The hand at rest covers the shaft: `fill` [x, y0, y1, ch] puts back the wood it hides.
+  "Ossuary Sentinel": { name: "spear", chars: "xXzPp", pivot: [6.5, 18], angle: -90, fill: [6, 13, 18, "x"] },
 };
 
 const spriteCache = new Map();
@@ -15,8 +17,13 @@ function weaponSprite(war) {
     const ch = g[y][x];
     if (w.chars.includes(ch) && (!w.cols || (x >= w.cols[0] && x <= w.cols[1]))) cellsOf.push([x, y, px[y * W + x]]);
   }
+  const drawn = cellsOf.slice(); // as the resting pose shows it, the check's measure
+  if (w.fill) {
+    const [fx, y0, y1, ch] = w.fill, at = g.flatMap((r, y) => [...r].map((c, x) => (c === ch ? px[y * W + x] : null))).find(Boolean);
+    for (let y = y0; y <= y1; y++) if (!cellsOf.some(([x, yy]) => x === fx && yy === y)) cellsOf.push([fx, y, at]);
+  }
   const map = new Map(cellsOf.map(([x, y, c]) => [x + "," + y, c]));
-  const s = { w, cells: cellsOf, map };
+  const s = { w, cells: cellsOf, drawn, map };
   spriteCache.set(war.name, s);
   return s;
 }
@@ -45,9 +52,11 @@ function weaponStats(pts) {
 
 // Every frame of every clip: the weapon it shows is the drawn one, the same size and the same colours.
 function weaponCheck(war, set) {
-  const s = weaponSprite(war), base = weaponStats(s.cells), a = ANIM[war.name], fails = [];
+  const s = weaponSprite(war), base = weaponStats(s.drawn), a = ANIM[war.name], fails = [];
   let frames = 0;
   for (const [name, clip] of Object.entries(set)) clip.frames.forEach((f, i) => {
+    // A view of his own ("bare", "front") slings the weapon on purpose: nothing of it to compare.
+    if (f.side && !(f.draw ?? []).some((d) => d[0] === "weapon")) return;
     const drawn = (f.draw ?? []).find((d) => d[0] === "weapon");
     let st;
     if (drawn) st = weaponStats(weaponAt(war, drawn[1], drawn[2], drawn[3]));

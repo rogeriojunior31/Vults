@@ -1,6 +1,10 @@
-// Era II. The Gravebell Warden: the griffon vulture, the great pale Gyps that waits over the dead, as the
-// keeper of a grave-church. His weapon is a bell on an iron crook; his gift is the toll: the dead hear it,
-// rise as pale lights and go where it sends them. His shield is a tomb slab with two candles on it.
+// Era II. The Gravebell Warden's own clips, every one of them here. Who he is, in every clip: the
+// griffon vulture, the great pale Gyps that waits over the dead, as the keeper of a grave-church: grave,
+// gentle, courteous to the dead and patient with the living, never hurried but by the bell. His weapon
+// is a bell on an iron crook; his gift is the toll: the dead hear it, rise as pale lights and go where it
+// sends them. His shield is a tomb slab with two candles on it; the candles burn with his mood, go out
+// when he is told to stop, and behind the slab he is only one more gravestone. His crew keeps the
+// churchyard with him: a ghost pup that will not leave him, a toad on a grave, a bat in the yew.
 // Written straight in his 40 x 48 grid (no bigger()): every clip moves the body, each has its own reason.
 {
   const NAME = "Gravebell Warden";
@@ -11,9 +15,9 @@
   // Drawn, not moved: the crook already reaches the grid's top rows, so a moved one would lose it.
   const RH = (dx, dy) => SW(35 + dx, 30 + dy, -90);
   // The tomb shield, its candles and the hand behind it.
-  const SH = (dx, dy) => [{ rows: [4, 45], cols: [0, 12], chars: "ygGwF", dx, dy }, { rows: [24, 27], cols: [12, 13], chars: "n", dx, dy }];
-  const LL = (dx, dy) => ({ rows: [38, 47], cols: [11, 18], chars: "Iik", dx, dy });
-  const RL = (dx, dy) => ({ rows: [38, 47], cols: [19, 27], chars: "Iik", dx, dy });
+  const SH = (dx, dy) => [{ rows: [4, 45], cols: [0, 12], chars: "ygGwFM", dx, dy }, { rows: [24, 27], cols: [12, 13], chars: "n", dx, dy }];
+  const LL = (dx, dy) => ({ rows: [38, 47], cols: [11, 18], chars: "IikY", dx, dy });
+  const RL = (dx, dy) => ({ rows: [38, 47], cols: [19, 27], chars: "IikY", dx, dy });
   // The bell staff in a drawn hand: the drawn arm and the staff leave the drawing.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xqQjnN", cols: [30, 39] }, { chars: "fDYz", rows: [18, 27], cols: [27, 31] }], draw: [["limb", 28, 18, hx, hy, 4, "griffon", "bronze"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
   const P = (...ps) => ps.reduce((a, p) => {
@@ -22,7 +26,7 @@
     return o;
   }, {});
   // Kneeling: the body drops, the staff and the planted shield stay where they stand.
-  const SINK = (by) => ({ sink: { by, keep: "xqQjnNygGwF", carry: 0, above: 32 } });
+  const SINK = (by) => ({ sink: { by, keep: "xqQjnNygGwFM", carry: 0, above: 32 } });
   // Where the bell hangs when the staff is drawn at (hx, hy) turned to ang.
   const bellAt = (hx, hy, ang) => [Math.round(hx + 21 * Math.cos((ang * Math.PI) / 180)), Math.round(hy + 21 * Math.sin((ang * Math.PI) / 180))];
   const toll = (x, y, r) => ["ring", x, y, r, Math.max(2, Math.round(r * 0.7)), r > 6 ? GHOST : PALE, r > 9];
@@ -37,11 +41,11 @@
   const names = (n) => ["dots", GHOST, ...[[3, 14], [4, 14], [6, 14], [8, 14], [3, 17], [5, 17], [6, 17], [9, 17], [3, 29], [4, 29], [7, 29], [8, 29]].slice(0, n * 4).flat()];
 
   // In profile (side: 1), facing right: the slab before him three-quarters on, the staff in his far hand.
-  const SNL = (dx, dy) => ({ rows: [38, 47], cols: [16, 24], chars: "iIk", dx, dy });
-  const SFL = (dx, dy) => ({ rows: [38, 47], cols: [8, 15], chars: "iIk", dx, dy });
+  const SNL = (dx, dy) => ({ rows: [38, 47], cols: [16, 24], chars: "iIkY", dx, dy });
+  const SFL = (dx, dy) => ({ rows: [38, 47], cols: [8, 15], chars: "iIkY", dx, dy });
   // The slab, its candles, the fist on its grip and the forearm to it. Only move it while the staff is
   // drawn (SSW): its rim stands next to the staff's cells, and a moved rim would cover them.
-  const SSH = (dx, dy) => [{ rows: [6, 46], cols: [24, 33], chars: "ygGwFnN", dx, dy }, { rows: [24, 26], cols: [15, 23], chars: "fYD", dx, dy }];
+  const SSH = (dx, dy) => [{ rows: [6, 46], cols: [24, 33], chars: "ygGwFnNM", dx, dy }, { rows: [24, 26], cols: [15, 23], chars: "fYD", dx, dy }];
   // The staff in a drawn hand: the far arm swings it over, in front of the slab.
   const SSW = (hx, hy, ang) => ({ side: 1, drop: [{ chars: "xqQjnN", cols: [30, 39] }, { chars: "D", rows: [20, 23], cols: [22, 24] }], draw: [["limb", 21, 17, hx, hy, 4, "griffon", "bronze"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
   const S = { side: 1 };
@@ -158,11 +162,14 @@
     // Reading: the names on his slab, his head bent to it, each lit in turn by the light of his slit.
     read: { loop: true, frames: [1, 2, 3].map((n) => ({ moves: SH(1, -1), head: [-2, 2], lean: -1, vfx: [names(n), BEAM(-1)], ms: 520 }))
       .concat([{ moves: SH(1, -1), head: [-2, 3], lean: -1, blink: 1, vfx: [names(3)], ms: 260 }]) },
-    // Asking: the bell tipped toward you as if to ask the dead, the helm cocked, a pale "?".
+    // Asking: he tips the bell toward you as if to ask the dead; a soul rises to his helm and whispers,
+    // he cocks his head one way, then the other, and waits on your answer with the bell held out.
     question: { loop: true, frames: [
-      { ...SW(36, 28, -65), head: [2, 0], fx: [["ask", 17, -8, GHOST]], ms: 460 },
-      { ...SW(36, 28, -65), head: [2, 0], blink: 1, fx: [["ask", 17, -8, PALE]], ms: 140 },
-      { ...SW(34, 28, -100), head: [-1, 0], lean: -1, fx: [["ask", 17, -8, GHOST]], ms: 460 },
+      { ...SW(36, 28, -70), head: [2, 0], fx: [["ask", 17, -8, GHOST]], vfx: [toll(...bellAt(36, 28, -70), 2)], ms: 380 },
+      { ...SW(36, 28, -65), head: [2, 1], fx: [["ask", 17, -8, GHOST]], vfx: [...ghost(27, 6, 0)], ms: 300 },
+      { ...SW(36, 28, -65), head: [2, 1], blink: 1, fx: [["ask", 17, -8, PALE]], vfx: [...ghost(25, 4, 1), wisp(23, 5)], ms: 240 },
+      { ...SW(34, 28, -100), head: [-2, 0], lean: -1, legs: [LL(0, -1)], fx: [["ask", 17, -8, GHOST]], vfx: [wisp(26, 2, 1)], ms: 420 },
+      { ...SW(35, 28, -85), head: [0, 1], fx: [["ask", 17, -8, PALE]], vfx: [toll(...bellAt(35, 28, -85), 3)], ms: 320 },
     ] },
     // Listening: he bends to the ground; under it, small rings come up toward him, the dead talking.
     listen: { loop: true, frames: [
@@ -171,20 +178,26 @@
       { head: [-2, 3], band: 1, lean: -1, legs: [LL(0, -1)], vfx: [["ring", 4, 45, 2, 1, PALE, false], wisp(4, 42)], ms: 300 },
       { head: [-2, 3], band: 1, blink: 1, ms: 140 }, { head: [-1, 2], ms: 320 },
     ] },
-    // Speaking: a liturgy; the light of each word out of the slit, the staff knocked down at each line.
+    // Speaking: a liturgy. Each line is one toll and one word of light out of his slit; the souls at his
+    // feet rise with the words, the staff knocks the ground at each line's end.
     speak: { loop: true, frames: [
-      { ...RH(0, -2), fx: [["talk", 24, -7, GHOST]], recolor: GLOW, vfx: [["dots", GHOST, 25, 7, 27, 6]], ms: 200 },
-      { dy: 1, head: [0, 1], fx: [["talk", 24, -7, GHOST]], vfx: [["puff", 35, 46, 1]], ms: 160 },
-      { head: [1, 0], fx: [["talk", 24, -7, PALE]], vfx: [["dots", PALE, 25, 7, 28, 5]], ms: 220 },
-      { blink: 1, ms: 110 }, { ms: 260 },
+      { ...RH(0, -2), fx: [["talk", 24, -7, GHOST]], recolor: GLOW, vfx: [["dots", GHOST, 25, 7, 27, 6], toll(35, 7, 2), wisp(4, 44)], ms: 200 },
+      { ...RH(0, -1), head: [0, 1], fx: [["talk", 24, -7, GHOST]], vfx: [["dots", PALE, 28, 5, 30, 4], wisp(4, 41, 1)], ms: 180 },
+      { dy: 1, head: [0, 1], fx: [["talk", 24, -7, PALE]], vfx: [["puff", 35, 46, 1], toll(35, 9, 4), wisp(5, 38)], ms: 160 },
+      { ...RH(0, -2), head: [1, 0], recolor: GLOW, fx: [["talk", 24, -7, GHOST]], vfx: [["dots", GHOST, 25, 7, 28, 5, 30, 6], ...ghost(2, 34, 1)], ms: 220 },
+      { head: [1, 0], blink: 1, vfx: [...ghost(2, 32, 0)], ms: 140 },
+      { dy: 1, vfx: [["puff", 35, 46, 1], toll(35, 9, 6), wisp(3, 30, 1)], ms: 200 }, { ms: 260 },
     ] },
-    // Dancing: a slow procession step, side to side, the bell swinging the beat and the shield rocking.
-    dance: { loop: true, frames: [
-      { ...SW(34, 28, -75), legs: [LL(0, -3)], lean: -1, moves: SH(-1, -2), fx: [["note", 6, -6, GHOST]], vfx: [toll(...bellAt(34, 28, -75), 2)], ms: 260 },
-      { ...SW(34, 28, -90), ...SINK(1), dy: 1, vfx: [["puff", 13, 46, 1]], ms: 160 },
-      { ...SW(34, 28, -105), legs: [RL(0, -3)], lean: 1, moves: SH(1, -2), fx: [["note", 28, -6, PALE]], vfx: [toll(...bellAt(34, 28, -105), 2)], ms: 260 },
-      { ...SW(34, 28, -90), ...SINK(1), dy: 1, vfx: [["puff", 24, 46, 1]], ms: 160 },
-    ] },
+    // Dancing: a churchyard procession: a slow step to each side, the bell swinging the beat and ringing
+    // at each end of its swing, the slab rocking, the candles flickering, and two souls circling him.
+    dance: { loop: true, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+      const side = k < 4 ? -1 : 1, beat = k % 4, ang = -90 + side * (beat === 1 ? 15 : beat === 2 ? 25 : beat === 3 ? 10 : 0);
+      const a = (k / 8) * Math.PI * 2, gx = (i) => Math.round(20 + Math.cos(a + i * Math.PI) * 19), gy = (i) => Math.round(30 + Math.sin(a + i * Math.PI) * 6);
+      return { ...SW(34, 28, ang), lean: beat ? side : 0, dy: beat === 0 ? 1 : 0, ...(beat === 0 ? SINK(1) : {}),
+        legs: beat === 1 ? [side < 0 ? LL(0, -3) : RL(0, -3)] : [], moves: SH(side, beat === 2 ? -2 : -1), head: [side, beat === 2 ? -1 : 0],
+        vfx: [...ghost(gx(0), gy(0), k), ...ghost(gx(1), gy(1), k + 1), flare(side, beat === 2 ? -2 : -1, k), ...(beat === 2 ? [toll(...bellAt(34, 28, ang), 3)] : []), ...(beat === 0 ? [["puff", side < 0 ? 13 : 24, 46, 1]] : [])],
+        fx: beat === 2 ? [["note", side < 0 ? 6 : 30, -6, k < 4 ? GHOST : PALE]] : [], ms: beat === 2 ? 240 : 170 };
+    }) },
     // Swallowing: a stray soul drifts in; he tips the helm, draws it into the slit, the eyes flare.
     swallow: { loop: false, frames: [
       { head: [1, 0], vfx: [...ghost(30, -6)], ms: 260 },
@@ -209,11 +222,12 @@
       { ...SINK(2), moves: SH(2, -2), legs: [LL(-1, 0), RL(1, 0)], fx: [["bang", 17, -8]], vfx: [["puff", 13, 46, 2], ["puff", 25, 46, 2]], ms: 260 },
       { ...SINK(2), moves: SH(2, -2), head: [-2, 1], ms: 220 }, { ...SINK(1), moves: SH(1, -1), head: [1, 0], blink: 1, ms: 220 }, { ms: 400 },
     ] },
-    // Sun: the slab set down, the helm turned up; the ghost-light dims to nothing in the warmth.
-    sun: { loop: true, frames: [
-      { lean: 1, head: [1, -2], band: -1, moves: SH(0, 1), recolor: { e: "#4a8a74" }, vfx: pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: "#d0a64a", S: "#f2d98a", W: "#ffffff" }), ms: 1000 },
-      { lean: 1, head: [1, -2], band: 0, moves: SH(0, 1), blink: 1, vfx: pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: "#d0a64a", S: "#f2d98a", W: "#ffffff" }), ms: 1000 },
-    ] },
+    // Sun: the slab set down beside him, the helm turned up to the warmth; a glint runs across the bronze,
+    // the ghost-light in his slit dims to nothing, and the souls about him fade away like morning mist.
+    sun: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ lean: 1, head: [1, -2], band: k % 2 ? 0 : -1, moves: SH(0, 1), blink: k > 1 ? 1 : 0,
+      recolor: { e: k > 1 ? "#2a4a40" : "#4a8a74", F: k > 1 ? DEEP : GHOST },
+      vfx: [...pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: "#d0a64a", S: "#f2d98a", W: "#ffffff" }), ["dots", "#fff6d0", 15 + k * 2, 1, 16 + k * 2, 2],
+        ["dots", "#f2d98a", 2, 0 + k, 5, 1 + k, 8, 2 + k], ...(k < 3 ? [wisp(30 + k, 30 - k * 4, k)] : [])], ms: 900 })) },
     // Threat, in profile: the slab forward, a crouch behind it, the bell high and back; the candles go
     // up in ghost-fire and the dead gather at his feet.
     threat: { loop: true, frames: [
@@ -259,4 +273,107 @@
       { ...S, ...SINK(1), vfx: [wisp(5, 40, 1), wisp(31, 40)], ms: 220 }, { ms: 600 },
     ] },
   };
+  // The clips the island gained last, his own as well.
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a";
+  const mound = (x, w) => ["dots", "#4a3a30", ...Array.from({ length: w }, (_, i) => [x + i, 47, ...(i && i < w - 1 ? [x + i, 46] : [])]).flat()];
+  // His crew in the churchyard: a ghost pup that will not leave him, a toad on a grave, a bat in the yew.
+  const pup = (x, f) => pix(x, f % 4 === 1 ? 39 : 40, [
+    "g....g..", "Gg..gG..", ".GGGGg..", ".GeGeG..", ".gGGGg.g", "..gGGGGg", "..gGGGg.", f % 2 ? "..g.g.g." : "...g.g.g",
+  ], { g: GHOST, G: PALE, e: "#0e0c10" });
+  const toad = (x, f) => [...pix(x, 41, ["sssssss", "sSSSSSs"], { s: STONE, S: "#a4a4ae" }), ...pix(x + 1, f % 4 === 2 ? 37 : 38, [".e.e.", "tTTTt", "tTtTt"], { t: "#4a6a3a", T: "#6a8a4a", e: "#d8c070" }), ["dots", "#4a3a30", x, 43, x + 6, 43]];
+  const bat = (x, y, f) => pix(x, y + (f % 2), f % 2 ? ["b.....b", "bb.k.bb", ".bkkkb.", "...k..."] : ["...k...", "bbkkkbb", "b..k..b"], { b: "#6a5a7a", k: "#3a2a44" });
+  const crewClip = (n) => ({ loop: true, cw: Math.round(AW * 4 / 3), frames: Array.from({ length: 8 }, (_, f) => ({
+    head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, ...(f === 6 ? RH(0, -1) : {}),
+    vfx: [...pup(42 + (f % 4 === 2 ? 1 : 0), f), ...(f % 4 === 1 ? [wisp(46, 37, f)] : []),
+      ...(n >= 2 ? toad(54, f) : []),
+      ...(n === 3 ? bat(64 + [0, 2, 4, 2][f % 4], 26 + [0, -2, 0, 2][f % 4], f) : []),
+      ...(f === 6 ? [toll(35, 9, 3)] : [])],
+    fx: n >= 2 && f === 6 ? [["note", 48, 32, GHOST]] : [], ms: 260 })) });
+
+  Object.assign(UNIQUE[NAME], {
+    // Context nearly full: the dead crowd round him wanting to be heard, one more soul each beat, and he
+    // bows under them; the candles flare with the press.
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ ...SINK(n), head: [0, n > 1 ? 1 : 0],
+      vfx: [...[[14, -4], [26, -2], [12, 22], [27, 30]].slice(0, n + 1).flatMap(([x, y], i) => ghost(x, y, n + i)), ...(n > 1 ? [flare(0, 0, n)] : [])], ms: n === 3 ? 520 : 380 })) },
+    // A tool failed and the job goes on: his boot catches a grave's edge, the bell clangs by itself, he
+    // steadies on the staff and bows to the grave, sorry.
+    stumble: { loop: false, frames: [
+      { legs: [RL(1, -1)], vfx: [mound(20, 7)], ms: 140 },
+      { lean: 2, dx: 1, head: [2, 1], legs: [RL(2, 0)], ...SW(36, 31, -80), vfx: [mound(20, 7), toll(39, 10, 3)], fx: [["bang", 17, -8]], ms: 140 },
+      { lean: 1, head: [1, 2], ...RH(0, 1), vfx: [mound(20, 7), toll(37, 9, 6)], ms: 220 },
+      { head: [-1, 3], ...SINK(1), vfx: [mound(20, 7)], ms: 360 }, { head: [-1, 2], blink: 1, vfx: [mound(20, 7)], ms: 160 }, { ms: 400 },
+    ] },
+    // Before he sleeps: the candles burn down one at a time, his helm nods, and a last wisp goes out.
+    yawn: { loop: false, frames: [
+      { head: [0, -1], band: -1, moves: RS(0, -1), vfx: [flare()], ms: 400 },
+      { head: [0, 1], ...dim(), vfx: [["dots", "#55545f", 2, 3], ["dots", GHOST, 10, 3]], ms: 400 },
+      { head: [0, 2], blink: 1, ...dim(), vfx: [wisp(10, 1)], ms: 500 },
+      { head: [0, 3], band: 1, blink: 1, ...dim(), ms: 900 },
+    ] },
+    // The user stopped him: one last toll, then the bell is lowered to the ground and laid still; the
+    // candles go out, his helm bows, and nothing rings.
+    stopped: { loop: false, frames: [
+      { ...RH(0, -2), vfx: [toll(35, 7, 4)], ms: 200 },
+      { ...SW(35, 31, -70), head: [1, 1], vfx: [toll(42, 12, 2)], ms: 200 },
+      { ...SW(34, 33, -40), head: [1, 2], ...dim(), ms: 700 },
+      { ...SW(34, 33, -40), head: [1, 2], ...dim(), blink: 1, ms: 160 },
+      { ...SW(34, 33, -40), head: [1, 3], ...dim(), ms: 700 },
+    ] },
+    // Out of turns until the plan resets: he keeps the vigil, kneeling by the slab; the candles burn
+    // lower, a soul sits by him and waits as well.
+    waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ ...SINK(3), head: [-1, 2], blink: k === 4 ? 1 : 0,
+      vfx: [flare(0, Math.min(3, k >> 1), k), ...ghost(34, 38 - (k % 2), k), ...(k % 3 === 2 ? [wisp(20, -2, k)] : [])], ms: 440 })) },
+    // The checks passed: he rings the bell high, three times, and the souls rise round him and dance in
+    // a ring, lit.
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => ({ ...SW(34 + (k % 2) * 3, 20 - (k % 2) * 2, -90 + (k % 2 ? 25 : -15)), head: [0, -1], recolor: GLOW, glow: 1,
+      vfx: [toll(36 + (k % 2) * 6, -1, 3 + k * 2), flare(0, 0, k), ...[0, 1, 2].flatMap((i) => { const a = (k * 0.9 + i * 2.1); return ghost(Math.round(18 + Math.cos(a) * 18), Math.round(18 + Math.sin(a) * 10), k + i); })],
+      fx: k === 2 ? [["star", 20, -10, GREEN], ["note", 30, -8, GHOST]] : [], ms: 220 })).concat([{ ms: 400 }]) },
+    // The checks failed: sirens. He kneels and sets his tomb slab before him, the candles pinched out: a
+    // gravestone, nothing more, and a wisp that looks round it.
+    cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ ...SINK(6), head: [0, 3], blink: 1, moves: SH(13, 0), recolor: { F: DEEP },
+      vfx: [["dots", "#55545f", 15, 3, 23, 2], ...(k === 3 ? [wisp(27, 10, k)] : []), ["dots", k % 2 ? SIREN : COP, 0, -6, 1, -6, 0, -5, 1, -5], ["dots", k % 2 ? COP : SIREN, 38, -8, 39, -8, 38, -7, 39, -7]],
+      fx: k ? [] : [["bang", 20, -8, SIREN]], ms: 200 })) },
+    // An answer about to run out of time: the bell rung fast and short, the candles gone amber, a boot
+    // tapping on the stones.
+    hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ ...SW(35 + (k % 2) * 2, 30, -90 + (k % 2 ? 12 : -12)), legs: k % 2 ? [LL(0, -2)] : [],
+      recolor: { F: AMBER, e: AMBER }, vfx: [toll(37 + (k % 2) * 4, 10, 2 + (k % 2) * 3), ["dots", AMBER, 2, 3, 10, 3]], fx: [B(17, -8)], ms: 160 })) },
+    // His crew in the churchyard: the ghost pup, then the toad, then the bat.
+    crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+  });
+}
+
+// The newer clips planned in his full grid: plan, subagent and web.
+{
+  const NAME = "Gravebell Warden";
+  const STONE = "#7a7a84", STONE2 = "#a4a4ae", GHOST = "#e8fffa", GHOSTD = "#8ac8c0", MOSS = "#5a7a4a";
+  const grave = (x, y) => pix(x, y, [".s.", "sSs", "sSs", "sss"], { s: STONE, S: STONE2 });
+  const GRAVES = [[40, 38], [43, 38], [40, 44], [43, 44]];
+  const ghost = (x, y, k) => pix(x, y, [".gg.", "gGGg", "gGGg", k ? "g.g." : ".g.g"], { g: GHOSTD, G: GHOST });
+  Object.assign(UNIQUE[NAME], {
+    // Planning: the graves of the yard rise in their rows, one by one, the last one marked fresh.
+    plan: { loop: true, frames: [1, 2, 3, 4, 4].map((n, k) => ({
+      head: [1, 2], vfx: [...GRAVES.slice(0, n).flatMap(([x, y]) => grave(x, y)), ...(k === 4 ? [["dots", MOSS, 43, 47, 45, 47]] : [])],
+      recolor: k === 4 ? { e: GHOST } : {}, glow: k === 4 ? 1 : 0, ms: k === 3 ? 400 : 260,
+    })) },
+    // A helper: a ghost slips out of the great bell and drifts away to do his errand.
+    subagent: { loop: true, frames: [
+      { recolor: { e: GHOST }, glow: 1, ms: 200 },
+      { vfx: ghost(4, 40, 0), ms: 180 },
+      { vfx: ghost(3, 32, 1), ms: 180 },
+      { vfx: ghost(2, 22, 0), ms: 180 },
+      { vfx: ghost(1, 12, 1), ms: 180 },
+      { vfx: ghost(1, 3, 0), ms: 180 },
+      { head: [-1, -1], ms: 300 },
+    ] },
+    // The web: he rings the hand bell; its toll goes out in rings and an echo comes back.
+    web: { loop: true, frames: [
+      { gear: [1, 0], ms: 120 },
+      { gear: [-1, 0], vfx: [["ring", 36, 9, 4, 3, GHOSTD, true]], ms: 140 },
+      { gear: [1, 0], vfx: [["ring", 36, 9, 7, 5, GHOSTD, true]], ms: 140 },
+      { vfx: [["ring", 36, 9, 10, 7, "#4a6a66", true]], ms: 200 },
+      { head: [1, 0], vfx: [["arc", 50, 9, 8, 150, 210, GHOST, 1]], ms: 200 },
+      { head: [1, 0], recolor: { e: GHOST }, glow: 1, vfx: [["arc", 50, 9, 6, 150, 210, GHOSTD, 1]], ms: 300 },
+      { ms: 200 },
+    ] },
+  });
 }
