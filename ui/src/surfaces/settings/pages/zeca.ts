@@ -1,7 +1,7 @@
 import { Bridge, type ZecaSpeaks } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
 import { LOOK_GROUPS } from "../../../character/looks";
-import { figureSet, memberByLook, membersOf, onFigureReady, setCast, VULTS, type CastId, type CastMember } from "../../../character/casts";
+import { CASTS, figureSet, memberByLook, onFigureReady, setCast, VULTS, type CastId, type CastMember } from "../../../character/casts";
 import { drawFrame, FrameCache, frameAt, type Frame, type SpriteSet } from "../../../character/sprites";
 import { perchOf } from "../../../character/zeca";
 import { el } from "../../../dom";
@@ -22,13 +22,23 @@ let browse: CastId | null = null;
 onFigureReady(() => redraw?.());
 
 /** A drawn cast's characters to pick from, each alive and greeting the pointer. */
-function memberGrid(members: readonly CastMember[], picked: CastMember | null, pick: (m: CastMember) => void): HTMLElement {
-  const canvases = liveFigures(members.map((m) => figureSet(m.species, m.lookId, false)));
-  return el("div", { class: "species-grid" }, ...members.map((m, n) => {
-    const card = figureCard(canvases[n]!, ...splitLabel(m.label), m === picked, () => pick(m));
-    card.dataset.setting = `figure:${m.id}`;
-    return card;
-  }));
+/** A cast's characters by its groups (the Warriors' eras), as the species are by where they live. */
+function memberGrid(castId: CastId, picked: CastMember | null, pick: (m: CastMember) => void): HTMLElement[] {
+  const cast = CASTS.find((c) => c.id === castId);
+  if (!cast) return [];
+  const groups = cast.groups.length ? cast.groups : [{ id: "", label: "" }];
+  return groups.flatMap((g) => {
+    const members = cast.members.filter((m) => !cast.groups.length || m.group === g.id);
+    if (!members.length) return [];
+    const canvases = liveFigures(members.map((m) => figureSet(m.species, m.lookId, false)));
+    const grid = el("div", { class: "species-grid" }, ...members.map((m, n) => {
+      const card = figureCard(canvases[n]!, ...splitLabel(m.label), m === picked, () => pick(m));
+      card.dataset.setting = `figure:${m.id}`;
+      return card;
+    }));
+    grid.setAttribute("aria-label", t(g.label || cast.label));
+    return g.label ? [el("h3", { class: "species-family", text: t(g.label) }), grid] : [grid];
+  });
 }
 
 /** What Zeca remembers, and what may work on it: Settings → Memory (deep link `chatmemory`,
@@ -332,7 +342,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       ] : [
         el("h2", { class: "settings-group-title", text: t("Character") }),
         el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
-        memberGrid(membersOf(kind), member, (m) => void choose({ species: m.species, look: m.lookId })),
+        ...memberGrid(kind, member, (m) => void choose({ species: m.species, look: m.lookId })),
       ]),
     ),
   ];
