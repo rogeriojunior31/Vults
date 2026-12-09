@@ -2278,6 +2278,8 @@ export default {
   "Ashen Lich · Red-headed vulture": "Liche Ceniciento · Buitre cabecirrojo",
   "Barrow Revenant · Cape vulture": "Aparecido del Túmulo · Buitre del Cabo",
   "Weeping Banshee · Egyptian vulture": "Banshee Llorosa · Alimoche común",
+  "Ramskull Reaver · White-backed vulture": "Segador del Cráneo de Carnero · Buitre dorsiblanco africano",
+  "Stonegate Keeper · Slender-billed vulture": "Guardián de la Puerta de Piedra · Buitre picofino",
   "Velvet Mobster · White-headed vulture": "Mafioso de Terciopelo · Buitre cabeciblanco",
   "Dustwind Gunslinger · Rueppell's vulture": "Pistolero del Viento de Polvo · Buitre moteado",
   "Brass Mercenary · Greater yellow-headed vulture": "Mercenario de Latón · Zopilote selvático",

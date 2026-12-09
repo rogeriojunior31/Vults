@@ -388,7 +388,9 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
 - The page's exporter writes one JSON per character (`DrawnSheet` in `ui/src/character/drawn/sheet.ts`):
   the drawing as made, a `small` copy resampled to 32 rows over the wire (the island's pill holds 33),
   every clip the island plays, `plan`, `subagent` and `web` (a bird has none and plays `read` or
-  `search`: `NEAREST_STEP` in `ui/src/character/director.ts`), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
+  `search`: `NEAREST_STEP` in `ui/src/character/director.ts`), the later clips a character has
+  (`heavy` over its step when the context is 85% full, `waiting` at a usage limit, where a bird
+  sleeps, `yawn` for its doze, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
   flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
   warriors' into `ui/src/character/casts/warriors/`.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first
@@ -398,7 +400,7 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
 - `wear` makes a sheet a sprite set like a bird's. The scenes lay it out in the small cells and draw
   the drawing as made, as large as the room over the wire allows (`fineScale`): every character shrinks
   alike, so the brutes stay a third taller, never past the drawing nor under its small cells. A moment
-  the page has no clip for borrows its nearest (a doze is its sleep, a wake its hello).
+  the page has no clip for borrows its nearest (a doze is its yawn or its sleep, a wake its hello).
 - The director plays `takeoff` before a flight and `land` after it; in the air it is its own bird,
   with the wingbeats of its species.
 

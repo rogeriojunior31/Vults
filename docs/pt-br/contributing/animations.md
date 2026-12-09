@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 4caf8aedf0ab -->
+<!-- source: 81c5836fcba9 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -420,7 +420,9 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
 - O exportador da página escreve um JSON por personagem (`DrawnSheet` em `ui/src/character/drawn/sheet.ts`):
   o desenho como foi feito, uma cópia `small` reamostrada para 32 linhas acima do fio (a pílula da ilha comporta 33),
   todo clipe que a ilha toca, `plan`, `subagent` e `web` (uma ave não tem nenhum deles e toca `read`
-  ou `search`: `NEAREST_STEP` em `ui/src/character/director.ts`), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
+  ou `search`: `NEAREST_STEP` em `ui/src/character/director.ts`), os clipes mais novos que um personagem tem
+  (`heavy` sobre o passo quando o contexto chega a 85%, `waiting` num limite de uso, onde uma ave
+  dorme, `yawn` no cochilo, e `stumble`, `stopped`, `celebrate`, `cops` e `hurry`, ainda não tocados), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
   partes de voo dessa ave desenhadas do jeito dela. `node design/mascots/warriors/v3/export.mjs` escreve as
   dos guerreiros em `ui/src/character/casts/warriors/`.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lista os personagens e carrega cada ficha no primeiro
@@ -430,7 +432,7 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
 - `wear` transforma uma ficha num conjunto de sprites como o de uma ave. As cenas o posicionam nas células pequenas e desenham
   o desenho como foi feito, tão grande quanto o espaço acima do fio permite (`fineScale`): todo personagem encolhe
   igual, então os brutos continuam um terço mais altos, nunca além do desenho nem abaixo das suas células pequenas. Um momento
-  para o qual a página não tem clipe usa o mais próximo (um cochilo é o sono dele, um acordar o seu olá).
+  para o qual a página não tem clipe usa o mais próximo (um cochilo é o bocejo ou o sono dele, um acordar o seu olá).
 - O diretor toca `takeoff` antes de um voo e `land` depois dele; no ar ele é a sua própria ave,
   com as batidas de asa da sua espécie.
 

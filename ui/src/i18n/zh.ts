@@ -2278,6 +2278,8 @@ export default {
   "Ashen Lich · Red-headed vulture": "灰烬巫妖 · 黑兀鹫",
   "Barrow Revenant · Cape vulture": "古冢亡魂 · 南非兀鹫",
   "Weeping Banshee · Egyptian vulture": "哭泣女妖 · 白兀鹫",
+  "Ramskull Reaver · White-backed vulture": "羊颅收割者 · 白背兀鹫",
+  "Stonegate Keeper · Slender-billed vulture": "石门守护者 · 细嘴兀鹫",
   "Velvet Mobster · White-headed vulture": "天鹅绒黑帮 · 白头鹫",
   "Dustwind Gunslinger · Rueppell's vulture": "尘风枪手 · 黑白兀鹫",
   "Brass Mercenary · Greater yellow-headed vulture": "黄铜佣兵 · 大黄头美洲鹫",

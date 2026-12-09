@@ -9,9 +9,16 @@ const MIN_MS = 600;
 /** States a human must see now. */
 const URGENT = new Set(["approval", "question", "fail"]);
 /** A step a drawn cast acts out as its own (planning, a helper, the web) that a bird plays as its nearest. */
-const NEAREST_STEP: Record<string, string> = { plan: "read", subagent: "search", web: "search" };
-const playable = (set: SpriteSet, name: string): string =>
-  set.clips[name] ? name : set.clips[NEAREST_STEP[name] ?? ""] ? NEAREST_STEP[name]! : "idle";
+const NEAREST_STEP: Record<string, string> = { plan: "read", subagent: "search", web: "search", waiting: "sleep" };
+/** The clip a set plays for a wanted name; "a|b" asks for a, else b (behavior.ts, clipFor). */
+const playable = (set: SpriteSet, name: string): string => {
+  for (const n of name.split("|")) {
+    if (set.clips[n]) return n;
+    const near = NEAREST_STEP[n];
+    if (near && set.clips[near]) return near;
+  }
+  return "idle";
+};
 /** Width of a species' flight frames, in cells: Zeca's 37, a condor's 73. */
 const flyW = (set: SpriteSet) => Math.max(...set.parts.glide.map((r) => r.length));
 

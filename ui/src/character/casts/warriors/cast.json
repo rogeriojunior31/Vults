@@ -25,6 +25,8 @@
     { "id": "lich", "look": "warrior-lich", "species": "sarcogyps", "group": "3", "label": "Ashen Lich · Red-headed vulture" },
     { "id": "revenant", "look": "warrior-revenant", "species": "gyps-coprotheres", "group": "3", "label": "Barrow Revenant · Cape vulture" },
     { "id": "banshee", "look": "warrior-banshee", "species": "neophron", "group": "3", "label": "Weeping Banshee · Egyptian vulture" },
+    { "id": "reaver", "look": "warrior-reaver", "species": "gyps-africanus", "group": "3", "label": "Ramskull Reaver · White-backed vulture" },
+    { "id": "keeper", "look": "warrior-keeper", "species": "gyps-tenuirostris", "group": "3", "label": "Stonegate Keeper · Slender-billed vulture" },
     { "id": "mobster", "look": "warrior-mobster", "species": "trigonoceps", "group": "4", "label": "Velvet Mobster · White-headed vulture" },
     { "id": "gunslinger", "look": "warrior-gunslinger", "species": "gyps-rueppelli", "group": "4", "label": "Dustwind Gunslinger · Rueppell's vulture" },
     { "id": "mercenary", "look": "warrior-mercenary", "species": "melambrotus", "group": "4", "label": "Brass Mercenary · Greater yellow-headed vulture" },

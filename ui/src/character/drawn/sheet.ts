@@ -20,7 +20,7 @@ export interface DrawnSheet {
 }
 
 /** Moments the island plays on a bird that a drawn page has no clip for: its nearest drawn one. */
-const NEAREST: Record<string, string> = { doze: "sleep", wake: "hello", court: "dance", fed: "swallow" };
+const NEAREST: Record<string, string[]> = { doze: ["yawn", "sleep"], wake: ["hello"], court: ["dance"], fed: ["swallow"] };
 
 /** Flight frames' parts, by name in the director (`flyW`, `flightFrame`). */
 const FLIGHT = ["glide", "glide_v", "fly_fold", "fly_up", "fly_down"];
@@ -87,7 +87,10 @@ export function wear(sheet: DrawnSheet, bird: SpriteSet): SpriteSet {
       if (ff) frames.set(f, ff);
     });
   const clips: Record<string, Clip> = { ...sheet.small.clips, fly };
-  for (const [moment, drawn] of Object.entries(NEAREST)) if (!clips[moment] && clips[drawn]) clips[moment] = clips[drawn];
+  for (const [moment, drawn] of Object.entries(NEAREST)) {
+    const found = drawn.find((d) => clips[d]);
+    if (!clips[moment] && found) clips[moment] = clips[found];
+  }
   return {
     palette, parts, clips, emotes, perch: sheet.small.perch, span: bird.span,
     fine: { set: full, frames, perch: sheet.perch, pivot: sheet.size[0] / 2, per: sheet.perch / sheet.small.perch },
