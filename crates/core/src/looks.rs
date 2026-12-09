@@ -333,20 +333,14 @@ impl Outfit {
     }
 
     /// What Zeca wears today: the calendar's look for `Auto` (none until the app says the date),
-    /// nothing for `None`, the chosen look otherwise.
+    /// nothing for `None`, the chosen look otherwise. The Flock's Type never changes it: he is a
+    /// drawn character only when his look is one.
     pub fn worn(self, today: Option<Date>) -> Option<Outfit> {
         match self {
             Outfit::Auto => today.and_then(Outfit::seasonal),
             Outfit::None => None,
             look => Some(look),
         }
-    }
-
-    /// What the view says he wears. Under a drawn Type, `Auto` stays `Auto` (he is that cast's
-    /// figure of his species; a figure wears no seasonal hat) and `None` stays `None` (he keeps his
-    /// feathers), so the island can tell the two apart.
-    pub fn shown(self, today: Option<Date>, drawn_cast: bool) -> Option<Outfit> {
-        if drawn_cast { Some(self) } else { self.worn(today) }
     }
 }
 
@@ -542,9 +536,6 @@ mod tests {
         // No date yet: nothing, rather than a guess.
         assert_eq!(Outfit::Auto.worn(None), None);
         assert_eq!(Outfit::None.worn(halloween), None);
-        assert_eq!(Outfit::Auto.shown(halloween, true), Some(Outfit::Auto));
-        assert_eq!(Outfit::None.shown(halloween, true), Some(Outfit::None));
-        assert_eq!(Outfit::Auto.shown(halloween, false), Some(Outfit::WitchHat));
         assert_eq!(Outfit::Sunglasses.worn(halloween), Some(Outfit::Sunglasses));
         assert_eq!(Outfit::Dreads.worn(halloween), Some(Outfit::Dreads));
         assert_eq!(Outfit::SantaHat.worn(None), Some(Outfit::SantaHat));

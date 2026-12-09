@@ -50,11 +50,9 @@ export function assignSpecies(shown: SessionView[]): void {
   assigned = new Map(shown.map((s) => [key(s), { species: s.species, look: s.specialist?.look ?? null, specialist: !!s.specialist }]));
 }
 
-/** Under a drawn Type the view's look is `auto` while Zeca follows it; any other look is his own
- *  (`none`: his feathers), as Settings → Zeca → Type picked. */
-const follows = (): boolean => look === "auto";
-/** Zeca's own sprite set: the chat and the empty wire (a drawn character when the Type or his look says so). */
-export const zecaSet = (): SpriteSet => figureSet(zecaSpecies(), look, follows());
+/** Zeca's own sprite set: the chat and the empty wire. He never follows the Flock's Type: he is a
+ *  drawn character only when his look is one (Settings → Zeca → Type). */
+export const zecaSet = (): SpriteSet => figureSet(zecaSpecies(), look, false);
 /** The sprite set of a session's bird, by its key ("agent:id"). Zeca wears a look, and a
  *  specialist's run its profile's (UX8-PROJ); every other bird none. */
 export const speciesOf = (k: string): SpriteSet => {
@@ -64,5 +62,5 @@ export const speciesOf = (k: string): SpriteSet => {
   return bird.specialist ? specialistSpriteSet(bird.species, bird.look).set : figureSet(bird.species, null);
 };
 
-/** The face Zeca's chat shows: the drawn black vulture, or the drawn character he is (the Type or his look). */
-export const zecaFace = (): SpriteSet => (figureFor(zecaSpecies(), look, follows()) ? zecaSet() : ZECA);
+/** The face Zeca's chat shows: the drawn black vulture, or the drawn character his look is. */
+export const zecaFace = (): SpriteSet => (figureFor(zecaSpecies(), look, false) ? zecaSet() : ZECA);

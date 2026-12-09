@@ -44,7 +44,7 @@ function castRoster(cast: CastEntry): HTMLElement {
     "section",
     { class: "card flock-preview" },
     ...groups.flatMap((g) => rowOf(cast.members.filter((m) => m.group === g.id || !cast.groups.length), g.label && t(g.label))),
-    el("p", { class: "hint", text: t("Every session is its species' character; Zeca too, unless his look is another one.") }),
+    el("p", { class: "hint", text: t("Every session is its species' character. Zeca stays a vulture unless you pick him one.") }),
   );
 }
 
@@ -78,7 +78,7 @@ export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
           state.cast = c;
           ctx.render();
         }),
-        t("Zeca and the specialists follow it; a look picked for them can still be any character."),
+        t("Zeca and the specialists keep their own look; pick them a character on their own pages."),
         {
           reset: {
             field: "cast",

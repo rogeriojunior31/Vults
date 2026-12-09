@@ -1,7 +1,7 @@
 import { Bridge, type ZecaSpeaks } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
 import { LOOK_GROUPS } from "../../../character/looks";
-import { castNow, figureSet, fullSet, memberByLook, memberFor, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastMember } from "../../../character/casts";
+import { figureSet, fullSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastMember } from "../../../character/casts";
 import { drawFrame, frameAt, type Frame } from "../../../character/sprites";
 import { perchOf } from "../../../character/zeca";
 import { el } from "../../../dom";
@@ -135,11 +135,11 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   setCast(state.cast);
   redraw = () => { if (state.page === "zeca") ctx.render(); };
-  // `auto` follows Settings → Flock → Type; a character's look is that one; any other keeps his feathers.
+  // He never follows Settings → Flock → Type: a character's look makes him that one, any other keeps
+  // his feathers (a black vulture until the user picks otherwise).
   const look = state.zecaLook || "auto";
-  const follows = look === "auto";
-  const kind = memberByLook(look)?.cast ?? (follows ? castNow() : VULTS);
-  const member = memberByLook(look) ?? (follows ? memberFor(kind, state.zecaSpecies) : null);
+  const member = memberByLook(look) ?? null;
+  const kind = member?.cast ?? VULTS;
   const choose = async (next: { species: string; look: string }) => {
     if (next.species !== state.zecaSpecies) {
       await Bridge.setZecaSpecies(next.species);
@@ -226,7 +226,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       drawFrame(c, set, frame, 10, WIRE - perchOf(set), SCALE);
     }
     if (state.zeca) {
-      const figure = figureSet(state.zecaSpecies, follows ? null : look, follows);
+      const figure = figureSet(state.zecaSpecies, look, false);
       const set = fullSet(figure);
       const hello = heroHover !== null ? set.clips.hello : undefined;
       const frame = hello ? frameAt(hello, performance.now() - heroHover!) : frameAt(set.clips.idle, performance.now());
@@ -287,9 +287,9 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         row(
           t("Type"),
           t("A vulture in his own feathers, or a character of a drawn cast."),
-          // The Flock's own Type is followed (Auto); another one is his alone.
-          castList(kind, (id) => choose(id === castNow() ? { species: state.zecaSpecies, look: "auto" } : id === VULTS ? { species: state.zecaSpecies, look: "none" } : switchCast(id, state.zecaSpecies))),
-          t("Settings → Flock → Type is what he follows on his own; picking another here makes it his alone."),
+          // Back to the birds: his feathers and the season's hat (Auto).
+          castList(kind, (id) => choose(id === VULTS ? { species: state.zecaSpecies, look: "auto" } : switchCast(id, state.zecaSpecies))),
+          t("He is a vulture until you pick him a character; the Flock's Type does not change him."),
         ),
         kind === VULTS ? row(
           t("What he wears"),

@@ -110,8 +110,8 @@ export function setCast(next: CastId | undefined): void {
 export const castNow = (): CastId => cast;
 
 /** The member a figure is drawn as, or null for the bird. A figure look always is one; a figure
- *  that follows the Type (a session, Zeca) is its species' member of the cast on. A specialist does
- *  not follow it: its own look says bird or which member. */
+ *  that follows the Type (a session) is its species' member of the cast on. Zeca and a specialist do
+ *  not follow it: their own look says bird or which member. */
 export function figureFor(species: string, look: string | null | undefined, followCast = true): CastMember | null {
   const picked = memberByLook(look);
   if (picked) return picked;

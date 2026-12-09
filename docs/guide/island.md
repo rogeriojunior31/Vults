@@ -47,9 +47,9 @@ Zeca**, his Type, species and look. [Animations](../contributing/animations.md) 
 figures, one per species, in five eras: the Alphas, the brutes of Era II (they stand taller), the
 dead, the gangsters and the techs. Each one acts out every step the birds do, with a scene of its
 own when the agent plans, sends out a subagent or goes to the web. After a long rest it turns into
-its own bird to fly, and lands back as itself. Every session is its species' warrior; Zeca follows
-the Flock's Type unless **Settings → Zeca → Type** picks his own: a vulture in his own feathers, or
-any warrior from a grid of them. A specialist or a scheduled task picks its Type and character in its
+its own bird to fly, and lands back as itself. Every session is its species' warrior; Zeca stays
+a vulture (a black vulture by default), whatever the Flock's Type, until **Settings → Zeca → Type** (or the first-run setup)
+picks him a warrior from a grid of them. A specialist or a scheduled task picks its Type and character in its
 editor. On the Flock and Zeca pages the figures move, and greet the pointer resting on them.
 
 ### Zeca's seasonal looks

@@ -5,8 +5,9 @@
 import { AGENTS as REGISTRY } from "../../agents";
 import { Bridge, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type VoiceStatus } from "../../bridge";
 import { brandMark } from "../../brands";
+import { CASTS, figureSet, fullSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastEntry, type CastMember } from "../../character/casts";
 import { SPECIES, speciesSet } from "../../character/flock";
-import { dress, LOOK_GROUPS } from "../../character/looks";
+import { LOOK_GROUPS } from "../../character/looks";
 import { drawFrame, frameAt, type Clip, type SpriteSet } from "../../character/sprites";
 import { perchOf } from "../../character/zeca";
 import { CONNECTORS, connectorError } from "../../connectors";
@@ -17,6 +18,7 @@ import { icon, type IconName } from "../../island/icons";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
 import { VOICE_MODEL_LABELS } from "../../voice-command-readiness";
 import { FLOCK_POOLS, FLOCKS } from "../settings/flock-pools";
+import { castList, figureCard, liveFigures, splitLabel } from "../settings/figures";
 import { diff, toggle } from "../settings/pieces";
 
 type Step = "welcome" | "agents" | "zeca" | "flock" | "voice" | "connections" | "done";
@@ -47,6 +49,8 @@ const seen = new Set<Step>(["welcome"]);
 let leaving = false;
 let language: string | null = null;
 let zeca = true, zecaSpecies = "atratus", zecaLook = "auto", flock: Flock = "brazil", visitors = true;
+/** The Flock's Type: "vults" (the birds) or a drawn cast's id. */
+let cast = VULTS;
 let sounds = true, autostart = false;
 const agents = new Map<InstallAgent, { status: InstallStatus | null; pending: InstallPreview | null; message: { text: string; error: boolean } | null; busy: boolean }>(
   AGENTS.map((a) => [a.kind, { status: null, pending: null, message: null, busy: false }]),
@@ -104,7 +108,27 @@ function bird(set: () => SpriteSet, clip: (s: SpriteSet) => Clip, scale: number,
   birds.push({ canvas, set, clip: () => clip(set()), scale, wire: WIRE });
   return canvas;
 }
-const zecaSet = () => dress(speciesSet(zecaSpecies), !zecaLook || zecaLook === "auto" ? null : zecaLook);
+// Zeca is a drawn character only when his look is one; the Flock's Type does not change him.
+const zecaSet = () => figureSet(zecaSpecies, zecaLook || "auto", false);
+/** Zeca's Type: the one his look belongs to, else the birds. */
+const zecaKind = () => memberByLook(zecaLook)?.cast ?? VULTS;
+// A character's sheet arrived: its card drew the bird in its place.
+onFigureReady(() => render());
+
+/** A drawn cast's characters by its groups (the Warriors' eras), each alive and greeting the pointer;
+ *  with `pick`, each a button that picks it. */
+function castGroups(c: CastEntry, picked: CastMember | null, pick?: (m: CastMember) => void): HTMLElement[] {
+  const groups = c.groups.length ? c.groups : [{ id: "", label: "" }];
+  return groups.flatMap((g) => {
+    const members = membersOf(c.id).filter((m) => !c.groups.length || m.group === g.id);
+    if (!members.length) return [];
+    const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+    const cards = members.map((m, n) => figureCard(canvases[n]!, ...splitLabel(m.label), pick ? m === picked : null, pick && (() => pick(m))));
+    const list = el(pick ? "div" : "ul", { class: pick ? "species-grid" : "flock-birds setup-wire" }, ...cards);
+    list.setAttribute("aria-label", g.label ? t(g.label) : t(c.label));
+    return [...(g.label ? [el("h2", { class: "setup-label", text: t(g.label) })] : []), list];
+  });
+}
 /** The bird the last page shows: Zeca, or with him off the flock's first. */
 const hostSet = () => (zeca ? zecaSet() : speciesSet((FLOCK_POOLS[flock] ?? FLOCK_POOLS.brazil)[0]!));
 
@@ -311,6 +335,21 @@ function zecaStep(): HTMLElement[] {
     zecaLook = look.value;
     try { await Bridge.setZecaLook(look.value); } catch { zecaLook = before; render(); }
   });
+  const kind = zecaKind();
+  const member = memberByLook(zecaLook) ?? null;
+  const choose = async (next: { species: string; look: string }) => {
+    if (next.species !== zecaSpecies) {
+      await Bridge.setZecaSpecies(next.species);
+      zecaSpecies = next.species;
+    }
+    await Bridge.setZecaLook(next.look);
+    zecaLook = next.look;
+    render();
+  };
+  // Back to the birds: his feathers and the season's hat (Auto).
+  const type = castList(kind, (id) => choose(id === VULTS ? { species: zecaSpecies, look: "auto" } : switchCast(id, zecaSpecies)));
+  type.setAttribute("aria-label", t("Type"));
+  const drawn = CASTS.find((c) => c.id === kind && c.id !== VULTS);
   const current = SPECIES.find((x) => x.id === zecaSpecies);
   const others = SPECIES.filter((x) => x.family !== "new-world");
   return [
@@ -326,15 +365,23 @@ function zecaStep(): HTMLElement[] {
             el("div", { class: "setup-zeca-portrait" }, bird(zecaSet, (x) => x.clips.idle, 4, t("Zeca, in the look you picked"))),
             el("div", { class: "setup-zeca-about" },
               el("strong", { class: "setup-zeca-name", text: "Zeca" }),
-              current ? el("span", { class: "muted", text: `${t(current.name)} · ${current.latin}` }) : null,
-              fold("fold:look", t("Dress him up (optional)"), !!zecaLook && zecaLook !== "auto",
+              member ? el("span", { class: "muted", text: splitLabel(member.label).join(" · ") })
+                : current ? el("span", { class: "muted", text: `${t(current.name)} · ${current.latin}` }) : null,
+              drawn ? null : fold("fold:look", t("Dress him up (optional)"), !!zecaLook && zecaLook !== "auto",
                 el("label", { class: "setup-look" }, el("span", { text: t("What he wears") }), look),
                 el("span", { class: "muted", text: t("Only Zeca wears it; the flock keeps its feathers.") })))),
-          el("h2", { class: "setup-label", text: t("Vultures of the Americas") }),
-          el("div", { class: "species-grid" }, ...SPECIES.filter((x) => x.family === "new-world").map(speciesCard)),
-          // The one picked from the far list keeps it open.
-          fold("fold:species", t("Vultures of Africa, Europe and Asia"), others.some((x) => x.id === zecaSpecies),
-            el("div", { class: "species-grid" }, ...others.map(speciesCard))),
+          el("h2", { class: "setup-label", text: t("Type") }),
+          el("p", { class: "note", text: t("A vulture in his own feathers, or a character of a drawn cast.") }),
+          type,
+          ...(drawn
+            ? castGroups(drawn, member, (m) => void choose({ species: m.species, look: m.lookId }))
+            : [
+                el("h2", { class: "setup-label", text: t("Vultures of the Americas") }),
+                el("div", { class: "species-grid" }, ...SPECIES.filter((x) => x.family === "new-world").map(speciesCard)),
+                // The one picked from the far list keeps it open.
+                fold("fold:species", t("Vultures of Africa, Europe and Asia"), others.some((x) => x.id === zecaSpecies),
+                  el("div", { class: "species-grid" }, ...others.map(speciesCard))),
+              ]),
         ]
       : []),
   ];
@@ -358,6 +405,14 @@ function flockStep(): HTMLElement[] {
   }));
   choices.setAttribute("role", "group");
   choices.setAttribute("aria-label", t("Flock"));
+  const type = castList(cast, async (c) => {
+    await Bridge.setCast(c);
+    cast = c;
+    setCast(c);
+    render();
+  });
+  type.setAttribute("aria-label", t("Type"));
+  const drawn = CASTS.find((c) => c.id === cast && c.id !== VULTS);
   const pool = FLOCK_POOLS[flock] ?? FLOCK_POOLS.brazil;
   const wire = el("ul", { class: "flock-birds setup-wire" }, ...pool.map((id) => {
     const x = SPECIES.find((y) => y.id === id);
@@ -367,14 +422,19 @@ function flockStep(): HTMLElement[] {
   // The switch before the gallery: a long flock must not push the step's other choice away.
   return [
     ...head(t("Flock"), t("Your sessions' birds: where they come from, and who drops by.")),
-    choices,
+    el("h2", { class: "setup-label", text: t("Type") }),
+    el("p", { class: "note", text: t("Draw the flock as vultures, or as a drawn cast: each species its own character.") }),
+    type,
+    // A drawn cast draws from its own characters: where the vultures come from does not apply.
+    ...(drawn ? [] : [el("h2", { class: "setup-label", text: t("The flock draws from") }), choices]),
     feature("visitors", t("Rare visitors"), t("Now and then a vulture from outside your flock crosses the sky once. It never lands."), visitors, async (on) => {
       await Bridge.setVisitors(on);
       visitors = on;
       render();
     }),
-    el("p", { class: "note", text: t("{n} species, plus a king vulture once three sessions are on the wire.", { n: pool.length }) }),
-    wire,
+    ...(drawn
+      ? [el("p", { class: "note", text: t("Every session is its species' character. Zeca stays a vulture unless you pick him one.") }), ...castGroups(drawn, null)]
+      : [el("p", { class: "note", text: t("{n} species, plus a king vulture once three sessions are on the wire.", { n: pool.length }) }), wire]),
   ];
 }
 
@@ -667,6 +727,8 @@ async function start(): Promise<void> {
     zecaSpecies = s.zecaSpecies;
     zecaLook = s.zecaLook;
     flock = s.flock;
+    cast = s.cast;
+    setCast(cast);
     visitors = s.visitors;
     sounds = s.sounds;
     autostart = s.autostart;

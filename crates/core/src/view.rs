@@ -645,7 +645,7 @@ impl State {
                 })
                 .collect(),
             boards,
-            look: self.outfit.shown(self.today, self.cast.is_drawn()),
+            look: self.outfit.worn(self.today),
             cast: self.cast,
             focus: self.focus.as_ref().map(SessionRef::from),
             front: self.front().map(SessionRef::from),
