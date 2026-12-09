@@ -117,8 +117,8 @@ export function splitLabel(label: string): [string, string] {
 }
 
 /** Every Type as a list, each with its own face (its portrait, as the Nest's roster draws one): the
- *  birds' black vulture, a cast's icon member. */
-export function castList(current: CastId, change: (id: CastId) => Promise<void>, casts: readonly CastEntry[] = CASTS): HTMLElement {
+ *  birds' black vulture, a cast's icon member. A change that returns nothing only browses. */
+export function castList(current: CastId, change: (id: CastId) => Promise<void> | void, casts: readonly CastEntry[] = CASTS): HTMLElement {
   const box = el("div", { class: "cast-list" });
   box.setAttribute("role", "radiogroup");
   const paintOn = (id: CastId) => {
@@ -135,7 +135,9 @@ export function castList(current: CastId, change: (id: CastId) => Promise<void>,
         if (b.classList.contains("on") || box.getAttribute("aria-busy") === "true") return;
         const before = (box.querySelector(".cast-option.on") as HTMLElement | null)?.dataset.cast ?? current;
         paintOn(c.id);
-        saveSetting(box, () => change(c.id), () => paintOn(before));
+        // A change that only shows another list saves nothing, so it says nothing.
+        const saving = change(c.id);
+        if (saving) saveSetting(box, () => saving, () => paintOn(before));
       },
     }, faceCanvas(c.iconSet(), 40, "cast-face"), el("span", { class: "cast-name", text: t(c.label) }));
     b.dataset.cast = c.id;

@@ -5,7 +5,7 @@
 import { AGENTS as REGISTRY } from "../../agents";
 import { Bridge, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type VoiceStatus } from "../../bridge";
 import { brandMark } from "../../brands";
-import { CASTS, figureSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastEntry, type CastMember } from "../../character/casts";
+import { CASTS, figureSet, memberByLook, membersOf, onFigureReady, setCast, VULTS, type CastEntry, type CastId, type CastMember } from "../../character/casts";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { FrameCache, frameAt, type Clip, type SpriteSet } from "../../character/sprites";
@@ -52,6 +52,8 @@ let language: string | null = null;
 let zeca = true, zecaSpecies = "atratus", zecaLook = "auto", flock: Flock = "brazil", visitors = true;
 /** The Flock's Type: "vults" (the birds) or a drawn cast's id. */
 let cast = VULTS;
+/** The Type whose list Zeca's step shows. Picking a Type only browses: Zeca changes with a figure. */
+let zecaBrowse: CastId | null = null;
 let sounds = true, autostart = false;
 const agents = new Map<InstallAgent, { status: InstallStatus | null; pending: InstallPreview | null; message: { text: string; error: boolean } | null; busy: boolean }>(
   AGENTS.map((a) => [a.kind, { status: null, pending: null, message: null, busy: false }]),
@@ -313,17 +315,23 @@ function agentsStep(): HTMLElement[] {
 
 // ── Zeca ──────────────────────────────────────────────────────────────────────
 
+/** He wears this bird: its species, and no character's look. */
+const wearsBird = (id: string): boolean => !memberByLook(zecaLook) && id === zecaSpecies;
+
 function speciesCard(s: (typeof SPECIES)[number]): HTMLElement {
-  const b = keyed(el("button", { class: `species${s.id === zecaSpecies ? " on" : ""}`, onclick: async () => {
-    if (s.id === zecaSpecies) return;
+  const b = keyed(el("button", { class: `species${wearsBird(s.id) ? " on" : ""}`, onclick: async () => {
+    if (wearsBird(s.id)) return;
+    // A character picked before gives way to the bird, in the season's hat.
+    if (memberByLook(zecaLook)) { await Bridge.setZecaLook("auto"); zecaLook = "auto"; }
     await Bridge.setZecaSpecies(s.id);
     zecaSpecies = s.id;
+    zecaBrowse = null;
     render();
   } },
   bird(() => speciesSet(s.id), (set) => set.clips.idle, 2),
   el("span", { class: "species-name", text: t(s.name) }),
   el("span", { class: "species-latin", text: s.latin })), `species:${s.id}`);
-  b.setAttribute("aria-pressed", String(s.id === zecaSpecies));
+  b.setAttribute("aria-pressed", String(wearsBird(s.id)));
   return b;
 }
 
@@ -339,7 +347,7 @@ function zecaStep(): HTMLElement[] {
     zecaLook = look.value;
     try { await Bridge.setZecaLook(look.value); } catch { zecaLook = before; render(); }
   });
-  const kind = zecaKind();
+  const kind = zecaBrowse ?? zecaKind();
   const member = memberByLook(zecaLook) ?? null;
   const choose = async (next: { species: string; look: string }) => {
     if (next.species !== zecaSpecies) {
@@ -348,10 +356,10 @@ function zecaStep(): HTMLElement[] {
     }
     await Bridge.setZecaLook(next.look);
     zecaLook = next.look;
+    zecaBrowse = null;
     render();
   };
-  // Back to the birds: his feathers and the season's hat (Auto).
-  const type = castList(kind, (id) => choose(id === VULTS ? { species: zecaSpecies, look: "auto" } : switchCast(id, zecaSpecies)));
+  const type = castList(kind, (id) => { zecaBrowse = id; render(); });
   type.setAttribute("aria-label", t("Type"));
   const drawn = CASTS.find((c) => c.id === kind && c.id !== VULTS);
   const current = SPECIES.find((x) => x.id === zecaSpecies);
@@ -371,7 +379,7 @@ function zecaStep(): HTMLElement[] {
               el("strong", { class: "setup-zeca-name", text: "Zeca" }),
               member ? el("span", { class: "muted", text: splitLabel(member.label).join(" · ") })
                 : current ? el("span", { class: "muted", text: `${t(current.name)} · ${current.latin}` }) : null,
-              drawn ? null : fold("fold:look", t("Dress him up (optional)"), !!zecaLook && zecaLook !== "auto",
+              member ? null : fold("fold:look", t("Dress him up (optional)"), !!zecaLook && zecaLook !== "auto",
                 el("label", { class: "setup-look" }, el("span", { text: t("What he wears") }), look),
                 el("span", { class: "muted", text: t("Only Zeca wears it; the flock keeps its feathers.") })))),
           el("h2", { class: "setup-label", text: t("Type") }),

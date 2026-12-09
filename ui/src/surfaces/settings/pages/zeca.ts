@@ -1,7 +1,7 @@
 import { Bridge, type ZecaSpeaks } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
 import { LOOK_GROUPS } from "../../../character/looks";
-import { figureSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastMember } from "../../../character/casts";
+import { figureSet, memberByLook, membersOf, onFigureReady, setCast, VULTS, type CastId, type CastMember } from "../../../character/casts";
 import { drawFrame, FrameCache, frameAt, type Frame, type SpriteSet } from "../../../character/sprites";
 import { perchOf } from "../../../character/zeca";
 import { el } from "../../../dom";
@@ -16,6 +16,8 @@ import { dropdown, segmented } from "./controls";
 const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks);
 
 let redraw: (() => void) | null = null;
+/** The Type whose list shows. Picking a Type only browses: Zeca changes when a figure is picked. */
+let browse: CastId | null = null;
 // A character's sheet arrived: its card drew the bird in its place.
 onFigureReady(() => redraw?.());
 
@@ -140,7 +142,8 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   // his feathers (a black vulture until the user picks otherwise).
   const look = state.zecaLook || "auto";
   const member = memberByLook(look) ?? null;
-  const kind = member?.cast ?? VULTS;
+  const worn = member?.cast ?? VULTS;
+  const kind = browse ?? worn;
   const choose = async (next: { species: string; look: string }) => {
     if (next.species !== state.zecaSpecies) {
       await Bridge.setZecaSpecies(next.species);
@@ -148,6 +151,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
     }
     await Bridge.setZecaLook(next.look);
     state.zecaLook = next.look;
+    browse = null;
     ctx.render();
   };
   const canvases: { id: string; canvas: HTMLCanvasElement }[] = [];
@@ -155,6 +159,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const SCALE = 3;
   const W = 44;
   const WIRE = 36;
+  const wears = (id: string) => worn === VULTS && id === state.zecaSpecies;
   const card = (id: string, name: string, latin: string): HTMLElement => {
     const canvas = document.createElement("canvas");
     canvas.width = W * SCALE;
@@ -167,16 +172,13 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
     const b = el(
       "button",
       {
-        class: `species${id === state.zecaSpecies ? " on" : ""}`,
+        class: `species${wears(id) ? " on" : ""}`,
         onclick: () => {
-          if (id === state.zecaSpecies) return;
+          if (wears(id)) return;
           saveSetting(
             b,
-            async () => {
-              await Bridge.setZecaSpecies(id);
-              state.zecaSpecies = id;
-              ctx.render();
-            },
+            // A character picked before gives way to the bird, in the season's hat.
+            () => choose({ species: id, look: worn === VULTS ? look : "auto" }),
             () => ctx.render(),
           );
         },
@@ -185,7 +187,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       el("span", { class: "species-name", text: name }),
       el("span", { class: "species-latin", text: latin }),
     );
-    b.setAttribute("aria-pressed", String(id === state.zecaSpecies));
+    b.setAttribute("aria-pressed", String(wears(id)));
     b.dataset.setting = `species:${id}`;
     return b;
   };
@@ -265,7 +267,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       el(
         "div",
         { class: "zeca-hero-body" },
-        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), member && kind !== VULTS ? el("span", { class: "zeca-hero-species", text: splitLabel(member.label)[0] }) : species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
+        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), member && worn !== VULTS ? el("span", { class: "zeca-hero-species", text: splitLabel(member.label)[0] }) : species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
         el("p", {
           class: "row-about",
           text: state.zeca
@@ -289,11 +291,10 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         row(
           t("Type"),
           t("A vulture in his own feathers, or a character of a drawn cast."),
-          // Back to the birds: his feathers and the season's hat (Auto).
-          castList(kind, (id) => choose(id === VULTS ? { species: state.zecaSpecies, look: "auto" } : switchCast(id, state.zecaSpecies))),
+          castList(kind, (id) => { browse = id; ctx.render(); }),
           t("He is a vulture until you pick him a character; the Flock's Type does not change him."),
         ),
-        kind === VULTS ? row(
+        kind === VULTS && worn === VULTS ? row(
           t("What he wears"),
           t("Only Zeca wears it; the flock keeps its feathers."),
           // The looks are labelled with tk(): translated here, where they are shown.
