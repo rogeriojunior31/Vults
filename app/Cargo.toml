@@ -59,7 +59,7 @@ futures-util = { version = "0.3", default-features = false, features = ["alloc"]
 [target.'cfg(target_os = "linux")'.dependencies]
 vults-audio = { workspace = true, features = ["meeting-capture"] }
 # Desktop notifications (org.freedesktop.Notifications): the zbus already in the tree, no new crate.
-zbus = { version = "5", default-features = false, features = ["tokio"] }
+zbus = { version = "6", default-features = false, features = ["tokio"] }
 # The Nest's window: a hidden webview marked no-show-all (the gtk already in the tree).
 gtk = "0.18"
 # The preview window's screenshot (WebKitGTK's snapshot; the webkit2gtk already in the tree).
