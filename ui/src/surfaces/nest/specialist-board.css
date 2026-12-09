@@ -307,7 +307,7 @@ section.agent-preview .agent-preview-save {
 .nest-specialists-pane:has(.agent-preview.is-roster) { display: flex; padding: 0; overflow: hidden; }
 .nest-specialists-pane > .agent-profiles { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: visible; }
 .nest-specialists-pane:not(:has(.agent-preview.is-roster)) > .agent-profiles { flex: none; display: block; }
-.zeca-card { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 14px 20px; box-sizing: border-box;
+.zeca-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px 20px; box-sizing: border-box;
   padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px;
   background: radial-gradient(ellipse 45% 90% at 8% 50%, color-mix(in srgb, var(--mark) 14%, transparent), transparent 72%), var(--float); }
 .zeca-card-text { min-width: 0; }
@@ -317,7 +317,7 @@ section.agent-preview .agent-preview-save {
 .zeca-card-actions [hidden] { display: none; }
 .zeca-card-toggle.secondary { margin-left: auto; background: transparent; border-color: transparent; color: var(--fg-dim); }
 .zeca-card-toggle.secondary:hover { background: var(--raised); border-color: var(--border); color: var(--fg); }
-.zeca-card-face { width: 140px; height: 150px; border-radius: 12px; background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%); display: grid; place-items: center; }
+.zeca-card-face { min-width: 140px; min-height: 150px; align-self: end; border-radius: 12px; background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%); display: grid; place-items: end center; }
 .zeca-card-face canvas { image-rendering: pixelated; }
 .zeca-card-face.off { opacity: 0.45; filter: grayscale(1); }
 

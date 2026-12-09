@@ -1,7 +1,6 @@
 // Zeca is the roster's first row in the Specialists tab, and this card is his detail: on or off,
 // his look (picked here), his memory and his chat. Settings → Zeca keeps the rest of his options.
 import { fullSet } from "../../character/casts";
-import { perchOf } from "../../character/zeca";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
@@ -18,8 +17,9 @@ export interface ZecaCardActions {
   settings: () => void;
 }
 
-/** The portrait's height: his whole body, bird or character, at whole pixels. */
-const PORTRAIT = 150;
+/** One zoom for every figure, never fitted to each: a black vulture stays smaller than a condor,
+ *  as on the wire. */
+const PORTRAIT_SCALE = 3;
 
 export function createZecaCard(on: ZecaCardActions) {
   const title = el("h2", { class: "zeca-card-title" });
@@ -52,8 +52,7 @@ export function createZecaCard(on: ZecaCardActions) {
     picker);
   const drawPortrait = () => {
     const set = fullSet(zecaSet());
-    const scale = Math.max(1, Math.floor(PORTRAIT / (perchOf(set) + 8)));
-    const [canvas] = liveFigures([set], scale, 4);
+    const [canvas] = liveFigures([set], PORTRAIT_SCALE, 4);
     canvas!.setAttribute("role", "img");
     canvas!.setAttribute("aria-label", t("Zeca, in the look you picked"));
     portrait.replaceChildren(canvas!);

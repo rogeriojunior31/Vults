@@ -159,10 +159,10 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   document.addEventListener("visibilitychange", motion);
   const syncPortrait = (node: HTMLElement, species: string, look: string) => {
     const { set } = specialistSpriteSet(species, look);
-    // A character is drawn from its own sheet, whole, at 2 pixels a cell: the scene would blow up
-    // the island's small cells and smear its detail.
+    // A character is drawn from its own sheet, whole: the scene would blow up
+    // the island's small cells and smear its detail. 3 pixels a cell, as the scene draws a bird.
     if (memberByLook(look) && set !== specialistSpriteSet(species, null).set) {
-      const [figure] = liveFigures([fullSet(set)], 2, 4);
+      const [figure] = liveFigures([fullSet(set)], 3, 4);
       figure!.classList.add("is-figure");
       node.replaceChildren(figure!);
       greetOnHover(node, figure!);

@@ -713,3 +713,5 @@ section.agent-preview .specialist-more-menu .btn { justify-content: flex-start; 
 
 /* A drawn character's portrait is its own canvas, whole, centred as drawn. */
 section.agent-preview .agent-preview-hero canvas.is-figure { transform: none; place-self: center; width: auto !important; height: auto !important; }
+/* At a bird's zoom a character stands taller than the bird's box: the box grows, never cuts it. */
+section.agent-preview .agent-preview-hero:has(canvas.is-figure) { width: auto; height: auto; min-width: 120px; min-height: 112px; overflow: visible; display: grid; place-items: end center; }

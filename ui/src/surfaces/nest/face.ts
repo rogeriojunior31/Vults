@@ -33,20 +33,26 @@ export function faceCanvas(figure: SpriteSet, size = 48, className = "agent-prev
   canvas.setAttribute("aria-hidden", "true");
   if (right < 0) return canvas;
   const w = right - left + 1, h = bottom - top + 1;
-  // A bird's zoom for every face: a taller figure is never shrunk to fit, it shows its
-  // head and shoulders, the way a portrait crops; a wider one its front, where the head faces.
+  // A bird's zoom for every face, a bird or a character alike. The head always shows whole, with a
+  // cell of air above it and in front: what does not fit is cut from the body and the tail, never
+  // the head. A bird's head is the top of its front columns; a character's, its upper rows.
   const scale = Math.max(1, Math.floor(px / BIRD));
-  const sw = Math.min(w, Math.floor(px / scale)), sh = Math.min(h, Math.floor(px / scale));
+  const sw = Math.min(w + 2, Math.floor(px / scale)), sh = Math.min(h + 2, Math.floor(px / scale));
   const ctx = canvas.getContext("2d")!; ctx.imageSmoothingEnabled = false;
-  // A bird's head is at its front; a warrior's is over its body, a weapon often beside it: the
-  // crop centres on the mass of ink in its upper rows, where the head outweighs a thin shaft.
-  let sx = left + w - sw;
-  if (set !== figure) {
-    let sum = 0, n = 0;
-    for (let y = top; y < Math.min(bottom + 1, top + 12); y++) for (let x = left; x <= right; x++)
-      if (ink[(y * SCRATCH + x) * 4 + 3]) { sum += x; n++; }
-    if (n) sx = Math.max(left, Math.min(left + w - sw, Math.round(sum / n - sw / 2)));
+  const at = (x: number, y: number) => ink[(y * SCRATCH + x) * 4 + 3] !== 0;
+  const drawn = set !== figure;
+  let hx0 = SCRATCH, hx1 = -1, hy0 = SCRATCH, sum = 0, n = 0;
+  for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+    if (!at(x, y) || (drawn ? y >= top + 10 : x < right - 7 || y > top + 12)) continue;
+    hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy0 = Math.min(hy0, y); sum += x; n++;
   }
-  ctx.drawImage(scratch, sx, top, sw, sh, Math.floor((px - sw * scale) / 2), Math.floor((px - sh * scale) / 2), sw * scale, sh * scale);
+  let sx: number;
+  if (!n) sx = left + Math.floor((w - sw) / 2);
+  else if (drawn) sx = Math.round(sum / n - sw / 2); // the head's mass, a shaft beside it weighs little
+  else sx = hx1 + 2 - sw; // the beak a cell from the edge, the tail cut first
+  // The figure as a whole, when it is narrower than the tile, is centred instead.
+  if (w + 2 <= sw) sx = left - 1 - Math.floor((sw - w - 2) / 2);
+  const sy = (n ? hy0 : top) - 1;
+  ctx.drawImage(scratch, sx, sy, sw, sh, Math.floor((px - sw * scale) / 2), 0, sw * scale, sh * scale);
   return canvas;
 }
