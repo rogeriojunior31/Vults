@@ -153,7 +153,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   // The open editor's room line, repainted as the instructions are typed, not only on a skill.
   let paintRoom = () => {};
   // Drawn at its shown size, 3 pixels a cell: a canvas shrunk by CSS is resampled, and smears.
-  const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false });
+  const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false, headroom: 28 });
   scene.setActive(false);
   const motion = () => scene.setActive(active && !document.hidden && scene.canvas.isConnected);
   document.addEventListener("visibilitychange", motion);

@@ -1559,25 +1559,31 @@ Clock.freeze(60_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'A local clock cannot advance a recent core state');
 const readyRest = { ...restSession, rested: true };
 restingSky.update([readyRest], true);
-assert.equal(restingSky.owns('codex:rest-clock'), true);
-const reopenedSky = restSky(); reopenedSky.update([readyRest], true);
-assert.equal(reopenedSky.owns('codex:rest-clock'), true, 'Mounting a new renderer cannot restart the core rest');
-restingSky.call('codex:rest-clock');
-Clock.freeze(65_000); restingSky.draw();
+// Rested, it sleeps on the wire first: a bird in the sky has been idle a while.
+assert.equal(restingSky.owns('codex:rest-clock'), false, 'A rested bird sleeps before it flies');
+Clock.freeze(299_999); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false);
-// The black vulture is restless: its rest on the wire is 0.6 of the 30 s, so 18 s after the call.
-Clock.freeze(77_999); restingSky.draw();
+Clock.freeze(300_000); restingSky.draw();
+assert.equal(restingSky.owns('codex:rest-clock'), true, 'Four minutes at rest, it goes up');
+const reopenedSky = restSky(); reopenedSky.update([readyRest], true);
+assert.equal(reopenedSky.owns('codex:rest-clock'), false, 'A new renderer lets the bird sleep first too');
+restingSky.call('codex:rest-clock');
+Clock.freeze(305_000); restingSky.draw();
+assert.equal(restingSky.owns('codex:rest-clock'), false);
+// Called down, it rests 8 to 12 minutes (by its key) before it flies again.
+Clock.freeze(300_000 + 8 * 60_000 - 1); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'Calling a bird down keeps a local visual rest');
-Clock.freeze(78_000); restingSky.draw();
+Clock.freeze(300_000 + 12 * 60_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), true);
 restingSky.update([{ ...readyRest, status: 'approval', attention: 'needs-you', rested: null }], true);
-Clock.freeze(92_000); restingSky.draw();
+Clock.freeze(300_000 + 12 * 60_000 + 14_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'A permission lands the bird without answering it');
 setDayPart('night'); restingSky.update([readyRest], true);
 assert.equal(restingSky.owns('codex:rest-clock'), false);
 setDayPart('day'); setMusic(true); restingSky.update([readyRest], true);
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'Music keeps idle courtship on the wire');
 setMusic(false); restingSky.update([readyRest], true);
+Clock.freeze(300_000 + 12 * 60_000 + 14_000 + 4 * 60_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), true);
 restingSky.motion = { matches: true }; restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'Reduced motion keeps the bird perched');
@@ -1589,7 +1595,7 @@ let restFrames = 0; const restTimeout = window.setTimeout; window.setTimeout = (
 restingSky.update([readyRest], false);
 assert.equal(restFrames, 0, 'A hidden sky schedules no animation');
 window.setTimeout = restTimeout; setDayPart('day'); setMusic(false); Clock.freeze(null);
-console.log('check-surface-continuity: core-owned rest, recent green mark, immediate late mount, call-down, urgent landing, music/night, reduced motion and hidden sky');
+console.log('check-surface-continuity: core-owned rest, recent green mark, sleep before flight, call-down, urgent landing, music/night, reduced motion and hidden sky');
 // A social bird taking off while another circles joins its thermal and trails it; a condor flies
 // on its own.
 {
@@ -1599,27 +1605,20 @@ console.log('check-surface-continuity: core-owned rest, recent green mark, immed
   const up = (id, species) => ({ ...restSession, id, species, rested: true });
   sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
     { left: 0, top: 0, width: 340, height: 300, radius: 14 });
-  sky.update([up('lead', 'gyps-fulvus')], true);
-  const lead = sky.birds.get('codex:lead');
-  assert.ok(lead.airborne && lead.thermal, 'The first one circles');
-  Clock.freeze(2_000);
+  // All three rest together; four minutes on, they go up in one draw.
   sky.update([up('lead', 'gyps-fulvus'), up('mate', 'atratus'), up('condor', 'vultur')], true);
-  const mate = sky.birds.get('codex:mate'), condor = sky.birds.get('codex:condor');
+  const lead = sky.birds.get('codex:lead'), mate = sky.birds.get('codex:mate'), condor = sky.birds.get('codex:condor');
+  assert.equal(lead.airborne, false, 'Rested birds sleep on the wire first');
+  Clock.freeze(240_000); sky.draw();
+  assert.ok(lead.airborne && lead.thermal, 'The first one circles');
   assert.equal(mate.follows, true, 'A restless bird joins the thermal');
   assert.equal(mate.thermal.lapMs, lead.thermal.lapMs, 'on the same lap');
-  const leadAt = lead.thermal.phase + 2_000 / lead.thermal.lapMs * Math.PI * 2;
-  assert.ok(Math.abs(leadAt - mate.thermal.phase - 0.55) < 1e-9, 'a little behind the one it follows');
+  assert.ok(Math.abs(lead.thermal.phase - mate.thermal.phase - 0.55) < 1e-9, 'a little behind the one it follows');
   // The island folds to the pill: the one trailing keeps its leader's circle as it is now.
   sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
     { left: 0, top: 0, width: 340, height: 38, radius: 14 });
   sky.draw();
   assert.equal(mate.thermal.ry, lead.thermal.ry, 'A follower flies the circle of the island as it is now');
-  sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
-    { left: 0, top: 0, width: 340, height: 300, radius: 14 });
-  sky.draw();
-  // A condor stays on the wire past the core's rest, its own being longer: then it goes up alone.
-  assert.equal(condor.airborne, false, 'A condor rests on past the 30 s of the core');
-  Clock.freeze(2_000 + 24_000); sky.draw();
   assert.equal(condor.airborne, true);
   assert.equal(condor.follows, false, 'A condor circles on its own');
   assert.notEqual(condor.thermal.lapMs, lead.thermal.lapMs);

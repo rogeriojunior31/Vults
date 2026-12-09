@@ -312,7 +312,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   });
   const hidden = (key: string) => sky.owns(key);
   const compactScene = new Scene(COMPACT_SCENE, hidden);
-  const focusScene = new Scene(FOCUS_SCENE, hidden, OPEN_ZOOM);
+  const focusScene = new Scene({ ...FOCUS_SCENE, headroom: 28 }, hidden, OPEN_ZOOM); // a condor's hop over the perch
   const habitatScene = new Scene(HABITAT_SCENE, hidden, OPEN_ZOOM);
   let habitatPlaces = HABITAT_PLACES;
   let habitatColumns = HABITAT_PLACES;

@@ -345,7 +345,7 @@ export function wireZecaPortrait(
     buttonTarget.addEventListener("pointermove", onMove);
     buttonTarget.addEventListener("pointerleave", onLeave);
   }
-  canvasTarget.addEventListener("click", (e) => {
+  const onClick = (e: MouseEvent) => {
     const node = e.target as Element | null;
     // The portrait's own button holds the canvas: a click there still reaches Zeca; another
     // control's click never does.
@@ -358,5 +358,8 @@ export function wireZecaPortrait(
     if (!kind) return;
     onReaction?.(kind);
     if (control) e.stopPropagation();
-  });
+  };
+  canvasTarget.addEventListener("click", onClick);
+  // A canvas with headroom lets clicks through: the button holding it gets them.
+  if (buttonTarget && canvasTarget.style?.pointerEvents === "none") buttonTarget.addEventListener("click", onClick);
 }

@@ -152,7 +152,7 @@ function vulturePreview(): { element: HTMLElement; show: (species: string, look:
   let scene: Scene | null = null;
   const probe = document.createElement("canvas");
   if (typeof probe.getContext === "function" && probe.getContext("2d")) {
-    scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 120, wire: null, zeca: { x: 24, wire: 100, scale: 3 }, emotes: false });
+    scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 120, wire: null, zeca: { x: 24, wire: 100, scale: 3 }, emotes: false, headroom: 40 });
     scene.canvas.setAttribute("aria-hidden", "true");
     scene.setActive(false);
     box.append(scene.canvas);

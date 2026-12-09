@@ -44,6 +44,11 @@ export interface Fine {
   per: number;
 }
 
+/** Rows over the wire the Nest's stage gives a figure: the most a figure's size is set by. More
+ *  room (a portrait's headroom, Quick's zoom) only keeps a hop on the canvas; it never makes a
+ *  character larger beside a bird than on the stage. */
+export const SIZE_ROOM = 116 / 3;
+
 /** Rows the tallest warrior (Era II) stands over the wire as drawn. */
 const TALLEST = 48;
 /** Rows kept free over the tallest: its take-off's hop and a raised arm stay on the canvas. */
@@ -55,6 +60,7 @@ const HEADROOM = 4;
  *  the cells are drawn. Without a room (a list, a preview) only from 3x up, at its cells' size. */
 export function fineScale(fine: Fine, scale: number, room?: number): number {
   const least = 1 / fine.per;
+  if (room) room = Math.min(room, SIZE_ROOM);
   const fs = room ? scale * Math.max(least, Math.min(1, (room - HEADROOM) / TALLEST)) : scale >= 3 ? Math.floor(scale * least) : 0;
   return fs >= 1 ? fs : 0;
 }

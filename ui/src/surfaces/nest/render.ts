@@ -231,7 +231,8 @@ export function createNest(
   zeca: boolean,
   startFull = false,
 ): Nest {
-  const portrait = new Scene(FOCUS_SCENE);
+  // Its wire leaves 32 rows: a character's staff and a condor's hop go over them.
+  const portrait = new Scene({ ...FOCUS_SCENE, headroom: 42 });
   portrait.setActive(false);
   let mounted = false;
   // The side pane's Changes follow the conversation; it is made further down.

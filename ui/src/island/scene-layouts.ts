@@ -1,4 +1,5 @@
 // Scene layout geometries and pixel-aligned zoom helpers for Compact, Focus, Habitat, and Nest stages.
+import { SIZE_ROOM } from "../character/sprites";
 
 /** Where everything sits, in CSS pixels. */
 export interface SceneLayout {
@@ -20,6 +21,9 @@ export interface SceneLayout {
   reflow: boolean;
   /** A mark over each bird's head for its state (a bang, a thought bubble); off where it won't fit. */
   emotes: boolean;
+  /** Rows over the layout's top the canvas also draws in (a condor's hop, a brute's raised arm),
+   *  pulled up over what is above it so the page does not move. */
+  headroom?: number;
 }
 
 /** Places in CSS pixels, as whole screen pixels under `zoom`. */
@@ -42,6 +46,7 @@ export function onScreen(layout: SceneLayout, zoom: number): SceneLayout {
     height: z(layout.height),
     wire: layout.wire === null ? null : z(layout.wire),
     skyTop: z(layout.skyTop),
+    headroom: layout.headroom && z(layout.headroom),
     zeca: layout.zeca && { ...layout.zeca, x: z(layout.zeca.x), wire: z(layout.zeca.wire) },
     vults: { ...layout.vults, at: zoomed(layout.vults.at, zoom) },
   };
@@ -137,8 +142,10 @@ export const NEST_HABITAT_SCENE: SceneLayout = {
   flights: true,
   reflow: true,
   emotes: true,
+  // A condor's startle hops 19 px over the stage.
+  headroom: 22,
 };
 
 /** Rows over the wire the Nest's stage gives a figure. A preview (a card, a portrait, a face)
  *  draws with it, so a character stands beside a bird as it does on the wire, at any zoom. */
-export const STAGE_ROOM = NEST_HABITAT_WIRE / NEST_HABITAT_SCENE.vults.scale;
+export const STAGE_ROOM = SIZE_ROOM;
