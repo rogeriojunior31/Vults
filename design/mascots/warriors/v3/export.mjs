@@ -34,6 +34,47 @@ const luma = (hex) => [1, 3, 5].reduce((s, i, j) => s + parseInt(hex.slice(i, i 
 
 /** Rows every warrior stands over the wire in its small cells: the island's pill holds 33. */
 const SMALL = 32;
+/** Rows over the wire the pill has: no ink may rise higher, or the pill cuts it. */
+const ROOM = 33;
+
+/** An effect drawn loose over the head (a cloud, a bolt, a spark) comes down until it fits the pill's
+ *  ROOM, keeping its shape and its place beside the head. Ink joined to the body (a raised arm, a jump)
+ *  stays as drawn. Returns how many of its rows still rise over the room. */
+function fitLoose(px, cw, H) {
+  const rows = px.length / cw, limit = H + V.M - Math.floor((ROOM * H) / SMALL);
+  const comp = new Int32Array(px.length).fill(-1), tops = [], cells = [];
+  let lowest = -1;
+  for (let p = 0; p < px.length; p++) {
+    if (!px[p] || comp[p] >= 0) continue;
+    const id = tops.length, stack = [p], list = [];
+    comp[p] = id;
+    let top = rows;
+    while (stack.length) {
+      const q = stack.pop(), x = q % cw, y = (q - x) / cw;
+      list.push(q); top = Math.min(top, y);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy, n = ny * cw + nx;
+        if (nx < 0 || nx >= cw || ny < 0 || ny >= rows || !px[n] || comp[n] >= 0) continue;
+        comp[n] = id; stack.push(n);
+      }
+    }
+    tops.push(top); cells.push(list);
+  }
+  // The body holds the feet: the lowest ink.
+  for (let p = px.length - 1; p >= 0; p--) if (px[p]) { lowest = comp[p]; break; }
+  if (lowest < 0) return 0;
+  const bodyTop = tops[lowest];
+  const loose = tops.map((t, i) => i).filter((i) => i !== lowest && tops[i] < bodyTop);
+  const over = loose.length ? limit - Math.min(...loose.map((i) => tops[i])) : 0;
+  if (over > 0) {
+    const moved = loose.flatMap((i) => cells[i].map((q) => [q, px[q]]));
+    for (const [q] of moved) px[q] = 0;
+    for (const [q, c] of moved) if (q + over * cw < px.length) px[q + over * cw] = c;
+  }
+  let top = rows;
+  for (let p = 0; p < px.length; p++) if (px[p]) { top = Math.floor(p / cw); break; }
+  return Math.max(0, limit - top);
+}
 
 /** The warrior on the island's cells, where a scene has little room: Era I and Era II alike stand
  *  SMALL cells over the wire, well over a 20-cell bird (with room, the scenes draw the drawing as made,
@@ -147,7 +188,7 @@ function ownBird(name, keyOf) {
 }
 
 mkdirSync(OUT, { recursive: true });
-const index = [];
+const index = [], stillCut = [];
 for (const war of V.WARRIORS) {
   const id = idOf(war.name), species = V.BIRDS[war.name].id;
   const n = war.name;
@@ -180,6 +221,8 @@ for (const war of V.WARRIORS) {
       const f = { ...f0, fx: [] };
       const cw = clip.cw ?? W + 6;
       const px = V.render(war, f, i % 2, cw);
+      const cut = fitLoose(px, cw, H);
+      if (cut) stillCut.push(`${n} ${name}#${i} +${cut}`);
       const CH = px.length / cw;
       let left = cw, top = CH, right = -1, bottom = -1;
       for (let p = 0; p < px.length; p++) if (px[p]) {
@@ -211,3 +254,6 @@ for (const war of V.WARRIORS) {
   index.push({ id, name: n, species, frames: partOf.size, kb: Math.round(json.length / 1024) });
 }
 console.table(index);
+// Ink joined to the body that still rises over the pill (a raised arm, a jump): drawn as made.
+if (stillCut.length) console.log(`over the pill, joined to the body: ${stillCut.length} frames`);
+if (process.env.CUT) console.log(stillCut.join("\n"));
