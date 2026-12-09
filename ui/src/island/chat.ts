@@ -11,12 +11,13 @@ import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner
 import { sameSession } from "../session-key";
 import { specialistSpriteSet } from "../character/specialist";
 import { type SpriteSet } from "../character/sprites";
-import { ZECA } from "../character/zeca";
+import { zecaFace } from "./flock";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";
 import { createRoomEmptyPerch, renderSuggestionContent, resolveGreetingSet, type RoomEmptyPerch } from "../chat/empty-greeting";
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
+import { ApprovalDock, followReplyLinks } from "../chat/approval-dock"; import { youText } from "../chat/long-message";
 import { handleOptionHotkey, isArmed, renderChatAskCard, shownAt } from "../cards/decision-card";
 import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
@@ -109,10 +110,10 @@ const REFUSED: Record<Refused["reason"], (name: string) => string> = {
 
 /** What a permission asks for, in a few words. */
 function asks(tool: string, name?: string): string {
+  if (tool === "AskUserQuestion") return name ? t("{name} has a question", { name }) : t("Zeca has a question");
   if (name) return t("{name} requests {tool}", { name, tool });
   if (tool === "Bash") return t("Zeca wants to run");
-  if (tool === "Edit" || tool === "Write" || tool === "MultiEdit")
-    return t("Zeca wants to change");
+  if (tool === "Edit" || tool === "Write" || tool === "MultiEdit") return t("Zeca wants to change");
   return t("Zeca wants to use {tool}", { tool });
 }
 
@@ -218,7 +219,6 @@ export class ChatPanel {
   private enginesMachine = "";
   private messages: Message[] = [];
   private selectedAsk: string | null = null;
-  private approvalQueueKey = "";
   private askNodes = new WeakMap<Ask, HTMLElement>();
   private readonly activityNodes = new WeakMap<ActivityMessage, ActivityNodeEntry>();
   private readonly supersededNodes = new WeakMap<Message, HTMLDetailsElement>();
@@ -243,7 +243,7 @@ export class ChatPanel {
   private readonly find = new ChatFindBar(go => this.paintFind(go), () => this.input.focus());
   private activityTimer: number | undefined;
   private replyBreak = false;
-  private readonly approvalQueue = el("div", { class: "approval-queue" });
+  private readonly dock = new ApprovalDock();
   /** Announce lifecycle events, never streaming tokens or transcript redraws. */
   private readonly announcement = el("div", { class: "sr-only" });
   private announcementTimer: number | undefined;
@@ -627,6 +627,7 @@ export class ChatPanel {
         return;
       }
       if (this.open && this.enabled && handleOptionHotkey(event, this.log)) { event.stopPropagation(); return; }
+      if (event.key === "Enter" && follow(event)) return;
       if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || this.voice.state !== "off") return;
       if (this.closeMenus(true)) { event.preventDefault(); event.stopPropagation(); }
     });
@@ -685,9 +686,9 @@ export class ChatPanel {
     const main = el(
       "div",
       { class: "chat-main" },
-      head, this.approvalQueue, this.profileNotice,
+      head, this.profileNotice,
       el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
-      this.btwCard.element,
+      this.btwCard.element, this.dock.element,
       el("div", { class: "composer" }, this.mentionsMenu.menu, this.planBanner, this.queueBox, this.chips,
         el("div", { class: "composer-row" }, this.input, this.voice.wave),
         el("div", { class: "composer-foot" },
@@ -705,6 +706,7 @@ export class ChatPanel {
     document.addEventListener("selectionchange", () => { if (!this.quoteButton.hidden && !this.selectedReply()) this.quoteButton.hidden = true; });
     this.drop.prepend(dashes());
     this.element.append(this.perchSlot, main, this.drop, this.announcement);
+    const follow = followReplyLinks(this.element, this.opts);
     this.relabel();
     void this.restore().catch(() => {});
   }
@@ -716,8 +718,7 @@ export class ChatPanel {
     this.rendered = new WeakMap();
     this.paintContext();
     this.find.applyLocale(); this.btwCard.relabel();
-    // Quick is for asking fast: no name, no introduction.
-    this.input.placeholder = this.opts.specialist ? t("Message {name}…", { name: this.recipientName() }) : this.compact ? t("Ask anything…") : t("Ask Zeca…");
+    this.input.placeholder = this.restingPlaceholder();
     this.input.setAttribute("aria-label", this.input.placeholder);
     this.input.title = t("Type @ to reference a file, folder, session or project.");
     this.log.setAttribute("aria-label", t("Chat"));
@@ -1148,7 +1149,7 @@ export class ChatPanel {
 
   /** The saved conversations, newest first (the Nest's *Recent*). */
   conversations(): Promise<ConversationView[]> {
-    return this.backend.conversations();
+    return this.backend.conversations().then(list => this.dock.noteElsewhere(list, id => this.openConversation(id)));
   }
 
   /** Renames a saved conversation (the Nest's *Recent*); false when it was not saved. */
@@ -1378,12 +1379,12 @@ export class ChatPanel {
   }
 
   private rewindDialog: { close: () => void } | null = null;
-  private rewindFrom(m: Message): void {
+  /** *Rewind to here*; on a message of yours before the last, *Edit from here*: back to before it, its words in the composer. */
+  private rewindFrom(m: Message, edit = m.who === "you" && m !== this.lastYou()): void {
     this.rewindDialog?.close();
     this.rewindDialog = openRewindDialog({
-      host: this.element, backend: this.backend, generation: () => this.generation ?? 0,
-      isBusy: () => this.isBusy() || this.navigating,
-      onRewound: (opened) => { this.rewindDialog = null; this.load(opened, false); },
+      host: this.element, backend: this.backend, generation: () => this.generation ?? 0, isBusy: () => this.isBusy() || this.navigating, edit,
+      onRewound: (opened) => { this.rewindDialog = null; this.load(opened, false); if (edit && m.who === "you" && this.recall(m)) this.input.focus(); },
     }, turnCountUpTo(this.messages, m));
   }
   /** *Fork from this reply* (T4): the messages up to it, yours and Zeca's, go to a new conversation. */
@@ -1609,7 +1610,7 @@ export class ChatPanel {
     const label = c ? (c.paths.length === 1 ? shortName(c.paths[0]) : t("{n} files", { n: c.paths.length })) : "";
     if (phase === "carrying") {
       const bird = el("span", { class: "carry-bird" });
-      bird.style.backgroundImage = `url(${flightStrip()})`;
+      bird.style.backgroundImage = `url(${flightStrip(this.specialistAppearance() ?? zecaFace())})`;
       this.dropBody.replaceChildren(
         el("span", { class: "drop-title", text: t("Taking {name}", { name: label }) }),
         el("span", { class: "carry" }, bird, el("span", { class: "carry-track" }, el("span", { class: "carry-fill" }))),
@@ -1830,8 +1831,9 @@ export class ChatPanel {
       this.changed();
     } else if (s.kind === "reset") this.cleared(s.provider, s.draft);
     else if (s.kind === "opened") {
-      // Back from a hand-off (X11): the unsent words stay; any other open starts clean.
-      this.load(s.conversation, !s.draft);
+      // Back from a hand-off (X11): the unsent words stay; any other open starts clean. The window
+      // that opened it keeps the draft: an empty one saved here would erase what it put back (Edit from here).
+      this.load(s.conversation, !s.draft, false, false);
       if (s.draft) this.restoreDraft(s.draft);
     }
     else {
@@ -1850,7 +1852,7 @@ export class ChatPanel {
     const waiting = this.pendingAsk();
     const node = waiting && this.askNodes.get(waiting);
     if (node) {
-      const card = node.getBoundingClientRect(), viewport = this.log.getBoundingClientRect();
+      const card = node.getBoundingClientRect(), viewport = this.dock.element.getBoundingClientRect(); // the waiting card is in the dock
       if (Number.isFinite(card.top)) {
         const operation = node.querySelector(".code")?.getBoundingClientRect();
         const actions = node.querySelector(".actions")?.getBoundingClientRect();
@@ -1879,8 +1881,7 @@ export class ChatPanel {
   }
 
   /** The last thing the user sent, back in the composer to change or send again. */
-  private recall(): boolean {
-    const you = this.lastYou();
+  private recall(you = this.lastYou()): boolean {
     if (!you?.text) return false;
     this.input.value = you.text;
     this.mentions = [...(you.mentions ?? [])];
@@ -2466,8 +2467,8 @@ export class ChatPanel {
         const edit = el("button", { class: "msg-tool", onclick: () => { this.recall(); this.input.focus(); } }, icon("retry", 12, 2), el("span", { text: t("Edit and send again") }));
         tools.append(edit);
       }
-      if (this.backend.rewindPreview && this.started && !this.busy) tools.append(rewindToolButton(() => this.rewindFrom(m)));
-      return el("div", { class: "msg you" }, ...(tools.children.length ? [tools] : []), ...(m.text ? [el("span", { text: m.text })] : []),
+      if (this.backend.rewindPreview && this.started && !this.busy) tools.append(rewindToolButton(() => this.rewindFrom(m), m !== this.lastYou()));
+      return el("div", { class: "msg you" }, ...(tools.children.length ? [tools] : []), ...(m.text ? [youText(m.text)] : []),
         ...(m.files.length ? [el("span", { class: "files" }, ...m.files.map((f) => el("span", { class: "file" }, icon("file", 11), el("span", { text: shortName(f) }))))] : []));
     }
     return this.askNode(m);
@@ -2517,28 +2518,26 @@ export class ChatPanel {
 
   private paintApprovalQueue(): void {
     const pending = this.messages.filter((m): m is Ask => m.who === "ask" && !m.answer);
-    const key = JSON.stringify([locale(), this.pendingAsk()?.id, pending.map(m => m.id)]);
-    if (key === this.approvalQueueKey) return;
-    this.approvalQueueKey = key;
-    this.approvalQueue.classList.toggle("on", pending.length > 0);
-    if (!pending.length) { this.approvalQueue.replaceChildren(); return; }
-    const current = this.pendingAsk()!;
-    const select = (step: number) => {
-      this.selectedAsk = pending[(pending.indexOf(current) + step + pending.length) % pending.length].id;
+    const at = pending.indexOf(this.pendingAsk()!);
+    this.dock.paintQueue(pending.map(m => m.id), at, { review: () => this.reviewApproval(), openSettings: this.backend.openSettings, select: step => {
+      this.selectedAsk = pending[(at + step + pending.length) % pending.length].id;
       this.paint(); this.reviewApproval(); this.changed();
-    };
-    const review = el("button", { class: "approval-review", text: t("Review approval {index} of {total}", { index: pending.indexOf(current) + 1, total: pending.length }), onclick: () => this.reviewApproval() });
-    const previous = el("button", { text: "‹", onclick: () => select(-1) });
-    previous.setAttribute("aria-label", t("Previous approval"));
-    const next = el("button", { text: "›", onclick: () => select(1) });
-    next.setAttribute("aria-label", t("Next approval"));
-    const settings = this.backend.openSettings ? el("button", { class: "approval-settings", text: t("Permissions"), onclick: () => this.backend.openSettings?.() }) : null;
-    if (settings) settings.title = t("To reduce repeated requests, choose your policies in Settings. Destructive actions still ask.");
-    this.approvalQueue.replaceChildren(review, ...(pending.length > 1 ? [previous, next] : []), ...(settings ? [settings] : []));
+    } });
   }
 
-  private askNode(m: Ask): HTMLElement {
-    if (!m.answer && this.pendingAsk() !== m) return el("span", { class: "chat-hidden" });
+  /** In the log only an answered card shows; the one waiting is in the dock, by the composer. */
+  private askNode(m: Ask): HTMLElement { return m.answer ? this.askCard(m) : this.dock.holder(m); }
+  /** Quick is for asking fast: no name, no introduction. */
+  private restingPlaceholder(): string { return this.opts.specialist ? t("Message {name}…", { name: this.recipientName() }) : this.compact ? t("Ask anything…") : t("Ask Zeca…"); }
+
+  private paintApprovalDock(): void {
+    const pending = this.pendingAsk();
+    // Typing answers a waiting permission (a no, with the words): the composer says so.
+    const redirects = !!pending && !pending.questions?.length && pending.tool !== "ExitPlanMode" && !!this.backend.reply && chatCaps(this.provider).replyWithText;
+    this.dock.paint(pending ? this.askCard(pending) : null, this.input, redirects ? t("Write to deny and tell {name} what to do instead…", { name: this.recipientName() }) : pending?.questions?.length ? t("Write your own answer…") : this.restingPlaceholder());
+  }
+
+  private askCard(m: Ask): HTMLElement {
     const kept = this.askNodes.get(m);
     if (kept) return kept;
     if (!m.answer) shownAt(m.id, "chat");
@@ -2611,7 +2610,7 @@ export class ChatPanel {
   private async loadSaved(): Promise<void> {
     const read = ++this.historyRead;
     try {
-      const saved = await this.backend.conversations();
+      const saved = await this.conversations();
       if (read !== this.historyRead) return;
       this.saved = saved;
       this.historyReadError = "";
@@ -2638,7 +2637,7 @@ export class ChatPanel {
   }
 
   /** Shows a saved conversation, as it was: opened here, in the other window, or the Nest's start. */
-  load(c: OpenedConversation, clearDraft = false, preserveLive = false): void {
+  load(c: OpenedConversation, clearDraft = false, preserveLive = false, saveCleared = true): void {
     if (!preserveLive) { this.rewindDialog?.close(); this.rewindDialog = null; this.btwCard.dismiss(); }
     if (!preserveLive) { this.context = {}; this.paintContext(); }
     this.refreshResume();
@@ -2704,9 +2703,9 @@ export class ChatPanel {
       if (c.activity) this.messages.push({ who: "activity", data: readActivity(JSON.stringify(c.activity)), ended: false });
       if (c.partial) this.messages.push({ who: "zeca", text: c.partial });
       for (const w of c.waiting)
-        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, plan: w.plan ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside, fetches: w.fetches ?? false });
+        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, plan: w.plan ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside, fetches: w.fetches ?? false, ...(w.questions?.length ? { questions: w.questions } : {}) });
     }
-    if (clearDraft) this.keepDraft();
+    if (clearDraft && saveCleared) this.keepDraft();
     for (const message of this.messages) this.appeared.add(message);
     this.paint();
     this.toEnd();
@@ -2773,7 +2772,7 @@ export class ChatPanel {
   private signature(m: Message): HTMLElement {
     const face = el("img", { class: "msg-face" });
     face.alt = "";
-    face.src = faceImage(this.specialistAppearance() ?? ZECA);
+    face.src = faceImage(this.specialistAppearance() ?? zecaFace());
     face.classList.toggle("msg-face-profile", !!this.opts.specialist);
     return el("div", { class: "msg-who" }, face, el("span", { class: "msg-name", text: this.recipientName() }), el("span", { class: "msg-engine", text: this.writer(m) }));
   }
@@ -3119,7 +3118,7 @@ export class ChatPanel {
       this.input.setAttribute("aria-label", this.input.placeholder);
     }
     this.recipient.textContent = this.recipientName();
-    this.headFace.src = faceImage(this.specialistAppearance() ?? ZECA);
+    this.headFace.src = faceImage(this.specialistAppearance() ?? zecaFace());
     this.headFace.alt = this.recipientName();
     this.headFace.title = this.recipientName();
     this.recipient.hidden = this.compact && !this.opts.specialist;
@@ -3337,6 +3336,7 @@ export class ChatPanel {
     const waiting = this.busy && !this.pendingAsk();
     this.paintThinking(waiting);
     this.paintApprovalQueue();
+    this.paintApprovalDock();
     const focused = document.activeElement && this.log.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     this.nodes = this.messages.map((m) => this.node(m));
     const banner = this.scheduleOrigin && this.messages.length ? [this.scheduleBanner(this.scheduleOrigin)] : [];

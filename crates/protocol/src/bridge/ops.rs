@@ -352,12 +352,15 @@ pub const ACCOUNT_MARKS: Op = Op {
 /// Most skills one [`Skills`] carries.
 pub const MAX_SKILLS: usize = 200;
 
-/// One skill: its name and the start of its description.
+/// One skill: its name and the start of its description; `command` for one of `.claude/commands`
+/// (absent from an older bridge).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Skill {
     pub name: String,
     #[serde(default)]
     pub about: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub command: bool,
 }
 
 /// What a [`SKILLS_LIST`] found, sorted by name.
@@ -512,7 +515,6 @@ pub enum LogKind {
 /// [`USAGE_LOGS`]: the page after this path; none for the first.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct UsageFrom {
-    #[serde(default)]
     pub after: Option<String>,
 }
 
@@ -551,7 +553,6 @@ pub struct UsageRecord {
     pub at_ms: i64,
     pub model: String,
     /// What makes the reply unique across files, where the log has it.
-    #[serde(default)]
     pub key: Option<String>,
     #[serde(default)]
     pub input: u64,
@@ -566,7 +567,6 @@ pub struct UsageRecord {
     #[serde(default)]
     pub reasoning: u64,
     /// A cost the agent wrote itself, in US dollars.
-    #[serde(default)]
     pub cost: Option<f64>,
 }
 

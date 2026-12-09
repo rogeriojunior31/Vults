@@ -177,7 +177,7 @@ const state: SettingsState = {
   themeSaving: false,
   zecaSpecies: "atratus",
   zecaLook: "auto",
-  flock: "brazil",
+  flock: "brazil", cast: "vults",
   visitors: true,
   presence: "island",
   notifications: true,
@@ -967,7 +967,7 @@ void Bridge.appSettings().then((s) => {
   if (usesMachines(state.page) && pageShown("machines", state.labs)) void refreshMachines(renderMachines);
   state.zecaSpecies = s.zecaSpecies;
   state.zecaLook = s.zecaLook;
-  state.flock = s.flock;
+  state.flock = s.flock; state.cast = s.cast;
   state.visitors = s.visitors;
   state.presence = s.presence;
   state.notifications = s.notifications;
@@ -1127,8 +1127,8 @@ Bridge.onSettings((s) => {
     state.theme = s.theme;
     render();
   }
-  if (s.flock !== undefined && s.flock !== state.flock) {
-    state.flock = s.flock;
+  if ((s.flock !== undefined && s.flock !== state.flock) || (s.cast !== undefined && s.cast !== state.cast)) {
+    state.flock = s.flock ?? state.flock; state.cast = s.cast ?? state.cast;
     render();
   }
   if (s.history !== undefined && state.activity && state.activity.history !== s.history) {

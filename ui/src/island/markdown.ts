@@ -1,8 +1,13 @@
-// Chat Markdown is built as DOM nodes, never HTML. Links are text and never followed.
+// Chat Markdown is built as DOM nodes, never HTML. A link or a file is marked here and has no
+// `href`: nothing here navigates. The chat that shows it opens it on a click (ChatPanel), a web
+// address only, with its host shown beside the words so a link cannot pass for another.
 import { el } from "../dom";
-import { t } from "../i18n";
+import { t, tk } from "../i18n";
 import { copyTextButton } from "../clipboard";
 import { enhanceRichTable } from "../chat/rich-table";
+import { icon } from "./icons";
+import { brandMark } from "../brands";
+import "../chat/reply-markdown.css";
 
 /** Languages whose comments start with `#`, with `--`, or with neither `//` nor `#` (data). */
 const HASH = new Set(["py", "python", "sh", "bash", "zsh", "shell", "toml", "yaml", "yml", "rb", "ruby", "ps1", "powershell", "pwsh", "dockerfile", "make", "makefile", "r", "nix"]);
@@ -54,16 +59,73 @@ function codeBlock(code: string, info = ""): HTMLElement {
   pre.tabIndex = 0;
   pre.setAttribute("role", "region");
   pre.setAttribute("aria-label", lang ? t("Code in {language}", { language: lang }) : t("Code"));
-  return el(
-    "div",
-    { class: "codeblock" },
-    el("div", { class: "code-head" }, el("span", { class: "code-lang", text: lang }), copy),
-    pre,
-  );
+  const block = el("div", { class: "codeblock" });
+  // Wrap only where a line runs past the block: a short one never needs it.
+  const wrap: HTMLButtonElement | null = code.split("\n").some((line) => line.length > 72)
+    ? el("button", { class: "copy code-wrap", text: t("Wrap"), onclick: (): void => wrap?.setAttribute("aria-pressed", String(block.classList.toggle("wrapped"))) })
+    : null;
+  wrap?.setAttribute("aria-pressed", "false");
+  if (wrap) wrap.title = t("Wrap long lines");
+  block.append(el("div", { class: "code-head" }, el("span", { class: "code-lang", text: lang }), el("span", { class: "code-tools" }, wrap, copy)), pre);
+  return block;
 }
 
-/** `[label](url)`, `*italic*` and `_italic_` too, for full chat replies. A link is never
- *  followed: its label shows with the address beside it, to copy. */
+/** A web address a reply links to, or null: http and https only, with a host and no sign-in. */
+function webAddress(url: string): URL | null {
+  try {
+    const u = new URL(url);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.hostname && !u.username && !u.password ? u : null;
+  } catch { return null; }
+}
+
+/** The forges whose mark shows beside a link to them. */
+const FORGES: [RegExp, string, string][] = [
+  [/(^|\.)github(usercontent)?\.com$/i, "github", "GitHub"],
+  [/(^|\.)gitlab\.com$/i, "gitlab", "GitLab"],
+];
+
+/** A link: the words, then the host (a forge's mark for one), so the address is never hidden. */
+function linkNode(words: string, address: URL): HTMLElement {
+  const host = address.hostname.replace(/^www\./, "");
+  const forge = FORGES.find(([re]) => re.test(address.hostname));
+  const link = el("span", { class: "chat-link" }, ...(forge ? [brandMark(forge[1], forge[2], 12)] : []), el("span", { text: words }));
+  if (words !== address.href && words !== host && !words.startsWith("http")) link.append(el("span", { class: "link-host", text: host }));
+  link.dataset.href = address.href;
+  link.title = address.href;
+  link.tabIndex = 0;
+  link.setAttribute("role", "link");
+  return link;
+}
+
+/** Extensions that make `name.ext` a file even with no folder before it. */
+const FILE_EXT = /\.(?:[cm]?[jt]sx?|json[c5]?|mdx?|rs|py|go|java|kts?|swift|c|h|cc|cpp|hpp|cs|rb|php|css|scss|less|html?|vue|svelte|toml|ya?ml|ini|cfg|conf|env|sh|bash|zsh|fish|ps1|sql|txt|log|lock|xml|svg|png|jpe?g|gif|webp|ico|pdf|csv|tsv|gradle|lua|zig|dart|exs?|nix|proto|graphql|gql)$/i;
+const PATH = /^(?:[A-Za-z]:[\\/]|[\\/]|\.{1,2}[\\/])?(?:[\w@.+-]+[\\/])*[\w@.+-]+$/;
+
+/** `src/main.ts:12`, `Cargo.toml`: a file the reply names, and its line; not `obj.method`. */
+export function fileRef(code: string): { path: string; line: number | null } | null {
+  const m = /^(.+?)(?::(\d+)(?::\d+)?)?$/.exec(code.trim());
+  const path = m?.[1] ?? "";
+  if (!path || path.length > 260 || !PATH.test(path)) return null;
+  const folder = /[\\/]/.test(path);
+  if (!FILE_EXT.test(path) && !(folder && /\.[A-Za-z]\w{0,7}$/.test(path))) return null;
+  return { path, line: m?.[2] ? Number(m[2]) : null };
+}
+
+/** Inline code; a file it names gets its icon and opens in the editor on a click. */
+function codeNode(code: string): HTMLElement {
+  const file = fileRef(code);
+  if (!file) return el("code", { text: code });
+  const node = el("code", { class: "file-ref" }, icon("file", 12), el("span", { text: code }));
+  node.dataset.path = file.path;
+  if (file.line) node.dataset.line = String(file.line);
+  node.title = file.path;
+  node.tabIndex = 0;
+  node.setAttribute("role", "link");
+  return node;
+}
+
+/** `[label](url)`, `*italic*` and `_italic_` too, for full chat replies. A link that is not a web
+ *  address or a file stays text, with its target beside it. */
 function inlineFull(text: string): Node[] {
   const out: Node[] = [];
   const re = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\[[^\[\]\n]+\]\([^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"]|(?<![\w*])\*[^*\n]+\*(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
@@ -71,14 +133,18 @@ function inlineFull(text: string): Node[] {
   for (const m of text.matchAll(re)) {
     if (m.index! > last) out.push(document.createTextNode(text.slice(last, m.index)));
     const token = m[0];
-    if (token.startsWith("`")) out.push(el("code", { text: token.slice(1, -1) }));
+    if (token.startsWith("`")) out.push(codeNode(token.slice(1, -1)));
     else if (token.startsWith("**")) out.push(el("strong", { text: token.slice(2, -2) }));
     else if (token.startsWith("~~")) out.push(el("s", { text: token.slice(2, -2) }));
-    // A bare address: shown as one, to copy; never followed.
-    else if (token.startsWith("http")) out.push(el("span", { class: "link", text: token }));
-    else if (token.startsWith("[")) {
+    else if (token.startsWith("http")) {
+      const address = webAddress(token);
+      out.push(address ? linkNode(token, address) : el("span", { class: "link", text: token }));
+    } else if (token.startsWith("[")) {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token)!;
-      out.push(el("span", { class: "link", text: link[1] }), el("span", { class: "link-url", text: ` (${link[2]})` }));
+      const address = webAddress(link[2]);
+      if (address) out.push(linkNode(link[1], address));
+      else if (fileRef(link[2])) out.push(codeNode(link[2]));
+      else out.push(el("span", { class: "link", text: link[1] }), el("span", { class: "link-url", text: ` (${link[2]})` }));
     } else out.push(el("em", { text: token.slice(1, -1) }));
     last = m.index! + token.length;
   }
@@ -90,6 +156,9 @@ function inlineFull(text: string): Node[] {
 function cells(line: string): string[] {
   return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 }
+
+/** Each alert's title, in English: `t()` says it in the app's language. */
+const ALERTS: Record<string, string> = { note: tk("Note"), tip: tk("Tip"), important: tk("Important"), warning: tk("Warning"), caution: tk("Caution") };
 
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
@@ -148,7 +217,13 @@ export function renderFull(text: string, base = 2): DocumentFragment {
         const quoted: string[] = [];
         for (; n < lines.length && /^\s*>/.test(lines[n]); n++) quoted.push(lines[n].replace(/^\s*>\s?/, ""));
         n--;
-        frag.append(el("blockquote", {}, ...inlineFull(quoted.join("\n"))));
+        // GitHub's alerts: `> [!NOTE]` and its kin get their title and color.
+        const alert = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec(quoted[0] ?? "");
+        if (alert) {
+          const kind = alert[1].toLowerCase();
+          frag.append(el("div", { class: `md-alert md-alert-${kind}` },
+            el("p", { class: "md-alert-title", text: t(ALERTS[kind]) }), renderFull(quoted.slice(1).join("\n"), base)));
+        } else frag.append(el("blockquote", {}, renderFull(quoted.join("\n"), base)));
         continue;
       }
       const item = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(line);

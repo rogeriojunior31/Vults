@@ -10,7 +10,7 @@ export type Activity = "read" | "search" | "edit" | "run" | "web" | "plan" | "su
 
 export type AlertLevel = "info" | "ok" | "warn" | "error";
 
-export type Outfit = "auto" | "none" | "witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "sunglasses" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "clock-chain" | "headphones" | "shutter-shades" | "chrome-chain" | "eye-patch" | `${"witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "headphones"}+${"sunglasses" | "clock-chain" | "shutter-shades" | "chrome-chain" | "eye-patch"}`;
+export type Outfit = "auto" | "none" | "witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "sunglasses" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "clock-chain" | "headphones" | "shutter-shades" | "chrome-chain" | "eye-patch" | "warrior-knight" | "warrior-pyromancer" | "warrior-hunter" | "warrior-cleric" | "warrior-sentinel" | "warrior-astromancer" | "warrior-colossus" | "warrior-juggernaut" | "warrior-headsman" | "warrior-warden" | "warrior-necromancer" | "warrior-lich" | "warrior-revenant" | "warrior-banshee" | "warrior-reaver" | "warrior-keeper" | "warrior-mobster" | "warrior-gunslinger" | "warrior-mercenary" | "warrior-grenadier" | "warrior-kingpin" | "warrior-cyborg" | "warrior-hacker" | "warrior-engineer" | "warrior-pilot" | `${"witch-hat" | "santa-hat" | "party-hat" | "bunny-ears" | "west-coast" | "fitted-cap" | "mountain-hat" | "headband" | "dreads" | "front-knot" | "durag" | "crown" | "bucket-hat" | "headphones"}+${"sunglasses" | "clock-chain" | "shutter-shades" | "chrome-chain" | "eye-patch"}`;
 
 export type Returned = { tool: string, target: string, description: string | null, full: string | null,
 /**
@@ -50,6 +50,10 @@ boards?: Array<BoardView>,
  * What Zeca wears today (`crate::looks`), if anything.
  */
 look?: Outfit | null,
+/**
+ * What every bird is drawn as: a bird of its species, or a drawn cast's figure.
+ */
+cast: Cast,
 /**
  * The session the user put in front, if any.
  */
@@ -178,8 +182,7 @@ steps: Array<string>,
  */
 diffs?: Array<DiffSummary | null>,
 /**
- * The finished edits the session keeps, oldest first, past the ticker's steps: the Nest's
- * Changes.
+ * The finished edits the session keeps, oldest first, past the ticker's steps (the Nest's Changes).
  */
 changes?: Array<ChangeView>,
 /**
@@ -370,6 +373,8 @@ machine: string, outcome: Outcome, };
 export type SessionRef = { agent: AgentKind, id: string, machine: string, };
 
 export type Outcome = "allowed" | "denied" | "answered" | "released" | "terminal" | "expired" | "rule";
+
+export type Cast = string;
 
 export type Silence = "quiet" | "loud";
 

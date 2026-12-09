@@ -424,12 +424,20 @@ button.touched-row:hover,
 .nest-recent-project:hover > .nest-recent-project-act, .nest-recent-project:focus-within > .nest-recent-project-act { opacity: 1; }
 @media (hover: none) { .nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 1; } }
 .nest-recent-archived-projects { display: block; margin-top: 10px; }
-/* A conversation still replying behind the one shown. */
-.nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
-.nest-recent-running.waiting { color: var(--warn); }
+/* Waiting, replying, or a turn that ended unseen: a dot and a word, past the name's ellipsis. */
+.nest-recent-status-badge { display: inline-flex; flex: none; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
+.nest-recent-status-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.nest-recent-status-badge.waiting { color: var(--warn); }
+.nest-recent-status-badge.done { color: var(--ok); }
+.nest-recent-status-badge.failed { color: var(--error-text); }
+.nest-recent-status-badge.running::before { animation: nest-recent-pulse 1.4s ease-in-out infinite; }
+@keyframes nest-recent-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .nest-recent-status-badge.running::before { animation: none; } }
 .nest-recent-row.current .nest-recent-title { font-weight: 600; }
-.nest-recent-title { grid-column: 1 / -1; color: var(--fg); }
-.nest-recent-title, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-recent-title { display: flex; grid-column: 1 / -1; align-items: center; gap: 6px; min-width: 0; color: var(--fg); }
+.nest-recent-title > svg { flex: none; }
+.nest-recent-name, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-recent-name { flex: 0 1 auto; min-width: 0; }
 .nest-recent-meta, .nest-recent-time { font-size: var(--text-s); color: var(--fg-dim); }
 .nest-recent-time { font-variant-numeric: tabular-nums; }
 .nest-recent-day { margin: 12px 10px 4px; font-size: var(--text-s); font-weight: 500; color: var(--fg-muted); flex: none; }

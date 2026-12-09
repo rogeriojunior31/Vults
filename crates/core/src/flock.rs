@@ -70,6 +70,23 @@ impl Flock {
         }
     }
 }
+#[path = "cast.rs"]
+mod cast;
+pub use cast::{Cast, figure, figures};
+
+/// Another pool, or another cast in place of vultures, is a new flock: every project draws again.
+pub fn redraw<T: PartialEq>(
+    now: &mut T,
+    next: T,
+    breeds: &mut BTreeMap<ProjectKey, &'static str>,
+) -> Vec<crate::Effect> {
+    if *now != next {
+        breeds.clear();
+    }
+    *now = next;
+    Vec::new()
+}
+
 /// The king vulture: the oldest session of a project with at least `KING_FLOCK` sessions. The
 /// crown stays with it however the sessions take turns at the front.
 pub const KING: &str = "papa";
@@ -127,11 +144,10 @@ pub fn breed(pool: &[&'static str], folder: &str) -> &'static str {
 /// chose draws nothing, and the others keep clear of it.
 pub fn keep<'a>(
     breeds: &mut BTreeMap<ProjectKey, &'static str>,
-    flock: Flock,
+    pool: &[&'static str],
     projects: &BTreeMap<ProjectKey, ProjectPrefs>,
     sessions: impl IntoIterator<Item = &'a Session>,
 ) {
-    let pool = flock.pool();
     let mut arrived: BTreeMap<ProjectKey, std::time::Instant> = BTreeMap::new();
     for s in sessions {
         if let Some(project) = flock_of(s) {
@@ -163,17 +179,18 @@ pub fn keep<'a>(
 /// Every session's species: the one chosen for its project, else its flock's breed (`breeds`,
 /// from [`keep`]), or, with no folder yet, its own draw.
 pub fn species<'a>(
-    flock: Flock,
+    pool: &[&'static str],
     season: u64,
     breeds: &BTreeMap<ProjectKey, &'static str>,
     projects: &BTreeMap<ProjectKey, ProjectPrefs>,
     sessions: impl IntoIterator<Item = &'a Session>,
+    crowns: bool,
 ) -> BTreeMap<&'a SessionKey, &'static str> {
     let mut out = BTreeMap::new();
     let mut flocks: BTreeMap<ProjectKey, Vec<&Session>> = BTreeMap::new();
     for s in sessions {
         let project = flock_of(s);
-        let own = || drawn(flock.pool(), season, &s.key.session_id);
+        let own = || drawn(pool, season, &s.key.session_id);
         out.insert(
             &s.key,
             project
@@ -185,7 +202,7 @@ pub fn species<'a>(
             flocks.entry(project).or_default().push(s);
         }
     }
-    for group in flocks.values().filter(|g| g.len() >= KING_FLOCK) {
+    for group in flocks.values().filter(|g| crowns && g.len() >= KING_FLOCK) {
         if let Some(oldest) = group.iter().min_by_key(|s| (s.started, &s.key)) {
             out.insert(&oldest.key, KING);
         }

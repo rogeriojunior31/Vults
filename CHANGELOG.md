@@ -4,9 +4,12 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
-### Removed
+### Added
 
-- **Specialists**: the Vults Warriors are gone until they are redrawn. A specialist is always a bird again: the built-in Developer, Reviewer and Researcher wear their species with no accessory, and a profile or scheduled task saved with a Warrior keeps its species, bare.
+- **Flock**: the Vults Warriors are back, redrawn: twenty-three figures, one per species, in five eras (Era II's brutes stand taller). Planning, a subagent and a web step each get their own scene from a warrior; the birds keep theirs. **Settings → Flock → Type** draws the whole flock as vultures or as the Warriors, picked from a list where each Type shows its own face. Each one plays every clip the birds do, on the island, in Quick and in the Nest, and after a long rest turns into its own bird to fly and lands back as itself.
+- **Zeca**: his card in **Specialists** picks his Type and character in place (**Look**), with his whole figure moving in the portrait; a specialist dressed as a character shows it whole and sharp too. **Settings → Zeca → Type** picks his own: a vulture in his own feathers (a black vulture by default, whatever the Flock's Type) or any character of a drawn Type, from a grid of them. The first-run setup offers the same Types for Zeca and the Flock. A specialist or scheduled task picks its Type and character in its editor too.
+- **Settings**: the birds and characters on the Flock and Zeca pages move, and greet the pointer resting on them.
+- **Flock**: a shell command is acted out as what it does: a `cat` or `git diff` reads, a `grep`, `find` or `ls` searches, a `sed -i`, `mv`, `rm`, `git commit` or `> file` edits, and only builds, tests and other commands run. It holds for every agent and for the chats of Zeca and the specialists.
 
 ### Changed
 
@@ -19,6 +22,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Antigravity**: its hooks no longer ask to be updated every time the app starts. Antigravity drops a status line option it does not know when it saves its settings, and the app read that as an outdated install.
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.
 - **Nest**: a conversation's menu (⋯) floats beside its button, upwards by the last one, instead of opening inside the list and pushing it down.
 - **Nest**: deleting a conversation asks in a box that floats beside its ⋯, like the menu, instead of inside the list; a click elsewhere closes either.

@@ -7,7 +7,7 @@ import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createActionBar } from "./project-actions";
-import { createOpenIn } from "./open-in";
+import { createOpenIn, replyOpeners } from "./open-in";
 import { createForge } from "./workspace-forge";
 import { matchNestShortcut, type ShortcutContext } from "./shortcuts";
 import { createUsagePage } from "./usage-page";
@@ -25,7 +25,7 @@ import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 import { wireZecaPortrait } from "../../character/reactions";
-import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock";
+import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock"; import { castNow, onFigureReady, setCast } from "../../character/casts";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
 import { handleOptionHotkey } from "../../cards/decision-card";
@@ -38,6 +38,7 @@ import { createNestFoot, createNestHead, NEST_TABS, tabByKey, type NestTab } fro
 import { spentLine } from "../../cost";
 import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
+import { renameOnTitle, stepConversation } from "./chat-title";
 import { createRecent, shownMoved } from "./recent";
 import { createAudit, createHistory, createTraces, createUsage, type RecordsBackend } from "./records";
 import { createRoosts, type RoostsBackend } from "./roosts";
@@ -139,6 +140,7 @@ export interface NestBackend {
   forge?: import("./workspace-forge").ForgeBackend;
   /** *Open in*: the editors on this computer. */
   openIn?: import("./open-in").OpenInBackend;
+  openLink?: (url: string) => Promise<void>; // a web link a chat reply shows, on a click
   memory: MemoryBackend;
   records: RecordsBackend;
   spend: () => Promise<SpendToday>;
@@ -159,8 +161,8 @@ export interface NestBackend {
   media: (action: MediaAction) => void;
   /** The header's moon: ends do not disturb. */
   endDnd: () => void;
-  /** The footer's *Zeca's look*: Settings › Flock & Zeca. */
-  look: () => void;
+  /** The footer's *Zeca's look* opens Settings › Flock & Zeca; his card picks one in place. */
+  look: () => void; dressZeca: (next: { species: string; look: string }) => Promise<void>;
   /** The size switch (ADR 0006), with the tab shown now to keep the place. */
   size: (size: Size, tab: string) => void;
   savePlace?: (tab: string) => Promise<void>;
@@ -231,7 +233,8 @@ export function createNest(
   zeca: boolean,
   startFull = false,
 ): Nest {
-  const portrait = new Scene(FOCUS_SCENE);
+  // Its wire leaves 32 rows: a character's staff and a condor's hop go over them.
+  const portrait = new Scene({ ...FOCUS_SCENE, headroom: 42 });
   portrait.setActive(false);
   let mounted = false;
   // The side pane's Changes follow the conversation; it is made further down.
@@ -246,10 +249,8 @@ export function createNest(
     window.clearTimeout(recentTimer);
     if (shownMoved(chat, chat.shownGeneration())) refreshRecent(); else recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
-  let chat = new ChatPanel(backend.chat, chatChanged, {
-    window: "nest",
-    render: renderFull,
-  });
+  const replyLinks = replyOpeners(backend.openLink, () => openIn, () => chat.workFolder()); // openIn: built below, before a click
+  let chat = new ChatPanel(backend.chat, chatChanged, { window: "nest", render: renderFull, ...replyLinks });
   const companionChat = chat;
   let activeProfile: AgentProfile | null = null;
   const profilePanels = new Map<string, ChatPanel>();
@@ -348,7 +349,7 @@ export function createNest(
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
-  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 240, 1120, 0.72, () => setMemory(false, true));
+  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
   memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
   const memoryButton = el(
@@ -399,6 +400,7 @@ export function createNest(
   // The title bar, as the prototype draws it: the conversations' column, the conversation's title,
   // the chat's own pickers (moved here from its head) and the Memory panel.
   const chatTitle = el("h2", { class: "chat-title" });
+  renameOnTitle(chatTitle, () => chat, () => refreshTitle());
   workspaceBar = backend.workspace
     ? createWorkspaceBar(backend.workspace, {
       folder: () => chat.workFolder(),
@@ -428,12 +430,7 @@ export function createNest(
   let titled = 0;
   const refreshTitle = () => {
     const mine = ++titled;
-    void chat.conversations().then(
-      (rows) => {
-        if (mine === titled) chatTitle.textContent = rows.find((c) => c.current)?.title || t("New conversation");
-      },
-      () => {},
-    );
+    void chat.conversations().then(rows => { if (mine === titled) chatTitle.textContent = rows.find(c => c.current)?.title || t("New conversation"); }, () => {});
   };
   const refreshRecent = () => {
     if (tab !== "chat") return;
@@ -634,7 +631,7 @@ export function createNest(
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
           adapter.openSettings = () => { profiles.select(selectedProfile.id); show("specialists"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, ...replyLinks, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -779,7 +776,7 @@ export function createNest(
     ...backend.routines, openSettings: () => backend.settings("tasks"),
     openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete);
-  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
+  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), dress: next => backend.dressZeca(next), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
@@ -1025,14 +1022,14 @@ export function createNest(
     paintPortrait();
     tellShown();
   });
-  let waiting: number | null = null;
+  let waiting: number | null = null; onFigureReady(() => { zecaCard.relabel(); paintPortrait(); }); // a drawn character's sheet arrived
   const view = (v: ViewModel) => {
     dictationArea.commandTargetsChanged(v.sessions);
     last = v;
     for (const panel of profilePanels.values()) panel.setFolders(v.sessions.flatMap(s => s.cwd ? [{cwd:s.cwd,project:s.project}] : []), null);
     dictationArea.setActive(tab === "dictation" && !v.locked);
     if (v.locked) chat.cancelVoice();
-    if ((v.look ?? null) !== zecaLook()) { setZecaLook(v.look ?? null); zecaCard.relabel(); }
+    if ((v.look ?? null) !== zecaLook() || v.cast !== castNow()) { setZecaLook(v.look ?? null); setCast(v.cast); zecaCard.relabel(); }
     paintPortrait();
     head.setDnd(!!v.dnd);
     head.setCounts({
@@ -1147,6 +1144,7 @@ export function createNest(
       else if (matched.id === "answer-deny") { if (tab === "chat") chat.answerWaiting(false); else if (tab === "flock") flock.shortcut(false); }
       else if (matched.id === "exit-full") backend.size("room", currentPlace());
       else if (matched.id === "toggle-plan") chat.togglePlanMode();
+      else if (matched.id === "prev-chat" || matched.id === "next-chat") void stepConversation(chat, matched.id === "next-chat" ? 1 : -1);
       return;
     }
     if (typing) return;

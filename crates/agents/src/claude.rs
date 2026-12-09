@@ -64,7 +64,7 @@ impl Agent for Claude {
             "PreToolUse" => {
                 let tool = tool();
                 AgentEvent::ToolStarted(Step {
-                    activity: activity(&tool),
+                    activity: crate::shell_step(activity(&tool), &input),
                     detail: crate::mcp_label(&tool).or_else(|| detail(&input)),
                     tool,
                 })

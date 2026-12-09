@@ -118,6 +118,23 @@ pub fn open_link(app: &AppHandle, url: &str, system: bool) -> Result<(), String>
         .map_err(|e| e.to_string())
 }
 
+/// A link in a chat reply, on the user's click: only a web address with a host, never `file:`,
+/// `javascript:` or one carrying a sign-in a reply could write; the reply shows the host first.
+#[tauri::command]
+pub fn chat_open_link(app: AppHandle, url: String, system: Option<bool>) -> Result<(), String> {
+    let link = web_link(&url).ok_or_else(|| "Only a web address opens from the chat.".to_string())?;
+    open_link(&app, link.as_str(), system.unwrap_or(false))
+}
+
+fn web_link(url: &str) -> Option<Url> {
+    let link = Url::parse(url.trim()).ok()?;
+    (matches!(link.scheme(), "http" | "https")
+        && link.host_str().is_some_and(|h| !h.is_empty())
+        && link.username().is_empty()
+        && link.password().is_none())
+    .then_some(link)
+}
+
 /// Shows `url` in the preview window, building it when it is not open. From any thread.
 fn show(app: &AppHandle, url: Url) {
     let app = app.clone();
@@ -582,6 +599,23 @@ fn snapshot(_: &tauri::Webview, _: std::sync::mpsc::Sender<Result<Vec<u8>, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chat_link_opens_only_a_web_address() {
+        assert!(web_link("https://github.com/x/y").is_some());
+        assert!(web_link("http://localhost:1420/a").is_some());
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "data:text/html,hi",
+            "https://user:pw@example.com",
+            "ftp://example.com",
+            "example.com",
+            "",
+        ] {
+            assert!(web_link(bad).is_none(), "{bad}");
+        }
+    }
 
     fn url(s: &str) -> Url {
         Url::parse(s).unwrap()

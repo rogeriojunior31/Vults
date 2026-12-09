@@ -18,6 +18,7 @@ export type {
   DictationStyle,
   EventName,
   Flock,
+  Cast,
   IslandSpot,
   OpenLinks,
   Presence,

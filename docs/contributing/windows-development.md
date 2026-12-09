@@ -22,6 +22,9 @@ If a previous build cached a different CMake generator, run `cargo clean -p whis
 
 The launcher enables the `voice-vulkan` build feature when Vulkan SDK headers, `glslc` and
 `vulkan-1.lib` are available through `VULKAN_SDK`, `C:\VulkanSDK`, or `target/local-tools/vulkan`.
+When none of them has it, the launcher first prepares the installer's pinned, SHA-256-checked SDK
+tools in `target/windows-vulkan` (a one-time download of about 300 MB), so dictation runs on the GPU
+as it does on Linux: on the CPU, Large v3 Turbo takes about twice the length of the recording.
 Use `scripts\dev-windows.cmd --gpu` to require that build, or `--cpu` for the CPU fallback.
 The SDK is a build dependency; execution uses the GPU vendor's Vulkan driver. The launcher reports
 the chosen build before starting. GPU builds temporarily map an unused drive from V through Z to

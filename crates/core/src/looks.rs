@@ -186,6 +186,8 @@ pub enum Outfit {
     ChromeChain,
     EyePatch,
     Combo(Hat, Face),
+    /// A drawn cast's member (`flock::figure`): the whole figure, nothing to pair it with.
+    Figure(&'static str),
 }
 
 impl Outfit {
@@ -275,6 +277,7 @@ impl Outfit {
             Outfit::Auto => Cow::Borrowed("auto"),
             Outfit::None => Cow::Borrowed("none"),
             Outfit::Combo(hat, face) => Cow::Owned(format!("{}+{}", hat.id(), face.id())),
+            Outfit::Figure(look) => Cow::Borrowed(look),
             other => Cow::Borrowed(
                 other
                     .hat()
@@ -289,8 +292,11 @@ impl Outfit {
         match id {
             "auto" => Some(Outfit::Auto),
             "none" => Some(Outfit::None),
-            // The Vults Warriors were taken out: a profile saved with one keeps its bird, bare.
-            _ if id.starts_with("warrior-") => Some(Outfit::None),
+            _ if crate::flock::figure(id).is_some() => crate::flock::figure(id).map(Outfit::Figure),
+            // A warrior of the first set, since retired: a profile saved with one keeps its bird, bare.
+            "warrior-barbarian" | "warrior-sorcerer" | "warrior-assassin" | "warrior-vanguard" => {
+                Some(Outfit::None)
+            }
             _ => {
                 if let Some((left, right)) = id.split_once('+') {
                     if right.contains('+') {
@@ -327,7 +333,8 @@ impl Outfit {
     }
 
     /// What Zeca wears today: the calendar's look for `Auto` (none until the app says the date),
-    /// nothing for `None`, the chosen look otherwise.
+    /// nothing for `None`, the chosen look otherwise. The Flock's Type never changes it: he is a
+    /// drawn character only when his look is one.
     pub fn worn(self, today: Option<Date>) -> Option<Outfit> {
         match self {
             Outfit::Auto => today.and_then(Outfit::seasonal),
@@ -396,6 +403,7 @@ impl ts_rs::TS for Outfit {
             "eye-patch",
         ]
         .into_iter()
+        .chain(crate::flock::figures())
         .map(|s| format!("{s:?}"))
         .collect::<Vec<_>>()
         .join(" | ");
@@ -633,6 +641,8 @@ mod tests {
             | ChromeChain
             | EyePatch
             | Combo(_, _) => o,
+            // Not Zeca's own: a drawn cast's, in its own picker (`cast.rs`).
+            Figure(_) => o,
         };
         let all = [
             Auto,

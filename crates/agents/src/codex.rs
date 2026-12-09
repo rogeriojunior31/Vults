@@ -47,7 +47,7 @@ impl Agent for Codex {
             "SessionEnd" => AgentEvent::SessionEnded,
             "UserPromptSubmit" => AgentEvent::PromptSubmitted,
             "PreToolUse" => AgentEvent::ToolStarted(Step {
-                activity: activity(&tool),
+                activity: crate::shell_step(activity(&tool), &input),
                 detail: crate::mcp_label(&tool)
                     .or_else(|| patch_file(&tool, &input))
                     .or_else(|| detail(&input)),
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!(events.first(), Some(&AgentEvent::SessionStarted));
         assert_eq!(events.get(1), Some(&AgentEvent::PromptSubmitted));
         assert!(events.contains(&AgentEvent::ToolStarted(Step {
-            activity: Activity::Run,
+            activity: Activity::Read,
             tool: "Bash".into(),
             detail: Some("wc -l notes.txt".into()),
         })));

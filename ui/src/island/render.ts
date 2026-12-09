@@ -312,7 +312,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   });
   const hidden = (key: string) => sky.owns(key);
   const compactScene = new Scene(COMPACT_SCENE, hidden);
-  const focusScene = new Scene(FOCUS_SCENE, hidden, OPEN_ZOOM);
+  const focusScene = new Scene({ ...FOCUS_SCENE, headroom: 28 }, hidden, OPEN_ZOOM); // a condor's hop over the perch
   const habitatScene = new Scene(HABITAT_SCENE, hidden, OPEN_ZOOM);
   let habitatPlaces = HABITAT_PLACES;
   let habitatColumns = HABITAT_PLACES;
@@ -410,7 +410,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
 
   /** The view as drawn: empty while paused. */
-  let last: ViewModel = { sessions: [], approval: null, alerts: [] };
+  let last: ViewModel = { sessions: [], approval: null, alerts: [], cast: "vults" };
   /** The view as core sent it, drawn again whole once the pause ends. */
   let raw: ViewModel = last;
   /** The paused view, made once per view (a new one would be news to `cues` each time). */

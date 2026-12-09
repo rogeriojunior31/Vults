@@ -1,0 +1,3536 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Era IV: the Gunslingers</title>
+<style>
+body{margin:0;background:#0d0e10;color:#9a9aa6;font:12px system-ui;padding:16px}
+h1{font-size:15px;color:#d8d8de;margin:0 0 4px}p{margin:0 0 14px}
+.row{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-bottom:22px}
+.w{display:flex;flex-direction:column;gap:6px;align-items:center}
+.w b{color:#d8d8de;font-weight:600}.w i{font-style:normal;color:#6a6a76}
+canvas{image-rendering:pixelated;background:#141518}
+.sizes{display:flex;gap:10px;align-items:flex-end}
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 16px}
+</style></head><body>
+<h1>Era IV: the Gunslingers</h1>
+<p>Four who live by the trigger, none of them a soldier: brass and a scrap of red on each. Idle, first variant.</p>
+<div id="live" class="row"></div>
+<div id="strips"></div>
+<script>
+const K = "#15141a"; // outline: Zeca's, one step above the island's black
+
+// Ramps dark -> light, four whole steps; metal runs wide and cool, cloth narrow and warm.
+const RAMPS = {
+  iron:   ["#2a2d37", "#4a505e", "#767e90", "#b4bccb"],
+  ironD:  ["#22242c", "#363a45", "#525867", "#767e8f"],
+  cloak:  ["#221a28", "#35293e", "#4c3c57", "#67536f"],
+  lining: ["#3e1219", "#5e1c24", "#80292f", "#a33a3c"],
+  gold:   ["#6b4a1e", "#9c7430", "#d0a64a", "#f2d98a"],
+  steel:  ["#4a5260", "#7d8796", "#bcc6d2", "#eef3f7"],
+  // A plate arm a step lighter than the iron it hangs over, so a drawn one reads on the chest.
+  // His robe's sleeve a step lighter than the robe it hangs over, so a drawn arm reads on it.
+  pyroS: ["#4e2218", "#7a3622", "#a44e30", "#c87048"],
+  ivoryS: ["#4a4460", "#6a6480", "#d2ccd8", "#f2eee6"],
+  starS: ["#141a42", "#1e2a5e", "#2e3f86", "#4a62b4"],
+  duskS: ["#3a3848", "#52506a", "#6a6884", "#8a88a4"],
+  wineS: ["#5e1a22", "#701e28", "#963038", "#b8504e"],
+  plateS: ["#3a3e4a", "#5e6676", "#8e98aa", "#c4ccd8"],
+  leather:["#3a2418", "#5a3a26", "#7e5636", "#a87a50"],
+  ash:    ["#8c8c96", "#b4b4bc", "#d4d4da", "#eeeef2"],
+  rust:   ["#3e1c15", "#682b1c", "#904228", "#b8623a"],
+  rustD:  ["#2c1410", "#4a2016", "#66321f", "#84462c"],
+  cream:  ["#8a5a30", "#c98d50", "#e8bb86", "#fae4c0"],
+  bone:   ["#6b6250", "#a39a80", "#d4ccb2", "#f2ecdc"],
+  flesh:  ["#5e1618", "#9a2a28", "#c8463a", "#ea7a60"],
+  moss:   ["#1d2620", "#2c3a2f", "#425440", "#617559"],
+  wine:   ["#3a1016", "#5e1a22", "#862a30", "#b04a48"],
+  robe:   ["#76768a", "#a8a8b8", "#d2d2dc", "#f2f2f6"],
+  plum:   ["#2e2436", "#4a3a58", "#6c5a7c", "#9682a6"],
+  orange: ["#8a3a10", "#d0601e", "#f0902e", "#fcc860"],
+  wood:   ["#3a2614", "#5e4024", "#86603a", "#ab8456"],
+  black:  ["#1e1d24", "#2b2a33", "#3b3a46", "#55545f"],
+  blackD: ["#1a1920", "#24232b", "#302f39", "#45444f"],
+  comb:   ["#4a1820", "#6e2430", "#94343c", "#b85058"],
+  condor: ["#3a272e", "#5a3e48", "#7c5a64", "#a07c84"],
+  night:  ["#161c44", "#223066", "#33458e", "#4e68bc"],
+  indigo: ["#1c1c48", "#2c2e6a", "#3e4290", "#5a5eb8"],
+  nightD: ["#0e1230", "#171e48", "#222c66", "#33428a"],
+  silver: ["#5a6478", "#8a96ac", "#c4cede", "#eef3fa"],
+  lilac:  ["#4a5078", "#6a74a0", "#9aa3c8", "#c4cae4"],
+  cinere: ["#241e1a", "#3e332c", "#5a4a40", "#7a6a5e"],
+  beak:   ["#1a1614", "#2a2522", "#3e3632", "#5a504a"],
+  stone:  ["#34343c", "#55555e", "#7a7a84", "#a4a4ae"],
+  vamb:   ["#34343c", "#8a8a94", "#a4a4ae", "#c8c8d0"], // a drawn stone arm: lighter than the gauntlet so it reads over a black chest
+  copper: ["#5a2c14", "#8a4a22", "#b86a34", "#e0985a"],
+  cHead:  ["#a8402e", "#c65a3c", "#e8894a", "#efa27a"],
+  pBeak:  ["#9a8a6a", "#c4b08a", "#e2d0aa", "#f5ead2"],
+  legsG:  ["#45454c", "#64646c", "#86868e", "#a8a8b0"],
+  snowH:  ["#bfb498", "#d8d0b4", "#efe6c8", "#faf8f2"],
+  iceSkin:["#5a7090", "#7890b0", "#a8c0e0", "#cadcf0"],
+  buff:   ["#8a7050", "#ab9068", "#cdb58e", "#e6d4b0"],
+  yak:    ["#2e2218", "#4a3626", "#6a5038", "#8a6c4c"],
+  slate:  ["#2e3440", "#485060", "#6a7486", "#909aac"],
+  rope:   ["#6a5430", "#8a7040", "#b0945a", "#d0b47a"],
+  bronze: ["#3a2c14", "#6a5226", "#9a7a3a", "#c8a65a"],
+  griffon:["#4a3420", "#6e4e30", "#967048", "#bc9466"],
+};
+const flat = (c) => ({ c });
+const GLINT = "#f6f8fb";
+
+const WARRIORS = [
+  {
+    name: "Carrion Knight", species: "Black vulture", waist: 21,
+    regions: {
+      h: "iron", v: "iron", y: flat("#ffb347"), k: flat("#15141a"), r: "ash", c: "cloak", w: "lining", p: "iron", a: "ironD",
+      m: "iron", M: "ironD", g: "gold", q: "leather", s: "steel", b: "leather", t: "iron", l: "ironD", L: "blackD", n: "iron", f: "iron",
+      A: "plateS", G: "iron",
+    },
+    marks: [[4, 23, 2, 33, "w"], [12, 14, 12, 15, "t"], [8, 26, 8, 33, "L"]],
+    glints: [[11, 2], [12, 2], [10, 3], [18, 13], [19, 13], [6, 13], [20, 6]],
+    rows: [
+      "", "12. 4h", "10. 8h", "9. 10h", "8. 12h", "8. 9h 5v", "8. 6h 9v", "8. 5h k 2y k 7v", "8. 5h 11v",
+      "8. 6h 5v 3. 2v", "9. 6h 3v 5. v", "6. 13r", "4. c 15r",
+      "3. 2c 5p 6a 6p", "3. c 6p 6a 7p", "3. c 6p 6a 7p", "3. 2c 4p 5a 2g a 5p",
+      "3. 3c 2M 6a 2q 2a 3m", "3. 3c 3M 5a 2q 2a 3m", "3. 3c 3a 5m 2q 4m", "3. 3c 3a 12g",
+      "3. 4c 7b 2s 4b c", "3. 4c 7t 2s 4t c", "3. 4c 7t 2s 4t c", "2. 5c 6t c 2s 4t 2c",
+      "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4n 2c 2s 4n 2c",
+      "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c", "2. 6c 4l 2c 2s 4l 2c",
+      "1. 7c 4l 2c 2s 4l 3c", "1. 7c 4l 2c 2s 4l 3c", "1. c . 4c 5f 2. s . 6f c", "2. c . 2c . 5f 4. 6f",
+    ],
+    // His other views: "bare", the greatsword left standing in the ground on its own and both arms hanging
+    // free, and "front", the helm turned to you: both ember eyes either side of the beaked visor. A view
+    // takes no marks, so the cape's red lining and the seams are drawn into them.
+    views: {
+      bare: [
+        "",
+        "12. 4h",
+        "10. 8h",
+        "9. 10h",
+        "8. 12h",
+        "8. 9h 5v",
+        "8. 6h 9v",
+        "8. 5h k 2y k 7v",
+        "8. 5h 11v",
+        "8. 6h 5v 3. 2v",
+        "9. 6h 3v 5. v",
+        "6. 13r",
+        "4. c 15r",
+        "3. 2c 5p 6a 6p",
+        "3. c 6p 2a t 3a 7p",
+        "3. c 6p 2a t 3a 7p",
+        "3. 2c 3A p 5a 2g a 2p 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A a 10g 3A",
+        "3. 2c 3G 6b 2s 3b 3G",
+        "3. 2c 3G 6t 2s 3t 3G",
+        "3. c w 2c 7t 2s 4t c",
+        "2. 2c w 2c 6t c 2s 4t 2c",
+        "2. c 2w 3c 4l 2c 2s 4l 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. c w 4c L 3n 2c 2s 4n 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. 2w 4c L 3l 2c 2s 4l 2c",
+        "2. w 5c L 3l 2c 2s 4l 2c",
+        ". c w 5c L 3l 2c 2s 4l 3c",
+        ". c w 5c L 3l 2c 2s 4l 3c",
+        ". c . 4c 5f 2. s . 6f c",
+        "2. c . 2c . 5f 4. 6f",
+      ],
+      front: [
+        "",
+        "12. 4h",
+        "10. 8h",
+        "9. 10h",
+        "8. 12h",
+        "8. 4h 4v 4h",
+        "8. 2h 8v 2h",
+        "8. h k 2y k 2v k 2y k h",
+        "8. 2h 8v 2h",
+        "9. 3h 4v 3h",
+        "10. 3h 2v 3h",
+        "6. 13r",
+        "4. c 15r",
+        "3. 2c 5p 6a 6p",
+        "3. c 6p 2a t 3a 7p",
+        "3. c 6p 2a t 3a 7p",
+        "3. 2c 3A p 5a 2g a 2p 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A 6a 2q 3a 3A",
+        "3. 2c 3A a 10g 3A",
+        "3. 2c 3G 6b 2s 3b 3G",
+        "3. 2c 3G 6t 2s 3t 3G",
+        "3. c w 2c 7t 2s 4t c",
+        "2. 2c w 2c 6t c 2s 4t 2c",
+        "2. c 2w 3c 4l 2c 2s 4l 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. c w 4c L 3n 2c 2s 4n 2c",
+        "2. c w 4c L 3l 2c 2s 4l 2c",
+        "2. 2w 4c L 3l 2c 2s 4l 2c",
+        "2. w 5c L 3l 2c 2s 4l 2c",
+        ". c w 5c L 3l 2c 2s 4l 3c",
+        ". c w 5c L 3l 2c 2s 4l 3c",
+        ". c . 4c 5f 2. s . 6f c",
+        "2. c . 2c . 5f 4. 6f",
+      ],
+    },
+  },
+  {
+    name: "Ash Pyromancer", species: "Bearded vulture", waist: 21,
+    regions: {
+      u: "rustD", o: "rust", v: { ramp: "rustD", tone: 0 }, w: "cream", k: flat("#1e1a1e"), e: flat("#e8463c"), B: "bone", A: "pyroS",
+      d: "black", n: "leather", z: "gold", L: "leather", i: "rustD", a: "rustD", f: "black",
+      R: flat("#a8261a"), O: flat("#ec6a1e"), Y: flat("#fbb43a"), W: flat("#fff1a8"),
+    },
+    lamp: { x: 25, y: 7, r: 13, c: "#ffa040" },
+    flicker: { O: "#f08428", Y: "#ffd25a" },
+    sparks: [[[26, 0], [22, 2]], [[27, 1], [23, 0]]],
+    marks: [[10, 22, 7, 34, "v"], [19, 23, 22, 33, "v"], [13, 13, 11, 20, "v"]],
+    rows: [
+      "", "11. 5u", "9. 9u 7. R", "8. 11u 5. R O R", "7. 9u 4w 4. R 2O R",
+      "7. 8u 6w 2. R O Y O R", "7. 7u 2w k e k 2w 2. R O 2Y O R", "7. 7u 3w 3k 3B R O Y W Y R",
+      "7. 7u 3w k 5B R O Y W Y O", "7. 6u 4w 2d 2. 2B . O 2Y O", "7. 6u 3w 3d 5. R 2O R",
+      "6. 9u 2d u 6. 3n", "5. 12u d 2u . 4o n",
+      "4. 3u 16o", "4. 2u 15o", "4. 3a 8o 2z 3o", "4. 3a 6o 2z 5o", "4. 3a 4o 2z 7o", "4. 3a 2o 2z 9o",
+      "4. 3a 13o", "5. 2n 13o", "6. 14L",
+      "6. 9o 2i 3o", "5. 10o 2i 3o", "5. 10o 2i 4o", "5. 10o 2i 4o", "4. 11o 2i 4o", "4. 11o 2i 5o",
+      "4. 11o 2i 5o", "3. 12o 3i 5o", "3. 12o 3i 5o", "3. 12o 3i 6o", "2. 13o 3i 6o", "2. 13o 3i 6o",
+      "2. 3o . 9o 3i 3o . 3o", "6. 4f 3. 5f",
+    ],
+    // His other views: "bare", the flame let go out and the burning arm hanging at his side, and "front",
+    // the hood turned to you: both red eyes over the beak and its black beard. A view takes no marks, so
+    // the robe's folds are drawn into them.
+    views: {
+      bare: [
+        "",
+        "11. 5u",
+        "9. 9u",
+        "8. 11u",
+        "7. 9u 4w",
+        "7. 8u 6w",
+        "7. 7u 2w k e k 2w",
+        "7. 7u 3w 3k 3B",
+        "7. 7u 3w k 5B",
+        "7. 6u 4w 2d 2. 2B",
+        "7. 6u 3w 3d",
+        "6. 9u 2d u",
+        "5. 12u d 2u",
+        "4. 3u 6o v 8o",
+        "4. 2u 6o 2v 5o 3A",
+        "4. 3a 5o v 2o 2z 2o 3A",
+        "4. 3a 5o v 2z 4o 3A",
+        "4. 3a 4o z v 6o 3A",
+        "4. 3a 2o 2z 2v 6o 3A",
+        "4. 3a 4o v 7o 3A",
+        "5. 2n 4o v 7o 3A",
+        "6. 14L 2n",
+        "6. 4o v 4o 2i 3o",
+        "5. 5o v 4o 2i 2o v",
+        "5. 4o 2v 4o 2i 2o 2v",
+        "5. 4o v 5o 2i 3o v",
+        "4. 5o v 5o 2i 3o v",
+        "4. 5o v 5o 2i 3o 2v",
+        "4. 4o 2v 5o 2i 4o v",
+        "3. 5o v 6o 3i 3o v o",
+        "3. 5o v 6o 3i 3o v o",
+        "3. 5o v 6o 3i 3o 2v o",
+        "2. 5o 2v 6o 3i 4o v o",
+        "2. 5o v 7o 3i 4o v o",
+        "2. 3o . o v 7o 3i 3o . 3o",
+        "6. 4f 3. 5f",
+      ],
+      front: [
+        "",
+        "11. 5u",
+        "9. 9u",
+        "8. 11u",
+        "7. 4u 6w 4u",
+        "7. 3u 8w 3u",
+        "7. 3u w k e 2w e k w 3u",
+        "7. 3u 3w 2B 3w 3u",
+        "7. 4u 2w 2B 2w 4u",
+        "7. 4u w d 2B d w 4u",
+        "7. 5u 5d 4u",
+        "6. 8u 3d 3u",
+        "5. 16u",
+        "4. 3u 6o v 8o",
+        "4. 2u 6o 2v 5o 3A",
+        "4. 3a 5o v 2o 2z 2o 3A",
+        "4. 3a 5o v 2z 4o 3A",
+        "4. 3a 4o z v 6o 3A",
+        "4. 3a 2o 2z 2v 6o 3A",
+        "4. 3a 4o v 7o 3A",
+        "5. 2n 4o v 7o 3A",
+        "6. 14L 2n",
+        "6. 4o v 4o 2i 3o",
+        "5. 5o v 4o 2i 2o v",
+        "5. 4o 2v 4o 2i 2o 2v",
+        "5. 4o v 5o 2i 3o v",
+        "4. 5o v 5o 2i 3o v",
+        "4. 5o v 5o 2i 3o 2v",
+        "4. 4o 2v 5o 2i 4o v",
+        "3. 5o v 6o 3i 3o v o",
+        "3. 5o v 6o 3i 3o v o",
+        "3. 5o v 6o 3i 3o 2v o",
+        "2. 5o 2v 6o 3i 4o v o",
+        "2. 5o v 7o 3i 4o v o",
+        "2. 3o . o v 7o 3i 3o . 3o",
+        "6. 4f 3. 5f",
+      ],
+    },
+  },
+  {
+    name: "Dusk Hunter", species: "Turkey vulture", waist: 22,
+    // The black wolf of dusk worn whole: its head is his hood (ears, ember eyes, the long muzzle and its
+    // fangs over his brow), its pelt his cape to the ground. His red head looks out from under the jaw.
+    // Hand-shaded, light from the upper left, so every region is a flat colour.
+    regions: {
+      a: flat("#08080c"), b: flat("#12121c"), c: flat("#1c1e2c"), d: flat("#282e44"), e: flat("#3c4662"), f: flat("#6a7898"), g: flat("#b4c0d8"),
+      y: flat("#ff9a2a"), Y: flat("#ffe08a"),
+      n: flat("#08080c"),
+      v: flat("#ece4cc"),
+      J: flat("#5e1a22"),
+      R: flat("#6a1a1c"), r: flat("#a82c28"), s: flat("#d4564a"), t: flat("#ea7a60"),
+      k: flat("#120e10"), w: flat("#f2e8d0"),
+      B: flat("#ece2c6"), p: flat("#bcae8c"), q: flat("#7e7460"), Q: flat("#4a141c"), V: flat("#701e28"), A: flat("#963038"), E: flat("#b8504e"),
+      o: flat("#e8dcc0"), O: flat("#9a8e70"),
+      z: flat("#d0a64a"),
+      L: flat("#2a1a12"), M: flat("#4a3020"), N: flat("#6e4a30"), P: flat("#946a44"),
+      T: flat("#16151c"), U: flat("#24232e"),
+      h: flat("#7a6440"), H: flat("#b0945a"),
+      u: flat("#701e28"), l: flat("#963038"), m: flat("#b8504e"),
+      C: flat("#4a3020"), D: flat("#6e4a30"), F: flat("#946a44"), i: flat("#701e28"), j: flat("#963038"),
+      x: flat("#7a5432"), X: flat("#4a301c"), S: flat("#7d8796"), Z: flat("#bcc6d2"), W: flat("#eef3f7"),
+    },
+    rows: [
+      "10. e 10. W 2Z",
+      "6. d 2. e f d 11. 2Z S",
+      "6. d J . e J f d 11. Z S",
+      "5. c d J e f J 2f d 11. Z S",
+      "4. c d 4e 5f e 9. Z S",
+      "3. c d 5e 6f 5e c 2. Z S",
+      "3. c d 2e 3d 2e 9f e 2Z S",
+      "2. b c d 2e d y Y 11e 2S X n",
+      "2. b c 10d 8c i j i",
+      "2. b c 2d 2a n v 7n v 4n . i",
+      "2. b c 2d a R r s 2t s 2B p . v 5. j",
+      "2. b c 2d a R 2r w k r 4B p 5. x",
+      "2. b c 2d a 2R 4r p 3B p q 4. x",
+      "2. b c 2d a . 2R 2r 4. 2q 5. x",
+      "2. b c 3d 2. 2R r 11. x",
+      ". a b c 2d g f g f g f g f g f 7. X",
+      ". a b c 2d Q 2V A E A V M l 2m 6. x",
+      ". a b c 2d Q 2V A E A M N 2l 3m 4. x",
+      ". a b c 2d Q 3V A o O 2V u 2l 3m 2. x",
+      ". a b c 2d Q 3V M 2O V 3Q u 2l 2m D F D",
+      ". a b c 2d Q 2V M N 3V 3Q 2. u 2l C D C",
+      ". a b c 2d Q V M N A 3V 3Q 5. 3C",
+      ". a b c 2d 4L P 6L 6. x",
+      ". a b c 2d Q 2V 2A 3V 3Q 6. x",
+      ". a b c 2d Q 2V A 5V 3Q 5. x",
+      ". a b c 2d Q 2V A 6V 2Q 5. X",
+      "a b c 3d Q V 2A 6V 3Q 4. x",
+      "a b c 3d g f g f g . g f g f g f 5. x",
+      "b c d e 2d 2. 2U T 2. 2U T 7. x",
+      "b c d . e d 2. H h H 2. H h H 7. x",
+      ". b c 2. d 2. N P N 2. N P N 7. X",
+      "2. b 5. H h H 2. H h H 7. x",
+      "7. L M 2N 2. L M 3N 5. x",
+      "6. 2L M 2N 2. 2L M 3N 4. x",
+      "6. 5L 2. 6L 4. S",
+    ],
+    // "bare": the glaive put away and the near arm hanging; "front": the hood turned to you, both ember
+    // eyes over the muzzle, his face under it, both arms hanging.
+    views: {
+      bare: [
+        "10. e",
+        "6. d 2. e f d",
+        "6. d J . e J f d",
+        "5. c d J e f J 2f d",
+        "4. c d 4e 5f e",
+        "3. c d 5e 6f 5e c",
+        "3. c d 2e 3d 2e 9f 2e n",
+        "2. b c d 2e d y Y 13e 2n",
+        "2. b c 10d 9c 2n",
+        "2. b c 2d 2a n v 7n v 4n",
+        "2. b c 2d a R r s 2t s 2B p . v",
+        "2. b c 2d a R 2r w k r 4B p",
+        "2. b c 2d a 2R 4r p 3B p q",
+        "2. b c 2d a . 2R 2r 4. 2q",
+        "2. b c 3d 2. 2R r",
+        ". a b c 2d g f g f g f g f g f",
+        ". a b c 2d Q 2V A E A V M l 2m",
+        ". a b c 2d Q 2V A E A M N l 2m",
+        ". a b c 2d Q 3V A o O V u l m",
+        ". a b c 2d Q 3V M 2O V u l m",
+        ". a b c 2d Q 2V M N 3V u l m",
+        ". a b c 2d Q V M N A 3V u l m",
+        ". a b c 2d 4L P 3L u l m",
+        ". a b c 2d Q 2V 2A 3V C D F",
+        ". a b c 2d Q 2V A 4V C D C Q",
+        ". a b c 2d Q 2V A 6V 2Q",
+        "a b c 3d Q V 2A 6V 3Q",
+        "a b c 3d g f g f g . g f g f g f",
+        "b c d e 2d 2. 2U T 2. 2U T",
+        "b c d . e d 2. H h H 2. H h H",
+        ". b c 2. d 2. N P N 2. N P N",
+        "2. b 5. H h H 2. H h H",
+        "7. L M 2N 2. L M 3N",
+        "6. 2L M 2N 2. 2L M 3N",
+        "6. 5L 2. 6L",
+      ],
+      front: [
+        "6. f 12. e",
+        "6. e f 10. e d",
+        "5. d J e f 8. e d J d",
+        "5. d 2J 9e d 2J d",
+        "5. d 5e 4f 2e 4d",
+        "5. 2d e y Y d 4f d y Y 3d",
+        "5. c 5d f 2g f 5d c",
+        "5. c 4d e f 2g f e 4d c",
+        "5. b c 3d 2e 2n 2e 3d c b",
+        "5. b v 12n v b",
+        "5. b v a . R 2s 2t 2s R . a v b",
+        "5. b c a R w k r 2B r k w R a c b",
+        "5. b c a R 3r 2B 3r R a c b",
+        "5. b c . a R 2r 2p 2r R a . c b",
+        "5. b c 2. a 2R 2q 2R a 2. c b",
+        "5. f g f g f g f 2g f g 2f e f e",
+        "5. b Q l m 3V A 3V M N 2Q b",
+        "5. b Q l m 3V A 2V M N V u l b",
+        "5. b l 2m 3V A V o O V Q u l b",
+        "5. b l m 4V A M N 2V Q u l b",
+        "5. b l m 4V M N 3V Q u l b",
+        "5. b l m 3V M N 4V Q u l b",
+        "5. b l m 4L P 2L z 2L u l b",
+        "5. b l m 4V A 4V Q u l b",
+        "5. b D F 4V A 4V Q D F b",
+        "5. b C D 4V A 4V Q C D b",
+        "5. b Q 5V A 6V Q b",
+        "5. b . g f g f g f g f g f g f . b",
+        "6. b 2. 2U T 2. 2U T 2. b",
+        "9. H h H 2. H h H",
+        "9. N P N 2. N P N",
+        "9. H h H 2. H h H",
+        "8. L M 2N 2. L M 3N",
+        "7. 2L M 2N 2. 2L M 3N",
+        "7. 5L 2. 6L",
+      ],
+    },
+  },
+  {
+    name: "Pale Sun Cleric", species: "King vulture", waist: 20,
+    // A king vulture in holy orders: the bare head in its colours (plum crown, white eye in a red ring,
+    // the orange caruncle over a black beak tipped red, the neck red to yellow), the grey ruff, the black
+    // wings worn as a mantle down his back, a white robe under a gold tabard with the sun on it. The halo
+    // rings his head. Hand-shaded, light from the upper left, so every region is a flat colour.
+    regions: {
+      O: flat("#f2cf6a"), o: flat("#fff1a8"),
+      K: flat("#8a6aa8"), J: flat("#5a4278"), H: flat("#34264a"),
+      R: flat("#a8281e"), r: flat("#d9452f"), t: flat("#f0952e"), y: flat("#f7c84a"),
+      c: flat("#f7a12b"), q: flat("#c8601e"),
+      e: flat("#d2302f"), w: flat("#f6f1e6"), k: flat("#120e10"),
+      P: flat("#3a3240"), p: flat("#e8582f"),
+      a: flat("#5a5868"), g: flat("#8e8c9e"), i: flat("#c4c2d0"),
+      d: flat("#100e16"), b: flat("#24222e"), f: flat("#40405a"),
+      Q: flat("#f2eee6"), V: flat("#d2ccd8"), A: flat("#a29cb2"), E: flat("#6a6480"),
+      L: flat("#7a5420"), T: flat("#b8862e"), M: flat("#e0b048"), s: flat("#fff1a8"), S: flat("#ffffff"),
+      z: flat("#3e2458"), Z: flat("#6a4494"), n: flat("#ffe08a"),
+      u: flat("#6a6480"), l: flat("#d2ccd8"), m: flat("#f2eee6"),
+      C: flat("#4a3020"), D: flat("#6e4a30"), F: flat("#946a44"),
+      N: flat("#3a2618"), h: flat("#6e4a30"), G: flat("#946a44"),
+      x: flat("#9a6a30"), X: flat("#5a3a1a"), j: flat("#a87a26"), v: flat("#e8b84a"), Y: flat("#fff1a8"),
+    },
+    rows: [
+      "",
+      "",
+      "9. 2o 5O 5. v . v . v",
+      "7. 3o . 2K 2J 3O 4. v Y v",
+      "6. 2o 2. 2K 4J H 2O 2. v 2Y v j",
+      "5. 2o 2. 2K 5J H q 2c 2. 2v j",
+      "5. o 3. K 3J e w k H q 3c j . j . j",
+      "5. O 3. 5J e J 3P 2p 2. X",
+      "5. O 3. H J 2r 2t H 2P . O 2p . x",
+      "5. 2O 3. R r t 2y t 2. 2O 3. x",
+      "6. 2O a 4i g a 2. 2O 4. x",
+      "6. a g 6i 2g a O 5. X",
+      "4. d a g 2i g 2i 4g 2a 5. x",
+      "3. d 2b 2a g a g a g l 2m A E 5. x",
+      "2. d 3b 2f 2V M T s l 3m E 5. x",
+      "2. d 2b f Q 3V M s S u l 3m 5. x",
+      "2. d 2b f Q 3V M T s T u 2l 3m 3. X",
+      ". d 3b f Q 3V M 4T L u 2l 3m . x",
+      ". d 2b f 5V M 4T L A E 2u 2l D F D",
+      ". d 2b f 5V M 4T L A 2E 3. C D C",
+      ". d 3b f 2Z 3z Z n Z 4z E 3. 3C",
+      ". d 2b f 2V Q 2V M 4T L 2A 2E 3. X",
+      "d 3b f V Q 3V M 4T L 2A 2E 3. x",
+      "d 2b f 2V Q 3V M 4T L 2A 2E 3. x",
+      "d 3b f 2Q 3V M 4T L V A 2E 3. x",
+      "d 2b f V Q 4V M 4T L V A 3E 2. x",
+      "d 3b f Q 4V M 4T L V 2A 2E 2. X",
+      "d 2b f V Q 4V M 4T L 2V A 2E 2. x",
+      "d b f b f Q 4V M 4T L 2V A 3E . x",
+      "d E b V f 5V M 4T L 2V 2A 2E . x",
+      "E 2A V Q 5V M 4T L 3V A 2E . x",
+      "E A 2V Q 5V M 4T L 3V A 3E X",
+      "L M T M T M T M T 2M 4T L T M T M T M L x",
+      "6. N h G 5. N h 2G 5. x",
+      "5. 2N 2h G 3. 2N 2h 2G 4. x",
+      "5. 5N 3. 6N 4. x",
+    ],
+    // "bare": the mace put away and the near arm hanging; "front": turned to you, both eyes either side of
+    // the beak, the mantle showing at both sides, both arms hanging.
+    views: {
+      bare: [
+        "",
+        "",
+        "9. 2o 5O",
+        "7. 3o . 2K 2J 3O",
+        "6. 2o 2. 2K 4J H 2O",
+        "5. 2o 2. 2K 5J H q 2c",
+        "5. o 3. K 3J e w k H q 3c",
+        "5. O 3. 5J e J 3P 2p",
+        "5. O 3. H J 2r 2t H 2P . O 2p",
+        "5. 2O 3. R r t 2y t 2. 2O",
+        "6. 2O a 4i g a 2. 2O",
+        "6. a g 6i 2g a O",
+        "4. d a g 2i g 2i 4g 2a",
+        "3. d 2b 2a g a g a g l 2m A E",
+        "2. d 3b 2f 2V M T s l 2m A E",
+        "2. d 2b f Q 3V M s S u l m A E",
+        "2. d 2b f Q 3V M T s u l m A 2E",
+        ". d 3b f Q 3V M 2T u l m A 2E",
+        ". d 2b f 5V M 2T u l m A 2E",
+        ". d 2b f 5V M 2T u l m A 2E",
+        ". d 3b f 2Z 3z Z n u l m 2z E",
+        ". d 2b f 2V Q 2V M 2T C D F 2A 2E",
+        "d 3b f V Q 3V M 2T C D C 2A 2E",
+        "d 2b f 2V Q 3V M 4T L 2A 2E",
+        "d 3b f 2Q 3V M 4T L V A 2E",
+        "d 2b f V Q 4V M 4T L V A 3E",
+        "d 3b f Q 4V M 4T L V 2A 2E",
+        "d 2b f V Q 4V M 4T L 2V A 2E",
+        "d b f b f Q 4V M 4T L 2V A 3E",
+        "d E b V f 5V M 4T L 2V 2A 2E",
+        "E 2A V Q 5V M 4T L 3V A 2E",
+        "E A 2V Q 5V M 4T L 3V A 3E",
+        "L M T M T M T M T 2M 4T L T M T M T M L",
+        "6. N h G 5. N h 2G",
+        "5. 2N 2h G 3. 2N 2h 2G",
+        "5. 5N 3. 6N",
+      ],
+      front: [
+        "",
+        "",
+        "10. 2o 6O",
+        "8. 3o . 2K 2J . 3O",
+        "7. 2o . 3K 4J H . 2O",
+        "6. o 2. 2K 7J H 2. O",
+        "6. o 2. K 2J q 2c q 2J H 2. O",
+        "6. O 2. J e w k 2P k w e H 2. 2O",
+        "6. O 2. H r 2J 2P 2J r H 2. O",
+        "6. O 3. R r t 2p t r R 3. O",
+        "7. 2O a 8i g a O",
+        "7. a g 8i 4g a",
+        "6. 2a g 2i g 3i g i 4g 2a",
+        "6. d a m l u g a g a g a 2l u 2a",
+        "6. d b m l u M 4T L 2l u b d",
+        "6. d b m l u M T 2s T L 2l u b d",
+        "6. d b m l u M s 2S s L 2l u b d",
+        "5. d b A m l u M T 2s T L 2l u E b d",
+        "5. d b A m l u M 4T L 2l u E b d",
+        "5. d b A m l u M 4T L 2l u E b d",
+        "5. d b A F D C 2n 2Z 2z D 2C E b d",
+        "4. d b A V D 2C M 4T L 3C A E b d",
+        "4. d b A V Q 2V M 4T L 3V A E b d",
+        "4. d b A V Q 2V M 4T L 3V A E b d",
+        "4. d b A V Q 2V M 4T L 3V A E b d",
+        "3. d b A V Q 3V M 4T L 4V A E b d",
+        "3. d b A V Q 3V M 4T L 4V A E b d",
+        "3. d b A V Q 3V M 4T L 4V A E b d",
+        "3. d b A V Q 3V M 4T L 4V A E b d",
+        "2. d b A V Q 4V M 4T L 5V A E b d",
+        "2. d b A V Q 4V M 4T L 5V A E b d",
+        "2. A V A V Q 4V M 4T L 5V A 3E",
+        "2. T M T M T M T M 6T L M T M T M T M T M",
+        "7. N h G 5. N h 2G",
+        "6. 2N 2h G 3. 2N 2h 2G",
+        "6. 5N 3. 6N",
+      ],
+    },
+  },
+  {
+    name: "Ossuary Sentinel", species: "Andean condor", waist: 33,
+    // An Andean condor standing his watch: the bare dark head with its red comb, the ivory hooked beak,
+    // the white ruff and the white band of the wing down his back, the black robe; the tower shield with
+    // the skull on it in his near hand, the spear in the far one. Hand-shaded, light from the upper left,
+    // so every region is a flat colour.
+    regions: {
+      k: flat("#7a1a24"), K: flat("#b03440"), w: flat("#f2f2f6"),
+      h: flat("#4a3238"), H: flat("#7a5a60"), j: flat("#a08084"),
+      e: flat("#ff5a3c"),
+      D: flat("#6a5a60"), B: flat("#e8dcc0"), b: flat("#b0a488"),
+      W: flat("#c4c4d0"), g: flat("#8a8a9a"),
+      c: flat("#14121a"), a: flat("#24222e"), A: flat("#3a3848"), V: flat("#52506a"),
+      s: flat("#2a2a36"), S: flat("#3e3e50"), T: flat("#5a5a70"), t: flat("#e0d6bc"), q: flat("#a39a80"), Q: flat("#f2ecdc"), n: flat("#1a1418"),
+      x: flat("#86603a"), X: flat("#5a3a22"), p: flat("#7d8796"), P: flat("#cfd6e0"), z: flat("#eef3f7"),
+      L: flat("#3a2618"), M: flat("#5e4024"),
+      u: flat("#52506a"), l: flat("#6a6884"), m: flat("#8a88a4"),
+      C: flat("#3a2a20"), F: flat("#6e4a30"),
+    },
+    rows: [
+      "6. z",
+      "5. z P p 4. 2k K k",
+      "5. z P p 3. h 2k 2K 2k",
+      "6. p 3. h j 2H k 2K 2k",
+      "6. X 2. h j 4H 2h 2k D",
+      "6. x 2. h 5H w e h D 2B",
+      "6. X 2. h 4H 4h D 3B",
+      "6. x 3. h 3H 4h . b B b",
+      "6. x 4. h 2H 3h 3. b",
+      "6. x 4. W 5w W",
+      "6. x 2. g W 7w W g",
+      "4. c V x V 7A w W 2w W g",
+      "4. V A X 7A Q 11t Q",
+      "3. V u l m a 6A t 11T q",
+      "3. c u l m 7A t T 7S 3s q",
+      "3. c u l m a 6A t T 7S 3s q",
+      "3. c u l m a 6A t T 2S 4Q S 3s q",
+      "3. c W C F C 6A t T S 6Q 3s q",
+      "3. c g 3C 6A t T S Q n 2Q n Q 3s q",
+      "3. c W g x a 6A t T S Q n 2Q n Q 3s q",
+      "3. c W a x a 6A t T S 6Q 3s q",
+      "3. c g a x 7A t T 2S Q 2n Q S 3s q",
+      "3. c W g x a 6A t T 2S Q n Q n S 3s q",
+      "3. c W a x a 6A t T 3S 2Q 2S 3s q",
+      "2. c q 2t X 2t q 2t q 2t T 7S 3s q",
+      "2. c a W g x a 6A t T 7S 3s q",
+      "2. c a W a x a 6A t T 7S 3s q",
+      "2. c a g a x a 6A t T 7S 3s q",
+      "2. c a W g x 7A t T 7S 3s q",
+      "2. c 3a x a 6A t T 10s q",
+      "2. c 2a A X a 6A t T 10s q",
+      "2. c a A a x a 6A t T 10s q",
+      "2. c 3a x a 6A Q 11q Q",
+      "6. 2L 2M L 4. 2L 2M",
+      "6. 2L 4M 3. 2L 3M",
+      "6. 6L 3. 5L",
+    ],
+    // "bare": the spear put away and the far arm hanging; "front": turned to you, the shield before him,
+    // both eyes either side of the beak, the spear drawn by the clips.
+    views: {
+      bare: [
+        "",
+        "12. 2k K k",
+        "11. h 2k 2K 2k",
+        "10. h j 2H k 2K 2k",
+        "9. h j 4H 2h 2k D",
+        "9. h 5H w e h D 2B",
+        "9. h 4H 4h D 3B",
+        "10. h 3H 4h . b B b",
+        "11. h 2H 3h 3. b",
+        "11. W 5w W",
+        "9. g W 7w W g",
+        "4. c V a V 7A w W 2w W g",
+        "4. V A a 7A Q 11t Q",
+        "3. V W a u l m 5A t 11T q",
+        "3. c W a u l m 5A t T 7S 3s q",
+        "3. c g a u l m 5A t T 7S 3s q",
+        "3. c W a u l m 5A t T 2S 4Q S 3s q",
+        "3. c W a u l m 5A t T S 6Q 3s q",
+        "3. c g a u l m 5A t T S Q n 2Q n Q 3s q",
+        "3. c W g u l m 5A t T S Q n 2Q n Q 3s q",
+        "3. c W a C F C 5A t T S 6Q 3s q",
+        "3. c g a 3C 5A t T 2S Q 2n Q S 3s q",
+        "3. c W g 2a 6A t T 2S Q n Q n S 3s q",
+        "3. c W 3a 6A t T 3S 2Q 2S 3s q",
+        "2. c q g t a 2t q 2t q 2t T 7S 3s q",
+        "2. c a W g 2a 6A t T 7S 3s q",
+        "2. c a W 3a 6A t T 7S 3s q",
+        "2. c a g 3a 6A t T 7S 3s q",
+        "2. c a W g a 7A t T 7S 3s q",
+        "2. c 5a 6A t T 10s q",
+        "2. c 2a A 2a 6A t T 10s q",
+        "2. c a A 3a 6A t T 10s q",
+        "2. c 5a 6A Q 11q Q",
+        "6. 2L 2M L 4. 2L 2M",
+        "6. 2L 4M 3. 2L 3M",
+        "6. 6L 3. 5L",
+      ],
+      front: [
+        "",
+        "13. k K 2k",
+        "12. h k K 2k h",
+        "11. h j k K 2k H h",
+        "10. h j 2H 2k 2h H h",
+        "10. h 3H 6h",
+        "10. h H e H 2k h e 2h",
+        "10. h H h D 2B D 3h",
+        "11. 2h D 2B D 2h",
+        "8. g W 5w 5W 2g",
+        "6. g W 2w W 2w W w W g 2W g 2W 2g",
+        "5. g W 3w W 3w W g 3W g 3W 2g",
+        "4. 3V A 15a 3A",
+        "3. m l u 2A 16a u 2l",
+        "2. V m l u a A 7a 10t q l A",
+        "3. m l u A 8a t 9T q l",
+        "3. m l u A 8a t T 6S 2s q l",
+        "3. m l u A 8a t T 6S 2s q l",
+        "3. m l u A 8a t T S 4Q S 2s q l",
+        "3. m l u A 8a t T 6Q 2s q l",
+        "3. F 2C A 8a t T Q n 2Q n Q 2s q C",
+        "3. 3C A 8a t T Q n 2Q n Q 2s q C",
+        "3. c a 2A 8a t T 6Q 2s q c",
+        "3. c a 2A 8a t T S Q 2n Q S 2s q c",
+        "3. c 2t q 2t q 2t q 3t T S Q n Q n S 2s q c",
+        "3. c a 2A 8a t T 2S 2Q 2S 2s q c",
+        "2. c a 2A 9a t T 6S 2s q a c",
+        "2. c a 2A 9a t T 6S 2s q a c",
+        "2. c a 2A 9a t T 6S 2s q a c",
+        "2. c a 2A 9a t T 6S 2s q a c",
+        "2. c a 2A 9a t T 8s q a c",
+        "2. c a 2A 9a t T 8s q a c",
+        "2. c a 2A 9a t T 8s q a c",
+        "6. 2L 2M L 4. 11q",
+        "5. 2L 4M 8. 6L",
+        "5. 6L 8. 6L",
+      ],
+    },
+  },
+  {
+    // A star-reader in a pointed cowl, the cinereous vulture's dark head in its silver-rimmed opening, a
+    // capelet trimmed in silver over a robe sewn with stars, a little astrolabe at the belt; his staff a
+    // crescent cradling a star. Hand-shaded, light from the upper left, so every region is a flat colour.
+    name: "Vesper Astromancer", species: "Cinereous vulture", waist: 20,
+    regions: {
+      // the cowl, the star on its tip
+      d: flat("#0c1030"), c: flat("#1a2456"), C: flat("#2a3a80"), Q: flat("#4a62b4"), S: flat("#cfe4ff"),
+      // the cinereous vulture's head: brown down, mauve-blue skin, the cere, the heavy beak, the eye
+      g: flat("#2e2620"), G: flat("#4a3e36"), f: flat("#4e4458"), h: flat("#6e6480"), P: flat("#a8b0e0"), k: flat("#1e1a1c"), K: flat("#4a4248"), e: flat("#120c0c"),
+      // the back cape and the capelet
+      A: flat("#0a0e26"), a: flat("#141a42"), z: flat("#24306a"),
+      // the robe's folds
+      R: flat("#18184a"), r: flat("#24266a"), o: flat("#33368c"), v: flat("#4a4eaa"),
+      // belt, buckle, the silver braid and trim
+      b: flat("#4a2e1e"), B: flat("#7e5636"), t: flat("#8a96ac"), T: flat("#c4cede"),
+      // the staff: the crescent, the star in it, the wood
+      m: flat("#8a96ac"), M: flat("#dfe8f6"), O: flat("#7cc4ff"), W: flat("#ffffff"), x: flat("#4e3420"), X: flat("#86603a"),
+      // the sleeve, its silver cuff, the hand
+      i: flat("#8a96ac"), I: flat("#c4cede"), u: flat("#1e2a5e"), w: flat("#2e3f86"), y: flat("#4a62b4"), n: flat("#5a3a26"), N: flat("#8a603c"),
+      // boots
+      l: flat("#1c1a24"), L: flat("#3a3846"),
+    },
+    lamp: { x: 25, y: 3, r: 12, c: "#7cc4ff" },
+    flicker: { O: "#a8d8ff", W: "#dff0ff" },
+    rows: [
+      "2. S",
+      "2. Q C 18. M 5. m",
+      "3. Q C c 16. M 2. O 2. m",
+      "4. Q C 2c 14. M . O W O . m",
+      "5. Q C 3c 13. M . O . m",
+      "6. 2Q C 3c d 11. M 2m",
+      "5. Q 2C 6T d 10. x",
+      "5. Q C T d G 3h 2f 10. x",
+      "5. Q C T g f h e 2f P K k 8. x",
+      "5. Q C T g f h 2f P K 3k 7. x",
+      "5. Q C c T g 3f 2. k 9. X",
+      "4. Q C 2c d T g G g 2c 10. x",
+      "3. Q C 11c d 8. x",
+      "2. Q C 12c 2d 7. x",
+      "2. A a z 2C 8c 6y 2I 2. x",
+      "2. A a z C 9c 6w i I N 2n",
+      "2. A a z t T t T S t T t T t 6u i I 3n",
+      "2. A 2a o 4r R v o 2r R 5u 4. x",
+      "2. A 2a o 4r R v o 2r R 3u 6. x",
+      "2. A 2a o 4r R v o 3r R v 7. x",
+      "2. 2n A o 2r B b B b T b B b B v 7. X",
+      "3. N n o 4r R v m 3r R v 7. x",
+      "4. o 4r R v m O m r R v o 7. x",
+      "4. o 4r R S o m 2r R v o 7. x",
+      "3. o 4r R v o 3r R v o R 7. x",
+      "3. o 5r R v o 3r S v o R 6. X",
+      "3. o 5r R v o 3r R v o R 6. x",
+      "2. o 2r S 2r R v o 3r R v o r R 6. x",
+      "2. o 5r R v o 3r R v o r R 6. x",
+      "2. o 6r R v o 3r R v o R 6. x",
+      "2. o 6r R v o S 2r R v o r R 5. X",
+      ". o 6r R v o 3r R v o 2r R 5. x",
+      ". o 6r R v o 3r R v o 2r R 5. x",
+      ". 2t T 2t T 2t T 2t T 2t T 2t T t 5. x",
+      "4. l L 2l 3. l L 2l 10. x",
+      "3. l L 3l 2. l L 4l 9. X",
+    ],
+    // "bare": the staff put away and the near arm hanging; "front": turned to you, both eyes either side
+    // of the beak, both arms hanging (the clips draw the staff).
+    views: {
+      bare: [
+        "2. S",
+        "2. Q C",
+        "3. Q C c",
+        "4. Q C 2c",
+        "5. Q C 3c",
+        "6. 2Q C 3c d",
+        "5. Q 2C 6T d",
+        "5. Q C T d G 3h 2f",
+        "5. Q C T g f h e 2f P K k",
+        "5. Q C T g f h 2f P K 3k",
+        "5. Q C c T g 3f 2. k",
+        "4. Q C 2c d T g G g 2c",
+        "3. Q C 11c d",
+        "2. Q C 12c 2d",
+        "2. A a z 2C 7c y 2w c",
+        "2. A a z C 8c y 2w u",
+        "2. A a z t T t T S t T t T y 2w u",
+        "2. A 2a o 4r R v o r y 2w u",
+        "2. A 2a o 4r R v o r y 2w u",
+        "2. A 2a o 4r R v o r y 2w u",
+        "2. 2n A o 2r B b B b T b y 2w u",
+        "3. N n o 4r R v m r I i I i",
+        "4. o 4r R v m O m r N n o",
+        "4. o 4r R S o m 2r 2n o",
+        "3. o 4r R v o 3r R v o R",
+        "3. o 5r R v o 3r S v o R",
+        "3. o 5r R v o 3r R v o R",
+        "2. o 2r S 2r R v o 3r R v o r R",
+        "2. o 5r R v o 3r R v o r R",
+        "2. o 6r R v o 3r R v o R",
+        "2. o 6r R v o S 2r R v o r R",
+        ". o 6r R v o 3r R v o 2r R",
+        ". o 6r R v o 3r R v o 2r R",
+        ". 2t T 2t T 2t T 2t T 2t",
+        "4. l L 2l 3. l L 2l",
+        "3. l L 3l 2. l L 4l",
+      ],
+      front: [
+        "12. S",
+        "13. Q C",
+        "14. Q C",
+        "13. Q C c C",
+        "12. Q C 3c C",
+        "10. Q C 7c C",
+        "9. Q c 4T 4t c C",
+        "8. Q C T G 2h 4f g t c C",
+        "8. Q C T g h e 2f e f g t c C",
+        "8. Q C T g 2f 2P 2f g t c C",
+        "8. Q C T g f h 2K 2f g t c C",
+        "7. Q C c d T g G 2k 2g t d 2c C",
+        "6. Q C 4c d g 2k g d 5c C",
+        "5. Q C 17c C",
+        "3. y 2w C 17c 2u w",
+        "3. y 2w u 16c 3u w",
+        "3. y 2w u t T t T t T t 2S 7t 3u w",
+        "3. y 2w u o 2r R v o 5r o R 3r 3u w",
+        "3. y 2w u o 2r R v o 5r o R 3r 3u w",
+        "3. y 2w u o 2r R v o 5r o R 3r 3u w",
+        "3. y 2w u b B b B b B b T t b B b B b B b 3u w",
+        "3. I i I i o 2r R v o r 2m 2r o R 3r i I i I",
+        "4. N n o 2r R v o r m 2O m 2r o R 3r 2n",
+        "4. 2n o 3r R v o r 2m 2r o R 4r 2n",
+        "6. o 2r S R v o 5r o R S 3r",
+        "5. o 3r R v o 7r o R 4r",
+        "5. o 3r R v o 7r o R 4r",
+        "5. o 3r R v o 7r o R 4r",
+        "5. o 3r R v o 7r o R 4r",
+        "4. o r S 2r R v o 7r o R 2r S 2r",
+        "4. o 4r R v S 6r S o R 5r",
+        "4. o 4r R v o 7r o R 5r",
+        "4. o 4r R v o 7r o R 5r",
+        "4. 2t T 2t T 2t T 13t",
+        "8. l L 2l 6. 4l",
+        "8. l L 3l 4. 5l",
+      ],
+    },
+  },
+  // Era II, the Brutes: the biggest species in the flock, drawn to fill the whole tile.
+  {
+    // A giant of the California condor at his full size (Era II is bigger than Era I): a bare head with
+    // its comb over a black ruff, stone pauldrons with thunder runes, a harness crossed on the chest
+    // under a thunder medallion, the wild bird's red wing tag, stone gauntlets, feathered thighs.
+    name: "Thunderfist Colossus", species: "California condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      B: "black", D: flat("#1e1d24"), R: { ramp: "black", tone: 3 }, d: "black", w: "ash", T: flat("#e94b3c"), t: flat("#f5f5f5"),
+      X: flat("#34333d"), V: flat("#26252d"), Y: flat("#45444f"),
+      h: { ramp: "cHead", tone: 3 }, H: "cHead", n: { ramp: "cHead", tone: 0 }, r: flat("#8a2418"), j: flat("#c8463a"),
+      e: flat("#2a0a0a"), E: flat("#ffe6c8"), p: "pBeak",
+      g: "stone", G: { ramp: "stone", tone: 0 }, a: { ramp: "stone", tone: 3 }, s: "stone", c: "copper", o: "copper",
+      y: flat("#ffd25a"), b: "leather", z: "copper", l: "legsG", L: { ramp: "legsG", tone: 0 }, k: "beak", K: flat("#2a262a"),
+      f: { ramp: "black", tone: 3 }, u: { ramp: "copper", tone: 1 }, q: flat("#d8ccb0"), Q: flat("#e0985a"),
+    },
+    marks: [[10, 12, 19, 30, "b"], [29, 12, 20, 30, "b"], [9, 23, 12, 24, "D"], [30, 23, 27, 24, "D"], [14, 27, 17, 28, "D"], [25, 27, 22, 28, "D"]],
+    rows: [
+      "18. r 2j r", "16. 8h", "15. h n 6H n h", "5. g 8. h n 8H n h 8. g", "5. a 8. 2H e E 4H E e 2H 8. a", "4. 3g 7. n 4H 2p 4H n 7. 3g", "2. 2a g 2Q 3g 2. 2D . n 2H 4p 2H n . 2D 2. 2a g 2Q 3g", ". a 2g 2Q G 4g . D Y D V 2n 4p 2n V D Y D . a 3g G 2Q 3g", "3g 4Q 5g c D Y 3V 4p 3V Y D c 5g 4Q 3g", "3g G g Q g G 3g c X 6V 2p 7V c 3g G g Q g G 3g", "4g Q 3g a 2g c X 15V c 2g a 3g Q 4g", "3G Q 7G c X 15V c 7G Q 3G", ". 10c . X 15V . 10c", ". 2T B 2w . X Y 2X 2Y 2V 2Y 2V 2Y 2V 2Y 2V Y V 2D V D . 2w 3B", ". T t B 2w . 2X 2Y 2X 2Y 2V 2Y 2V 2Y 2V 2Y V D 2V 2D . 2w 3B", ". 2T B 2w . 2X R X R X 2V R V R 9V R D R 3D . 2w 3B", ". 3B 2w . 3X R 2X 3V R V 4o 6V R 4D . 2w 3B", ". 3B 2w . 3X Y 2X 2Y 2V o s y 2s o 2V 2Y V D 2V 2D . 2w 3B", ". 3B 2w . 4X 2Y 2V 2Y o 2s y s o 2Y 2V Y V 2D 2V . 2w 3B", "2. 2B 2w 2. 4X R V R 2V o s y 2s o V R V R V 4D 2. 2w 2B", ". 2c z 3c 2. 4X R 3V o 2s y s o 2V R 2V 3D 2. 3c z 2c", ". g G 3g G g . 2X 2Y 2V 2Y V 4o V 2Y 2V Y V 2D . g G 3g G g", "8g . 2Y 2X 2Y 2V 2Y 2V 2Y 2V 2Y V D 2V . 8g", "8g . D X D X 2V D V D 3V D V D 3V 4D . 8g", "8g a . D 2X 3V D 5V D 5V 2D . a 8g", "8g a . Y 2X 2Y 2V 2Y 2V 2Y 2V 2Y V D V . a 8g", "2a G 2a G 2a g . X 2Y 2V 2Y 2V 2Y 2V 2Y 2V Y V D . g 2a G 2a G 2a", "2g G 2g G 3g . 2X D V D 3V D V D 3V D V D V 2D . 3g G 2g G 2g", "2g G 2g G 3g . 3X D 5V D 5V D 2V 2D . 3g G 2g G 2g", "2g G 2g G 2g 2. X 2Y 2V 2Y 2V 2Y 2V 2Y 2V Y V D 2. 2g G 2g G 2g", ". 7G 2. Y 2X 2Y 2V 2Y 2V 2Y 2V 2Y V D V 2. 7G", "10. 2b o 2b o 8b o 2b o 2b", "10. 8b 4z 8b", "9. 4s o 12b o 4s", "9. 5s 12b 5s", "10. 3s o 12b o 3s", "10. 6d . 6b . 6d", "9. 2d f d f d f . 6b . d f d f d f d", "9. 3d f d f d 2. 4b 2. 2d f d f 2d", "10. 6d 8. 6d", "11. 5u 8. 5u", "11. l L 3l 8. 3l L l", "11. 5l 8. 5l", "11. l L 3l 8. 3l L l", "11. 5l 8. 5l", "9. 7k 8. 7k", "8. 9k 6. 9k", "8. q . q . q 2. 2K 6. 2K 2. q . q . q",
+    ],
+    // In profile, facing right: the clips that move him across the ground turn him with side: 1.
+    side: [
+      "19. 4r", "18. 6h", "17. H 6h 2H", "17. 5H E e 2H", "12. g 4. 8H 3p", "11. 3g 3. 8H 4p", "9. 3g G 3g 2. 8n 3p", "8. 6g 2Q 3g 6n g G . p", "7. 3g G 2g 2Q G 4g B D 3B 2G", "7. 4g G 4Q G 3g 2B D 2B D G", "7. g a 5g Q 3g a g 4B D B G", "7. 6g Q 6g 6B G", "8. 4c Q 7c 2V 2b 2V D", "10. 2B 2w 2X 2T 2V 2Y V 2b Y D", "8. 4B 2w 2Y T t 2Y 2V Y 2b 3V D", "8. 4B 2w 2X 2T 6V 2b 4D", "7. 5B 2w 3X 7V 2b 3D 2o", "7. 5B 2w X Y X V 2Y 2V 2Y V 2b V D o s", "7. 2B R 2B 2w 2X 2Y 2V 2Y 2V 2Y 2b V o y", "7. B D B D B 2w 3X 9V 2b D o y", "7. 4B 2c o 5c o 2c 4V D 2b o s c", "7. 4B . 9a g . V 2Y D 2b 2o G", "7. 4B G 8g 3a Y 4V 2b G g G", "7. 3B R G 9g 2a 3V 4D G g G", "7. 2B D B G 2g o 6g 2a 3V 2D R D G g G", "7. 4B G 9g 2a Y 4V 2D 2G D", "7. 4B G 7g G 3g V 2Y R D V 4G", "7. D 3B G 2g o 4g 4G 2V 4D 4G", "6. D 2B 2D G 7g G 3g 6D 4G", "6. D 4B G 7g 3G g V 2Y 2D V 3G", "5. D 5B . 10G . Y 4V D", "4. D 3B 21b", "3. D 4B 16b 4z b", "3. D 4B 4b . s o 5s o s . 6b", "2. D 5B 4b . 9s . 6b", "8. 4b 2. 7s 2. 6b", "8. 2b 14d 5b", "10. 14d 5b", "10. 14d 4b", "10. d . 11d", "12. 4u 2. 4u", "12. L 3l 2. L 3l", "12. 4l 2. 4l", "12. L 3l 2. L 3l", "12. 4l 2. 4l", "10. 18k", "9. 19k", "10. K 2. K 2. K 2. K 2. K . K 2. K",
+    ],
+  },
+  {
+    // The Himalayan vulture as a mountain, at his full size: pale down and a blue face under a horned
+    // bone helm, a buff ruff, yak-fur pauldrons under snow with ice spikes, slate lames and a necklace
+    // of teeth, bracers bound with rope, wrapped boots, and a maul that is a boulder lashed to a log.
+    name: "Avalanche Juggernaut", species: "Himalayan vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      h: { ramp: "snowH", tone: 3 }, H: "snowH", w: "iceSkin", E: flat("#2a1a10"), P: flat("#8a7a60"), p: "pBeak",
+      O: "bone", I: flat("#cfe4ff"), u: "buff", S: flat("#f4f6fa"), Z: flat("#e8eef6"), f: "yak", F: { ramp: "yak", tone: 0 },
+      a: "slate", A: { ramp: "silver", tone: 2 }, d: { ramp: "slate", tone: 0 }, b: "leather", N: { ramp: "leather", tone: 0 },
+      n: "leather", r: "rope", q: "rope", m: "stone", M: { ramp: "stone", tone: 0 }, x: "wood", l: "leather", L: { ramp: "leather", tone: 0 }, k: "blackD",
+      g: flat("#b8cce4"), T: flat("#f2ecdc"), t: flat("#a39a80"), o: { ramp: "bone", tone: 0 },
+    },
+    glints: [[3, 6]],
+    rows: [
+      "4. 2O 20. 2O", "5. 2O 18. 2O", "6. 2o O 2. 10O 2. 3O", "8. 16O", "10. 12O", "3. I 6. 2h 8H 2h 6. I", "3. I 5. h H w E w H 2P H w E w H h 5. I", "2. S I S 4. h 2H w 2H 2p 2H w 2H h 4. S I S", ". 5S 3. h 4H 4p 4H h 3. 5S", "4S 2f S . 2u 4H 4p 4H 2u . S 2f 4S", "2S 2f F 2f S 5u 2H 2p 2H 5u S F 2f F 2f S", "f 2F f F 2f F f 6u 2p 6u 2f F 2f 2F f F", "F 2f F f 2F 3f 5u 2p 5u 2f F f 2F 2f F f", "F 2f F 2f F 3f F 10u F 2f F 2f F 2f F f", "7a F 16a F 7a . 2x", "a A 3a A a F a 14r a F a A 3a A a . 2x", ". F 2f F f . F 2a T 2a T a A T 2a T a O T a F . 2f F 2f 2. 2x", ". F f 2F f . F 2a t 2A t a A t 2a t A a t a F . 2f F 2f 2. 2x", ". 2f F 2f . F a A 5a A d 7a F . f F 2f F 2. 2x", ". 2f F 2f . F a A 5a A d 7a F . f F 2f F 2. 2x", ". f F 2f F . F d 6a A d 6a d F . F 2f F f 2. 2x", ". f 2F f F . F a 14d a F . F f 2F f 2. 2x", ". 5b . F a 2g a d g a 2g a g d A 2g a F . 5b 2. 2x", ". b 3r b . F 4a d 6a d 4a F . b 3r b 2. 2x", ". 3b r b . F 4a d 6a d 4a F . 3b r b 2. 2x", ". b 3r b . F 16d F . b 3r b 2. 2x", ". 5b . F a d g a 2g a d g A 2g a g d a F . 5b 2. 2x", "6n . F a d 5a d 6a d a F 4. 7n", "6n . F a d 5a d 6a d a F 4. 7n", "n N n N 2n . F 16d F 4. n N n N n N n", ". 4n 2. F a 2g a d g a 2g a g d A 2g a F 4. 6n", "8. 4a d 6a d 4a 9. 2x", "5. 22r 6. 2x", "5. 10r 2O 10r 6. 2x", "6. f F 2f F 2f F 2f F 2f F 2f F 2f F 7. 2x", "6. f F 2f F f 2F 2f F 2f F 2f F f 2F 7. 2x", "6. F 2f 2F f F 2f F 2f F 2f F 2f F f 7. 2x", "6. F f . F 2f . 2f F 2f F . f F f . F f 5. 7Z", "8. 6f 4. 6f 6. 4m 2q 4m", "8. 6l 4. 6l 5. 2m M 2m 2q 2m M m", "8. l L l L 2l 4. 2l L l L l 5. 5m 2q 4m", "8. 6l 4. 6l 5. 11q", "8. l L l L 2l 4. 2l L l L l 5. 2m M 2m 2q 4m", "8. 6l 4. 6l 5. 5m 2q m M 2m", "8. 6l 4. 6l 5. 5m 2q 4m", "7. 7k 4. 7k 5. 2m M m 2q 3m", "6. 9k 2. 9k 5. 7m", "6. 9k 2. 9k",
+    ],
+    // In profile, facing right: the clips that move him across the ground turn him with side: 1.
+    side: [
+      "7. 2O 16. O", "8. O 15. O", "9. O 2. 10O 2. O", "10. 14O", "11. 12O", "10. I H 10h H", "10. I h 6H w E w 2P", "9. S I S 6H 3w H 4p", "8. 7S 7H 5p", "7. 10S 5u H 2. 2p", "6. S F 2f F 2f F 2f F S 6u", "6. f F 2f F 2f F 2f F f 6u", "6. F 2f F 2f F 2f 2F f 6u", "6. F 2f F 2f 2F f F 2f 4u", "6. 2f F 2f F 2f F 2f F 7a 8. 2x", "6. 12F 8r 7. 2x", "7. F a f F 2f F 2f 3a T 2a T O a T a 6. 2x", "7. F a f F 2f F 2f 3a t 2a t 2a t A 6. 2x", "7. F a F f 2F 2f F 10a A 6. 2x", "7. F a F 2f F 2f F 9a 2A 6. 2x", "7. F a 2f F 2f F f 10a A 6. 2x", "7. F d 7f 11d 6. 2x", "7. F a 7b g a 2g a 2g a 2g a F 5. 2x", "7. F a b 5r b 7a A 3a 2F 4. 2x", "7. F a 7b 11a 3F 3. 2x", "7. F d b 5r b 11d . 3F 2. 2x", "7. F a 7b g a 2g a 2g a 2g a 2. 3F . 2x", "7. F a . 6n 5a A 4a A 3. F 5n", "7. F a 7n 11a 4. 5n", "6. 2F d n N n N n N n 11d 4. n N n N n", "5. 2f F a 6n . g a 2g a 2g a 2g a 4. 5n", "5. 3F 19a 6. 2x", "4. 2f 21r 6. 2x", "4. 2F 17r 2O 2r 6. 2x", "3. f F 2f F 2f F 2f F 2f F 2f F 2f F 2f F f 6. 2x", "2. 4F f 2F f F f 2F 2f F 2f F 2f F 2f F f 6. 2x", "6. F 2f F 2f F 2f F f 2F 2f F 2f 2F f 6. 2x", "7. 2f . 2f F 2f . 2f F 2f . 2f F f 5. 7Z", "8. 5l 3. 6l 8. 4m 2q 4m", "8. l r 3l 3. l r l r 2l 7. 2m M 2m 2q 2m M m", "8. 5l 3. 6l 7. 5m 2q 4m", "8. l r 3l 3. l r l r 2l 7. 11q", "8. 5l 3. 6l 7. 2m M 2m 2q 4m", "8. l r 3l 3. l r l r 2l 7. 5m 2q m M 2m", "8. 5l 3. 6l 7. 5m 2q 4m", "7. 7k 2. 10k 4. 2m M m 2q 3m", "6. 8k . 11k 5. 7m", "6. 8k . 12k",
+    ],
+  },
+  {
+    // Era II. A lappet-faced vulture (the most powerful vulture of Africa, its bare red head hung with
+    // folds of skin) as an executioner: a pointed hood over the bare face, an iron collar and a chain, one
+    // great rusted pauldron with spikes, a forearm wound in chain, an apron, the bird's white thighs,
+    // and a headsman's axe standing at his side, its edge red.
+    name: "Gallows Headsman", species: "Lappet-faced vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      O: "wine", o: { ramp: "wine", tone: 0 }, h: { ramp: "flesh", tone: 3 }, H: "flesh", n: { ramp: "flesh", tone: 0 },
+      E: flat("#1a0a08"), e: flat("#f2c8b0"), p: "pBeak", P: { ramp: "pBeak", tone: 0 },
+      c: "iron", C: { ramp: "steel", tone: 2 }, R: "rust", r: { ramp: "rustD", tone: 1 }, a: { ramp: "rust", tone: 3 }, S: { ramp: "steel", tone: 2 },
+      A: "rustD", f: "cinere", F: { ramp: "cinere", tone: 0 }, g: "leather", G: { ramp: "leather", tone: 0 }, u: { ramp: "leather", tone: 2 },
+      b: { ramp: "leather", tone: 0 }, y: "gold", l: "leather", L: { ramp: "leather", tone: 0 }, w: "ash", W: { ramp: "ash", tone: 0 },
+      i: "ironD", I: { ramp: "iron", tone: 2 }, k: "blackD", x: "wood", m: "steel", M: { ramp: "steel", tone: 0 }, q: flat("#9a1e1e"),
+    },
+    glints: [[36, 7]],
+    rows: [
+      "15. 2O 15. 2M", "15. O o 15. 2x", "14. 2O o O 14. 2x", "14. 2O o O 14. 2x M", "13. 3O o 2O 13. 2x M q", "5. S 5. 10o 11. 2x M m q", "5. S 5. o H 6h H o 11. 2x M 2m q", "2. S 2. S 2. S 2. o H 2h 2p 2h H o 11. 2x M 3m q", "2. S 2. S 2. S 2. o H E e 2p e E H o 9. 2M 2x M 3m q", "2. S 2. S 2. S . O o n H 4p H n o O 7. 3M 2x 3M 2m q", ". 9S O o n H 4p H n o 2O 7. 2M 2x 3M 2m q", "2. 8R O o 2n 4p 2n o 2O 9. 2x 4M m q", ". R 5a 4R o 3n 2P 3n o 2O 4u 5. 2x 3M 2m q", "11R 4c 2P 5c 6u 4. 2x 3M 2m q", "C c C c C c C c C c C 4A 2C 5A 6u 4. 2x M 3m q", "5R r 5R 4A a C 5A 6u 4. 2x M 3m q", "11r 2a 2A a r c A 3a 6u 4. 2x M 2m q", "11r 4A a r C 4A 6G 4. 2x M m q", "10r 5A a r A c 7A F 3f 2. 2x M q", ". 8r 6A a r A C 7A F 3f 2. 2x", ". 3f 2F 2A a A a A a A 2a r A a c a A a A a A F 3f 2. 2x", ". 3f 2F A 2r 6A a r 2A C 3A 2r A F 3f 2. 2x", ". 3f 2F 3A 11r c 2r 3A F 3f 2. 2x", ". 3f 2F A a A q 10A C 3A a A F 3f 2. 2x", ". 3f 2F 2A a A q A a A a A a A a A a c a A a A F 3f 2. 2x", ". 3f 2F A 14r C 3r A c C c C c . 2x", "C c C c C c A a 14A c A a A C c C c C 4g", "c C c C c C . A a A a A a A a A a A a A a A a q a . c C c C 5g", "C c C c C c . A 13r q 2r A 5. g 4G", "c C c C c C 8b 4y 8b 4. 5g", "C c C c C c 8b y 2b y 8b 5. 4g", "c C c C c C 3. c . 10l . c 9. 2x", "7g 2. c . 10l . c 9. 2x", "7g 4. 2l L 4l L 2l 11. 2x", "7G . 3w 2l L 4l L q l 3w 8. 2x", "2g G g G 2g 3w q 2l L 4l L 2l 4w 7. 2x", "7g 2w W w 2l L l 2L l L 2l w W q w 7. 2x", ". 5g . 3w W w q L l 2L l L l w W 3w 7. 2x", "7. 3w W w 2q l 2L l L l w W 3w 7. 2x", "8. i I 2i l L 4l L l 2i I i 8. 2x", "8. i I 2i 8l 2i I i 8. 2x", "8. I 2y I l I l . l . l 2I 2y I 8. 2x", "8. i I 4i 4. 4i I i 8. 2x", "8. i I 4i 4. 4i I i 8. 2x", "8. 6k 4. 6k 8. 2M", "7. 8k 2. 8k 7. 2M", "7. 8k 2. 8k 7. 2M", "7. 8k 2. 8k 7. 2M",
+    ],
+    // In profile, facing right: the clips that move him across the ground turn him with side: 1.
+    side: [
+      "12. 2O 18. 2M", "11. 3O o 17. 2x", "11. 3O o 2O 15. 2x", "10. 4O o 4O 13. 2x M", "10. 4O o 2O 4o 11. 2x M q", "9. 7O o H 3h H 10. 2x M m q", "9. 7O o H 3h H 10. 2x M 2m q", "7. S . 7O o 5H 10. 2x M 3m q", "2. S 4. S . 7O o H e E H 4p 5. 2M 2x M 3m q", "2. 2S 2. 2S . 7O o 4H 2p P 3p 2. 3M 2x 3M 2m q", "3. 2S . 2S 8O o n 4H 4p P 3. 2M 2x 3M 2m q", "3. 5S 8O o n 3H n 3. 2P 5. 2x 4M m q", ". S 2. 2S . 8R O o 5n 10. 2x 3M 2m q", ". 2S 2. 13R 4n 10. 2x 3M 2m q", "2. 2S C c C c C c C c C c C c C c C 2n 11. 2x M 3m q", "4. 2R 6a 8R 2A C 9. 2x M 3m q", "4. 16R a c a 9. 2x M 2m q", "4. 16r C 3A a 7. 2x M m q", "4. 16r 4A a 7. 2x M q", "5. 14r 5A 2a 6. 2x", "7. 10r c A a A a A 3a 6. 2x", "7. 2A F 6f C 7A 2a F 5. 2x", "7. 2A F 6f A a A a A a A a A a 2F 4. 2x", "7. 2A F 6f 6r 4A 3F 3. 2x", "7. A a F 6f 2A q 3A 4r . 2F 3. 2x", "7. 2A F 6f 4A q 4A 3. 2F 2. 2x", "7. 2r c C c C c C c 9r 3. 2F . 4g", "6. 2F a C c C c C c C 8A 5. F 5g", "5. 3f A c C c C c C c 6r q A 6. g 4G", "4. 2F 3b C c C c C c C 7b 2y b 4. 5g", "4. 2f 3b c C c C c C c 7b 2y b 5. 4g", "3. 4F c w C c C c C c C 2w 3l L 4l 6. 2x", "2. 5f c w 8g w 3l L 4l 6. 2x", ". 7F w 8g w 3l L q l L l 6. 2x", "8. W 8G w 3l L 2q L l 6. 2x", "8. W 2g G 2g G 2g 2w 2l L 2l L 2l 5. 2x", "8. 2W 2g q 3g w W w 2l 2L l L 2l 5. 2x", "8. 11W 2l L l 2L 2l 5. 2x", "8. 2W 9w 2l L 2l L 2l 5. 2x", "9. i I 2i 2. i I 2i 2l L 2l L 2l 5. 2x", "9. i I 2i 2. i I 2i . l L 2l L 2l 5. 2x", "9. i 2y i 2. I 2y I . 4l L 2l 5. 2x", "9. i I 2i 2. i I 2i 13. 2x", "9. i I 2i 2. i I 2i 13. 2x", "8. 5k 2. 5k 12. 2M", "7. 16k 9. 2M", "7. 16k 9. 2M", "7. 16k 9. 2M",
+    ],
+  },
+  {
+    // Era II. A griffon vulture (Europe's great Gyps, a white ruff round its neck) as the warden of a
+    // grave-church: a bronze bell for a helm, the ghost light in its slit; a tomb slab for a tower shield,
+    // a bell carved in it and two candles burning on its top; dark iron plate under a black tabard with
+    // the bell sign, and a bell hanging from the crook of his staff.
+    name: "Gravebell Warden", species: "Griffon vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      z: "bronze", Z: { ramp: "bronze", tone: 0 }, Y: { ramp: "bronze", tone: 3 }, y: "bronze", v: flat("#4a8a74"),
+      s: flat("#0e0c10"), e: flat("#8ef0e0"), p: "pBeak", P: { ramp: "pBeak", tone: 0 }, W: "bone",
+      A: "ironD", a: { ramp: "iron", tone: 2 }, d: { ramp: "ironD", tone: 0 }, T: "black", b: "leather", j: "iron",
+      g: "stone", G: { ramp: "stone", tone: 0 }, w: flat("#e8e0c8"), F: flat("#8ef0e0"),
+      f: "griffon", D: { ramp: "griffon", tone: 0 }, n: "leather", N: { ramp: "leather", tone: 0 }, i: "ironD", I: { ramp: "iron", tone: 2 }, k: "blackD",
+      x: "wood", q: "bronze", Q: { ramp: "bronze", tone: 0 }, M: flat("#4a6a3a"),
+    },
+    glints: [[33, 8]],
+    rows: [
+      "17. 4z", "17. 4z 13. 4j", "15. 8Z 11. 4j", "15. 7z v 14. j", "3. F 6. F 3. z 8Y z 10. 2x . j", "2. 2F 5. 2F 3. 10z 10. 3Q", "2. 2w 5. 2w 3. z s e 4s e s z 9. Q 3q Q", "2. 2w 5. 2w 3. 10z 9. 5q", "2. 2w 5. 2w 3. z v 7Z v 8. 7q", "3. w 6y 4. 2z v z 2p 4z 8. 7q", ". 3y 5g w 2y . 4z s 2p s 4z 7. 7q", "y 11g y 5Z 2p 5Z W 4z . 9q", "y 11g y 5W 2p 5W z 4Y z 9Q", "y 11g y 5W 2P 5W 6z 3. x 2j", "y 11g y Y W A W A W A W A W A W 6z 3. 2x", "y 11g y 12A 6z 3. 2x", "y 11g y 4a A 2d A 4a 6z 3. 2x", "y 11g y 4a A 2d A 4a 6Z 3. 2x", "y 11g y 4a A 2d A 5a A D 3f 3. 2x", "y 11g y 5A 2d 7A D 3f 3. 2x", "y 4g 3G 4g y 5A 2d 7A D 3f 3. 2x", "y 3g G 3g G 3g y 5A 2d 7A D 3f 3. 2x", "y 3g G 3g G 3g y Y 12d Y D 3f 3. 2x", "y 3g G 3g G 3g y 5A 2d 7A D 3f 3. 2x", "y 2g G 5g G 2g 2n 4A 2d 7A D 3f 3. 2x", "y 2g 7G 2g 2n 4A 2d 7A 5Y 2. 2x", "y 5g G 5g 2n Y 3A 2d 6A Y 5z 2. 2x", "y 11g 2n 4A 2d 7A 5z 2. 2x", "y 11g y 5A 2d 8A 2. 6n", "y 11g y 5A 2d 8A 2. n 5N", "y M 4g G 5g y 4b 4Y 7b 2. 6n", "y g M 4g G 4g y 4b 4Y 7b 2. 6n", "y 11G y 2A 8T 5A 6. 2x", "y 5g G g G 3g y 2A 2T 2Y 4T 5A 6. 2x", "y 5g G g G 3g y 2d T Y 2y Y 3T 5d 6. 2x", "y 5g G 2g G 2g y 2A T Y 2y Y 3T 5A 6. 2x", "y 5g G 5g y 2d T 4y 3T 5d 6. 2x", "y 5g G 5g y 2A 2T 2j 4T 5A 6. 2x", "y 11G y I i 8T i I i 8. 2x", "y 11g y I i 8T i I i 8. 2x", "y 11g y I 2Y 6T 2Y 2I 8. 2x", "y 10g M y I 2i 6T 2i I i 8. 2x", "y M g M 6g M g y I 2i 6T 2i I i 8. 2x", "y 2M 6g 2M g y I 2i T . T . T 3i I i 8. 2x", "13y 4k 4. 5k 8. 2x", ". 11y 6k 2. 7k 7. 2x", "11. 7k 2. 7k 7. 2x", "11. 7k 2. 7k 7. 2x",
+    ],
+    // In profile, facing right: the clips that move him across the ground turn him with side: 1.
+    side: [
+      "13. 5z", "12. 7z 15. 4j", "11. z v 7Z 14. 4j", "11. 9z 17. j", "10. z 9Y z 13. 2x . j", "10. 12z 12. 3Q", "10. 7z 2s e 2s 6. F 4. Q 3q Q", "10. z v 10z 5. 2F 2. F . 5q", "9. 3z 8Z 3z 4. 2w . 2F 7q", "9. 5z v 5z 4p 3. 2w . 2w 7q", "9. 12Z 3p P 2. 2w . 2w 7q", "9. 11W z 2. 2P 9y 6q", "9. 12W 4. y G 6g y 6Q", "10. 10W 5. y G 6g y x 2j", "9. Y 3A z 3Z z 3A Y 3. y G 6g y 2x", "9. 3A 5z v z 3A 3. y G 6g y 2x", "8. 4A 8z a 2A 2. y G 6g y 2x", "8. 4A 8z A a A 2. y G 6g y 2x", "8. 5A 6Y 2A 2a 2. y G 6g y 2x", "8. A a 4A D 3f 3A 2a 2. y G 6g y 2x", "8. 6A D 3f 3A 2a D . y G 3g G 2g y 2x", "8. 6A D 3f 3A 2a 2D y G 2g G g G g y 2x", "8. 6A D 3f 3A 2a 2D y G 2g G g G g y 2x", "8. A Y 3d A D 3f 3A Y A . D y G 2g G g G g y 2x", "8. 5A 2d 4f 3Y 2f 3n g G 3g G y 2x", "8. A a 5A 4f 3Y 2f 3n g 5G y 2x", "8. 7A 4D 3Y 2D 3N 6g y 2x", "7. D 15d 2. y G 6g y 2x", "6. 2f A Y 12A Y 2. y G 6g y 2n", "5. 3D 15A 2. y G 6g y 2N", "5. 3f 11b 2Y 2b 2. y G 2g G 3g y 2n", "4. 4D 11b 2Y 2b 2. y G 3g G 2g y 2n", "3. 5f 3T 5A 7T 2. y 7G y 2x", "2. 6D 3T 5A 7T 2. y G 3g 2G g y 2x", ". 7f 3T 5d 7T 2. y G 3g G 2g y 2x", "8. 3T 5A 7T 2. y G 3g G 2g y 2x", "8. 3T 5d 7T 2. y G 3g G 2g y 2x", "8. 3T 5A 7T 2. y G 3g G 2g y 2x", "8. 3T i I 3i I i 2I 3T 2. y 7G y 2x", "8. 3T i I 3i I i 2I 3T 2. y G 6g y 2x", "8. 3T i 2Y 2i I i 2Y 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G M g M 3g y 2x", "10. 6k . 5k 3. y G 2M 2g M g y 2x", "9. 16k y G 7y 2x", "9. 16k 9y 2x", "9. 16k 9. 2x",
+    ],
+  },
+];
+
+// The grid: 30 x 36 for Era I; a brute has its own, bigger one (war.size), set before each use.
+let W = 30, H = 36;
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const luma = (s) => { const [r, g, b] = hex(s); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+const mix = (a, b, t) => "#" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+
+function expand(row) {
+  let out = "";
+  for (const tok of row.split(" ").filter(Boolean)) {
+    const m = tok.match(/^(\d*)(.)$/);
+    out += m[2].repeat(m[1] ? +m[1] : 1);
+  }
+  return out.padEnd(W, ".").slice(0, W);
+}
+
+function cells(war, side) {
+  useSize(war);
+  // side: 1 is a brute's profile; a name picks one of the figure's other views (the Mobster's "front").
+  const view = typeof side === "string" ? war.views?.[side] : side && war.side;
+  const g = (view ?? war.rows).map(expand);
+  while (g.length < H) g.push(".".repeat(W));
+  // Folds and seams drawn over a region, only where it already has ink.
+  // The profile is drawn whole: the front's marks would cross it where its own seams are not.
+  for (const [x0, y0, x1, y1, ch] of (view ? [] : war.marks) ?? []) {
+    // A 4-connected line: a diagonal step takes a corner pixel, so a fold is a stroke, not dots.
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    const put = (x, y) => { if (g[y][x] !== ".") g[y] = g[y].slice(0, x) + ch + g[y].slice(x + 1); };
+    let px = x0, py = y0;
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n);
+      if (i && x !== px && y !== py) put(x, py);
+      put(x, y); px = x; py = y;
+    }
+  }
+  return g;
+}
+
+// Each connected mass is shaded as a form lit from the top-left: a light, a mid and a shadow band
+// across its box, a highlight rim where it faces the light, its darkest step where it turns away.
+function shade(war, flick, grid) {
+  const g = grid ?? cells(war);
+  const at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W ? "." : g[y][x]);
+  const comp = new Int32Array(W * H).fill(-1), boxes = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (g[y][x] === "." || comp[y * W + x] >= 0) continue;
+    const id = boxes.length, ch = g[y][x], st = [[x, y]], b = { x0: x, x1: x, y0: y, y1: y };
+    comp[y * W + x] = id;
+    while (st.length) {
+      const [cx, cy] = st.pop();
+      b.x0 = Math.min(b.x0, cx); b.x1 = Math.max(b.x1, cx); b.y0 = Math.min(b.y0, cy); b.y1 = Math.max(b.y1, cy);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (at(nx, ny) === ch && comp[ny * W + nx] < 0) { comp[ny * W + nx] = id; st.push([nx, ny]); }
+      }
+    }
+    boxes.push(b);
+  }
+  const tone = new Int8Array(W * H).fill(-1), col = new Array(W * H).fill(null);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = g[y][x];
+    if (ch === ".") continue;
+    const reg = war.regions[ch];
+    if (!reg) { col[y * W + x] = "#ff00ff"; continue; }
+    if (reg.c) { col[y * W + x] = flick && war.flicker?.[ch] ? war.flicker[ch] : reg.c; continue; }
+    const ramp = RAMPS[typeof reg === "string" ? reg : reg.ramp];
+    if (reg.tone !== undefined) { col[y * W + x] = ramp[reg.tone]; continue; }
+    const b = boxes[comp[y * W + x]], bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const up = at(x, y - 1) !== ch, dn = at(x, y + 1) !== ch, lf = at(x - 1, y) !== ch, rt = at(x + 1, y) !== ch;
+    let t;
+    if (bw >= 3 && bh >= 3) {
+      const s = ((x - b.x0) / bw) * 0.45 + ((y - b.y0) / bh) * 0.55;
+      t = s < 0.3 ? 2 : s < 0.75 ? 1 : 0;
+      if (up && lf && !dn && !rt) t = 3;
+      else if ((up || lf) && !dn && !rt) t = Math.min(3, t + 1);
+      else if ((dn || rt) && !up && !lf) t = Math.max(0, t - 1);
+    } else {
+      t = 1;
+      if ((dn || rt) && !up && !lf) t = 0;
+      else if (up && lf && !dn && !rt) t = 3;
+      else if ((up || lf) && !dn) t = 2;
+    }
+    tone[y * W + x] = t;
+    col[y * W + x] = ramp[t];
+  }
+  // A step with no neighbour of its own in the mass takes the step most of them have:
+  // clusters, not speckle. Twice, so a pair left alone by the first pass settles too.
+  for (let pass = 0; pass < 2; pass++) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, t = tone[i];
+    if (t < 0) continue;
+    const nb = [i - 1, i + 1, i - W, i + W].filter((j) => comp[j] === comp[i]);
+    if (nb.some((j) => tone[j] === t)) continue;
+    const count = [0, 0, 0, 0];
+    for (const j of nb) count[tone[j]]++;
+    let best = count.indexOf(Math.max(...count));
+    if (!nb.length) continue;
+    if (count[best] < 2) best = nb.map((j) => tone[j]).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+    tone[i] = best;
+    const reg = war.regions[g[y][x]];
+    col[i] = RAMPS[typeof reg === "string" ? reg : reg.ramp][best];
+  }
+  // A local light: edges facing it take the top step, warmed toward its colour.
+  if (war.lamp) {
+    const L = war.lamp;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (tone[i] < 0) continue;
+      const dx = L.x - x, dy = L.y - y, d = Math.hypot(dx, dy);
+      if (d > L.r || d < 1) continue;
+      const sx = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0, sy = sx ? 0 : Math.sign(dy);
+      if (at(x + sx, y + sy) === g[y][x]) continue;
+      const reg = war.regions[g[y][x]], ramp = RAMPS[typeof reg === "string" ? reg : reg.ramp];
+      // Two strengths only, near and far, so the lit edge is a run of one colour.
+      const near = d < L.r * 0.55;
+      col[i] = mix(ramp[near ? 3 : 2], L.c, near ? (flick ? 0.5 : 0.42) : 0.3);
+    }
+  }
+  // A dark mass's edge climbs one step of its own ramp, so it holds off the Nest's grey.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (tone[i] < 0 || tone[i] >= 3) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === ".");
+    if (!edge || luma(col[i]) >= 0.13) continue;
+    const reg = war.regions[g[y][x]];
+    col[i] = RAMPS[typeof reg === "string" ? reg : reg.ramp][tone[i] + 1];
+  }
+  // A glint may name the parts it shines on, so a view that moves them (a gun put away) leaves it dark.
+  for (const [x, y, on] of war.glints ?? []) for (const xx of [x, x + 1]) if (col[y * W + xx] && (!on || on.includes(g[y][xx]))) col[y * W + xx] = GLINT;
+  // Sparks belong to a lit flame: none once a pose has put the fire out.
+  if (g.some((r) => r.includes("W"))) for (const [x, y] of war.sparks?.[flick ? 1 : 0] ?? []) col[y * W + x] = "#ffd25a";
+  // Selective outline: where the outline faces the light it is the mass's own darkest step.
+  const out = col.slice();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (col[i]) continue;
+    const inR = x + 1 < W && col[i + 1] && tone[i + 1] >= 0, inD = y + 1 < H && col[i + W] && tone[i + W] >= 0;
+    const any = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) !== ".");
+    if (!any) continue;
+    let c = K;
+    if (inR || inD) {
+      const j = inD ? i + W : i + 1, ch = g[Math.floor(j / W)][j % W], reg = war.regions[ch];
+      const ramp = RAMPS[typeof reg === "string" ? reg : reg.ramp];
+      // Only a light material softens its line: a dark one's darkest step would sit on the Nest's grey.
+      if (ramp && luma(ramp[0]) >= 0.2) c = ramp[0];
+    }
+    out[i] = c;
+  }
+  return out;
+}
+
+
+</script><script>
+// Poses over the drawn grid: a pose moves masses of cells (the head, the gear, the upper body)
+// before shading, so every frame is lit as a whole drawing and never smears.
+const M = 8, PADX = 2; // room above the head for the island's marks
+let CW = W + 6, CH = H + M;
+function useSize(war) { W = war.size?.[0] ?? 30; H = war.size?.[1] ?? 36; CW = W + 6; CH = H + M; }
+
+// A brute's clips are written in the 30 x 36 grid and scaled to his own (k = his size over 30 x 36):
+// places, offsets, regions and reaches; a stroke stays joined, a small picture keeps its pixels.
+const sc = (v, k) => Math.round(v * k);
+const scR = (r, k) => r && [Math.floor(r[0] * k), Math.ceil((r[1] + 1) * k) - 1];
+function scDots(xy, k, pic) {
+  if (pic) { const ox = sc(pic[0], k) - pic[0], oy = sc(pic[1], k) - pic[1]; return xy.map((v, i) => v + (i % 2 ? oy : ox)); }
+  const out = [];
+  for (let i = 0; i + 1 < xy.length; i += 2) {
+    const x = sc(xy[i], k), y = sc(xy[i + 1], k);
+    if (i >= 2 && Math.abs(xy[i] - xy[i - 2]) <= 1 && Math.abs(xy[i + 1] - xy[i - 1]) <= 1) { for (const p of lineOf(sc(xy[i - 2], k), sc(xy[i - 1], k), x, y).slice(1)) out.push(...p); continue; }
+    out.push(x, y);
+  }
+  return out;
+}
+function scVfx(it, k) {
+  const [kind, ...a] = it;
+  if (kind === "dots") { const d = ["dots", a[0], ...scDots(a.slice(1), k, it.pic)]; if (it.pic) d.pic = it.pic.map((v) => sc(v, k)); return d; }
+  const n = { arc: 3, ring: 4, pillar: 4, trail: 4, burst: 3, puff: 3 }[kind] ?? 0;
+  return [kind, ...a.map((v, i) => (i < n ? sc(v, k) : v))];
+}
+function scDraw(it, k) {
+  const [kind, ...a] = it;
+  if (kind === "string") return [kind, ...a.map((v) => sc(v, k))];
+  const n = { arm: 4, hand: 2, weapon: 2, ball: 3, bolt: 2, flame: 2 }[kind] ?? 0;
+  return [kind, ...a.map((v, i) => (i < n ? sc(v, k) : v))];
+}
+const scBox = (b, k) => b && (typeof b === "string" ? b : { ...b, rows: scR(b.rows, k), cols: scR(b.cols, k), ...(b.dx != null ? { dx: sc(b.dx, k) } : {}), ...(b.dy != null ? { dy: sc(b.dy, k) } : {}) });
+function scaleFrame(f, k) {
+  const o = { ...f };
+  for (const key of ["dx", "dy", "lean", "band"]) if (f[key] != null) o[key] = sc(f[key], k);
+  for (const key of ["gear", "head"]) if (f[key]) o[key] = f[key].map((v) => sc(v, k));
+  if (f.vfx) o.vfx = f.vfx.map((it) => scVfx(it, k));
+  if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
+  if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
+  if (f.legs) o.legs = f.legs.map((l) => scBox(l, k));
+  if (f.drop) o.drop = scBox(f.drop, k);
+  if (f.lift) o.lift = scBox(f.lift, k);
+  if (f.hem) o.hem = { rows: scR(f.hem.rows, k), dx: sc(f.hem.dx, k) };
+  if (f.bob) o.bob = { above: sc(f.bob.above, k), by: f.bob.by };
+  if (f.sink) o.sink = { ...f.sink, by: sc(f.sink.by, k), carry: f.sink.carry && sc(f.sink.carry, k), above: sc(f.sink.above ?? 26, k) };
+  if (f.lamp) o.lamp = { ...f.lamp, x: sc(f.lamp.x, k), y: sc(f.lamp.y, k), r: sc(f.lamp.r, k) };
+  return o;
+}
+// Called at the end of a brute's file: every clip, his head and gear, his run and his weapon, to his size.
+function bigger(name) {
+  const war = WARRIORS.find((w) => w.name === name), k = war.k, F = (fr) => fr.map((f) => scaleFrame(f, k));
+  for (const T of [ACTIONS, DONE, IDLE, SLEEP, APPROVAL, SEARCH, FAIL, HELLO]) if (T[name]) T[name] = F(T[name]);
+  for (const c of Object.values(UNIQUE[name] ?? {})) { c.frames = F(c.frames); if (c.cw) c.cw = sc(c.cw, k); }
+  const a = ANIM[name];
+  a.head = { ...a.head, rows: scR(a.head.rows, k) };
+  a.gear = { ...a.gear, rows: scR(a.gear.rows, k), cols: scR(a.gear.cols, k) };
+  a.top = a.top.map((v) => sc(v, k));
+  if (a.work) a.work = F(a.work);
+  if (RUN[name]) RUN[name] = { ...RUN[name], k };
+  const w = WEAPONS[name];
+  if (w) WEAPONS[name] = { ...w, cols: scR(w.cols, k), pivot: w.pivot.map((v) => v * k) };
+}
+
+const GLYPHS = {
+  bang: { c: "#ffb347", g: ["X", "X", "X", ".", "X"] },
+  ask: { c: "#7cc4ff", g: ["XXX", "..X", ".X.", "...", ".X."] },
+  z: { c: "#b8b8c4", g: ["XXXX", "...X", "..X.", ".X..", "XXXX"] },
+  zs: { c: "#8a8a96", g: ["XXX", "..X", ".X.", "XXX"] },
+  heart: { c: "#ff5a6a", g: ["XX.XX", "XXXXX", ".XXX.", "..X.."] },
+  note: { c: "#7cc4ff", g: [".XX", ".X.", ".X.", "XX."] },
+  talk: { c: "#d8d8de", g: ["XXXXX", "X.X.X", "XXXXX", "X...."] },
+  dizzy: { c: "#ffd25a", g: ["X.X", ".X.", "X.X"] },
+  vein: { c: "#ff5a4a", g: ["XX.XX", "X...X", ".....", "X...X", "XX.XX"] },
+  dot: { c: "#d8d8de", g: ["X"] },
+  star: { c: "#fff1a8", g: [".X.", "XXX", ".X."] },
+  spark: { c: "#ffd25a", g: ["X.X", ".X.", "X.X"] },
+  drop: { c: "#7cc4ff", g: [".X", "XX", "XX"] },
+  streak: { c: "#eef3f7", g: ["XXXX"] },
+};
+
+// Per warrior: what the head is, how the eyes close or glow, the gear its work moves, where marks sit.
+const ANIM = {
+  "Carrion Knight": {
+    head: { chars: "hvyk", rows: [0, 10] }, eyes: { chars: "y", to: "k" }, glow: { y: "#ffe7a0" }, top: [14, -7],
+    gear: { chars: "sgqm", rows: [16, 35] },
+    // Lifts the greatsword two pixels and plants it again: sparks where the point bites.
+    work: [
+      { ms: 260 }, { gear: [0, -1], ms: 120 }, { gear: [0, -2], ms: 240 },
+      { fx: [["spark", 13, 33]], ms: 100 }, { fx: [["star", 13, 33]], glow: 1, ms: 160 }, { ms: 420 },
+    ],
+  },
+  "Ash Pyromancer": {
+    head: { chars: "uwkeBd", rows: [0, 11] }, eyes: { chars: "e", to: "k" }, top: [12, -7],
+    gear: { chars: "ROYWn", rows: [0, 12], cols: [20, 29] },
+    // The flame swells in the raised hand and throws sparks.
+    work: [
+      { ms: 200 },
+      { gear: [0, -1], recolor: { O: "#f59a2a", Y: "#ffd25a" }, ms: 140 },
+      { gear: [0, -1], recolor: { R: "#ec6a1e", O: "#fbb43a", Y: "#fff1a8" }, fx: [["spark", 23, -2]], ms: 160 },
+      { gear: [0, -1], recolor: { O: "#fbb43a", Y: "#fff1a8" }, fx: [["star", 25, -4], ["dot", 22, -1]], ms: 150 },
+      { fx: [["dot", 26, -5]], ms: 240 },
+    ],
+  },
+  "Dusk Hunter": {
+    head: { chars: "bcdefgyYnvJRrstkwBpq", rows: [0, 13] }, eyes: { chars: "wk", to: "r" }, glow: { y: "#ffe08a", Y: "#ffffff" }, top: [12, -7],
+    gear: { chars: "xXSZWijCDF", rows: [0, 35], cols: [20, 29] },
+    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top.
+    work: [
+      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -2], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
+      { gear: [0, -1], ms: 100 }, { fx: [["dot", 23, 35]], ms: 140 }, { ms: 420 },
+    ],
+  },
+  "Pale Sun Cleric": {
+    head: { chars: "OoKJHRrtycqewkPp", rows: [0, 12] }, eyes: { chars: "wk", to: "J" }, glow: { O: "#fff1a8", o: "#ffffff" }, top: [12, -7],
+    gear: { chars: "xXjvYCDF", rows: [0, 36], cols: [20, 29] },
+    // Raises the mace in prayer: the sun on its head and the halo flare.
+    work: [
+      { ms: 240 }, { gear: [0, -1], ms: 120 },
+      { gear: [0, -2], recolor: { O: "#fff1a8", v: "#fff1a8", Y: "#ffffff", s: "#ffffff" }, fx: [["star", 23, 0]], ms: 260 },
+      { gear: [0, -2], recolor: { O: "#fff6c8", Y: "#ffffff" }, ms: 220 },
+      { gear: [0, -1], ms: 120 }, { ms: 320 },
+    ],
+  },
+
+  "Ossuary Sentinel": {
+    head: { chars: "kKhHjeDBbw", rows: [0, 8] }, eyes: { chars: "ew", to: "h" }, glow: { e: "#ff8a6a" }, top: [13, -6],
+    gear: { chars: "tTqsSQn", rows: [11, 33], cols: [14, 26] },
+    // Draws the tower shield back and drives it forward; the skull on it flares.
+    work: [
+      { ms: 240 }, { gear: [-1, 0], ms: 140 },
+      { gear: [1, 0], recolor: { n: "#9fe8d0" }, vfx: [["burst", 27, 22, 2, "#d4ccb2"]], ms: 200 },
+      { gear: [1, 0], recolor: { n: "#9fe8d0" }, ms: 220 }, { ms: 360 },
+    ],
+  },
+
+};
+
+// The clips the island plays (a missing one falls back to idle), built from each warrior's poses.
+function clips(a) {
+  const [tx, ty] = a.top;
+  const bang = ["bang", tx + 1, ty], ask = ["ask", tx, ty];
+  return {
+    idle: { loop: true, frames: [{ ms: 1700 }, { band: 1, ms: 700 }, { ms: 1100 }, { blink: 1, ms: 120 }, { ms: 800 }, { band: 1, ms: 700 }] },
+    think: { loop: true, frames: [
+      { head: [0, 1], ms: 700 }, { head: [0, 1], fx: [["dot", tx + 5, ty + 4]], ms: 420 },
+      { head: [0, 1], fx: [["dot", tx + 5, ty + 4], ["dot", tx + 7, ty + 3]], ms: 420 },
+      { head: [0, 1], fx: [["dot", tx + 5, ty + 4], ["dot", tx + 7, ty + 3], ["dot", tx + 9, ty + 2]], ms: 700 },
+      { head: [0, 1], blink: 1, ms: 120 },
+    ] },
+    search: { loop: true, frames: [{ head: [-1, 0], ms: 620 }, { ms: 240 }, { head: [1, 0], ms: 620 }, { head: [1, 0], blink: 1, ms: 120 }, { ms: 240 }] },
+    edit: { loop: true, frames: a.work },
+    run: { loop: true, frames: a.work.map((f) => ({ ...f, ms: Math.round(f.ms * 0.55) })) },
+    approval: { loop: true, frames: [
+      { dy: -1, fx: [bang], ms: 110 }, { fx: [bang], glow: 1, ms: 900 }, { band: 1, fx: [bang], glow: 1, ms: 600 }, { glow: 1, ms: 260 },
+    ] },
+    question: { loop: true, frames: [
+      { head: [1, 0], fx: [ask], ms: 900 }, { head: [1, 0], blink: 1, fx: [ask], ms: 120 }, { head: [1, 0], fx: [ask], ms: 700 }, { head: [1, 0], ms: 400 },
+    ] },
+    done: { loop: false, frames: [
+      { band: 1, ms: 110 }, { dy: -2, ms: 100 }, { dy: -3, fx: [["star", tx - 6, ty + 4], ["star", tx + 8, ty + 3]], glow: 1, ms: 160 },
+      { dy: -1, fx: [["spark", tx - 6, ty + 4], ["spark", tx + 8, ty + 3]], ms: 100 }, { band: 1, ms: 110 },
+      { fx: [["star", tx + 1, ty + 1]], ms: 300 }, { ms: 900 },
+    ] },
+    fail: { loop: true, frames: [
+      { head: [0, 1], band: 1, fx: [["drop", tx + 7, ty + 6]], ms: 1100 }, { head: [0, 1], band: 1, blink: 1, fx: [["drop", tx + 7, ty + 7]], ms: 140 },
+      { head: [0, 1], band: 1, ms: 900 },
+    ] },
+    sleep: { loop: true, frames: [
+      { head: [0, 1], band: 1, blink: 1, fx: [["zs", tx + 6, ty + 4]], ms: 1500 },
+      { head: [0, 1], blink: 1, fx: [["zs", tx + 6, ty + 4], ["z", tx + 9, ty - 1]], ms: 1500 },
+    ] },
+    gape: { loop: true, frames: [{ head: [0, -1], lean: -1, ms: 500 }, { head: [0, -1], lean: -1, ms: 400 }, { head: [0, -1], lean: -1, blink: 1, ms: 120 }, { lean: -1, ms: 500 }] },
+    // The rest of the island's clips, plain for now: one shared pose each, to be made their own later.
+    read: { loop: true, frames: [
+      { head: [-1, 1], ms: 600 }, { head: [0, 1], ms: 500 }, { head: [1, 1], ms: 500 }, { head: [1, 1], blink: 1, ms: 110 },
+      { head: [-1, 1], ms: 160 },
+    ] },
+    listen: { loop: true, frames: [
+      { head: [1, 0], vfx: [["arc", tx + 13, ty + 11, 2, -60, 60, "#7cc4ff", 1]], ms: 360 },
+      { head: [1, 0], vfx: [["arc", tx + 13, ty + 11, 4, -60, 60, "#7cc4ff", 1]], ms: 360 },
+      { head: [1, 0], ms: 500 }, { head: [1, 0], blink: 1, ms: 110 },
+    ] },
+    dance: { loop: true, frames: [
+      { dx: -1, band: 1, fx: [["note", tx - 4, ty + 3]], ms: 220 }, { dy: -1, fx: [["note", tx - 4, ty + 2]], ms: 220 },
+      { dx: 1, band: 1, fx: [["note", tx + 10, ty + 3]], ms: 220 }, { dy: -1, fx: [["note", tx + 10, ty + 2]], ms: 220 },
+    ] },
+    swallow: { loop: false, frames: [
+      { head: [0, -1], ms: 240 }, { head: [0, -1], band: 1, ms: 160 }, { head: [0, -1], ms: 160 }, { band: 1, ms: 200 },
+      { blink: 1, ms: 120 }, { ms: 500 },
+    ] },
+    preen: { loop: false, frames: [
+      { head: [-1, 1], ms: 300 }, { head: [-1, 2], dx: -1, ms: 140 }, { head: [-1, 2], dx: 1, ms: 140 },
+      { head: [-1, 2], dx: -1, ms: 140 }, { head: [-1, 1], fx: [["dot", tx - 3, ty + 14]], ms: 300 }, { blink: 1, ms: 120 }, { ms: 400 },
+    ] },
+    startle: { loop: false, frames: [
+      { dy: -3, fx: [bang], glow: 1, ms: 120 }, { dy: -1, fx: [bang], glow: 1, ms: 120 }, { fx: [bang], glow: 1, ms: 400 },
+      { blink: 1, ms: 110 }, { ms: 500 },
+    ] },
+    sun: { loop: true, frames: [
+      { head: [0, -1], lean: -1, blink: 1, fx: [["star", tx - 6, ty - 2]], ms: 900 },
+      { head: [0, -1], lean: -1, blink: 1, band: 1, fx: [["spark", tx - 6, ty - 2]], ms: 900 },
+    ] },
+    threat: { loop: true, frames: [
+      { lean: 1, gear: [0, -1], glow: 1, fx: [["vein", tx + 8, ty + 1]], ms: 500 },
+      { lean: 1, gear: [0, -1], band: 1, glow: 1, dx: 1, fx: [["vein", tx + 8, ty + 1]], ms: 160 },
+      { lean: 1, gear: [0, -1], glow: 1, fx: [["vein", tx + 8, ty + 1]], ms: 400 },
+    ] },
+    hello: { loop: false, frames: [
+      { head: [0, 1], ms: 220 }, { ms: 140 }, { gear: [0, -1], fx: [["heart", tx + 9, ty + 2]], ms: 220 }, { ms: 160 },
+      { gear: [0, -1], fx: [["heart", tx + 9, ty + 1]], ms: 220 }, { blink: 1, ms: 110 }, { ms: 500 },
+    ] },
+    // They do not fly: they leap and land.
+    fly: { loop: true, frames: [
+      { band: 1, ms: 200 }, { dy: -3, ms: 120 }, { dy: -6, ms: 160 }, { dy: -7, ms: 200 }, { dy: -5, ms: 120 }, { dy: -2, ms: 90 },
+      { band: 1, fx: [["dot", tx - 6, ty + 42], ["dot", tx + 12, ty + 42]], ms: 160 }, { ms: 500 },
+    ] },
+    speak: { loop: true, frames: [
+      { fx: [["talk", tx + 9, ty + 3]], ms: 180 }, { band: 1, fx: [["talk", tx + 9, ty + 3]], ms: 140 },
+      { fx: [["talk", tx + 9, ty + 3]], ms: 180 }, { blink: 1, ms: 110 }, { ms: 260 },
+    ] },
+  };
+}
+
+// Moves the cells a mask picks by (dx, dy); a cell left behind takes its neighbour's mass
+// (below for a head, beside for gear) so nothing opens a hole in the body.
+function move(g, mask, dx, dy, fill) {
+  const taken = [], hole = new Set();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y][x] !== "." && mask(x, y, g[y][x])) { taken.push([x, y, g[y][x]]); hole.add(y * W + x); }
+  const src = g.map((r) => r.slice());
+  const free = (x, y) => x >= 0 && x < W && y >= 0 && y < H && !hole.has(y * W + x) && src[y][x] !== ".";
+  for (const i of hole) {
+    const x = i % W, y = Math.floor(i / W);
+    const order = fill === "below" ? [[0, 1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0], [0, 1]];
+    // A one-char fill is the body under the part: in profile a limb lies over the torso.
+    const n = fill === "none" || fill.length === 1 ? null : order.find(([ox, oy]) => free(x + ox, y + oy));
+    g[y][x] = n ? src[y + n[1]][x + n[0]] : fill.length === 1 ? fill : ".";
+  }
+  for (const [x, y, ch] of taken) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < W && ny >= 0 && ny < H) g[ny][nx] = ch;
+  }
+}
+
+function pose(war, a, f) {
+  const g = cells(war, f.side).map((r) => r.split(""));
+  const inRows = (y, r) => !r || (y >= r[0] && y <= r[1]);
+  const inCols = (x, c) => !c || (x >= c[0] && x <= c[1]);
+  // A stride: each leg (a box of cells) lifts on its own, the hem swings, the body rides a pixel up.
+  for (const l of f.legs ?? []) move(g, (x, y, ch) => inRows(y, l.rows) && inCols(x, l.cols) && (!l.chars || l.chars.includes(ch)), l.dx ?? 0, l.dy ?? 0, "none");
+  // Parts moved on their own (an arm, a shoulder, a leg): a box of cells, moved whole, nothing filled in.
+  for (const m of f.moves ?? []) move(g, (x, y, ch) => inRows(y, m.rows) && inCols(x, m.cols) && (!m.chars || m.chars.includes(ch)), m.dx ?? 0, m.dy ?? 0, m.to ?? "none");
+  if (f.hem) move(g, (x, y) => inRows(y, f.hem.rows), f.hem.dx, 0, "side");
+  if (f.lift) move(g, (x, y, ch) => f.lift.chars.includes(ch) && inRows(y, f.lift.rows), f.lift.dx ?? 0, f.lift.dy ?? 0, "below");
+  if (f.bob) move(g, (x, y) => y < f.bob.above, 0, -f.bob.by, "below");
+  if (f.head) move(g, (x, y, ch) => a.head.chars.includes(ch) && inRows(y, a.head.rows) && inCols(x, a.head.cols), f.head[0], f.head[1], "below");
+  if (f.gear) move(g, (x, y, ch) => a.gear.chars.includes(ch) && inRows(y, a.gear.rows) && inCols(x, a.gear.cols), f.gear[0], f.gear[1], "side");
+  // Sinks to the knees or the ground: the body above a row drops onto the legs. The weapon is kept
+  // whole (moved by carry, drawn last) so it never loses pixels under the body.
+  if (f.sink) {
+    const k = f.sink.keep ?? "";
+    move(g, (x, y, ch) => y < (f.sink.above ?? 26) && !k.includes(ch), 0, f.sink.by, "none");
+    if (k) move(g, (x, y, ch) => k.includes(ch), 0, f.sink.carry ?? 0, "none");
+  }
+  if (f.band || f.lean) move(g, (x, y) => y < war.waist, f.lean ?? 0, f.band ?? 0, "below");
+  if (f.blink) for (const r of g) for (let x = 0; x < W; x++) if (a.eyes.chars.includes(r[x])) r[x] = a.eyes.to;
+  // hide: the weapon leaves, and the body it covered closes over the gap; drop: it just leaves.
+  if (f.hide) move(g, (x, y, ch) => f.hide.includes(ch), 0, -999, "side");
+  for (const d0 of f.drop ? [].concat(f.drop) : []) { const d = typeof d0 === "string" ? { chars: d0 } : d0; g.forEach((r, y) => { if (inRows(y, d.rows)) for (let x = 0; x < W; x++) if (d.chars.includes(r[x]) && inCols(x, d.cols)) r[x] = d.to ?? "."; }); }
+  return g.map((r) => r.join(""));
+}
+
+const cache = new Map();
+function render(war, f, flick, cw) {
+  useSize(war);
+  cw ??= W + 6;
+  const key = war.name + JSON.stringify(f) + flick + cw;
+  if (cache.has(key)) return cache.get(key);
+  const CW = cw;
+  const a = ANIM[war.name];
+  const recolor = { ...(f.glow ? a.glow : {}), ...(f.recolor ?? {}) };
+  const regions = { ...war.regions };
+  for (const [ch, c] of Object.entries(recolor)) regions[ch] = flat(c);
+  const lamp = "lamp" in f ? f.lamp : war.lamp;
+  const px = shade({ ...war, regions, lamp }, flick, pose(war, a, f)).slice();
+  // dissolve [k, edge]: the cells under k burn away, the next ones glow in the edge colour (fly's transformation).
+  if (f.dissolve) { const [k, edge] = f.dissolve; for (let i = 0; i < px.length; i++) if (px[i]) { const h = hash01(i % W, Math.floor(i / W)); if (h < k) px[i] = null; else if (edge && h < k + 0.12) px[i] = edge; } }
+  const out = new Array(CW * CH).fill(null);
+  // behind: the drawn gear goes under the body, a weapon carried by the far hand in profile.
+  if (f.behind) drawGear(out, CW, f.draw ?? [], (f.dx ?? 0), (f.dy ?? 0), war);
+  for (let i = 0; i < px.length; i++) {
+    if (!px[i]) continue;
+    const x = (i % W) + PADX + (f.dx ?? 0), y = Math.floor(i / W) + M + (f.dy ?? 0);
+    if (x >= 0 && x < CW && y >= 0 && y < CH) out[y * CW + x] = px[i];
+  }
+  // Weapons and limbs drawn in a pose, outlined like the body; then light and magic, unoutlined.
+  if (!f.behind) drawGear(out, CW, f.draw ?? [], (f.dx ?? 0), (f.dy ?? 0), war);
+  drawVfx(out, CW, f.vfx ?? [], flick);
+  // The island draws its own marks over a head; here they show where they would sit.
+  const ink = [];
+  for (const [name, gx, gy, tint] of f.fx ?? []) {
+    const G = GLYPHS[name];
+    G.g.forEach((row, yy) => [...row].forEach((c, xx) => {
+      const x = gx + xx + PADX, y = gy + yy + M;
+      if (c === "X" && x >= 0 && x < CW && y >= 0 && y < CH) { out[y * CW + x] = tint ?? G.c; ink.push([x, y]); } // a tint gives a mark the warrior's own colour
+    }));
+  }
+  for (const [x, y] of ink) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < CW && ny >= 0 && ny < CH && !out[ny * CW + nx]) out[ny * CW + nx] = K;
+  }
+  cache.set(key, out);
+  return out;
+}
+
+function frameAt(clip, t) {
+  const total = clip.frames.reduce((s, f) => s + f.ms, 0);
+  // A one-shot clip holds its last frame; the preview replays it after a rest.
+  let left = clip.loop ? t % total : t % (total + 1200);
+  for (let i = 0; i < clip.frames.length; i++) {
+    if (left < clip.frames[i].ms) return [clip.frames[i], i];
+    left -= clip.frames[i].ms;
+  }
+  return [clip.frames[clip.frames.length - 1], clip.frames.length - 1];
+}
+
+</script><script>
+// One weapon per warrior, taken from its drawn sprite: the cells of its own chars, shaded as in the
+// resting pose. A pose never redraws it; it places that same sprite at a hand, turned to an angle
+// (nearest-pixel at each output pixel's centre, so it keeps its length, width, guard and colours).
+const WEAPONS = {
+  "Carrion Knight": { name: "greatsword", chars: "sgq", pivot: [15, 19], angle: 90 },
+  "Dusk Hunter": { name: "glaive", chars: "xXSZWij", pivot: [23.5, 20], angle: -90 },
+  "Pale Sun Cleric": { name: "mace", chars: "xXjvY", pivot: [23.5, 19], angle: -90 },
+  // The hand at rest covers the shaft: `fill` [x, y0, y1, ch] puts back the wood it hides.
+  "Ossuary Sentinel": { name: "spear", chars: "xXzPp", pivot: [6.5, 18], angle: -90, fill: [6, 13, 18, "x"] },
+};
+
+const spriteCache = new Map();
+function weaponSprite(war) {
+  if (spriteCache.has(war.name)) return spriteCache.get(war.name);
+  const w = WEAPONS[war.name], g = cells(war), px = shade(war, 0, g), cellsOf = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = g[y][x];
+    if (w.chars.includes(ch) && (!w.cols || (x >= w.cols[0] && x <= w.cols[1]))) cellsOf.push([x, y, px[y * W + x]]);
+  }
+  const drawn = cellsOf.slice(); // as the resting pose shows it, the check's measure
+  if (w.fill) {
+    const [fx, y0, y1, ch] = w.fill, at = g.flatMap((r, y) => [...r].map((c, x) => (c === ch ? px[y * W + x] : null))).find(Boolean);
+    for (let y = y0; y <= y1; y++) if (!cellsOf.some(([x, yy]) => x === fx && yy === y)) cellsOf.push([fx, y, at]);
+  }
+  const map = new Map(cellsOf.map(([x, y, c]) => [x + "," + y, c]));
+  const s = { w, cells: cellsOf, drawn, map };
+  spriteCache.set(war.name, s);
+  return s;
+}
+
+// The weapon with its pivot (the grip, between pixels) at (hx, hy), its blade pointing at `ang` degrees.
+function weaponAt(war, hx, hy, ang) {
+  const s = weaponSprite(war), [px, py] = s.w.pivot, t = R2(ang - s.w.angle), cos = Math.cos(t), sin = Math.sin(t);
+  let reach = 0;
+  for (const [x, y] of s.cells) reach = Math.max(reach, Math.hypot(x + 0.5 - px, y + 0.5 - py));
+  const out = [];
+  for (let Y = Math.floor(hy - reach - 1); Y <= hy + reach + 1; Y++) for (let X = Math.floor(hx - reach - 1); X <= hx + reach + 1; X++) {
+    const dx = X + 0.5 - hx, dy = Y + 0.5 - hy;
+    const sx = Math.floor(px + dx * cos + dy * sin + 1e-6), sy = Math.floor(py - dx * sin + dy * cos + 1e-6);
+    const c = s.map.get(sx + "," + sy);
+    if (c) out.push([X, Y, c]);
+  }
+  return out;
+}
+
+// Pixels, length and colours of a set of weapon cells.
+function weaponStats(pts) {
+  let len = 0;
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) len = Math.max(len, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]));
+  return { n: pts.length, len, colours: new Set(pts.map((p) => p[2]).filter(Boolean)) };
+}
+
+// Every frame of every clip: the weapon it shows is the drawn one, the same size and the same colours.
+function weaponCheck(war, set) {
+  const s = weaponSprite(war), base = weaponStats(s.drawn), a = ANIM[war.name], fails = [];
+  let frames = 0;
+  for (const [name, clip] of Object.entries(set)) clip.frames.forEach((f, i) => {
+    // A view of his own ("bare", "front") slings the weapon on purpose: nothing of it to compare.
+    if (f.side && !(f.draw ?? []).some((d) => d[0] === "weapon")) return;
+    const drawn = (f.draw ?? []).find((d) => d[0] === "weapon");
+    let st;
+    if (drawn) st = weaponStats(weaponAt(war, drawn[1], drawn[2], drawn[3]));
+    else {
+      // Still in the drawing: its cells as this pose leaves them (moved whole, or covered by a hand).
+      const g = pose(war, a, f), pts = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (s.w.chars.includes(g[y][x]) && (!s.w.cols || (x >= s.w.cols[0] - 2 && x <= s.w.cols[1]))) pts.push([x, y, null]);
+      st = weaponStats(pts);
+      if (!pts.length) { fails.push(`${name} ${i + 1}: no weapon`); frames++; return; }
+    }
+    frames++;
+    const why = [];
+    if (st.n < base.n * 0.85 || st.n > base.n * 1.2) why.push(`${st.n} px of ${base.n}`);
+    if (Math.abs(st.len - base.len) > 1.5) why.push(`length ${st.len.toFixed(1)} of ${base.len.toFixed(1)}`);
+    const foreign = [...st.colours].filter((c) => !base.colours.has(c));
+    if (foreign.length) why.push(`${foreign.length} colours not its own`);
+    if (why.length) fails.push(`${name} ${i + 1}: ${why.join(", ")}`);
+  });
+  return { weapon: s.w.name, base, frames, fails };
+}
+// The same weapon in every frame: a line per armed warrior, the frames that fail named.
+function weaponLine(war, set) {
+  if (!WEAPONS[war.name]) return "";
+  const r = weaponCheck(war, set);
+  return r.fails.length
+    ? `Weapon: ${r.fails.length} of ${r.frames} frames change the ${r.weapon}: ${r.fails.join("; ")}`
+    : `Weapon: the same ${r.weapon} (${r.base.n} px, ${r.base.colours.size} colours) in all ${r.frames} frames`;
+}
+
+// The Pyromancer's flame as drawn (rows 2-10 over the raised hand), so a second hand can hold the same fire.
+let flameCache = null;
+function flameCells(war) {
+  if (flameCache) return flameCache;
+  const g = cells(war), px = shade(war, 0, g);
+  flameCache = [];
+  for (let y = 0; y <= 10; y++) for (let x = 19; x < W; x++) if ("ROYW".includes(g[y][x])) flameCache.push([x, y, px[y * W + x]]);
+  return flameCache;
+}
+
+</script>
+<script>
+// Real weapon work and spells: a pose hides the drawn weapon and draws that same sprite turned to the
+// angle the swing needs (weapons.js), with the arm that holds it; magic and smears go on top, unoutlined.
+const AW = W + 34; // an action reaches past the figure: the tile is wider
+
+const R2 = (d) => (d * Math.PI) / 180;
+function plot(out, cw, x, y, c) {
+  const X = Math.round(x) + PADX, Y = Math.round(y) + M;
+  if (X >= 0 && X < cw && Y >= 0 && Y < CH) { out[Y * cw + X] = c; return [X, Y]; }
+  return null;
+}
+function lineOf(x0, y0, x1, y1) {
+  const pts = [], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  let px = null;
+  for (let i = 0; i <= n; i++) {
+    const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n);
+    if (px && x !== px[0] && y !== px[1]) pts.push([x, px[1]]); // 4-connected: a stroke, not dots
+    pts.push([x, y]); px = [x, y];
+  }
+  return pts;
+}
+
+// One gear item: ["weapon", hx, hy, angle] (the warrior's own drawn weapon, turned whole),
+// ["arm", sx, sy, hx, hy, ramp] (shoulder to hand), ["hand", hx, hy, ramp], ["ball", cx, cy, r], ["string", ...pts]
+function drawGear(out, cw, items, ox, oy, war) {
+  const ink = [];
+  const P = (x, y, c) => { const p = plot(out, cw, x + ox, y + oy, c); if (p) ink.push(p); };
+  const thick = (x0, y0, x1, y1, c, side) => {
+    const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+    for (const [x, y] of lineOf(x0, y0, x1, y1)) { P(x, y, c); if (side) P(x + (steep ? 1 : 0), y + (steep ? 0 : 1), side); }
+  };
+  for (const it of items) {
+    const [kind] = it;
+    if (kind === "flame") {
+      // The drawn flame (its own cells and colours), base centre on (x, y); grow shows only its lowest rows.
+      const [, fx, fy, grow] = it;
+      for (const [x, y, c] of flameCells(war)) if (grow == null || y > 10 - grow) P(fx + x - 24, fy + y - 10, c);
+    } else if (kind === "weapon") {
+      const [, hx, hy, ang] = it;
+      for (const [x, y, c] of weaponAt(war, hx, hy, ang)) P(x, y, c);
+    } else if (kind === "arm") {
+      const [, sx, sy, hx, hy, ramp] = it, r = RAMPS[ramp];
+      thick(sx, sy, hx, hy, r[1], r[0]);
+    } else if (kind === "sleeve") {
+      // A jacket arm that bends: shoulder, an elbow that hangs low (a straight 2 px line read as a
+      // stick), the lit edge outside so it reads over a dark coat, and a shirt cuff at the wrist.
+      const [, sx, sy, hx, hy, ramp, cuff, wide] = it, r = RAMPS[ramp], L = 10, d = Math.hypot(hx - sx, hy - sy) || 1;
+      const mx = (sx + hx) / 2, my = (sy + hy) / 2, h = d < L ? Math.min(4, Math.sqrt((L / 2) ** 2 - (d / 2) ** 2)) : 0;
+      let px = -(hy - sy) / d, py = (hx - sx) / d;
+      if (py < 0 || (py === 0 && px * (mx - 14) < 0)) { px = -px; py = -py; }
+      const ex = Math.round(mx + px * h), ey = Math.round(my + py * h);
+      thick(sx, sy, ex, ey, r[3], r[1]);
+      thick(ex, ey, hx, hy, r[3], r[1]);
+      // A wide sleeve (a loose shirt): a third, shaded row under the lit edge.
+      if (wide) { const sh = (x0, y0, x1, y1) => { const st = Math.abs(y1 - y0) > Math.abs(x1 - x0); for (const [x, y] of lineOf(x0, y0, x1, y1)) P(x + (st ? 2 : 0), y + (st ? 0 : 2), r[0]); }; sh(sx, sy, ex, ey); sh(ex, ey, hx, hy); }
+      if (cuff) { const cx = Math.round(hx - (hx - ex) / (Math.hypot(hx - ex, hy - ey) || 1)), cy = Math.round(hy - (hy - ey) / (Math.hypot(hx - ex, hy - ey) || 1)); P(cx, cy, RAMPS[cuff][2]); }
+    } else if (kind === "glove") {
+      // A 3 x 3 glove with a thumb; `up` turns the palm to you.
+      const [, hx, hy, ramp, up] = it, r = RAMPS[ramp];
+      (up ? ["g.g", "GGg", "gGg"] : [".Gg", "GGg", "gg."]).forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") P(hx + x - 1, hy + y - 1, c === "G" ? r[3] : r[1]); }));
+    } else if (kind === "limb") {
+      // A brute's arm as wide as the drawn one (a 2 px "arm" reads as a stick on a 40 x 48 body): `w` px
+      // across, the upper half in `upper`'s ramp, the forearm in `lower`'s ("chain" for a wound chain),
+      // the far edge dark and the near one lit so it stays round.
+      const [, sx, sy, hx, hy, w, upper, lower] = it, len = Math.hypot(hx - sx, hy - sy) || 1;
+      const ux = (hx - sx) / len, uy = (hy - sy) / len, px = -uy, py = ux, seen = new Set();
+      for (let t = 0; t <= len; t += 0.5) for (let o = 0; o < w; o += 0.5) {
+        const k = Math.floor(o), x = Math.round(sx + ux * t + px * (o - (w - 1) / 2)), y = Math.round(sy + uy * t + py * (o - (w - 1) / 2));
+        if (seen.has(x + "," + y)) continue;
+        seen.add(x + "," + y);
+        const part = t < len * 0.5 ? upper : lower;
+        if (part === "chain") P(x, y, k === 0 || k === w - 1 ? RAMPS.iron[0] : (x + y) % 2 ? RAMPS.iron[2] : RAMPS.steel[2]);
+        else { const r = RAMPS[part]; P(x, y, k === 0 ? r[0] : k === w - 1 ? r[2] : k === 1 ? r[2] : r[1]); }
+      }
+    } else if (kind === "fist") {
+      // A 4 x 4 gloved fist round (hx, hy), over whatever it holds.
+      const [, hx, hy, ramp] = it, r = RAMPS[ramp], x0 = Math.floor(hx) - 2, y0 = Math.floor(hy) - 2;
+      [".gg.", "gGGg", "gGgg", ".gg."].forEach((row, y) => [...row].forEach((c, x) => { if (c !== ".") P(x0 + x, y0 + y, c === "G" ? r[2] : c === "g" ? r[1] : r[0]); }));
+    } else if (kind === "hand") {
+      const [, hx, hy, ramp] = it, r = RAMPS[ramp];
+      P(hx, hy, r[2]); P(hx + 1, hy, r[1]); P(hx, hy + 1, r[1]); P(hx + 1, hy + 1, r[0]);
+    } else if (kind === "ball") {
+      const [, cx, cy, r] = it;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y) / (r + 0.35);
+        if (d > 1) continue;
+        P(cx + x, cy + y, d > 0.78 ? "#a8261a" : d > 0.52 ? "#ec6a1e" : d > 0.24 ? "#fbb43a" : "#fff1a8");
+      }
+    } else if (kind === "bolt") {
+      const [, x, y] = it;
+      P(x - 1, y, "#b04a48"); P(x, y, RAMPS.wood[2]); P(x + 1, y, RAMPS.wood[2]); P(x + 2, y, RAMPS.wood[3]); P(x + 3, y, RAMPS.steel[3]);
+    } else if (kind === "string") {
+      const pts = it.slice(1);
+      for (let i = 0; i + 3 < pts.length; i += 2) for (const [x, y] of lineOf(pts[i], pts[i + 1], pts[i + 2], pts[i + 3])) P(x, y, "#bdb6a6");
+    }
+  }
+  for (const [x, y] of ink) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < cw && ny >= 0 && ny < CH && !out[ny * cw + nx]) out[ny * cw + nx] = K;
+  }
+}
+
+// Light and magic: ["arc", cx, cy, r, a0, a1, colour, thick], ["ring", cx, cy, rx, ry, colour, dotted],
+// ["pillar", x0, x1, y0, y1], ["trail", x0, y0, x1, y1, colour], ["burst", cx, cy, r, colour], ["puff", cx, cy, r]
+function drawVfx(out, cw, items, flick) {
+  const P = (x, y, c) => plot(out, cw, x, y, c);
+  for (const it of items) {
+    const [kind] = it;
+    if (kind === "arc") {
+      const [, cx, cy, r, a0, a1, c, th] = it, n = Math.ceil(Math.abs(a1 - a0) / 3);
+      for (let i = 0; i <= n; i++) {
+        const a = R2(a0 + ((a1 - a0) * i) / n);
+        // The smear is widest at its leading edge and thins behind it.
+        const w = Math.max(1, Math.round(th * (i / n)));
+        for (let k = 0; k < w; k++) P(cx + Math.cos(a) * (r - k), cy + Math.sin(a) * (r - k), k ? "#bcc6d2" : c);
+      }
+    } else if (kind === "ring") {
+      const [, cx, cy, rx, ry, c, dotted] = it, n = Math.max(12, Math.round((rx + ry) * 3));
+      for (let i = 0; i < n; i++) {
+        if (dotted && (i + flick) % 3 === 0) continue;
+        const a = (i / n) * Math.PI * 2;
+        P(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, c);
+      }
+    } else if (kind === "pillar") {
+      const [, x0, x1, y0, y1] = it, mid = (x0 + x1) / 2;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const core = Math.abs(x - mid) <= (x1 - x0) / 4;
+        if (!core && (x + y + flick) % 2) continue; // the edge of the light is dithered, the core solid
+        P(x, y, core ? "#fff6c8" : "#f2d98a");
+      }
+    } else if (kind === "trail") {
+      const [, x0, y0, x1, y1, c] = it;
+      lineOf(x0, y0, x1, y1).forEach(([x, y], i) => { if (i % 2 === 0) P(x, y, c); });
+    } else if (kind === "burst") {
+      const [, cx, cy, r, c] = it;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + (flick ? 0.2 : 0);
+        for (let d = Math.max(1, r - 3); d <= r; d++) P(cx + Math.cos(a) * d, cy + Math.sin(a) * d, d === r ? "#fff1a8" : c);
+      }
+      P(cx, cy, "#ffffff");
+    } else if (kind === "dots") {
+      const [, c, ...xy] = it;
+      for (let i = 0; i + 1 < xy.length; i += 2) P(xy[i], xy[i + 1], c);
+    } else if (kind === "puff") {
+      const [, cx, cy, r] = it;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y);
+        if (d > r || (x + y + flick) % 2) continue;
+        P(cx + x, cy + y, d > r * 0.6 ? "#55545f" : "#7c7b86");
+      }
+    }
+  }
+}
+
+// A weapon in a hand: the arm from its shoulder, the warrior's own drawn weapon at the grip, the fist over it.
+const held = (shoulder, ramp, hx, hy, ang, fist) => [
+  ...(shoulder ? [["arm", shoulder[0], shoulder[1], hx, hy, ramp]] : []),
+  ["weapon", hx, hy, ang], ["hand", Math.floor(hx) - 1, Math.floor(hy) - 1, fist],
+];
+
+// One action per warrior, frame by frame. Coordinates are the figure's cells; the tile is AW wide.
+const ACTIONS = {
+};
+
+</script><script>
+// run: a stride in place, each warrior carrying its gear its own way. done: one signature each.
+const RUN = {
+};
+
+function runFrames(s) {
+  if (s.k) return runFrames({ ...s, k: 0 }).map((f) => scaleFrame(f, s.k));
+  const base = s.extra ?? {}, bob = { above: s.top, by: 1 }, up = s.hem ? 1 : 3;
+  const speed = [["trail", -1, 14, 3, 14, "#55545f"], ["trail", 0, 22, 3, 22, "#55545f"]];
+  // Passing frames lift one foot high and carry it; contact frames plant both feet a stride apart.
+  const spread = [{ ...s.back, dx: -1 }, { ...s.front, dx: 1 }];
+  return [
+    { ...base, lean: 1, legs: [{ ...s.back, dx: -2, dy: -up }, { ...s.front, dx: 1 }], bob, hem: s.hem && { rows: s.hem, dx: -1 }, vfx: speed, ms: 110 },
+    { ...base, lean: 1, legs: spread, vfx: [["puff", s.dust[0] - 2, 34, 2]], ms: 90 },
+    { ...base, lean: 1, legs: [{ ...s.back, dx: -1 }, { ...s.front, dx: 2, dy: -up }], bob, hem: s.hem && { rows: s.hem, dx: 1 }, vfx: speed, ms: 110 },
+    { ...base, lean: 1, legs: spread, vfx: [["puff", s.dust[1] + 2, 34, 2]], ms: 90 },
+  ];
+}
+
+
+const DONE = {
+};
+
+</script><script>
+// Idle: they do not fly, so standing still is where each one shows who they are. A few seconds of
+// breathing, then one habit of their own, then breathing again. The tile is CW wide: nothing past it.
+const BREATH = [{ ms: 1500 }, { band: 1, ms: 700 }, { ms: 900 }, { blink: 1, ms: 120 }, { ms: 700 }];
+const idleOf = (habit) => [...BREATH, ...habit, { band: 1, ms: 700 }, { ms: 600 }];
+
+const IDLE = {
+};
+
+// Sleep: each one dozes the way they would. Nothing past the CW tile.
+const Z = (tx, ty) => [["zs", tx + 6, ty + 4]], ZZ = (tx, ty) => [["zs", tx + 6, ty + 4], ["z", tx + 9, ty - 1]];
+const SLEEP = {
+};
+
+// Approval: each one turns to us and waits for our answer in their own way, the "!" always above.
+const B = (tx, ty) => ["bang", tx + 1, ty];
+const APPROVAL = {
+};
+
+// Search: each one hunts for something the way they would.
+const L = (x, y, r) => ({ x, y, r, c: "#ffa040" });
+const SEARCH = {
+};
+
+// Fail: what went wrong happens in their own hands, they lose it (shaking, the red mark), and they
+// end on the ground. The clip loops, so the fall is quick and the time down is long.
+const SHAKE = (f, n, ms) => Array.from({ length: n }, (_, i) => ({ ...f, dx: i % 2 ? 1 : -1, ms }));
+const DOWN = (tx, ty, f) => [
+  { ...f, fx: [["drop", tx + 7, ty + 9]], ms: 1300 },
+  { ...f, blink: 1, fx: [["drop", tx + 7, ty + 10]], ms: 140 },
+  { ...f, ms: 1000 },
+  ...SHAKE({ ...f, fx: [["vein", tx + 8, ty + 4]] }, 4, 70),
+  { ...f, ms: 900 },
+];
+const CRACK = ["dots", "#a39a80", 15, 10, 15, 11, 14, 12, 14, 13, 15, 14, 16, 15, 16, 16, 15, 18, 15, 19, 16, 20, 17, 21, 17, 22];
+const FAIL = {
+};
+
+// Hello: each one greets us in their own manner.
+const HELLO = {
+};
+
+</script>
+<script>
+// Era III, the Crypt: the dead who came back. Six warriors bound by one fire: ghost-fire burns in
+// each one's eyes, and bone shows where the feathers and the flesh are gone. Idle only, for now.
+{
+  // The era's fire: pale at its heart, deep at its edge, shared by all four.
+  const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
+  Object.assign(RAMPS, {
+    graveD: ["#121a19", "#1d2a27", "#2a3b36", "#3b5047"],
+    shroudM:["#4c5868", "#717e92", "#98a5b8", "#bcc7d6"],
+    shroudD:["#3c4656", "#566274", "#748296", "#97a4b6"],
+    grave:  ["#1c2826", "#2e413a", "#43594e", "#5e7866"],
+    rot:    ["#23402c", "#35603e", "#4e8452", "#72a866"],
+    pinkF:  ["#6e3440", "#a2525e", "#cc7c84", "#eca6aa"],
+    regal:  ["#241228", "#3a1c42", "#55285e", "#733c7c"],
+    tarnish:["#4a3a1c", "#76602c", "#a8903e", "#d2bc6a"],
+    verd:   ["#262e2b", "#3b4842", "#596a61", "#808f86"],
+    buffT:  ["#6a5a40", "#958260", "#bba982", "#dcceaa"],
+    shroud: ["#6c788a", "#919daf", "#b4bfcd", "#d6dfe9"],
+    wan:    ["#7a6a3a", "#a8954e", "#cfbe72", "#ece0a2"],
+  });
+  // Plain rows (one char per cell) to the run-length rows the core reads.
+  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+
+  // ── The Gravecaller Necromancer: a hood over a pink, bare face; a staff crowned with a skull. ──
+  {
+    const NAME = "Gravecaller Necromancer";
+    WARRIORS.push({
+      name: NAME, species: "Hooded vulture", waist: 21, era: 3,
+      regions: {
+        c: "grave", C: { ramp: "grave", tone: 0 }, d: "snowH", f: "pinkF", e: flat(GF), k: flat("#120e14"), b: "buffT", B: { ramp: "beak", tone: 1 },
+        a: "grave", r: "graveD", v: flat("#0c1211"), R: "rot", q: "rot", g: "leather", D: "bone", h: "bone", s: "wood", S: "bone", E: flat(GFD), J: flat("#120e14"), t: "legsG",
+      },
+      marks: [],
+      glints: [[24, 1]],
+      rows: G([
+        "........................SSS...",
+        "..........ccccc........SSSSS..",
+        "........ccccccccc......SESES..",
+        ".......ccccccccccc.....SSSSS..",
+        "......ccccccccccccc.....SJS...",
+        "......cccccccCCddddc.....sq...",
+        ".....ccccccCdddddffC.....sq...",
+        ".....cccccCCfkekffbb.....sq...",
+        ".....cccccCffffffbbbbB...s.q..",
+        ".....ccccccCffffff...B...s.q..",
+        "....cccccccCCfff.........s....",
+        "....ccccccccccc..........s....",
+        "...ccccccccccccccc.......s....",
+        "...aaccccgcccccccgcccaa..s....",
+        "...aacccccgcccccgcccaaaahsh...",
+        "...aacccccccgDDDDgccaaaahsh...",
+        "...aacrcccrcDEEDcrccrcaa.s....",
+        "...aarrrcrrrrrDDrrrrcrr..s....",
+        "...aarrrrrrrrrrrrrrrrr...s....",
+        "...hhrrvrrrrrrrrrrvrrr...s....",
+        "....hrgggggggDDggggggr...s....",
+        "....rrrvrrrrRDDRrrrvrr...s....",
+        "....rrvrrrrrRRRRrrrrvrr..s....",
+        "...rrrvrrrrrRRRRrrrrvrr..s....",
+        "...rrrvrrrrrrRRrrrrrvrr..s....",
+        "...rrvrrrrrrrRRrrrrrrvrr.s....",
+        "...rrvrrrrrrrRRrrrrrrvrr.s....",
+        "..rrrvrrrrrrrRRrrrrrrvrr.s....",
+        "..rrvrrrrrrrrRRrrrrrrrvr.s....",
+        "..rrvrrrrrrrrrRrrrrrrrvrrs....",
+        "..rrvrrrrrrrrrRrrrrrrrrvrs....",
+        ".rrvrrrrrrrrrrrrrrrrrrvrrs....",
+        ".rrvrrrrrrrrrrrrrrrrrrrvrs....",
+        ".rr.rrvrrrrrrrrrrrrrrr.rrs....",
+        ".r...rr.rrrr.rrrrrr.rr..rs....",
+        "......ttt.....ttt.......sss...",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "cCdfekbB", rows: [0, 10], cols: [4, 23] }, eyes: { chars: "e", to: "f" }, glow: { e: GF2, E: GF }, top: [12, -7],
+      gear: { chars: "sSEJhq", rows: [0, 35], cols: [22, 28] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { recolor: { E: GF2 }, ms: 200 }, { ms: 300 }],
+    };
+    // Calls the dead: the skull on his staff wakes, he lifts it and looks up; a wisp of ghost-fire
+    // curls out of its jaw and rises into a small skull of fire over him, which breaks into embers.
+    const wisp = (x, y, c = GF) => [["dots", c, x, y, x + 1, y, x, y - 1], ["dots", GF2, x, y]];
+    const ember = (...xy) => ["dots", GFD, ...xy];
+    // A skull of fire, five by four: the eyes and the gaps in the teeth stay dark.
+    const ghost = (x, y, c) => [["dots", c, x + 1, y, x + 2, y, x + 3, y, x, y + 1, x + 2, y + 1, x + 4, y + 1, x, y + 2, x + 1, y + 2, x + 2, y + 2, x + 3, y + 2, x + 4, y + 2, x + 1, y + 3, x + 3, y + 3],
+      ["dots", GFX, x + 1, y + 1, x + 3, y + 1]];
+    const UP = { gear: [0, -1], recolor: { E: GF2, J: GFD } };
+    IDLE[NAME] = idleOf([
+      { recolor: { E: GFX }, ms: 200 },
+      { recolor: { E: GFD }, ms: 160 },
+      { recolor: { E: GF }, head: [1, 0], ms: 260 },
+      { ...UP, head: [1, 0], glow: 1, vfx: wisp(26, 3), ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(28, 0), ember(26, 3)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(27, -3), ember(28, 1)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(25, -5), ember(27, -2, 28, 2)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...ghost(20, -8, GF), ember(26, -4)], ms: 220 },
+      { ...UP, head: [1, -1], glow: 1, vfx: ghost(20, -8, GF2), ms: 260 },
+      { ...UP, head: [1, -1], vfx: [...ghost(20, -8, GFD), ember(25, -3)], ms: 180 },
+      { gear: [0, -1], recolor: { E: GF }, head: [1, -1], vfx: [ember(20, -8, 24, -6, 22, -4)], ms: 160 },
+      { recolor: { E: GFD }, head: [1, 0], blink: 1, vfx: [["dots", GFX, 19, -6, 24, -4]], ms: 140 },
+      { recolor: { E: GFX }, head: [1, 0], ms: 300 },
+    ]);
+  }
+
+  // ── The Ashen Lich: a skull-faced king. A tarnished crown burns at its points; his heart is a jar. ──
+  {
+    const NAME = "Ashen Lich";
+    WARRIORS.push({
+      name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
+      regions: {
+        F: flat(GFD), G: flat(GF), g: "tarnish", o: "bone", q: "flesh", e: flat(GF), k: flat("#120e14"), b: "bone", L: "regal", l: { ramp: "regal", tone: 0 },
+        r: "regal", n: "tarnish", P: flat(GF), p: flat(GFD), h: "bone", t: "bone", d: "plum",
+      },
+      flicker: { F: GF },
+      marks: [],
+      glints: [[12, 3]],
+      rows: G([
+        "..........F...F...F...........",
+        "..........g..gGg..g...........",
+        ".........ggg.ggg.ggg..........",
+        ".........ggnnnnnnnnng.........",
+        "...L.....ggggggggggg..........",
+        "...LL....ooooooooooo..........",
+        "...LlL..ooooooooooooo.........",
+        "...LllL.oooooookkekoo.........",
+        "....LllLqqooooookkkoobbbb.....",
+        "....LllLqqqooooooooobbbbbb....",
+        "....LllLLqqqqoooooo....bk.....",
+        ".....LllLLqqqq................",
+        ".....LLdddddqqddddLL..........",
+        "....ddddnddddddddnddd.........",
+        "...ddddddnnnnnnnndddrr........",
+        "...rrrrrrrrrrrnnrrrrrrrrr.....",
+        "..rrrrrrrrrPPPPrrrrrrrrhh.....",
+        "..rrrrrrrrrpPPprrrrrrrhhhhh...",
+        "..rrrrrrrrrrpprrrrrrrr..h.h...",
+        "..rrhrrrrlrrnnrrlrrrr.........",
+        "...hrrrrlrrrnnrrrlrrr.........",
+        "...hrrrrlrrrnnrrrlrrr.........",
+        "....rrrrlrrrnnrrrlrrrr........",
+        "....rrrlrrrrnnrrrrlrrr........",
+        "....rrrlrrrrnnrrrrlrrr........",
+        "...rrrrlrrrrnnrrrrlrrr........",
+        "...rrrlrrrrrnnrrrrlrrrr.......",
+        "...rrrlrrrrrnnrrrrrlrrr.......",
+        "...rrrlrrrrrnnrrrrrlrrr.......",
+        "..rrrlrrrrrrnnrrrrrlrrr.......",
+        "..rrrlrrrrrrnnrrrrrrlrr.......",
+        "..rrlrrrrrrrnnrrrrrrlrrr......",
+        "..nnnnnnnnnnnnnnnnnnnnnn......",
+        "..rrrrrrrrrrrrrrrrrrrrrr......",
+        "...rr.rrrr.rrrrrrr.rrrr.......",
+        ".......ttt.....ttt............",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "FGgoqekb", rows: [0, 11], cols: [7, 26] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2, P: GF2, F: GF }, top: [12, -7],
+      gear: { chars: "h", rows: [15, 19], cols: [21, 27] },
+      work: [{ ms: 300 }, { gear: [0, -1], recolor: { P: GF2 }, ms: 200 }, { ms: 300 }],
+    };
+    // Counts his heart: the jar on his chest beats twice, the fire climbs his throat into the crown,
+    // its three points flare in turn, and a ring of the same fire leaves his raised hand.
+    const beat = (c) => ({ P: c, G: c, p: c === GF2 ? GF : GFD });
+    const flame = (x, h, c = GF2) => ["dots", c, ...Array.from({ length: h }, (_, i) => [x, -1 - i]).flat()];
+    IDLE[NAME] = idleOf([
+      { recolor: beat(GF2), glow: 1, ms: 120 },
+      { recolor: beat(GFD), ms: 240 },
+      { recolor: beat(GF2), glow: 1, ms: 120 },
+      { recolor: beat(GFD), head: [0, 1], ms: 280 },
+      { recolor: beat(GF), head: [0, 1], vfx: [["dots", GF, 13, 12, 14, 11]], ms: 120 },
+      { recolor: beat(GF), head: [0, 1], vfx: [["dots", GF2, 14, 9, 14, 10], ["dots", GFD, 13, 12]], ms: 120 },
+      { recolor: { F: GF2 }, vfx: [flame(10, 2)], glow: 1, ms: 150 },
+      { recolor: { F: GF2 }, vfx: [flame(10, 1, GF), flame(14, 3)], glow: 1, ms: 150 },
+      { recolor: { F: GF2 }, vfx: [flame(14, 1, GF), flame(18, 2)], glow: 1, ms: 160 },
+      { gear: [0, -1], recolor: { F: GF, h: "#e8fff6" }, vfx: [["ring", 25, 15, 2, 2, GF2, false]], glow: 1, ms: 140 },
+      { gear: [0, -1], recolor: { F: GF }, vfx: [["ring", 25, 15, 4, 3, GF, true]], ms: 160 },
+      { gear: [0, -1], vfx: [["ring", 25, 15, 6, 5, GFD, true]], ms: 170 },
+      { vfx: [["ring", 25, 15, 8, 6, GFX, true]], ms: 170 },
+      { blink: 1, ms: 120 },
+      { ms: 280 },
+    ]);
+  }
+
+  // ── The Barrow Revenant: a knight who did not stay buried. The visor burns, the breastplate is
+  //    broken over bare ribs, one arm is only bone. ──
+  {
+    const NAME = "Barrow Revenant";
+    WARRIORS.push({
+      name: NAME, species: "Cape vulture", waist: 21, era: 3,
+      regions: {
+        p: "buffT", i: "verd", I: { ramp: "verd", tone: 0 }, e: flat(GF), a: "verd", c: "verd", A: "rust", o: "bone", k: flat("#120e14"),
+        t: "buffT", T: { ramp: "buffT", tone: 0 }, g: "rust", s: "steel", S: { ramp: "steel", tone: 1 }, h: "bone", H: "verd", l: "ironD", L: "rustD", f: "verd", K: flat("#0f302a"), O: flat(GFD),
+      },
+      marks: [],
+      glints: [[11, 2], [23, 18]],
+      rows: G([
+        "..............................",
+        "...........iiiii..............",
+        ".........iiiiiiiii............",
+        "........iiiiiiiiiii...........",
+        ".......iiiiiiiiiiiii..........",
+        ".......IIIIIIIIIIIII..........",
+        ".......iiiiiiooookekoo........",
+        ".......iiiiiiooooookkooooo....",
+        ".......iiiiiiioooooooooooo....",
+        "........iiiiiiooo....ook......",
+        "......pp.ppppppppp............",
+        ".....pppppppppppppp...........",
+        "...aaaaappppppppppoo..........",
+        "...aaaaaaccccccccccoo.........",
+        "...aaaaaacKKKKKcccc.oo........",
+        "...aaaaaacKoooKcccc.oo........",
+        "...aaa.accKKKKKccc...oo.......",
+        "...HHa.accKoooKccc....oo......",
+        "...HH..acccKKKcccc....hh......",
+        "...H...ccccccccccccc.ggggg....",
+        "......AAAAAAAAAAAAA....sS.....",
+        "......ttttttttttttt....sS.....",
+        "......tttttttttttttt...sS.....",
+        "......ttTttttttttTtt...sS.....",
+        "......ttTtttttttttTt...sS.....",
+        ".....tttTtttttttttTt...sS.....",
+        ".....tttTtt.tttttttTt..sS.....",
+        ".....tt.Tt...ttt.t.Tt..sS.....",
+        "......t..t.....t...t...sS.....",
+        "........llll..llll.....sS.....",
+        "........llll..llll.....sS.....",
+        "........lLll..lLll.....sS.....",
+        "........llll..llll......S.....",
+        "........llll..llll............",
+        ".......fffff.fffff............",
+        ".......fffff.fffff............",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "iIoek", rows: [0, 9], cols: [7, 25] }, eyes: { chars: "e", to: "I" }, glow: { e: GF2, K: GFD }, top: [12, -7],
+      gear: { chars: "sSgh", rows: [13, 33], cols: [21, 27] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, 1], fx: [["spark", 24, 33]], ms: 140 }, { ms: 300 }],
+    };
+    // Comes loose: the helm sags on a broken neck, hangs, and snaps back up with a flare in the visor;
+    // the ribs rattle, the bone arm swings, and ghost-fire leaks from between the ribs.
+    const ARM = (dx, dy) => ({ moves: [{ chars: "H", rows: [16, 19], cols: [3, 5], dx, dy }] });
+    IDLE[NAME] = idleOf([
+      { head: [0, 1], ms: 240 },
+      { head: [-1, 2], ms: 200 },
+      { head: [-1, 3], recolor: { e: GFD }, ms: 420 },
+      { head: [0, -1], recolor: { e: GF2, K: GFD }, vfx: [["dots", GF2, 19, 4, 20, 4, 21, 6, 22, 6], ["dots", GF, 20, 2, 23, 5]], glow: 1, ms: 90 },
+      { head: [0, 0], recolor: { K: GFX }, dx: 1, ...ARM(-1, 0), ms: 70 },
+      { dx: -1, recolor: { K: GFX }, ...ARM(1, 0), ms: 70 },
+      { dx: 1, ...ARM(-1, 0), ms: 70 },
+      { ...ARM(0, 0), ms: 200 },
+      { ...ARM(-1, 0), recolor: { K: GFD }, vfx: [["dots", GF, 11, 13, 12, 13]], ms: 180 },
+      { ...ARM(0, -1), recolor: { K: GFX }, vfx: [["dots", GF, 10, 11, 11, 11], ["dots", GFD, 12, 13]], ms: 180 },
+      { ...ARM(-1, 0), vfx: [["dots", GFD, 9, 9, 10, 9], ["dots", GFX, 11, 11]], ms: 180 },
+      { vfx: [["dots", GFX, 8, 7]], blink: 1, ms: 120 },
+      { ms: 300 },
+    ]);
+  }
+
+  // ── The Weeping Banshee: a white shroud that never touches the ground, a wild pale crest, hollow
+  //    burning eyes. She does not scream for you: the ring is the sound. ──
+  {
+    const NAME = "Weeping Banshee";
+    WARRIORS.push({
+      name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
+      regions: {
+        w: "ash", W: { ramp: "ash", tone: 0 }, y: "wan", e: flat(GF), k: flat("#120e14"), b: "wan", B: { ramp: "beak", tone: 2 },
+        s: "shroud", S: { ramp: "shroud", tone: 1 }, a: "shroud", n: "shroudM", m: "shroudD", h: "bone", d: flat(GFD),
+      },
+      marks: [],
+      glints: [[15, 4]],
+      rows: G([
+        ".........w..w.................",
+        "........ww.wwww...............",
+        "......wwwwwwwwwwwww...........",
+        ".....wwwwwwwwwwwwwwyyy........",
+        "....wwwwwwwwwwwwwyyyyyy.......",
+        "...wwwwwwwwwwwwwykkyyyy.......",
+        "..wwwwwwwwwwwwwykekyyybbb.....",
+        "..wwWwwwwwwwwwwydkyyybbbbB....",
+        ".wwwWwwwwwwwwwwdyyyy...B......",
+        ".wwWwwwwwwwwwwwwyyy...........",
+        ".wWwWwwwwwwwwwwsss............",
+        ".wwwWwwwwwwwwsssss............",
+        ".w.wWwwwwwwwsssssssaa.........",
+        ".w..wWwwwwwssssssssaaaa.......",
+        "....wWwwwsssssssssssaaaaa.....",
+        "....w.Wwssssssssssssaaaaahhhh.",
+        ".....w.wssssssssssssaaaa..h.h.",
+        ".......wsssssssssssssaaaa.....",
+        "......sssssssssssssaaaa.......",
+        "......sssssssssssssaaa........",
+        "......ssssssssssssssaa........",
+        ".....sssssssssssssssaa........",
+        ".....ssssssssssssssssa.a......",
+        ".....ssssssssssssssss..a......",
+        "....ssssssssssssssssss........",
+        "....ssssssssssssssssss........",
+        "....ssssssssssssssssss........",
+        "....mmmmmmmmmmmmmmmmmm........",
+        "....mmmmmmmmmmmmmmmmmmm.......",
+        "....mmmm.mmmmmmmm.mmmmm.......",
+        "....mmm..mmm.mmmm..mmm........",
+        ".....mm...mm.mm.mm...mm.......",
+        ".....m....m...m..m...m........",
+        "..........m.......m...........",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "wWyekbBd", rows: [0, 9], cols: [1, 26] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2 }, top: [12, -6],
+      gear: { chars: "ah", rows: [12, 24], cols: [17, 26] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 200 }, { ms: 300 }],
+    };
+    // Grieves: the hem drifts, she lifts her face and wails without a sound (the arcs are the wail,
+    // her crest streams back), the shroud thins nearly to nothing but her eyes, and she gathers again.
+    const DIM = { n: "#56606e", a: "#6e7a8a", s: "#6e7a8a", S: "#4a5462", m: "#4a5464", w: "#9a9aa4", W: "#6a6a74", h: "#8a826c", y: "#8a7c50", b: "#8a7c50", B: "#3a3630" };
+    const GONE = { n: "#2c333e", a: "#343c48", s: "#343c48", S: "#262c36", m: "#232a34", w: "#4e4e58", W: "#383842", h: "#4a4538", y: "#4a4430", b: "#4a4430", B: "#26231f" };
+    const HEM = (dx) => ({ hem: { rows: [27, 33], dx } });
+    const CREST = { moves: [{ chars: "wW", rows: [1, 14], cols: [0, 9], dx: -1 }] };
+    const wail = (r, c, r2, c2) => [["arc", 24, 6, r, -55, 55, c, 1], ...(r2 ? [["arc", 24, 6, r2, -45, 45, c2, 1]] : [])];
+    IDLE[NAME] = idleOf([
+      { ...HEM(1), ms: 300 },
+      { ...HEM(1), head: [0, -1], ms: 280 },
+      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF }, vfx: wail(3, GF2), ms: 140 },
+      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF2 }, vfx: wail(5, GF, 2, GF2), ms: 140 },
+      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(7, GFD, 4, GF), ms: 150 },
+      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(8, GFX, 6, GFD), ms: 160 },
+      { ...HEM(-1), head: [1, -1], vfx: wail(8, "#0f2a26"), recolor: DIM, ms: 200 },
+      { ...HEM(-1), recolor: GONE, ms: 420 },
+      { recolor: DIM, ms: 200 },
+      { ...HEM(1), blink: 1, ms: 120 },
+      { ...HEM(1), ms: 260 },
+    ]);
+  }
+  // ── The Ramskull Reaver: a white-backed vulture who dug himself out of the barrow and armed himself
+  //    from it: a ram's skull for a helm, a ribcage for a breastplate with a ghost-fire ember for a
+  //    heart, a round shield rimmed with vertebrae, a jawbone axe on a femur. Hand-shaded, light from
+  //    the upper left, so every region is a flat colour; the axe and the shield have chars of their own.
+  {
+    const NAME = "Ramskull Reaver";
+    WARRIORS.push({
+      name: NAME, species: "White-backed vulture", waist: 33, era: 3,
+      regions: {
+        // bone: highlight to crevice
+        t: flat("#fff8e8"), o: flat("#ece2c8"), O: flat("#c4b896"), R: flat("#a8966e"), r: flat("#6e5e42"), q: flat("#3e3424"),
+        // the ram's horn
+        z: flat("#4e4028"), Z: flat("#7e6a44"), x: flat("#b09868"),
+        // the ember in his ribs, and its dark
+        n: flat("#141016"), y: flat("#6af0c8"), Y: flat("#d2fff2"), G: flat("#24a088"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // his bare face, the eyes, the beak
+        h: flat("#3a3236"), H: flat("#5e5458"), j: flat("#7e7478"), B: flat("#d8d0d2"), b: flat("#9a9298"), D: flat("#5a5258"),
+        // the white ruff
+        w: flat("#ece4d4"), W: flat("#bfb6a6"), g: flat("#857e72"),
+        // the cape, its grave-green lining
+        c: flat("#121016"), a: flat("#201e28"), A: flat("#2c2a36"), V: flat("#3e3c4c"), E: flat("#2e413a"),
+        // the shield's hide and stitches
+        s: flat("#2e2620"), S: flat("#463a2e"), K: flat("#6a5440"),
+        // boots
+        L: flat("#221c20"), M: flat("#3e363a"),
+        // the jawbone axe: blade, teeth, femur haft, leather wrap
+        P: flat("#ece2c8"), p: flat("#c4b896"), Q: flat("#a8966e"), v: flat("#6e5e42"), T: flat("#fff8e8"), N: flat("#141016"), I: flat("#ece2c8"), i: flat("#c4b896"), J: flat("#fff8e8"), d: flat("#6e4a30"), k: flat("#3a2a20"),
+        // the shield's rim of vertebrae, the skull boss
+        "<": flat("#fff8e8"), ">": flat("#ece2c8"), "{": flat("#c4b896"), "}": flat("#a8966e"), "~": flat("#6e5e42"), "^": flat("#fff8e8"), "*": flat("#ece2c8"), "%": flat("#c4b896"), "&": flat("#141016"), "@": flat("#6af0c8"), "$": flat("#a8966e"), "#": flat("#6e5e42"),
+        // the sleeve, a step lighter than the cape
+        u: flat("#46445a"), l: flat("#5e5c74"), m: flat("#7a7892"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+      },
+      rows: [
+        "3. v 2p 5. 2t 4o",
+        "2. T 3p 3. 2t 3o r 2o O o",
+        ". N 3P p 2. t o O 4o r 2q 2O",
+        "T p 2P p Q 2. o O z 3Z 4o 3O o",
+        "N p P p P Q 2. z Z z 2. Z x O 7o O",
+        "T p P 2p Q 2. z Z . z x . Z h H h 3O R O o",
+        "N 3p Q v 2. z Z . z 2Z x h H j 2h U f h D 2B",
+        ". T p Q . i 3. z Z x 2. h 2H 2h n 3h D 4B",
+        "2. T p . I 4. 2z x . h 2H 5h 2. 2b B b",
+        "3. v . i 8. h H 5h 5. b B",
+        "5. d 8. g W w W 2h",
+        "5. d a A 2t o a g W 4w W",
+        "5. k a t 3o g W w W 3w W g",
+        "4. u l m o 3O r 3n o",
+        "3. c u l m 2O 2r G 2o 2O",
+        "3. c u l m 2r R 2o y G n o 5. > < >",
+        "3. c u l m a r G y Y 2o 2O 3. 2< > < 2> <",
+        "3. c C F C a O R 2o y G n o . < > 2~ S K S 2~ 2>",
+        "3. c 3C a r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+        "3. c W i A a O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+        "3. c g I A a r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+        "2. r o r i r o r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+        "2. 2c A I c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+        "2. 2c A i c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+        "2. 2c A I c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+        "2. 2c A i c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+        "2. 2c A I c A a c A a c A a c . { ~ 3s K 3s ~ {",
+        "2. 2c A i c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+        ". c g . A I . t O r A 2. t O r 3. 2{ } { 2} {",
+        ". c W 2A i V a o R V 3a o R 5. } { }",
+        ". c E 2A I V a o R V 3a o R",
+        ". c . 2A i V a O r V 3a O r",
+        "2. E A . I V t O r V 2a t O r",
+        "5. i . L 3M t . L 3M t",
+        "5. J 6L t 6L",
+        "6. 6L . 6L",
+      ],
+      // "bare": the axe put away and the far arm hanging; "front": turned to you, the shield before
+      // him, the axe drawn by the clips.
+      views: {
+        bare: [
+          "11. 2t 4o",
+          "9. 2t 3o r 2o O o",
+          "8. t o O 4o r 2q 2O",
+          "8. o O z 3Z 4o 3O o",
+          "8. z Z z 2. Z x O 7o O",
+          "8. z Z . z x . Z h H h 3O R O o",
+          "8. z Z . z 2Z x h H j 2h U f h D 2B",
+          "9. z Z x 2. h 2H 2h n 3h D 4B",
+          "10. 2z x . h 2H 5h 2. 2b B b",
+          "14. h H 5h 5. b B",
+          "14. g W w W 2h",
+          "5. c a A 2t o a g W 4w W",
+          "5. c a t 3o g W w W 3w W g",
+          "5. u l m 3O r 3n o",
+          "3. c a u l m O 2r G 2o 2O",
+          "3. c W u l m r R 2o y G n o 5. > < >",
+          "3. c g u l m r G y Y 2o 2O 3. 2< > < 2> <",
+          "3. c W u l m O R 2o y G n o . < > 2~ S K S 2~ 2>",
+          "3. c W u l m r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+          "3. c W u l m O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+          "3. c g C F C r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+          "2. r o r 3C r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+          "2. 2c A a c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A a c . { ~ 3s K 3s ~ {",
+          "2. 2c A a c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+          ". c g . A 2. t O r A 2. t O r 3. 2{ } { 2} {",
+          ". c W 2A c V a o R V 3a o R 5. } { }",
+          ". c E 2A c V a o R V 3a o R",
+          ". c . 2A c V a O r V 3a O r",
+          "2. E A . c V t O r V 2a t O r",
+          "7. L 3M t . L 3M t",
+          "6. 6L t 6L",
+          "6. 6L . 6L",
+        ],
+        front: [
+          "9. 2t 10o",
+          "7. 2t 3o r 4o r 5o",
+          "6. t O 14o O o",
+          "5. z 2Z z O 4o 2O 4o O z 2Z z",
+          "4. z Z 2. Z x 2O o 4O o 2O 2Z 2. Z z",
+          "4. z Z . z . Z 3h 4O 3h Z . z . Z z",
+          "4. z Z . z Z x h U f h 2O h f U h 2Z z . Z z",
+          "5. z Z x . h H 10h . 2Z z",
+          "6. 2z . h H j 2h 2D 2h H 2h . 2z",
+          "9. 5h 2B 5h",
+          "5. 2t o 2. 4h 2B 4h 2. 3o",
+          "4. t 3o 2a g W 2w B b 2W 2g 2a 4o",
+          "3. t o 3O g W 2w W w O b W g 2W 2g 3O 2o",
+          "2. t o 2O 2r 2n 10o 2n 2r 2O 2o",
+          "2. r m l u 2a 2R 3n G 2O G 3n 2R 2a u 2l r",
+          "3. m l u 2a 2n 10o 2n 2a u 2l",
+          "3. m l u 2a 2R 2n G y 2O y G 2n > < > a u 2l",
+          "3. m l u 2a 2n 8o 2< > < 2> < 2l",
+          "3. m l u 2a 2R 2n G y 2O < > 2~ S K S 2~ 2>",
+          "3. m l u 2a 2n 6o < ~ S ^ 3* 2s ~ <",
+          "3. F 2C 2a 2R 4n o > ~ S ^ 3* 2% K s ~ >",
+          "3. o r o r o r o r o r o n < ~ S * & 2* & % 2s ~ <",
+          "3. c A a c A a c A a c A 2< 2S * @ * % @ % 3s 2<",
+          "3. c A a c A a c A a c A 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A 2a { ~ 3s K 3s ~ { c",
+          "2. c . A 2. A . t O r . A 2. { } 2~ s K s 2~ 2} c",
+          "2. c E A V 4a o R 6a 2{ } { 2} { a E c",
+          "2. c E A V 4a o R 6a R o } { } a A a E c",
+          "2. c E A V 4a O r 6a r O 4a A a E c",
+          "2. c E A V 3a t O r 6a r O o 3a A a E c",
+          "7. L 3M t 6. o 3M L",
+          "6. 6L t 4. o 6L",
+          "6. 6L 6. 6L",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "toORrqzZxnfUhHjBbD", rows: [0, 10], cols: [6, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~sSK^*%&@$#", rows: [14, 30], cols: [14, 30] },
+      // Raps the shield's rim with the axe haft; the ember in his ribs answers.
+      work: [{ ms: 260 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { y: GF2, G: GF }, vfx: [["burst", 28, 22, 2, "#c4b896"]], ms: 200 }, { ms: 320 }],
+    };
+    // Idle: the ember in his ribs breathes, brightening and dimming; he looks back over his shoulder,
+    // the horns turning with him.
+    IDLE[NAME] = idleOf([
+      { ms: 420 },
+      { recolor: { G: GF, y: GF2 }, ms: 360 },
+      { recolor: { G: GF, y: GF2, Y: "#ffffff" }, band: 1, ms: 300 },
+      { recolor: { G: GF }, ms: 300 },
+      { head: [-1, 0], ms: 460 }, { head: [-1, 0], blink: 1, ms: 120 }, { head: [-1, 0], ms: 260 },
+      { ms: 300 },
+    ]);
+  }
+  // ── The Stonegate Keeper: a slender-billed vulture who has kept the crypt's door so long the stone
+  //    has crept up him: a stone collar and shoulder under a mantle of grave-moss, his robe gone to
+  //    stone below the knee, his feet stone. The door itself is his tower shield, a carved skull under
+  //    its burning keyhole; his weapon a headstone bound to a haft. Hand-shaded, light from the upper
+  //    left, so every region is a flat colour; the hammer and the door have chars of their own.
+  {
+    const NAME = "Stonegate Keeper";
+    WARRIORS.push({
+      name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
+      regions: {
+        // stone: crevice to highlight; grave-moss and a mushroom cap
+        k: flat("#1c1a22"), s: flat("#3e3c48"), S: flat("#5a5866"), T: flat("#7a7886"), X: flat("#a2a0ae"), g: flat("#243c2a"), G: flat("#3e6040"), H: flat("#6a9050"), q: flat("#d8c8a0"),
+        // his bare head, the slender beak, the eyes
+        h: flat("#2a282e"), j: flat("#48464e"), J: flat("#6a6872"), K: flat("#8a8892"), D: flat("#56535e"), E: flat("#a6a2ac"), B: flat("#d8ceb8"), b: flat("#a49a84"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // ghost-fire in the stone's cracks
+        n: flat("#0c0a10"), e: flat("#24a088"), w: flat("#3e6040"), W: flat("#6a9050"),
+        // the robe, its folds
+        c: flat("#101614"), a: flat("#18221e"), A: flat("#22302a"), V: flat("#30443a"), O: flat("#405848"),
+        // the belt cord and the ring of keys
+        x: flat("#3a2a1c"), i: flat("#7a7a88"), I: flat("#a8a8b6"),
+        // the sleeve
+        u: flat("#30443a"), l: flat("#405848"), m: flat("#56705e"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+        // the headstone hammer: stone, moss, iron bands, the haft
+        N: flat("#1c1a22"), P: flat("#5a5866"), Z: flat("#a2a0ae"), p: flat("#7a7886"), t: flat("#3e3c48"), v: flat("#243c2a"), Q: flat("#a8a8b6"), R: flat("#7a7a88"), d: flat("#3a2a1c"), z: flat("#5a4430"),
+        // the crypt door: stone, moss, the keyhole's fire, the iron hinges
+        "<": flat("#1c1a22"), ">": flat("#5a5866"), "{": flat("#7a7886"), "}": flat("#a2a0ae"), "~": flat("#3e3c48"), "&": flat("#0c0a10"), "@": flat("#6af0c8"), "$": flat("#24a088"), "^": flat("#3e6040"), "*": flat("#243c2a"), "%": flat("#6a9050"), "#": flat("#a8a8b6"),
+      },
+      rows: [
+        "3. 5N 5. 5h",
+        "2. N P 2Z p P N 2. 2h 2j 3J h",
+        ". N P Z p N 2p P N h 2j J 2K 2J j h",
+        ". N P Z 3N p P N h j J K 2J 2j 2k h",
+        ". N P 2p N 2p P N 2j 2J 3j n U j h 2D 3E",
+        ". N P 2p N p P t N 7j n f j h D 4E 2B",
+        ". N v w W w v w v N h 9j h . D 3E B b",
+        ". N Q R Q R Q R Q N . h 7j h 6. b",
+        "4. N d N 4. k 2h 3j 2h",
+        "5. d 4. k S 5T S k",
+        "5. z 2. s 2k S s S s S s S 2k",
+        "5. d g 2H g 2T S s g 5. 4<",
+        "5. z 3H G g S s g H g & # 2& # & } > 2<",
+        "4. u l m G g 2H g G 2H G g < > { } 2{ } { > <",
+        "3. g u l m G H 2G q 4G < > { 6< { > <",
+        "3. g u l m g G g G g G g A g < > { < > 2{ > < { ~ <",
+        "3. g u l m a g V 2g O g 2A < > < > { 2} { > < > <",
+        "3. g C F C a O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+        "4. 3C a O g A a O V 2A < > < { > 2@ > { < ~ <",
+        "4. c d A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+        "4. c z A a O V 2A a O V A < > < > { @ $ { > < ~ <",
+        "4. c d A a O V 2A a O V A < > < > 4{ > < ~ <",
+        "3. T x z T 2x T i I i 2x T < > { 6< { ~ <",
+        "3. c a d a O V i A a O I 2A & # 2& # & { > { > ~ <",
+        "3. c a R a O V A i I i V 2A < > 5} > { $ ~ <",
+        "3. c a d a G V A x a x V G A < > } & 2} & > { $ ~ <",
+        "3. c G z a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+        "3. c s d G X G S I S i G T G < > { 4} > { > ~ <",
+        "2. k G S z k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+        "2. k s S d e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S z e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S d X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+        "2. k s S R s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+        "5. d k S 2T S k S 2T S k 10<",
+        "5. z 11k",
+        "",
+      ],
+      // "bare": the hammer put away and the far arm hanging; "front": turned to you, the door before
+      // him, the hammer drawn by the clips.
+      views: {
+        bare: [
+          "13. 5h",
+          "11. 2h 2j 3J h",
+          "10. h 2j J 2K 2J j h",
+          "10. h j J K 2J 2j 2k h",
+          "9. h 2j 2J 3j n U j h 2D 3E",
+          "9. h 7j n f j h D 4E 2B",
+          "10. h 9j h . D 3E B b",
+          "11. h 7j h 6. b",
+          "11. k 2h 3j 2h",
+          "10. k S 5T S k",
+          "8. s 2k S s S s S s S 2k",
+          "6. g 2H g 2T S s g 5. 4<",
+          "5. g 3H G g S s g H g & # 2& # & } > 2<",
+          "4. g u l m g 2H g G 2H G g < > { } 2{ } { > <",
+          "3. g G u l m H 2G q 4G < > { 6< { > <",
+          "3. g G u l m G g G g G g A g < > { < > 2{ > < { ~ <",
+          "3. g c u l m g V 2g O g 2A < > < > { 2} { > < > <",
+          "3. g c u l m O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+          "4. c u l m O g A a O V 2A < > < { > 2@ > { < ~ <",
+          "4. c u l m O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+          "4. c C F C O V 2A a O V A < > < > { @ $ { > < ~ <",
+          "4. c 3C O V 2A a O V A < > < > 4{ > < ~ <",
+          "3. T 2x T 2x T i I i 2x T < > { 6< { ~ <",
+          "3. c a A a O V i A a O I 2A & # 2& # & { > { > ~ <",
+          "3. c a A a O V A i I i V 2A < > 5} > { $ ~ <",
+          "3. c a G a G V A x a x V G A < > } & 2} & > { $ ~ <",
+          "3. c G S a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+          "3. c s S G X G S I S i G T G < > { 4} > { > ~ <",
+          "2. k G S s k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+          "2. k s S s e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+          "2. k s S 2s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+          "6. k S 2T S k S 2T S k 10<",
+          "6. 11k",
+          "",
+        ],
+        front: [
+          "13. 4h",
+          "11. 2h j J 2j 2h",
+          "10. h j J 2K 2J 2j h",
+          "10. h j 2k 2D 2k j h",
+          "9. h 2j n U 2E f n 2j h",
+          "9. h 2j n f 2E f n 2j h",
+          "10. h 3j 2E 3j h",
+          "11. h 2j 2E 2j h",
+          "11. k 2h 2E 2h k",
+          "10. k S 2T 2B 2T S k",
+          "4. s S T X s 2k S s S 2b S s S 2k s 2T S s",
+          "3. g 2H g T S s g 2H g 2. g 2G g s S T g 2G g",
+          "2. g 3H G g S g 2H 2G 2g 4G g S g 4G g",
+          ". g H 2G g 2H g G H 2G g 2G g 2G 4< G g 3G g",
+          ". g 2G g G H 2G q 2G g 2G & # 2& # & } > 2< g 2G g",
+          ". g G g a g G g G g G g V g 2G < > { } 2{ } { > < g G g",
+          ". g m l u A g O 2g a g V A g < > { 6< { > < l g",
+          ". g m l u A a g V A a O g 2A < > { < > 2{ > < { ~ < l g",
+          "2. m l u A a O V A a O V 2A < > < > { 2} { > < > < l",
+          "2. m l u A a O V 2A a O V A < > < 2{ 2& 2{ < ~ < l",
+          "2. m l u A a O V 2A a O V A < > < { > 2@ > { < ~ < l",
+          "2. F 2C A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ < C",
+          "2. 3C x T 2x i I i T 2x < > < > { @ $ { > < ~ < C",
+          "2. c a A a O V i A a O V 2A < > < > 4{ > < ~ < c",
+          "2. c a A a O V A i I i V 2A < > { 6< { ~ < c",
+          "2. c a A G O G A x a x G A G & # 2& # & { > { > ~ < c",
+          "2. G a G s O T A i A I X V S < > 5} > { $ ~ < G",
+          "2. k a S s G T G S A s X G S < > } & 2} & > { $ ~ < k",
+          ". k s G s X T 3S G k T 2S < > } @ 2} @ > { > ~ < s k",
+          ". k s S s X k 3S k X T 2S < > { 4} > { > ~ < s k",
+          ". k s S s X T k 2S k X T 2S < > { } 2& } { 2> ~ < s k",
+          ". k s S s X T S s S T X T 2S < > $ > 2{ > { > 2~ < s k",
+          ". k s S s X T s S T X s T 2S < > $ > 2{ > { > 2~ < s k",
+          "7. k S 2T S k 2. < ^ > { 2> { > ~ ^ ~ <",
+          "7. 6k 2. < * ^ % ^ * ^ % ^ 2* <",
+          "16. 10<",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hjJKDEBbnfU", rows: [0, 8], cols: [8, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~&@$^*%#", rows: [11, 33], cols: [15, 28] },
+      // Knocks on his door with the hammer's foot; the keyhole answers.
+      work: [{ ms: 300 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { "@": GF2, $: GF }, vfx: [["burst", 28, 20, 2, "#7a7886"]], ms: 200 }, { ms: 340 }],
+    };
+    // Idle: he stands so still the stone could take him. The keyhole on his door flickers; he turns
+    // his head to it and back; a drop of water falls from the moss.
+    IDLE[NAME] = idleOf([
+      { ms: 500 },
+      { recolor: { "@": GF2, $: GF }, ms: 200 }, { ms: 300 },
+      { head: [1, 1], ms: 520 }, { head: [1, 1], blink: 1, ms: 140 }, { head: [1, 1], ms: 300 },
+      { vfx: [["dots", "#8ab4ff", 4, 19]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 4, 23]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 3, 27]], ms: 160 },
+      { ms: 300 },
+    ]);
+  }
+}
+
+</script><script>
+// Era IV, the Gunslingers: four who live by the trigger, and none of them a soldier. What binds them is
+// gunpowder: brass on every one of them (shells, casings, buckles) and a scrap of red (a tie, a bandana,
+// a scarf, a band). Idle only, for now.
+{
+  const BRASS = "#e8b84a", BRASS2 = "#fff1a8", FLASH = "#ffd25a", SMOKE = "#9a9aa4", SMOKE2 = "#6e6e78", EMBER = "#ff7a2a";
+  Object.assign(RAMPS, {
+    // A drawn sleeve over its own coat: the arm uses tones 1 and 0, so these sit two steps up to part from it.
+    velvetArm: ["#42205a", "#7e44a2", "#9a5ec0", "#b47ad8"],
+    suit:   ["#22222e", "#34344a", "#4a4a66", "#666684"],
+    stripe: ["#3e3e4e", "#555568", "#6e6e84", "#8a8aa0"],
+    shirt:  ["#9a9aa6", "#c4c4cc", "#e2e2e8", "#f6f6f8"],
+    red:    ["#5a1414", "#8a1e1e", "#b82e2a", "#dc4a3a"],
+    brassR: ["#6a4a14", "#a87a24", "#e0b048", "#f8e08a"],
+    // The Mercenary's trench coat (and its darker collar and sleeves), the black under it, his shades.
+    tan:    ["#5e4a2c", "#8e7448", "#b89a64", "#dcc290"],
+    tanC:   ["#4a3a22", "#7a6240", "#a08454", "#c4a874"],
+    ink:    ["#1e2028", "#2a2c36", "#383a46", "#4a4c5a"],
+    shade:  ["#2e78c0", "#4ab4ff", "#7ccaff", "#c0e8ff"],
+    // The Grenadier's leather sleeves: a step lighter than the jacket, so an arm reads in front of it.
+    jacketS: ["#2a2a32", "#44444e", "#62626e", "#8a8a96"],
+    gun:    ["#3a3e4a", "#5e6474", "#8a92a4", "#b8c0d0"],
+    gunD:   ["#1e2028", "#2e313c", "#464a58", "#666b7c"],
+    denim:  ["#1e2a3e", "#2e3e5a", "#44587a", "#62789c"],
+    yHead:  ["#9a5a10", "#d08a20", "#f0b440", "#fad87a"],
+    goldB:  ["#a07a24", "#d8a838", "#f2cc5a", "#fff0a0"],
+    velvet: ["#2a1438", "#42205a", "#5e2e7e", "#7e44a2"],
+    walnut: ["#3a2010", "#5a3418", "#7e4e26", "#a46e3c"],
+    whiteH: ["#a8a8b4", "#cacad2", "#e6e6ec", "#fafafc"],
+    pinkB:  ["#8a2a3a", "#c04a5a", "#e07a84", "#f4a8b0"],
+    cereB:  ["#2e4a7a", "#4a6aa0", "#7090c4", "#9ab4e0"],
+  });
+  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+
+  // ── The Velvet Mobster: fedora, pinstripes, a red tie, a cigar in the beak and a drum-fed gun at the hip. ──
+  {
+    const NAME = "Velvet Mobster";
+    const MOB = [
+        "..............................",
+        "............hhhhh.............",
+        "..........hhhhhhhhh...........",
+        "..........hhhhhhhhh...........",
+        "..........BBBBBBBBB...........",
+        "......hhhhhhhhhhhhhhhhh.......",
+        ".........wwwwwwwwwwwww........",
+        ".........wwwwwwwkyywwcc.......",
+        ".........wwwwwwwwwwwwcbbbb....",
+        "..........wwwwwwwwwGGGE.bb....",
+        "...........wwwwww.............",
+        "......uuuuuLWWWLuuuuuu........",
+        ".....uuUuuuLWrWLuuUuuu........",
+        "....aauUuuuLWrWLuQQuUuaa......",
+        "....aauUuuuuLrLuuuUuuUaa......",
+        "....aauUuuuuuruuuuUuuUaa......",
+        "....aauUuuuuuruuuuUuuUaa......",
+        "....aauUuuuuuuuuuuUuuUaa......",
+        "...aauuUuuuuuuuuuUuuuUaa......",
+        "..oo..mmmmmmmmmmmmmm..........",
+        "..ooooommmmmmmmmmmmmmMnMnMnMn.",
+        "..oooooommmmmmmmmmmmmmmmmmmmn.",
+        "...oo..uuuDDDuuHHUuuHHo.......",
+        ".......uuDDDDDooUuuoo.........",
+        ".......uuDDZDDuuUuuu..........",
+        ".......uuDDDDDuuUuuuU.........",
+        ".......uuuDDDuuuuUuuu.........",
+        ".......uuuUuuu.uUuuu..........",
+        ".......uuuUuu..uUuuu..........",
+        ".......uuUuu...uUuuu..........",
+        ".......uuUuu...uUuuu..........",
+        ".......uuUuu...uUuuu..........",
+        ".......uuuuu...uuuuu..........",
+        ".......uuuuu...uuuuu..........",
+        "......FFfff....FFfff..........",
+        ".....ffffff...ffffff..........",
+    ];
+    // The jacket's hem, trousers and hands where the gun was.
+    const BARE = [
+      "...HHuuUuuuuuuuuuUuuuUHH......",
+      "...HHuuUuuuuuuuuuUuuuUHH......",
+      ".....uuUuuuuuuuuuUuuuU........",
+      ".......uuuUuuuuuUuuu..........",
+      ".......uuuUuuuuuUuuu..........",
+      ".......uuuUuuuuuUuuu..........",
+      ".......uuuUuuuuuUuuu..........",
+      ".......uuuUuuu.uUuuu..........",
+      ...MOB.slice(27),
+    ];
+    // The head seen from the front: the fedora square on, an eye each side, the cere and the hooked
+    // beak in the middle, the cigar out of its corner.
+    const FRONT = [
+      "..............................",
+      "...........hhhhhh.............",
+      ".........hhhhhhhhhh...........",
+      ".........hhhhhhhhhh...........",
+      ".........BBBBBBBBBB...........",
+      "......hhhhhhhhhhhhhhhh........",
+      "........wwwwwwwwwwww..........",
+      "........wkywwwwkywwcc.........",
+      "........wwwwwwwwwwwcbbb.......",
+      ".........wwwwwwGGGE.bb........",
+      "..........wwwwwww.............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "White-headed vulture", waist: 21, era: 4,
+      regions: {
+        h: "suit", B: "red", w: "whiteH", k: flat("#141218"), y: flat("#c8822a"), c: "cereB", b: "pinkB",
+        G: "walnut", E: flat(EMBER), u: "suit", L: { ramp: "suit", tone: 0 }, Q: "shirt", U: flat("#7c7c9a"), W: "shirt", r: "red", a: "suit",
+        o: "walnut", m: "gun", M: "gun", n: { ramp: "gun", tone: 0 }, H: "whiteH", D: "silver", Z: "brassR", F: "shirt", f: "suit",
+      },
+      marks: [],
+      glints: [[13, 1]],
+      rows: G(MOB),
+      // His other views, with the drum gun put away and his gloved hands at his sides: "bare" as he
+      // stands, "front" turned to face you, for the clips that speak to you.
+      views: { bare: G([...MOB.slice(0, 19), ...BARE]), front: G([...FRONT, ...MOB.slice(11, 19), ...BARE]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hBwkycbGE", rows: [0, 10], cols: [5, 26] }, eyes: { chars: "ky", to: "w" }, glow: { E: "#ffd25a" }, top: [12, -7],
+      gear: { chars: "omMnHDZ", rows: [18, 25], cols: [1, 29] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // Takes a slow drag: the ember flares, three smoke rings climb out of the tile, and he taps the ash off.
+    IDLE[NAME] = idleOf([
+      { recolor: { E: FLASH }, glow: 1, ms: 220 },
+      { recolor: { E: "#fff1a8" }, glow: 1, blink: 1, ms: 300 },
+      { recolor: { E: FLASH }, ms: 200 },
+      { head: [0, -1], vfx: [["ring", 23, 7, 1, 1, SMOKE, false]], ms: 170 },
+      { head: [0, -1], vfx: [["ring", 24, 3, 2, 1, SMOKE, false], ["dots", SMOKE2, 22, 8]], ms: 190 },
+      { head: [0, -1], vfx: [["ring", 25, -1, 3, 2, SMOKE, false], ["ring", 23, 6, 1, 1, SMOKE2, false]], ms: 210 },
+      { vfx: [["ring", 26, -5, 3, 2, SMOKE2, true], ["ring", 24, 2, 2, 1, SMOKE, false]], ms: 220 },
+      { vfx: [["ring", 25, -2, 3, 2, SMOKE2, true]], ms: 220 },
+      { head: [0, 1], ms: 160 },
+      { head: [0, 1], vfx: [["dots", SMOKE2, 21, 11, 22, 11]], ms: 140 },
+      { vfx: [["dots", "#4a4a54", 21, 14, 21, 15]], ms: 160 },
+      { vfx: [["dots", "#3a3a42", 21, 18]], ms: 200 },
+    ]);
+  }
+  // ── The Dustwind Gunslinger: a wide hat, a striped poncho, a red bandana, a gun belt of brass and the
+  //    revolver hanging easy in his hand. ──
+  {
+    const NAME = "Dustwind Gunslinger";
+    const DW = [
+      "..............................",
+      "............hhhhh.............",
+      "...........hhhhhhh............",
+      ".....h.....HHHHHHH.....h......",
+      ".....hhhhhhhhhhhhhhhhhhh......",
+      "........FFFFFFFFFFFF..........",
+      ".........fffffkekfbbb.........",
+      ".........ffffffffbbbbbB..S....",
+      "..........ffffffff...bBSS.....",
+      "..........RRRRRRR.............",
+      ".........RRRRRRRRR............",
+      "........ppppRRRpppp...........",
+      ".......ppppppRpppppp..........",
+      "......ppppppppppppppp.........",
+      "......sssssssssssssss.........",
+      ".....qqqqqqqqqqqqqqqqq........",
+      ".....sssssssssssssssss........",
+      "....ppppppppppppppppppp.......",
+      "....ppppppppppppppppppp.......",
+      "....ssssssssssssssssHHmmmmmmm.",
+      "....pppppppppppppppppHHmmm....",
+      "....p.p.p.p.p.p.p.p.p.MM......",
+      "......LZLLLLLLLZL.....M.......",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........dddd.dddd.............",
+      "........BBBB.BBBB.............",
+      "........BBBB.BBBB.............",
+      "........BBBB.BBBB.............",
+      ".......ZBBBB.ZBBBB............",
+      "......BBBBBB.BBBBBB...........",
+    ];
+    // The poncho closed over the gun arm, and the revolver in a holster on the right hip, its grip up.
+    const HOLSTER = [
+      "....sssssssssssssssssss.......",
+      "....ppppppppppppppppppp.......",
+      "....p.p.p.p.p.p.p.p.p.p.......",
+      "......LZLLLLLLLZLoMMo.........",
+      "........dddd.dddd.oo..........",
+      "........dddd.dddd.oo..........",
+      "........dddd.dddd..o..........",
+    ];
+    // The head turned three-quarters to you: both eyes under the brim and the beak foreshortened.
+    const FACE = [
+      "........FFFFFFFFFFFF..........",
+      ".........fkekfffkekbb.........",
+      ".........ffffffffbbbbB..S.....",
+      "..........ffffffff.bbBSS......",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "Rueppell's vulture", waist: 20, era: 4,
+      regions: {
+        h: "leather", H: "walnut", F: { ramp: "legsG", tone: 0 }, f: "legsG", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: { ramp: "beak", tone: 1 },
+        R: "red", p: "rope", s: "snowH", q: "red", L: "walnut", Z: "brassR", d: "denim", m: "gun", M: "walnut", o: "leather", S: flat("#e8d27a"),
+      },
+      marks: [],
+      glints: [[13, 1]],
+      rows: G(DW),
+      // His other views, the revolver in its holster and the hands under the poncho: "bare" as he
+      // stands, "front" turned three-quarters to you, for the clips that speak to you.
+      views: { bare: G([...DW.slice(0, 19), ...HOLSTER, ...DW.slice(26)]), front: G([...DW.slice(0, 5), ...FACE, ...DW.slice(9, 19), ...HOLSTER, ...DW.slice(26)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hHFfkebBS", rows: [0, 8], cols: [4, 26] }, eyes: { chars: "e", to: "f" }, top: [12, -7],
+      gear: { chars: "mMH", rows: [19, 23], cols: [19, 28] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // Spins the revolver round his finger, twice, catches it and lifts the hat brim with the barrel.
+    const spin = (a) => ({ hide: "mM", vfx: [["arc", 20, 19, 4, a, a + 150, "#b8c0d0", 2], ["dots", BRASS, 20, 19]] });
+    IDLE[NAME] = idleOf([
+      { gear: [0, -1], ms: 180 },
+      { ...spin(-90), ms: 80 }, { ...spin(60), ms: 80 }, { ...spin(210), ms: 80 },
+      { ...spin(-90), ms: 80 }, { ...spin(60), ms: 80 }, { ...spin(210), ms: 90 },
+      { gear: [0, -1], fx: [["star", 27, 17]], ms: 140 },
+      { gear: [0, -1], ms: 260 },
+      { head: [0, -1], ms: 300 },
+      { head: [0, -1], blink: 1, ms: 130 },
+      { head: [0, -1], ms: 260 },
+    ]);
+  }
+  // ── The Brass Mercenary: a bounty hunter in a long trench coat, the collar up to his cheeks, glowing
+  //    blue shades on a bare yellow head, a lever carbine on his shoulder and a revolver at his hip. ──
+  {
+    const NAME = "Brass Mercenary";
+    const MERC = [
+      "......................nn......",
+      "............vvv.......mm......",
+      "..........vvvvvvy.....mm......",
+      "..........yyyyyyyy....mm......",
+      ".........lyyyyyyyy....mo......",
+      ".........llllllllyb...mo......",
+      "..........yyyyyyybbbbbmo......",
+      "........TT..yyyy...bBBmo......",
+      "........TTTwwwwwwTTT..mo......",
+      ".......TTTTwwwwwwTTTT.mo......",
+      "......cTTTTwwwwwwTTTc.mo......",
+      "......ccccTTwwwwTTccccmo......",
+      "......cccccTwwwwTccccHHH......",
+      "......aacckcwwwwckcccHHHH.....",
+      "......aacccccwwccccc..ooo.....",
+      "......aacckcCwwCkccc...ooo....",
+      "......aaMcccCwwCcccc....oo....",
+      "......aaMLLLLZZLLLLL..........",
+      "......aaqqccCwwCcccc..........",
+      "......HHqqccCwwCcccc..........",
+      "......HHcqcCcwwcCccc..........",
+      "......ccccCcwwwwcCccc.........",
+      "......ccccCcwwwwcCccc.........",
+      ".....cccccCwww.wwCcccc........",
+      ".....ccccCcwww.wwcCccc........",
+      ".....ccccCcwww.wwcCccc........",
+      ".....cccCcc.ww.ww.cCccc.......",
+      ".....ccCccc.ww.ww.ccCcc.......",
+      ".....CCCCC..ww.ww..CCCC.......",
+      "...........ddd.ddd............",
+      "...........ddd.ddd............",
+      "...........ddd.ddd............",
+      "...........ddd.ddd............",
+      "...........BBB.BBB............",
+      "..........BBBB.BBBB...........",
+      "..........BBBB.BBBB...........",
+    ];
+    // The gun and the hand on it leave; the coat edge closes where they were, and the muzzles of the
+    // slung gun show over the far shoulder.
+    const BAREM = MERC.map((r, i) => {
+      let s = r.slice(0, 20) + r.slice(20).replace(/[mnHo]/g, ".");
+      if (i >= 12 && i <= 13) s = s.slice(0, 21) + "c" + s.slice(22);
+      if (i === 5) s = s.slice(0, 8) + "n" + s.slice(9);
+      if (i === 6) s = s.slice(0, 8) + "m" + s.slice(9);
+      if (i === 7) s = s.slice(0, 7) + "m" + s.slice(8);
+      return s;
+    });
+    // The head turned three-quarters to you: both lenses of the shades, the beak foreshortened.
+    const FACEM = [...BAREM.slice(0, 4), "..........yyyyyyyy............", "..........lllyllllbb..........", "..........yyyyyyybbB..........", "........TT..yyyybB..TT........"];
+    WARRIORS.push({
+      name: NAME, species: "Greater yellow-headed vulture", waist: 21, era: 4,
+      regions: {
+        y: { ramp: "yHead", tone: 2 }, v: "ink", l: "shade", D: flat("#16283c"), b: "snowH", B: "leather", k: flat("#141218"),
+        c: "tan", T: "tanC", C: { ramp: "tan", tone: 0 }, a: "tanC", w: "ink", L: flat("#2a2620"), Z: "gun",
+        H: "leather", o: "walnut", m: "gun", n: flat("#141218"), M: "walnut", q: { ramp: "leather", tone: 0 }, d: "slate",
+      },
+      marks: [],
+      glints: [],
+      rows: G(MERC),
+      // His other views: "bare" with the carbine slung on his back (its muzzle over the far shoulder),
+      // "front" turned three-quarters to you.
+      views: { bare: G(BAREM), front: G([...FACEM, ...BAREM.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "yvlDbB", rows: [0, 7], cols: [9, 21] }, eyes: { chars: "l", to: "D" }, top: [12, -7],
+      gear: { chars: "mnHo", rows: [0, 19], cols: [20, 25] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // His idle (the lever worked, the revolver spun) is in merc.js, beside his other clips.
+  }
+  // ── The Riot Grenadier: a red mohawk on a white head, a studded leather jacket, grenades on the belt,
+  //    torn jeans and a drum launcher held at the hip. ──
+  {
+    const NAME = "Riot Grenadier";
+    const PUNK = [
+      "..........R.R.R.R.R...........",
+      "..........RRRRRRRRR...........",
+      ".........wRRRRRRRRw...........",
+      "........wwwwwwwwwww...........",
+      "........wwwwwoookeoo..........",
+      "........wwwwwwooooobbbb.......",
+      "........wwwwwwwoooobbbbB......",
+      ".........wwwwwwwwwbB..........",
+      "..........wwwwwww.............",
+      ".......jjjJwwwwwJjjj..........",
+      "......jZjjjJwwwJjjjjZj........",
+      ".....jjjjjjjJwJjjjjjjj........",
+      ".....jjjjjjjjJjjjjjjjj........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....aajjjjjjJjjjjjjjaa.......",
+      ".....aajjjjDDDDjjjjmmmmmmmmmmN",
+      ".....aajjjDDZZDDjmmmmmmmmmmmmN",
+      ".....aaOOODDZZDDmmmmmmmmmmmmmN",
+      ".....HHOOODDDDDDjHHjjjjHHO....",
+      "......HOO.jDDDDjjjjjjjj.OO....",
+      ".......jjjjjjjjjjjjjj.........",
+      ".......LgLgLZZLgLgL...........",
+      ".......ggdddddddgg............",
+      ".......dddddddddd.............",
+      ".......ddddd.dddd.............",
+      ".......ddWdd.ddWdd............",
+      ".......ddWdd.ddWdd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......BBBBB.BBBBB............",
+      ".......BKBKB.BKBKB............",
+      ".......BBBBB.BBBBB............",
+      "......BBBBBB.BBBBBB...........",
+      "......BBBBBB.BBBBBB...........",
+    ];
+    // The launcher and the hands on it leave; both arms hang, and the muzzle shows over his far shoulder.
+    const PUNKB = [
+      "..........R.R.R.R.R...........",
+      "..........RRRRRRRRR...........",
+      ".........wRRRRRRRRw...........",
+      "........wwwwwwwwwww...........",
+      "........wwwwwoookeoo..........",
+      "........wwwwwwooooobbbb.......",
+      "........wwwwwwwoooobbbbB......",
+      "....N....wwwwwwwwwbB..........",
+      ".....m....wwwwwww.............",
+      "......mjjjJwwwwwJjjj..........",
+      "......jZjjjJwwwJjjjjZj........",
+      ".....jjjjjjjJwJjjjjjjj........",
+      ".....jjjjjjjjJjjjjjjjj........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....aajjjjjjJjjjjjjaa........",
+      ".....HHjjjjjjJjjjjjjHH........",
+      ".....HHjjjjjjjjjjjjjHH........",
+      ".......jjjjjjjjjjjjjj.........",
+      ".......LgLgLZZLgLgL...........",
+      ".......ggdddddddgg............",
+      ".......dddddddddd.............",
+      ".......ddddd.dddd.............",
+      ".......ddWdd.ddWdd............",
+      ".......ddWdd.ddWdd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......ddddd.ddddd............",
+      ".......BBBBB.BBBBB............",
+      ".......BKBKB.BKBKB............",
+      ".......BBBBB.BBBBB............",
+      "......BBBBBB.BBBBBB...........",
+      "......BBBBBB.BBBBBB...........",
+    ];
+    // The head turned three-quarters to you: both eyes in their orange skin, the beak foreshortened.
+    const PFACE = [
+      "........wwwwwwwwwww...........",
+      "........wwookeookeow..........",
+      "........wwwooobbbooww.........",
+      "........wwwwwobbBoww..........",
+      ".........wwwwwbBwww...........",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "Palm-nut vulture", waist: 20, era: 4,
+      regions: {
+        R: "red", w: "whiteH", o: "orange", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: "blackD",
+        j: "black", J: { ramp: "black", tone: 3 }, Z: "brassR", a: "black", H: "walnut", O: "walnut", D: "silver", m: "gun",
+        n: flat("#141218"), N: { ramp: "gun", tone: 0 }, L: "walnut", g: "moss", d: "denim", W: "whiteH", K: flat("#8a8a96"),
+      },
+      marks: [],
+      glints: [[12, 1]],
+      rows: G(PUNK),
+      // His other views: "bare" with the launcher slung on his back (its muzzle over the far shoulder)
+      // and both arms free, "front" turned three-quarters to you.
+      views: { bare: G(PUNKB), front: G([...PUNKB.slice(0, 3), ...PFACE, ...PUNKB.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "Rwokeb", rows: [0, 8], cols: [7, 25] }, eyes: { chars: "e", to: "o" }, top: [12, -7],
+      gear: { chars: "mNDOHZ", rows: [14, 20], cols: [5, 27] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // His idle lives in punk.js, with the rest of his clips.
+  }
+  // ── The Gold Chain Kingpin: a red cap on backwards, gold-rimmed shades, a gold grill, a purple velvet
+  //    coat with a fur collar, chains and a medallion, and a gold pistol in each hand. ──
+  {
+    const NAME = "Gold Chain Kingpin";
+    const KING = [
+      "..............................",
+      "...........RRRRRR.............",
+      "..........RRRRRRRR............",
+      "......RRRRRRRRRRRR............",
+      ".........ffffffffff...........",
+      ".........ffffZSSSSZbb.........",
+      ".........fffffffffbbbbb.......",
+      "..........ZfffffffZZbbB.......",
+      "..........fffffff....B........",
+      "........FFFFFFFFFFF...........",
+      "......ccFFFFFFFFFFFcc.........",
+      ".....cccFFWZWWZWFFccc.........",
+      ".....ccccZWWZZWWZccccaa.......",
+      ".....ccccWZWWWWZWcccccaa......",
+      ".....cccccWZZZZWccccaaPPPPPPPP",
+      ".....ccccccWZMMZWcccaHHHQQQQQ.",
+      ".....cccccccMMMMcccccHHH.Q....",
+      ".....cccccccWMMWccccccVVQQ....",
+      ".....ccccccccWWcccccccVV......",
+      ".....caaaaaaaaaaaa.PPPPPPPP...",
+      ".....cccccccccccccHHHQQQQQ....",
+      ".....cccccccccccccHHH.Q.......",
+      ".....LLLLLZZZLLLLLLVVQQ.......",
+      "......dddddddddddddVV.........",
+      "......dddddddddddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......KKKKKK..KKKKKK..........",
+      ".....KKRRKKK..KKRRKKK.........",
+      ".....KKKKKKK..KKKKKKK.........",
+      ".....WWWWWWW..WWWWWWW.........",
+    ];
+    // The pistols leave his hands for his waistband (their gold and pearl grips show); both arms hang free.
+    const KINGB = [
+      "..............................",
+      "...........RRRRRR.............",
+      "..........RRRRRRRR............",
+      "......RRRRRRRRRRRR............",
+      ".........ffffffffff...........",
+      ".........ffffZSSSSZbb.........",
+      ".........fffffffffbbbbb.......",
+      "..........ZfffffffZZbbB.......",
+      "..........fffffff....B........",
+      "........FFFFFFFFFFF...........",
+      "....A.ccFFFFFFFFFFFccA........",
+      "...AAcccFFWZWWZWFFcccAA.......",
+      "...AAccccZWWZZWWZccccAA.......",
+      "...AAccccWZWWWWZWccccAA.......",
+      "...AAcccccWZZZZWcccccAA.......",
+      "...AAccccccWZMMZWccccAA.......",
+      "...AAcccccccMMMMcccccAA.......",
+      "...AAcccccccWMMWcccccAA.......",
+      "...AAccccccccWWccccccAA.......",
+      "...AAccccccccccccccccAA.......",
+      "...HHccPVccccccVPccccHH.......",
+      "...HHccPVccccccVPccccHH.......",
+      ".....LLLLLZZZLLLLLLLL.........",
+      "......ddddddddddddd...........",
+      "......dddddddddddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......dddddd..dddddd..........",
+      "......KKKKKK..KKKKKK..........",
+      ".....KKRRKKK..KKRRKKK.........",
+      ".....KKKKKKK..KKKKKKK.........",
+      ".....WWWWWWW..WWWWWWW.........",
+    ];
+    // The head turned three-quarters to you: both lenses of the shades, the beak and the gold grill under it.
+    const KFACE = [
+      ".........ffffffffff...........",
+      ".........ZSSSZZZSSSZ..........",
+      ".........ffffbbbfff...........",
+      "..........ZffZBZff............",
+      "...........fffBff.............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "White-backed vulture", waist: 21, era: 4,
+      regions: {
+        R: "red", f: "slate", S: flat("#0e0e12"), Z: "goldB", b: "black", B: { ramp: "beak", tone: 0 },
+        F: "whiteH", c: "velvet", a: "velvet", W: "shirt", M: "goldB", H: "leather", P: "goldB", Q: "gold", V: "whiteH",
+        L: "black", d: "stone", K: "whiteH", A: "velvetArm",
+      },
+      marks: [],
+      glints: [[15, 5, "S"], [24, 14, "P"], [21, 19, "P"], [13, 16, "M"]],
+      rows: G(KING),
+      // His other views: "bare" with both pistols tucked in his waistband and both arms free, "front"
+      // turned three-quarters to you.
+      views: { bare: G(KINGB), front: G([...KINGB.slice(0, 4), ...KFACE, ...KINGB.slice(9)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "RfSZbB", rows: [0, 8], cols: [5, 23] }, eyes: { chars: "S", to: "f" }, glow: { Z: "#fff1a8", P: "#fff1a8" }, top: [12, -7],
+      gear: { chars: "PQVH", rows: [14, 23], cols: [18, 29] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // Shows off: a gold grin, the medallion spins and flashes, then both pistols come up and a glint runs
+    // down each one in turn.
+    const SPIN = (c) => ({ recolor: { M: c } });
+    IDLE[NAME] = idleOf([
+      { head: [0, -1], recolor: { Z: "#fff6c8" }, fx: [["star", 19, 5]], ms: 220 },
+      { head: [0, -1], ms: 200 },
+      { ...SPIN("#a07a24"), ms: 90 },
+      { ...SPIN("#fff0a0"), fx: [["star", 13, 14]], ms: 90 },
+      { ...SPIN("#a07a24"), ms: 90 },
+      { ...SPIN("#fff0a0"), fx: [["spark", 13, 14]], ms: 90 },
+      { ...SPIN("#d8a838"), ms: 160 },
+      { gear: [0, -1], ms: 140 },
+      { gear: [0, -2], fx: [["star", 28, 12]], ms: 170 },
+      { gear: [0, -2], fx: [["star", 25, 17]], ms: 170 },
+      { gear: [0, -2], blink: 1, ms: 130 },
+      { gear: [0, -1], ms: 160 },
+    ]);
+  }
+}
+
+</script><script>
+// Era V, the Techno age: four for whom the machine is the weapon. What binds them is a cold cyan light
+// (an optic, a screen, an LED, a visor) and bright chrome somewhere on each. Each one's clips are in its own file.
+{
+  const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8", MAG = "#ff4ad8", RED = "#ff4a5a";
+  Object.assign(RAMPS, {
+    // A drawn sleeve over the hoodie itself: its edge takes the neon trim, or it is lost on the coat.
+    hoodieArm: ["#c03aa8", "#5a5a78", "#6e6e90", "#8484aa"],
+    // A sleeve a step lighter than the hoodie, with no neon in its darkest tone.
+    hoodieS: ["#1c1c28", "#3a3a4e", "#50506a", "#666688"],
+    chrome:  ["#4a5262", "#7a8496", "#b0bacb", "#e4ecf6"],
+    chromeD: ["#22262e", "#363c48", "#525a6a", "#727c8e"],
+    carbon:  ["#16181e", "#22252e", "#30343f", "#444a58"],
+    hoodie:  ["#16161e", "#22222e", "#30303f", "#44445a"],
+    coverall:["#1c2434", "#2a3650", "#3e4c6c", "#56668a"],
+    // A sleeve a step lighter than the coverall, so a drawn arm reads over it.
+    coverallS:["#26304a", "#3a4a6a", "#52668c", "#6e82aa"],
+    hivis:   ["#a04a10", "#d8701c", "#f49a30", "#ffc060"],
+    // The welder's bare head: dark grey, light enough that the eye and the beak read.
+    engHead: ["#34323c", "#4c4956", "#6a6676", "#8c8898"],
+    flight:  ["#1e3236", "#2c4a4e", "#3e6468", "#5a8486"],
+    // A sleeve a step lighter than the flight suit, so a drawn arm reads over it.
+    flightS: ["#2a4448", "#3e6468", "#56868a", "#78a8aa"],
+    visor:   ["#0e3a48", "#16607a", "#2a90b0", "#7ae8ff"],
+    whiteT:  ["#a8a8b4", "#cacad2", "#e6e6ec", "#fafafc"],
+    yHeadT:  ["#9a6a10", "#d09a28", "#f0c450", "#fae08a"],
+  });
+  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+
+  // ── The Chrome Cyborg: half his skull is a chrome plate with a cyan optic, a reactor glows in his chest,
+  //    his front arm is a chrome limb with an energy claw and his shins are pistons. ──
+  {
+    const NAME = "Chrome Cyborg";
+    const CYB = [
+      ".........e....................",
+      ".........c.pppppp.............",
+      ".........pppppppppss..........",
+      "........ppprppppssoooo........",
+      "........pppppppsssoEEo........",
+      "........pprpppsssssoobbb......",
+      "........ppppssssssssbbbbbB....",
+      ".........ppssssssss....bB.....",
+      "..........ccssscs.............",
+      ".......RR.RRRRRR.RR...........",
+      "....XXXRRRRRRRRRRRRAAAA.......",
+      "....XXXtCCCCCCCCCtAAAAAA......",
+      "....XXatCCCoooCCCtAAAAAA......",
+      ".....aatCCoOWOoCCtAAAA........",
+      ".....aatCCoOOOoCCtAAAAKKKKKK..",
+      ".....aatCCCoooCCCtJJJKeKeKKKe.",
+      ".....JJttCCCCCCCtt.AKKKKKKKK..",
+      ".....XX..QQQQQQQ..............",
+      ".....XX..GGGGGGG..............",
+      ".....XX.tQQQQQQQt.............",
+      ".....hh.tLLLeLLLt.............",
+      ".....hh.YYYYYYYYY.............",
+      ".......ddddddddddd............",
+      ".......dddYY.dddYY............",
+      ".......dddYY.dddYY............",
+      ".......dddYY.dddYY............",
+      "........dddd..dddd............",
+      "........JJJJ..JJJJ............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PPP...PPP............",
+      "........FFFF..FFFF............",
+      ".......FFFFFF.FFFFFF..........",
+      "......FF.FFFF.F.FFFF..........",
+    ];
+    // The cannon folds back into the forearm: the right arm hangs like the left, with a hand of its own.
+    const CYBB = [
+      ".........e....................",
+      ".........c.pppppp.............",
+      ".........pppppppppss..........",
+      "........ppprppppssoooo........",
+      "........pppppppsssoEEo........",
+      "........pprpppsssssoobbb......",
+      "........ppppssssssssbbbbbB....",
+      ".........ppssssssss....bB.....",
+      "..........ccssscs.............",
+      ".......RR.RRRRRR.RR...........",
+      "....XXXRRRRRRRRRRRRXX.........",
+      "....XXXtCCCCCCCCCtXXX.........",
+      "....XXatCCCoooCCCtXXX.........",
+      ".....aatCCoOWOoCCtaa..........",
+      ".....aatCCoOOOoCCtaa..........",
+      ".....aatCCCoooCCCtaa..........",
+      ".....JJttCCCCCCCttJJ..........",
+      ".....XX..QQQQQQQ..XX..........",
+      ".....XX..GGGGGGG..XX..........",
+      ".....XX.tQQQQQQQt.XX..........",
+      ".....hh.tLLLeLLLt.hh..........",
+      ".....hh.YYYYYYYYY.hh..........",
+      ".......ddddddddddd............",
+      ".......dddYY.dddYY............",
+      ".......dddYY.dddYY............",
+      ".......dddYY.dddYY............",
+      "........dddd..dddd............",
+      "........JJJJ..JJJJ............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PeP...PeP............",
+      ".........PPP...PPP............",
+      "........FFFF..FFFF............",
+      ".......FFFFFF.FFFFFF..........",
+      "......FF.FFFF.F.FFFF..........",
+    ];
+    // The head turned three-quarters to you: the optic in its socket, the beak foreshortened in the dark face.
+    const CFACE = [
+      "........ppprpppppppp..........",
+      "........ppssoEEossss..........",
+      "........prssssbbsssp..........",
+      "........ppssssbBsssp..........",
+      ".........ppsssbBss............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "Indian vulture", waist: 21, era: 5,
+      regions: {
+        p: "chrome", r: flat("#f4f8fc"), s: "black", V: flat("#0c0e14"), E: flat(CY), b: "buff", B: { ramp: "buff", tone: 0 },
+        c: "chromeD", C: "chrome", t: "carbon", a: "carbon", A: "chrome", J: "chromeD", K: "chrome", e: flat(CY),
+        o: "chromeD", O: flat(CY), W: flat(CY2), h: "slate", L: "chromeD", d: "carbon", P: "chrome", F: "chromeD",
+        R: "whiteT", T: { ramp: "carbon", tone: 3 }, X: "chrome", G: "chrome", Q: "chromeD", Y: "chrome",
+      },
+      marks: [],
+      glints: [[12, 2, "p"], [21, 12, "A"]],
+      rows: G(CYB),
+      // His other views: "bare" with the cannon folded away into a hand, both arms hanging, and "front"
+      // turned three-quarters to you.
+      views: { bare: G(CYBB), front: G([...CYBB.slice(0, 3), ...CFACE, ...CYBB.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "prsVEbBce", rows: [0, 8], cols: [8, 25] }, eyes: { chars: "E", to: "V" }, glow: { E: CY2, O: "#ffffff", e: CY2 }, top: [13, -7],
+      gear: { chars: "AJKe", rows: [10, 17], cols: [17, 29] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // Boots up: the optic sweeps a scan line forward, the reactor pulses, then the arm cannon lifts,
+    // its vents charge one by one and it vents the charge as a cyan ring.
+    const CORE = (o, w) => ({ recolor: { O: o, W: w } });
+    IDLE[NAME] = idleOf([
+      { recolor: { E: CY2 }, ms: 120 },
+      { recolor: { E: CY2 }, head: [1, 0], vfx: [["trail", 21, 4, 29, 1, CY]], ms: 140 },
+      { recolor: { E: CY2 }, head: [1, 0], vfx: [["trail", 21, 4, 29, 5, CY]], ms: 140 },
+      { recolor: { E: CY2 }, head: [1, 0], vfx: [["trail", 21, 4, 29, 9, CY]], ms: 140 },
+      { head: [1, 0], ms: 260 },
+      { ...CORE(CYD, CY), ms: 110 },
+      { ...CORE(CY2, "#ffffff"), vfx: [["ring", 12, 13, 4, 4, CY, true]], ms: 130 },
+      { ...CORE(CYD, CY), ms: 110 },
+      { ...CORE(CY2, "#ffffff"), vfx: [["ring", 12, 13, 6, 6, CYD, true]], ms: 130 },
+      { gear: [0, -1], ms: 130 },
+      { gear: [0, -1], recolor: { e: CYD }, ms: 110 },
+      { gear: [0, -1], recolor: { e: CY2 }, glow: 1, ms: 110 },
+      { gear: [0, -1], recolor: { e: "#ffffff" }, glow: 1, vfx: [["ring", 29, 14, 1, 2, CY2, false]], ms: 90 },
+      { gear: [0, -1], vfx: [["ring", 29, 14, 3, 4, CY, true]], ms: 90 },
+      { gear: [0, -1], vfx: [["ring", 29, 14, 5, 6, CYD, true]], ms: 90 },
+      { blink: 1, ms: 130 },
+      { ms: 300 },
+    ]);
+  }
+
+  // ── The Neon Hacker: a hood pulled up, a face lit by the code, glasses with a cyan lens, a deck in his
+  //    hands and a hologram of scrolling code floating in front of the beak. ──
+  {
+    const NAME = "Neon Hacker";
+    const HKB = [
+      "..............................",
+      "..........hhhhh...............",
+      "........hhhhhhhm..............",
+      ".......hhhhhhhhhm.............",
+      ".......hhhhhhhhhmgggg.........",
+      ".......hhhhhhhhhmfffbb........",
+      ".......hhhhhhhhmffffbbbbbb....",
+      "......c.hhhhhhhmfff......B....",
+      ".....c...hhhhhm........SSSSSSS",
+      "....c..uuuuuuuuuu......SlllssS",
+      "...DDDDuuuuuuuuumaa....SsllllS",
+      "...DeDDuuuuuuuuumaaa...SllsssS",
+      "...DDDDuuuuuuuuumaaaa..SssllsS",
+      "...DeDDuuuuuuuuum.aaaa.SlllllS",
+      "...DDDDuuuuuuuuum..aaaaSSSSSSS",
+      "...DeDDuuuuuuuuum...aamHH.t...",
+      "...DDDDuuuuuuuuum.kkkkkkkkkk..",
+      "....xxuuuuuuuuuum.............",
+      "......uuuuuuuuuum.............",
+      "......UUUUUUUUUUU.............",
+      ".......jjjjjjjjjj.............",
+      ".......jjjjjj.jjjj............",
+      ".......xxxxx..jjjj............",
+      ".......jjmjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      "........jjjj..jjjj............",
+      ".......NNNNN..NNNNN...........",
+      "......NNNKKNN.NNNKKNN.........",
+      "......NNNNNNN.NNNNNNNN........",
+      "......nnnnnnn.nnnnnnnn........",
+    ];
+    // The keyboard put away: both sleeves hang, the near one over the deck on his back.
+    const HKBB = [
+      "..............................",
+      "..........hhhhh...............",
+      "........hhhhhhhm..............",
+      ".......hhhhhhhhhm.............",
+      ".......hhhhhhhhhmgggg.........",
+      ".......hhhhhhhhhmfffbb........",
+      ".......hhhhhhhhmffffbbbbbb....",
+      "......c.hhhhhhhmfff......B....",
+      ".....c...hhhhhm........SSSSSSS",
+      "....c..uuuuuuuuuu......SlllssS",
+      "...DDDAAuuuuuuuumAA....SsllllS",
+      "...DeDAAuuuuuuuumAA....SllsssS",
+      "...DDDAAuuuuuuuumAA....SssllsS",
+      "...DeDAAuuuuuuuumAA....SlllllS",
+      "...DDDAAuuuuuuuumAA....SSSSSSS",
+      "...DeDAAuuuuuuuumAA...........",
+      "...DDDAAuuuuuuuumAA...........",
+      "....xxAAuuuuuuuumAA...........",
+      "......HHuuuuuuuumHH...........",
+      "......HHUUUUUUUUUHH...........",
+      ".......jjjjjjjjjj.............",
+      ".......jjjjjj.jjjj............",
+      ".......xxxxx..jjjj............",
+      ".......jjmjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      ".......jjjjj..jjjj............",
+      "........jjjj..jjjj............",
+      ".......NNNNN..NNNNN...........",
+      "......NNNKKNN.NNNKKNN.........",
+      "......NNNNNNN.NNNNNNNN........",
+      "......nnnnnnn.nnnnnnnn........",
+    ];
+    // The hood turned three-quarters to you: both lenses, the beak foreshortened in the shadow.
+    const HFACE = [
+      ".......hhhhhhhhhhh............",
+      ".......hhmggxggmhh............",
+      ".......hhmfffffmhh............",
+      ".......hhmffbbfmh.............",
+      "......c.hhmfbBfm..............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "Slender-billed vulture", waist: 20, era: 5,
+      regions: {
+        h: "hoodie", m: flat(MAG), g: flat(CY), f: "slate", b: "iron", B: { ramp: "iron", tone: 0 }, c: flat(MAG),
+        D: "carbon", e: flat(CY), u: "hoodie", a: "hoodie", H: "slate", U: { ramp: "hoodie", tone: 0 },
+        k: flat(CYD), S: flat(CYD), l: flat(CY), s: flat("#123a46"), t: flat(CYD),
+        j: "slate", x: "black", N: "whiteT", n: flat(MAG), K: flat("#3a3a48"), A: "hoodieS",
+      },
+      lamp: { x: 25, y: 11, r: 12, c: CY },
+      marks: [],
+      glints: [[16, 4, "m"]],
+      rows: G(HKB),
+      // His other views: "bare" with the keyboard slung away and both hands free (the hologram stays:
+      // his glasses project it), and "front" turned three-quarters to you.
+      views: { bare: G(HKBB), front: G([...HKBB.slice(0, 3), ...HFACE, ...HKBB.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hmfgbB", rows: [0, 8], cols: [7, 26] }, eyes: { chars: "g", to: "f" }, glow: { g: CY2, l: CY2, k: CY }, top: [12, -7],
+      gear: { chars: "aHk", rows: [10, 16], cols: [17, 27] },
+      work: [{ ms: 300 }, { gear: [0, 1], ms: 120 }, { ms: 300 }],
+    };
+    // Types: the keys flicker and the code scrolls up the hologram; it glitches magenta, he leans in,
+    // and it comes back green-lit cyan: access.
+    const L1 = { l: CY, s: "#123a46" }, L2 = { l: "#123a46", s: CY }, KEY = (c) => ({ k: c });
+    IDLE[NAME] = idleOf([
+      { gear: [0, 1], recolor: { ...L1, ...KEY(CY) }, ms: 110 },
+      { recolor: { ...L2, ...KEY(CYD) }, vfx: [["dots", CY, 25, 6, 27, 5]], ms: 110 },
+      { gear: [0, 1], recolor: { ...L1, ...KEY(CY) }, vfx: [["dots", CY, 26, 4, 24, 5]], ms: 110 },
+      { recolor: { ...L2, ...KEY(CYD) }, vfx: [["dots", CY2, 25, 2, 27, 3]], ms: 110 },
+      { gear: [0, 1], recolor: { ...L1, ...KEY(CY) }, vfx: [["dots", CY, 26, 0, 24, 1]], ms: 110 },
+      { recolor: { S: MAG, l: MAG, s: "#3a0e34" }, head: [1, 0], ms: 120 },
+      { recolor: { S: "#3a0e34", l: MAG, s: MAG }, head: [1, 0], dx: 0, ms: 90 },
+      { recolor: { S: MAG, l: MAG, s: "#3a0e34" }, head: [1, 0], ms: 120 },
+      { head: [1, 0], recolor: { S: CY, l: CY2 }, vfx: [["ring", 26, 10, 5, 5, CY, true]], ms: 200 },
+      { head: [1, 0], recolor: { S: CY, l: CY2, g: CY2 }, ms: 300 },
+      { blink: 1, ms: 130 },
+      { ms: 300 },
+    ]);
+  }
+
+  // ── The Gear Engineer, a welder: a welding mask tipped up on his head with a cyan lens, a leather
+  //    apron with a pocket of tools over a navy coverall, big gauntlets, a cyan tester on the apron's
+  //    tie and a spanner as long as his leg. ──
+  {
+    const NAME = "Gear Engineer";
+    const ENB = [
+      "..............................",
+      "..........ooooooo.............",
+      ".........ooMMMMMooz...........",
+      ".........oMgggggMoz...........",
+      "........oooMMMMMoooo..........",
+      ".........xfffkEkfbbbb.........",
+      ".........ffffffffbbbbbbB......",
+      "..........fffffff.....BB......",
+      "........RRRRRRRRRRR...........",
+      ".......ccxLLLLLLxcca.WW.WW....",
+      "......cccxLLLLLLxcaa.WW.WW....",
+      "......cccLLLLLLLLcaa.WWWWW....",
+      "......cccLLLLLLLLcaa..WWW.....",
+      "......cccLLLLtLLLcaaHHHH......",
+      "......cccLLLLtLLLcc.HHHH......",
+      "......cccLqqqqqLLcc..WW.......",
+      "......cccLqqqqqLLcc..WW.......",
+      "......cccLLLLLLLLcc..WW.......",
+      "......GGGLLLLLLLLcc..WW.......",
+      "......GGGxxxxxxexxx..WW.......",
+      "......GGGLLLLLLLL....WW.......",
+      ".......LLLLLLLLLL....WW.......",
+      ".......xxxxxxxxxxxx..WW.......",
+      ".......ccccc..ccccc..WW.......",
+      ".......ccccc..ccccc.WWWW......",
+      ".......ccccc..ccccc.WW.WW.....",
+      ".......nnnnn..nnnnn..WWW......",
+      ".......nnnnn..nnnnn...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......KKKKK..KKKKK...........",
+      ".......KKKKKK.KKKKKK..........",
+      ".......KKKKKT.KKKKKT..........",
+      "......KKKKKKT.KKKKKKT.........",
+    ];
+    // The spanner put down: both sleeves hang, gauntlets at the apron's tie.
+    const ENBB = [
+      "..............................",
+      "..........ooooooo.............",
+      ".........ooMMMMMooz...........",
+      ".........oMgggggMoz...........",
+      "........oooMMMMMoooo..........",
+      ".........xfffkEkfbbbb.........",
+      ".........ffffffffbbbbbbB......",
+      "..........fffffff.....BB......",
+      "........RRRRRRRRRRR...........",
+      "......AAAxLLLLLLxcAAA.........",
+      "......AAAxLLLLLLxcAAA.........",
+      "......AAALLLLLLLLcAAA.........",
+      "......AAALLLLLLLLcAAA.........",
+      "......AAALLLLtLLLcAAA.........",
+      "......AAALLLLtLLLcAAA.........",
+      "......AAALqqqqqLLcAAA.........",
+      "......AAALqqqqqLLcAAA.........",
+      "......AAALLLLLLLLcAAA.........",
+      "......GGGLLLLLLLLcGGG.........",
+      "......GGGxxxxxxexxGGG.........",
+      "......GGGLLLLLLLL.GGG.........",
+      ".......LLLLLLLLLL.............",
+      ".......xxxxxxxxxxx............",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......nnnnn..nnnnn...........",
+      ".......nnnnn..nnnnn...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......ccccc..ccccc...........",
+      ".......KKKKK..KKKKK...........",
+      ".......KKKKKK.KKKKKK..........",
+      ".......KKKKKT.KKKKKT..........",
+      "......KKKKKKT.KKKKKKT.........",
+    ];
+    // The face under the mask turned three-quarters to you: both eyes, the beak foreshortened, the strap.
+    const EFACE = [
+      ".........xkEffffEkx...........",
+      ".........ffffbbffff...........",
+      "..........fffbBfff............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "White-rumped vulture", waist: 20, era: 5,
+      regions: {
+        o: "iron", M: "black", g: flat(CY), z: flat("#f8d040"), x: "rustD", f: "engHead",
+        k: flat("#141218"), E: flat("#ffb040"), b: "bone", B: { ramp: "bone", tone: 0 }, R: "whiteT",
+        c: "coverall", L: "leather", q: { ramp: "leather", tone: 0 }, t: flat("#9aa4b4"), s: flat("#b0945a"),
+        G: "griffon", H: "griffon", a: "coverall", W: "chrome", e: flat(CY), K: "black", T: "iron", n: "iron", A: "coverallS",
+      },
+      lamp: { x: 13, y: 2, r: 3, c: CY },
+      marks: [],
+      glints: [[11, 1, "o"], [21, 10, "W"]],
+      rows: G(ENB),
+      // His other views: "bare" with the spanner put down and both hands free, and "front" turned
+      // three-quarters to you under the mask.
+      views: { bare: G(ENBB), front: G([...ENBB.slice(0, 5), ...EFACE, ...ENBB.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "oMgzxfkEbB", rows: [0, 7], cols: [7, 23] }, eyes: { chars: "E", to: "f" }, glow: { g: CY2, e: CY2 }, top: [12, -7],
+      gear: { chars: "WH", rows: [9, 26], cols: [18, 26] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // Snaps the mask down, swings the spanner onto a bolt nobody else can see and the sparks fly;
+    // mask up, the tester on his apron blinks green-cyan: fixed.
+    const DOWN = { moves: [{ chars: "oMgz", rows: [1, 4], cols: [8, 19], dy: 3, to: "f" }] };
+    IDLE[NAME] = idleOf([
+      { ...DOWN, ms: 200 },
+      { ...DOWN, gear: [0, -2], ms: 150 },
+      { ...DOWN, gear: [0, 1], fx: [["spark", 22, 26]], vfx: [["burst", 22, 26, 3, "#ffd25a"]], ms: 110 },
+      { ...DOWN, gear: [0, 1], vfx: [["dots", "#ffd25a", 24, 25, 25, 27, 19, 26, 23, 29, 26, 24]], ms: 100 },
+      { ...DOWN, gear: [0, -2], ms: 150 },
+      { ...DOWN, gear: [0, 1], fx: [["spark", 22, 26]], vfx: [["burst", 22, 26, 4, "#ffd25a"]], ms: 110 },
+      { ...DOWN, vfx: [["dots", "#ff9a3a", 25, 26, 26, 29, 18, 27, 21, 30]], ms: 140 },
+      { ms: 200 },
+      { recolor: { e: "#ffffff" }, glow: 1, ms: 120 },
+      { ms: 120 },
+      { recolor: { e: "#ffffff" }, glow: 1, ms: 120 },
+      { head: [0, -1], ms: 300 },
+    ]);
+  }
+
+  // ── The Drone Pilot: a white flight helmet with a cyan visor, a teal flight suit and harness, a
+  //    controller in his hands and his quadcopter hovering at his shoulder. ──
+  {
+    const NAME = "Drone Pilot";
+    const DPB = [
+      ".....................qqqq.qqqq",
+      "...........hhhhhh.....Q....Q..",
+      "..........hhhhhhhh...mQQQeQQQ.",
+      ".........hhhhhhhhhh...QQQQQQ..",
+      ".........hhhhhVVVVVV....O.....",
+      ".........hhhhyVVVVVVbb........",
+      ".........hhhyyyyyyybbbbB......",
+      "..........hyyyyyy...bB........",
+      "..........yyyyyy..............",
+      "........jjjjjjjjjj............",
+      "......jjjvvvvvvvvjaa..........",
+      ".....jjjjvsvvvvsvjaaa.....A...",
+      ".....ajjjvsvvvvsvjaaaa....A...",
+      ".....ajjjvvPPvvvvj.aaa....A...",
+      ".....ajjjvvPPvvvvj..aaHCCCCCH.",
+      ".....ajjjvvvvvvvvj....HCkekCH.",
+      ".....ajjjvwwvvwwvj.....CCCCC..",
+      ".....ajjjvwwvvwwvj............",
+      ".....ajjjvvvvvvvvj............",
+      ".....HHjjjjjjjjjjj............",
+      "......sssssssLssss............",
+      ".......jjjjj.jjjjj............",
+      ".......jjjjj.jjjjj............",
+      ".......jpjjj.jjjpj............",
+      ".......jpjjj.jjjpj............",
+      ".......jjjjj.jjjjj............",
+      ".......nnnnn.nnnnn............",
+      ".......nnnnn.nnnnn............",
+      ".......jjjjj.jjjjj............",
+      ".......jjjjj.jjjjj............",
+      ".......KKKKK.KKKKK............",
+      ".......KKKKK.KKKKK............",
+      ".......KKKKK.KKKKK............",
+      "......KKKKKK.KKKKKK...........",
+      "......KKKKKK.KKKKKK...........",
+      "......TTTTTT.TTTTTT...........",
+    ];
+    // The controller put away: both sleeves hang, gloves at the belt.
+    const DPBB = [
+      ".....................qqqq.qqqq",
+      "...........hhhhhh.....Q....Q..",
+      "..........hhhhhhhh...mQQQeQQQ.",
+      ".........hhhhhhhhhh...QQQQQQ..",
+      ".........hhhhhVVVVVV....O.....",
+      ".........hhhhyVVVVVVbb........",
+      ".........hhhyyyyyyybbbbB......",
+      "..........hyyyyyy...bB........",
+      "..........yyyyyy..............",
+      "........jjjjjjjjjj............",
+      "......jjjvvvvvvvvjRR..........",
+      ".....RRjjvsvvvvsvjRR..........",
+      ".....RRjjvsvvvvsvjRR..........",
+      ".....RRjjvvPPvvvvjRR..........",
+      ".....RRjjvvPPvvvvjRR..........",
+      ".....RRjjvvvvvvvvjRR..........",
+      ".....RRjjvwwvvwwvjRR..........",
+      ".....RRjjvwwvvwwvjRR..........",
+      ".....RRjjvvvvvvvvjRR..........",
+      ".....HHjjjjjjjjjjjHH..........",
+      ".....HHssssssLssssHH..........",
+      ".......jjjjj.jjjjj............",
+      ".......jjjjj.jjjjj............",
+      ".......jpjjj.jjjpj............",
+      ".......jpjjj.jjjpj............",
+      ".......jjjjj.jjjjj............",
+      ".......nnnnn.nnnnn............",
+      ".......nnnnn.nnnnn............",
+      ".......jjjjj.jjjjj............",
+      ".......jjjjj.jjjjj............",
+      ".......KKKKK.KKKKK............",
+      ".......KKKKK.KKKKK............",
+      ".......KKKKK.KKKKK............",
+      "......KKKKKK.KKKKKK...........",
+      "......KKKKKK.KKKKKK...........",
+      "......TTTTTT.TTTTTT...........",
+    ];
+    // The helmet turned three-quarters to you: the whole visor, the beak foreshortened under it.
+    const DFACE = [
+      ".........hhhVVVVVVhh....O.....",
+      ".........hhVVVVVVVVh..........",
+      ".........hhyyybbyyh...........",
+      "..........hyybByy.............",
+    ];
+    WARRIORS.push({
+      name: NAME, species: "Lesser yellow-headed vulture", waist: 20, era: 5,
+      regions: {
+        h: "whiteT", V: "visor", y: "yHeadT", b: "buff", B: { ramp: "buff", tone: 0 }, j: "flight", s: "black",
+        P: flat(RED), a: "flight", H: "black", C: "carbon", k: "chrome", e: flat(CY), A: "chromeD", p: { ramp: "flight", tone: 0 },
+        K: "black", Q: "carbon", q: flat("#9aa4b0"), O: flat(CY), v: "carbon", w: "chromeD", n: "carbon", T: "iron", L: "chrome", m: flat(RED), R: "flightS",
+      },
+      marks: [],
+      glints: [[17, 4]],
+      rows: G(DPB),
+      // His other views: "bare" with the controller clipped to his belt and both hands free (the drone
+      // flies itself), and "front" turned three-quarters to you behind the visor.
+      views: { bare: G(DPBB), front: G([...DPBB.slice(0, 4), ...DFACE, ...DPBB.slice(8)]) },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hVybB", rows: [0, 8], cols: [8, 23] }, eyes: { chars: "V", to: "h" }, glow: { O: CY2, e: CY2 }, top: [12, -7],
+      gear: { chars: "qQeOm", rows: [0, 4], cols: [20, 29] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
+    };
+    // The rotors blur, the drone drops off his shoulder, swings out in front of him and back, scans the
+    // ground with a cyan beam, and settles; he follows it with his visor. Its red tail light blinks.
+    const SPIN = (n) => ({ recolor: { q: n % 2 ? "#5a6472" : "#c8d0da" } });
+    IDLE[NAME] = idleOf([
+      { ...SPIN(0), ms: 80 }, { ...SPIN(1), gear: [1, 1], ms: 80 },
+      { ...SPIN(0), gear: [2, 2], head: [0, 1], ms: 80 }, { ...SPIN(1), gear: [2, 4], head: [0, 1], ms: 80 },
+      { ...SPIN(0), gear: [1, 5], head: [0, 1], ms: 80 }, { ...SPIN(1), gear: [2, 4], head: [0, 1], ms: 80 },
+      { ...SPIN(0), gear: [0, 4], ms: 80 }, { ...SPIN(1), gear: [0, 2], ms: 80 },
+      { ...SPIN(0), gear: [0, 2], vfx: [["trail", 24, 7, 26, 35, CY]], ms: 90 },
+      { ...SPIN(1), gear: [0, 2], vfx: [["trail", 24, 7, 22, 35, CY], ["trail", 24, 7, 29, 35, CY]], recolor: { q: "#5a6472", e: RED }, ms: 90 },
+      { ...SPIN(0), gear: [0, 2], vfx: [["trail", 24, 7, 26, 35, CY]], ms: 90 },
+      { ...SPIN(1), gear: [1, 1], ms: 80 },
+      { ...SPIN(0), ms: 80 }, { ...SPIN(1), ms: 80 },
+      { blink: 1, ms: 130 },
+      { ms: 300 },
+    ]);
+  }
+}
+
+</script>
+<script>
+const Q = new URLSearchParams(location.search), BIG = +(Q.get("s") ?? 6);
+const ERA = 4, crypt = WARRIORS.filter((w) => w.era === ERA), only = Q.get("only"), cast = only ? [crypt[+only]] : [WARRIORS[0], ...crypt];
+const paint = (cv, px, cw, s) => { const c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height); for (let p = 0; p < px.length; p++) if (px[p]) { c.fillStyle = px[p]; c.fillRect((p % cw) * s, Math.floor(p / cw) * s, s, s); } };
+const tiles = [];
+for (const war of cast) {
+  useSize(war);
+  const cw = W + 6, el = document.createElement("div"); el.className = "w";
+  const sizes = document.createElement("div"); sizes.className = "sizes";
+  const cvs = [BIG, 2, 1].map((s) => { const c = document.createElement("canvas"); c.width = cw * s; c.height = CH * s; sizes.appendChild(c); return [c, s]; });
+  el.append(sizes);
+  el.insertAdjacentHTML("beforeend", `<b>${war.name}</b><i>${war.species}${war.era === ERA ? "" : " (Era I, for scale)"}</i>`);
+  document.getElementById("live").appendChild(el);
+  tiles.push({ war, cw, cvs, clip: { loop: true, frames: IDLE[war.name] } });
+}
+const t0 = performance.now();
+let last = -1;
+function tick() {
+  const t = performance.now() - t0, flick = Math.floor(t / 160) % 2;
+  const FS = Q.get("f")?.split(",");
+  for (const [n, T] of tiles.entries()) {
+    const [f] = FS ? [T.clip.frames[+(FS[n] ?? FS.at(-1))] ?? T.clip.frames[0]] : frameAt(T.clip, t);
+    const px = render(T.war, f, flick, T.cw);
+    for (const [c, s] of T.cvs) paint(c, px, T.cw, s);
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+if (Q.has("strip")) for (const war of crypt) {
+  useSize(war); const cw = W + 6, d = document.createElement("div"); d.className = "strip";
+  IDLE[war.name].forEach((f, i) => { const c = document.createElement("canvas"); c.width = cw * 3; c.height = CH * 3; paint(c, render(war, f, i % 2, cw), cw, 3); d.appendChild(c); });
+  document.getElementById("strips").append(Object.assign(document.createElement("b"), { textContent: war.name }), d);
+}
+</script>
+</body></html>

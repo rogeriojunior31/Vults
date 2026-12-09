@@ -698,13 +698,13 @@ export function handleOptionHotkey(e: KeyboardEvent, root: ParentNode): boolean 
   if (isEditableNode(e.target)) return false;
   if (typeof document !== "undefined" && isEditableNode(document.activeElement)) return false;
 
-  // A chat card asks several questions at once: digits pick in the focused one, else the first
-  // still unanswered, never across them.
+  // A chat card asks several questions, one shown at a time: digits pick in the focused one, else
+  // the one shown, else the first still unanswered, never across them.
   const questions = [...root.querySelectorAll<HTMLElement>(".ask-questions .ask-question")];
   const active = typeof document !== "undefined" ? document.activeElement : null;
   const focused = active && typeof active.closest === "function" ? active.closest<HTMLElement>(".ask-question") : null;
   const scope: ParentNode = questions.length
-    ? (focused && questions.includes(focused) ? focused : questions.find((q) => !q.dataset.picked) ?? questions[0])
+    ? (focused && questions.includes(focused) ? focused : questions.find((q) => !q.hidden) ?? questions.find((q) => !q.dataset.picked) ?? questions[0])
     : root;
   const buttons = [
     ...scope.querySelectorAll<HTMLButtonElement>(".question-card .choice, .ask-options button"),

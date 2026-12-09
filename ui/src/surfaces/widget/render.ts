@@ -83,7 +83,7 @@ export function createWidget(root: HTMLElement, actions: WidgetActions): Widget 
   root.setAttribute("role", "button");
   root.title = t("Open the island");
 
-  let raw: ViewModel = { sessions: [], approval: null, alerts: [] };
+  let raw: ViewModel = { sessions: [], approval: null, alerts: [], cast: "vults" };
   let paused = false;
   let shown: SessionView[] = [];
 

@@ -231,10 +231,6 @@ impl Workspace {
             let skills = vults_agents::skills::read(&dirs)
                 .into_iter()
                 .take(ops::MAX_SKILLS)
-                .map(|s| ops::Skill {
-                    name: s.name,
-                    about: s.about,
-                })
                 .collect();
             return ok(&ops::Skills { skills });
         }

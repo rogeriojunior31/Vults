@@ -8,6 +8,17 @@ import { clipLength, frameAt, frameWidth, type Clip, type Frame, type SpriteSet 
 const MIN_MS = 600;
 /** States a human must see now. */
 const URGENT = new Set(["approval", "question", "fail"]);
+/** A step a drawn cast acts out as its own (planning, a helper, the web) that a bird plays as its nearest. */
+const NEAREST_STEP: Record<string, string> = { plan: "read", subagent: "search", web: "search", waiting: "sleep" };
+/** The clip a set plays for a wanted name; "a|b" asks for a, else b (behavior.ts, clipFor). */
+const playable = (set: SpriteSet, name: string): string => {
+  for (const n of name.split("|")) {
+    if (set.clips[n]) return n;
+    const near = NEAREST_STEP[n];
+    if (near && set.clips[near]) return near;
+  }
+  return "idle";
+};
 /** Width of a species' flight frames, in cells: Zeca's 37, a condor's 73. */
 const flyW = (set: SpriteSet) => Math.max(...set.parts.glide.map((r) => r.length));
 
@@ -30,7 +41,9 @@ export const moltSeason = (d: Date): boolean => [11, 0, 1, 2].includes(d.getMont
 /** A flight frame with its molted parts, when the set has them; the same frame otherwise. */
 const MOLTED = new WeakMap<Frame, Frame>();
 function molted(set: SpriteSet, shot: Shot): Shot {
-  if (!molting || shot.frame.layers.length !== 1) return shot;
+  // Only a part that has a molted twin: any other frame stays the same object (a drawn figure's
+  // frames are its cache keys).
+  if (!molting || shot.frame.layers.length !== 1 || !set.parts[`${shot.frame.layers[0][0]}:molt`]) return shot;
   let frame = MOLTED.get(shot.frame);
   if (!frame) {
     const f = shot.frame;
@@ -257,7 +270,9 @@ export class Bird {
       this.soaring.thermal = thermal;
       return;
     }
-    this.soaring = { start: now, thermal };
+    // A drawn figure turns into its bird first: the climb starts after it.
+    const lift = this.set.clips.takeoff;
+    this.soaring = { start: now + (lift ? clipLength(lift) : 0), thermal };
     this.clip = "fly";
     this.since = now;
   }
@@ -282,7 +297,7 @@ export class Bird {
     this.soaring = null;
     this.reacting = false;
     this.afterLanding = null;
-    this.wanted = this.set.clips[name] ? name : "idle";
+    this.wanted = playable(this.set, name);
     this.start(this.wanted === "fly" ? "idle" : this.wanted, now);
   }
 
@@ -347,7 +362,7 @@ export class Bird {
 
   /** What the session wants now: a clip name, or "fly" for a sortie. A soaring bird lands first. */
   want(name: string, now: number): void {
-    this.wanted = this.set.clips[name] ? name : "idle";
+    this.wanted = playable(this.set, name);
     if (this.soaring) this.land(now, URGENT.has(this.wanted));
     this.settle(now);
   }
@@ -462,7 +477,9 @@ export class Bird {
     const t = now - start;
     const h = helpers(this.set, this.perch);
     const entry = orbit(th, 0);
-    if (t < 180) return h.perchedShot(t, 1);
+    const lift = this.set.clips.takeoff;
+    if (t < 0 && lift) return { frame: frameAt(lift, t + clipLength(lift)), x: this.perch.x, y: this.perch.wireY - this.perch.height, flip: false };
+    if (t < 180) return lift ? h.at(h.one("glide"), h.homeX, h.landY, false) : h.perchedShot(t, 1);
     if (t < CLIMB_MS) {
       const pos = (time: number) => curve({ x: h.homeX, y: h.landY }, entry, ZERO,
         { x: entry.vx, y: entry.vy }, time - 180, CLIMB_MS - 180);
@@ -525,6 +542,14 @@ function helpers(set: SpriteSet, p: Perch) {
   return { one, perchedShot, at, W, homeX: p.x + 10, landY: p.wireY - p.height + 6 };
 }
 
+/** A drawn figure's own take-off or landing on its perch (a warrior burning into its bird and back
+ *  out of it), when it has one. */
+function onPerch(set: SpriteSet, p: Perch, name: "takeoff" | "land"): Leg[] {
+  const clip = set.clips[name];
+  if (!clip) return [];
+  return [{ ms: clipLength(clip), shot: (t) => ({ frame: frameAt(clip, t), x: p.x, y: p.wireY - p.height, flip: false }) }];
+}
+
 /** The centre of a flight frame, from the shot that drew it. */
 const centre = (s: Shot, w: number) => ({ x: s.x + w / 2, y: s.y + 8 });
 
@@ -552,8 +577,10 @@ function landing(set: SpriteSet, p: Perch, from: Shot, fast: boolean, velocity =
       ms: fast ? 200 : 360,
       shot: (t) => h.at(h.one(t < (fast ? 130 : 240) ? "fly_up" : "fly_down"), h.homeX, lerp(h.landY - 3, h.landY, t / (fast ? 200 : 360)), left),
     },
-    { ms: 140, shot: (t) => h.perchedShot(t, 1, left) },
   ];
+  const down = onPerch(set, p, "land");
+  if (down.length) return [...legs, ...down];
+  legs.push({ ms: 140, shot: (t) => h.perchedShot(t, 1, left) });
   if (!fast && left) {
     // Look around, then hop to face the island again.
     legs.push(
@@ -587,8 +614,9 @@ function sortie(set: SpriteSet, p: Perch, mode: Mode = "round"): Leg[] {
   // Where a flight frame's centre must be for its body to match the perched body.
   const landY = p.wireY - p.height + 6;
 
+  const lift = onPerch(set, p, "takeoff");
   const out: Leg[] = [
-    { ms: 180, shot: (t) => perchedShot(t, 1) },
+    ...(lift.length ? lift : [{ ms: 180, shot: (t: number) => perchedShot(t, 1) }]),
     {
       ms: 700,
       shot: (t) => {
@@ -629,11 +657,14 @@ function sortie(set: SpriteSet, p: Perch, mode: Mode = "round"): Leg[] {
       ms: 360,
       shot: (t) => at(one(t < 240 ? "fly_up" : "fly_down"), homeX, lerp(landY - 3, landY, t / 360), true),
     },
-    // Touch down facing the way it flew, look around, then hop to face the island again.
-    { ms: 140, shot: (t) => perchedShot(t, 1, true) },
-    { ms: 600, shot: (t) => perchedShot(t, 0, true) },
-    { ms: 120, shot: (t) => perchedShot(t, -2, true) },
-    { ms: 120, shot: (t) => perchedShot(t, -1) },
+    // Touch down facing the way it flew, look around, then hop to face the island again; a drawn
+    // figure forms back out of its bird instead.
+    ...(onPerch(set, p, "land").length ? onPerch(set, p, "land") : [
+      { ms: 140, shot: (t: number) => perchedShot(t, 1, true) },
+      { ms: 600, shot: (t: number) => perchedShot(t, 0, true) },
+      { ms: 120, shot: (t: number) => perchedShot(t, -2, true) },
+      { ms: 120, shot: (t: number) => perchedShot(t, -1) },
+    ]),
   ];
   if (mode === "arrive") return back;
   if (mode === "leave") return out;

@@ -26,6 +26,8 @@ export interface RewindContext {
   generation: () => number;
   isBusy: () => boolean;
   onRewound: (opened: OpenedConversation) => void;
+  /** *Edit from here*: the same rewind, and the message's words come back in the composer. */
+  edit?: boolean;
 }
 
 /** Counts how many user turns precede `target` in `messages` (also the number of turns kept when
@@ -41,14 +43,16 @@ export function turnCountUpTo(messages: Message[], target: Message): number {
 }
 
 /** Toolbar button placed on user and assistant turns when the backend supports checkpoints/rewind. */
-export function rewindToolButton(onClick: () => void): HTMLElement {
+export function rewindToolButton(onClick: () => void, edit = false): HTMLElement {
   const button = el(
     "button",
-    { class: "msg-tool msg-rewind", onclick: onClick },
-    icon("retry", 12, 2),
-    el("span", { text: t("Rewind to here") }),
+    { class: `msg-tool msg-rewind${edit ? " msg-edit-from" : ""}`, onclick: onClick },
+    icon(edit ? "pencil" : "retry", 12, 2),
+    el("span", { text: edit ? t("Edit from here") : t("Rewind to here") }),
   );
-  button.title = t("Rewind conversation and files to this point.");
+  button.title = edit
+    ? t("Go back to before this message, with its words in the composer to change and send again.")
+    : t("Rewind conversation and files to this point.");
   return button;
 }
 
@@ -189,11 +193,12 @@ export function openRewindDialog(ctx: RewindContext, keepTurns: number, undo = f
 
     const closeBtn = el("button", { class: "icon-btn", onclick: () => { if (!applying) close(); } }, icon("close", 12));
     closeBtn.title = t("Cancel");
-    const title = undo ? t("Restore files from before the last rewind") : t("Rewind to here");
+    const title = undo ? t("Restore files from before the last rewind") : ctx.edit ? t("Edit from here") : t("Rewind to here");
     const head = el("div", { class: "rewind-head" }, el("h3", { class: "rewind-title", text: title }), closeBtn);
     const summary = el("p", { class: "rewind-summary", text: summaryText });
 
     const children: HTMLElement[] = [head, summary];
+    if (ctx.edit && !undo) children.push(el("p", { class: "rewind-status", text: t("This message and everything after it leave the conversation; its words come back in the composer, to change and send again.") }));
     if (loadError) {
       children.push(el("p", { class: "rewind-error", text: loadError }));
       const cancelOnly = el("button", { class: "btn secondary", text: t("Cancel"), onclick: close }) as HTMLButtonElement;

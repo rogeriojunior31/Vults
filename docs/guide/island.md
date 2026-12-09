@@ -31,13 +31,28 @@ takes his spot. Every other session is a **vult**.
 
 ![The flock of the whole world: a Himalayan griffon in front, then an Andean condor, a cinereous vulture, a lappet-faced vulture and a griffon vulture](../assets/island-flock.png)
 
-The birds act out what their sessions do: they read, peck the wire while editing, take off for the
-web, and spread their wings when a permission waits (with a mark over the head; at dawn the resting
+The birds act out what their sessions do: they read, search with quick turns of the head, peck the
+wire while editing, tug at it while a build or test runs (a shell command counts as what it does: a
+`cat` reads, a `grep` searches, a `sed -i` edits), and spread their wings when a permission waits (with a mark over the head; at dawn the resting
 birds warm up side-on with one wing half raised, never facing you, so they never look like a card). New sessions fly in; ended ones fly off: a
 session leaves when its process exits, and one whose process Vults never saw running (none given, or
 one it cannot look up) leaves after a day with no event; its next event brings it back. Reduced
-motion keeps them on their perches. **Settings → Flock** picks the species pool and the rare
-visitors; **Settings → Zeca**, his species and look. [Animations](../contributing/animations.md) lists every clip.
+motion keeps them on their perches. A bird takes to the sky only after a long rest, never for a
+step. **Settings → Flock** picks the Type, the species pool and the rare visitors; **Settings →
+Zeca**, his Type, species and look. [Animations](../contributing/animations.md) lists every clip.
+
+### Vults Warriors
+
+**Settings → Flock → Type** draws the flock as vultures or as the **Vults Warriors**: twenty-five
+figures, one per species, in five eras: the Alphas, the brutes of Era II (they stand taller), the
+dead, the gangsters and the techs. Each one acts out every step the birds do, with a scene of its
+own when the agent plans, sends out a subagent or goes to the web. Most also show what a bird
+cannot: they shoulder a load when the session's context is over 85% full, wait out a usage limit
+awake instead of asleep, and yawn before they doze. After a long rest it turns into
+its own bird to fly, and lands back as itself. Every session is its species' warrior; Zeca stays
+a vulture (a black vulture by default), whatever the Flock's Type, until **Settings → Zeca → Type** (or the first-run setup)
+picks him a warrior from a grid of them. A specialist or a scheduled task picks its Type and character in its
+editor. On the Flock and Zeca pages the figures move, and greet the pointer resting on them.
 
 ### Zeca's seasonal looks
 
@@ -92,7 +107,9 @@ on the open island, focus it and press the menu key or Shift+F10) for its quick 
 news waits in the open island.
 
 An idle or successfully finished session keeps its green circle for 30 seconds. Then the mark goes
-and, by day, its bird circles in the island's sky. Opening Quick or returning from the Nest keeps
+and its bird dozes off on the wire, so a sleeping bird is one with nothing to do. By day, after about
+four minutes at rest, it flies two laps of the island's sky and comes back to sleep, then again
+every 8 to 12 minutes while it rests. Opening Quick or returning from the Nest keeps
 that deadline. Work, a permission or a question brings the bird back down. At dawn, dusk and night,
 with reduced motion or paused animation, birds stay perched; idle birds also stay on the wire while
 music plays. The finished reply remains available after the green mark goes.

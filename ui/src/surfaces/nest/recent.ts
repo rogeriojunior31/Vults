@@ -7,6 +7,7 @@ import { day } from "../../day";
 import { icon } from "../../island/icons";
 import { failure } from "../../errors";
 import { scheduledBadge } from "../../chat/scheduled-mark";
+import { noteSeen, recentStatus } from "./recent-status";
 
 export interface RecentActions {
   list: () => Promise<ConversationView[]>;
@@ -434,12 +435,11 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       wanted = { id: c.id, at: Date.now() };
       if (first) chase();
     } },
-      el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name),
+      el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, el("span", { class: "nest-recent-name", text: name }),
         c.schedule ? scheduledBadge(c.schedule) : null,
-        // Still replying behind the one shown (R7): opening it shows the reply as it goes, and a
-        // card it waits on, answerable there (a card behind is never answered for the user).
-        c.waiting ? el("span", { class: "nest-recent-running waiting", text: t("Waiting for you") })
-          : c.running ? el("span", { class: "nest-recent-running", text: t("Replying…") }) : null),
+        // Outside the name's ellipsis, so a long title never hides it. Opening a conversation still
+        // replying shows the reply as it goes, and a card it waits on (never answered for the user).
+        recentStatus(c)),
       el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
       el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
       // Markdown marks read as noise in a one-line excerpt.
@@ -503,7 +503,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     paint();
     readMarks();
     void on.list().then(
-      next => { if (mine === asked) { rows = wanted ? next.map(r => ({ ...r, current: r.id === wanted!.id })) : next; failed = false; } },
+      next => { if (mine === asked) { rows = wanted ? next.map(r => ({ ...r, current: r.id === wanted!.id })) : next; failed = false; noteSeen(rows); } },
       () => { if (mine === asked) failed = true; },
     ).finally(() => { if (mine === asked) { loading = false; paint(); } });
   };

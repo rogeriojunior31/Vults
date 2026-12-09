@@ -87,6 +87,9 @@ const input = nodes(panel.element).find(node => node.tag === "textarea");
 const menu = () => nodes(panel.element).find(node => node.className.split(" ").includes("mention-menu"));
 const typeAt = async text => { input.value = text; input.selectionStart = input.selectionEnd = text.length; input.listeners.input({}); await tick(); await tick(); };
 
+await typeAt("Look at @");
+assert.deepEqual(asked.at(-1), ["/work/api", ""], "a bare @ already asks for the folder's top level");
+assert.ok(nodes(menu()).filter(node => node.tag === "button")[0].className.includes("has-mark"), "a path row shows its file or folder mark");
 await typeAt("Look at @aut");
 assert.deepEqual(asked.at(-1), ["/work/api", "aut"], "the folder is asked for what follows @");
 const rows = nodes(menu()).filter(node => node.tag === "button");
@@ -161,7 +164,7 @@ assert.equal(panel.files.length, 0, "a folder is not an attachment");
 // "/" at the start lists the chat's commands; picking one puts it in the draft.
 await typeAt("/re");
 const commands = nodes(menu()).filter(node => node.tag === "button");
-assert.deepEqual(commands.map(b => b.children[0].textContent), ["/remember", "/review"], "the commands, then your Claude Code skills, that match");
+assert.deepEqual(commands.map(b => nodes(b).find(node => node.tag === "strong").textContent), ["/remember", "/review"], "the commands, then your Claude Code skills, that match");
 assert.equal(skillsAsked.at(-1), panel.folder, "skills are read for the conversation's folder");
 commands[0].listeners.click();
 assert.equal(input.value, "/remember ", "the command waits for its words");
@@ -195,7 +198,7 @@ assert.deepEqual(pastes.at(-1), ["shot.png", 3]);
   const specInput = nodes(spec.element).find(node => node.tag === "textarea");
   specInput.value = "/"; specInput.selectionStart = specInput.selectionEnd = 1; specInput.listeners.input({}); await tick(); await tick();
   const specMenu = nodes(spec.element).find(node => node.className.split(" ").includes("mention-menu"));
-  assert.deepEqual(nodes(specMenu).filter(n => n.tag === "button").map(b => b.children[0].textContent), ["/new"], "a specialist lists /new, never /remember, /forget or /continue");
+  assert.deepEqual(nodes(specMenu).filter(n => n.tag === "button").map(b => nodes(b).find(node => node.tag === "strong").textContent), ["/new"], "a specialist lists /new, never /remember, /forget or /continue");
 }
 console.log("check-chat-paths: a specialist's / lists only its own commands");
 console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands and, with your setup, your Claude Code skills; long pastes and images attach; a folder inside a WSL distro is the place by its one spelling, @ asks for its files, and a distro that is not connected says so");

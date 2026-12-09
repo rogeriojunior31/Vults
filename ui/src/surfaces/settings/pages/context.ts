@@ -11,6 +11,7 @@ import type {
   DictationMusic,
   DictationPermission,
   Flock,
+  Cast,
   InstallAgent,
   InstallPreview,
   InstallStatus,
@@ -204,6 +205,7 @@ export interface SettingsState {
   zecaSpecies: string;
   zecaLook: string;
   flock: Flock;
+  cast: Cast;
   visitors: boolean;
   presence: Presence;
   notifications: boolean;

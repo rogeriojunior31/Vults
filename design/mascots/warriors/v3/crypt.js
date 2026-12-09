@@ -1,0 +1,667 @@
+// Era III, the Crypt: the dead who came back. Six warriors bound by one fire: ghost-fire burns in
+// each one's eyes, and bone shows where the feathers and the flesh are gone. Idle only, for now.
+{
+  // The era's fire: pale at its heart, deep at its edge, shared by all four.
+  const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
+  Object.assign(RAMPS, {
+    graveD: ["#121a19", "#1d2a27", "#2a3b36", "#3b5047"],
+    shroudM:["#4c5868", "#717e92", "#98a5b8", "#bcc7d6"],
+    shroudD:["#3c4656", "#566274", "#748296", "#97a4b6"],
+    grave:  ["#1c2826", "#2e413a", "#43594e", "#5e7866"],
+    rot:    ["#23402c", "#35603e", "#4e8452", "#72a866"],
+    pinkF:  ["#6e3440", "#a2525e", "#cc7c84", "#eca6aa"],
+    regal:  ["#241228", "#3a1c42", "#55285e", "#733c7c"],
+    tarnish:["#4a3a1c", "#76602c", "#a8903e", "#d2bc6a"],
+    verd:   ["#262e2b", "#3b4842", "#596a61", "#808f86"],
+    buffT:  ["#6a5a40", "#958260", "#bba982", "#dcceaa"],
+    shroud: ["#6c788a", "#919daf", "#b4bfcd", "#d6dfe9"],
+    wan:    ["#7a6a3a", "#a8954e", "#cfbe72", "#ece0a2"],
+  });
+  // Plain rows (one char per cell) to the run-length rows the core reads.
+  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+
+  // ── The Gravecaller Necromancer: a hood over a pink, bare face; a staff crowned with a skull. ──
+  {
+    const NAME = "Gravecaller Necromancer";
+    WARRIORS.push({
+      name: NAME, species: "Hooded vulture", waist: 21, era: 3,
+      regions: {
+        c: "grave", C: { ramp: "grave", tone: 0 }, d: "snowH", f: "pinkF", e: flat(GF), k: flat("#120e14"), b: "buffT", B: { ramp: "beak", tone: 1 },
+        a: "grave", r: "graveD", v: flat("#0c1211"), R: "rot", q: "rot", g: "leather", D: "bone", h: "bone", s: "wood", S: "bone", E: flat(GFD), J: flat("#120e14"), t: "legsG",
+      },
+      marks: [],
+      glints: [[24, 1]],
+      rows: G([
+        "........................SSS...",
+        "..........ccccc........SSSSS..",
+        "........ccccccccc......SESES..",
+        ".......ccccccccccc.....SSSSS..",
+        "......ccccccccccccc.....SJS...",
+        "......cccccccCCddddc.....sq...",
+        ".....ccccccCdddddffC.....sq...",
+        ".....cccccCCfkekffbb.....sq...",
+        ".....cccccCffffffbbbbB...s.q..",
+        ".....ccccccCffffff...B...s.q..",
+        "....cccccccCCfff.........s....",
+        "....ccccccccccc..........s....",
+        "...ccccccccccccccc.......s....",
+        "...aaccccgcccccccgcccaa..s....",
+        "...aacccccgcccccgcccaaaahsh...",
+        "...aacccccccgDDDDgccaaaahsh...",
+        "...aacrcccrcDEEDcrccrcaa.s....",
+        "...aarrrcrrrrrDDrrrrcrr..s....",
+        "...aarrrrrrrrrrrrrrrrr...s....",
+        "...hhrrvrrrrrrrrrrvrrr...s....",
+        "....hrgggggggDDggggggr...s....",
+        "....rrrvrrrrRDDRrrrvrr...s....",
+        "....rrvrrrrrRRRRrrrrvrr..s....",
+        "...rrrvrrrrrRRRRrrrrvrr..s....",
+        "...rrrvrrrrrrRRrrrrrvrr..s....",
+        "...rrvrrrrrrrRRrrrrrrvrr.s....",
+        "...rrvrrrrrrrRRrrrrrrvrr.s....",
+        "..rrrvrrrrrrrRRrrrrrrvrr.s....",
+        "..rrvrrrrrrrrRRrrrrrrrvr.s....",
+        "..rrvrrrrrrrrrRrrrrrrrvrrs....",
+        "..rrvrrrrrrrrrRrrrrrrrrvrs....",
+        ".rrvrrrrrrrrrrrrrrrrrrvrrs....",
+        ".rrvrrrrrrrrrrrrrrrrrrrvrs....",
+        ".rr.rrvrrrrrrrrrrrrrrr.rrs....",
+        ".r...rr.rrrr.rrrrrr.rr..rs....",
+        "......ttt.....ttt.......sss...",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "cCdfekbB", rows: [0, 10], cols: [4, 23] }, eyes: { chars: "e", to: "f" }, glow: { e: GF2, E: GF }, top: [12, -7],
+      gear: { chars: "sSEJhq", rows: [0, 35], cols: [22, 28] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { recolor: { E: GF2 }, ms: 200 }, { ms: 300 }],
+    };
+    // Calls the dead: the skull on his staff wakes, he lifts it and looks up; a wisp of ghost-fire
+    // curls out of its jaw and rises into a small skull of fire over him, which breaks into embers.
+    const wisp = (x, y, c = GF) => [["dots", c, x, y, x + 1, y, x, y - 1], ["dots", GF2, x, y]];
+    const ember = (...xy) => ["dots", GFD, ...xy];
+    // A skull of fire, five by four: the eyes and the gaps in the teeth stay dark.
+    const ghost = (x, y, c) => [["dots", c, x + 1, y, x + 2, y, x + 3, y, x, y + 1, x + 2, y + 1, x + 4, y + 1, x, y + 2, x + 1, y + 2, x + 2, y + 2, x + 3, y + 2, x + 4, y + 2, x + 1, y + 3, x + 3, y + 3],
+      ["dots", GFX, x + 1, y + 1, x + 3, y + 1]];
+    const UP = { gear: [0, -1], recolor: { E: GF2, J: GFD } };
+    IDLE[NAME] = idleOf([
+      { recolor: { E: GFX }, ms: 200 },
+      { recolor: { E: GFD }, ms: 160 },
+      { recolor: { E: GF }, head: [1, 0], ms: 260 },
+      { ...UP, head: [1, 0], glow: 1, vfx: wisp(26, 3), ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(28, 0), ember(26, 3)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(27, -3), ember(28, 1)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...wisp(25, -5), ember(27, -2, 28, 2)], ms: 150 },
+      { ...UP, head: [1, -1], glow: 1, vfx: [...ghost(20, -8, GF), ember(26, -4)], ms: 220 },
+      { ...UP, head: [1, -1], glow: 1, vfx: ghost(20, -8, GF2), ms: 260 },
+      { ...UP, head: [1, -1], vfx: [...ghost(20, -8, GFD), ember(25, -3)], ms: 180 },
+      { gear: [0, -1], recolor: { E: GF }, head: [1, -1], vfx: [ember(20, -8, 24, -6, 22, -4)], ms: 160 },
+      { recolor: { E: GFD }, head: [1, 0], blink: 1, vfx: [["dots", GFX, 19, -6, 24, -4]], ms: 140 },
+      { recolor: { E: GFX }, head: [1, 0], ms: 300 },
+    ]);
+  }
+
+  // ── The Ashen Lich: a skull-faced king. A tarnished crown burns at its points; his heart is a jar. ──
+  {
+    const NAME = "Ashen Lich";
+    WARRIORS.push({
+      name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
+      regions: {
+        F: flat(GFD), G: flat(GF), g: "tarnish", o: "bone", q: "flesh", e: flat(GF), k: flat("#120e14"), b: "bone", L: "regal", l: { ramp: "regal", tone: 0 },
+        r: "regal", n: "tarnish", P: flat(GF), p: flat(GFD), h: "bone", t: "bone", d: "plum",
+      },
+      flicker: { F: GF },
+      marks: [],
+      glints: [[12, 3]],
+      rows: G([
+        "..........F...F...F...........",
+        "..........g..gGg..g...........",
+        ".........ggg.ggg.ggg..........",
+        ".........ggnnnnnnnnng.........",
+        "...L.....ggggggggggg..........",
+        "...LL....ooooooooooo..........",
+        "...LlL..ooooooooooooo.........",
+        "...LllL.oooooookkekoo.........",
+        "....LllLqqooooookkkoobbbb.....",
+        "....LllLqqqooooooooobbbbbb....",
+        "....LllLLqqqqoooooo....bk.....",
+        ".....LllLLqqqq................",
+        ".....LLdddddqqddddLL..........",
+        "....ddddnddddddddnddd.........",
+        "...ddddddnnnnnnnndddrr........",
+        "...rrrrrrrrrrrnnrrrrrrrrr.....",
+        "..rrrrrrrrrPPPPrrrrrrrrhh.....",
+        "..rrrrrrrrrpPPprrrrrrrhhhhh...",
+        "..rrrrrrrrrrpprrrrrrrr..h.h...",
+        "..rrhrrrrlrrnnrrlrrrr.........",
+        "...hrrrrlrrrnnrrrlrrr.........",
+        "...hrrrrlrrrnnrrrlrrr.........",
+        "....rrrrlrrrnnrrrlrrrr........",
+        "....rrrlrrrrnnrrrrlrrr........",
+        "....rrrlrrrrnnrrrrlrrr........",
+        "...rrrrlrrrrnnrrrrlrrr........",
+        "...rrrlrrrrrnnrrrrlrrrr.......",
+        "...rrrlrrrrrnnrrrrrlrrr.......",
+        "...rrrlrrrrrnnrrrrrlrrr.......",
+        "..rrrlrrrrrrnnrrrrrlrrr.......",
+        "..rrrlrrrrrrnnrrrrrrlrr.......",
+        "..rrlrrrrrrrnnrrrrrrlrrr......",
+        "..nnnnnnnnnnnnnnnnnnnnnn......",
+        "..rrrrrrrrrrrrrrrrrrrrrr......",
+        "...rr.rrrr.rrrrrrr.rrrr.......",
+        ".......ttt.....ttt............",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "FGgoqekb", rows: [0, 11], cols: [7, 26] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2, P: GF2, F: GF }, top: [12, -7],
+      gear: { chars: "h", rows: [15, 19], cols: [21, 27] },
+      work: [{ ms: 300 }, { gear: [0, -1], recolor: { P: GF2 }, ms: 200 }, { ms: 300 }],
+    };
+    // Counts his heart: the jar on his chest beats twice, the fire climbs his throat into the crown,
+    // its three points flare in turn, and a ring of the same fire leaves his raised hand.
+    const beat = (c) => ({ P: c, G: c, p: c === GF2 ? GF : GFD });
+    const flame = (x, h, c = GF2) => ["dots", c, ...Array.from({ length: h }, (_, i) => [x, -1 - i]).flat()];
+    IDLE[NAME] = idleOf([
+      { recolor: beat(GF2), glow: 1, ms: 120 },
+      { recolor: beat(GFD), ms: 240 },
+      { recolor: beat(GF2), glow: 1, ms: 120 },
+      { recolor: beat(GFD), head: [0, 1], ms: 280 },
+      { recolor: beat(GF), head: [0, 1], vfx: [["dots", GF, 13, 12, 14, 11]], ms: 120 },
+      { recolor: beat(GF), head: [0, 1], vfx: [["dots", GF2, 14, 9, 14, 10], ["dots", GFD, 13, 12]], ms: 120 },
+      { recolor: { F: GF2 }, vfx: [flame(10, 2)], glow: 1, ms: 150 },
+      { recolor: { F: GF2 }, vfx: [flame(10, 1, GF), flame(14, 3)], glow: 1, ms: 150 },
+      { recolor: { F: GF2 }, vfx: [flame(14, 1, GF), flame(18, 2)], glow: 1, ms: 160 },
+      { gear: [0, -1], recolor: { F: GF, h: "#e8fff6" }, vfx: [["ring", 25, 15, 2, 2, GF2, false]], glow: 1, ms: 140 },
+      { gear: [0, -1], recolor: { F: GF }, vfx: [["ring", 25, 15, 4, 3, GF, true]], ms: 160 },
+      { gear: [0, -1], vfx: [["ring", 25, 15, 6, 5, GFD, true]], ms: 170 },
+      { vfx: [["ring", 25, 15, 8, 6, GFX, true]], ms: 170 },
+      { blink: 1, ms: 120 },
+      { ms: 280 },
+    ]);
+  }
+
+  // ── The Barrow Revenant: a knight who did not stay buried. The visor burns, the breastplate is
+  //    broken over bare ribs, one arm is only bone. ──
+  {
+    const NAME = "Barrow Revenant";
+    WARRIORS.push({
+      name: NAME, species: "Cape vulture", waist: 21, era: 3,
+      regions: {
+        p: "buffT", i: "verd", I: { ramp: "verd", tone: 0 }, e: flat(GF), a: "verd", c: "verd", A: "rust", o: "bone", k: flat("#120e14"),
+        t: "buffT", T: { ramp: "buffT", tone: 0 }, g: "rust", s: "steel", S: { ramp: "steel", tone: 1 }, h: "bone", H: "verd", l: "ironD", L: "rustD", f: "verd", K: flat("#0f302a"), O: flat(GFD),
+      },
+      marks: [],
+      glints: [[11, 2], [23, 18]],
+      rows: G([
+        "..............................",
+        "...........iiiii..............",
+        ".........iiiiiiiii............",
+        "........iiiiiiiiiii...........",
+        ".......iiiiiiiiiiiii..........",
+        ".......IIIIIIIIIIIII..........",
+        ".......iiiiiiooookekoo........",
+        ".......iiiiiiooooookkooooo....",
+        ".......iiiiiiioooooooooooo....",
+        "........iiiiiiooo....ook......",
+        "......pp.ppppppppp............",
+        ".....pppppppppppppp...........",
+        "...aaaaappppppppppoo..........",
+        "...aaaaaaccccccccccoo.........",
+        "...aaaaaacKKKKKcccc.oo........",
+        "...aaaaaacKoooKcccc.oo........",
+        "...aaa.accKKKKKccc...oo.......",
+        "...HHa.accKoooKccc....oo......",
+        "...HH..acccKKKcccc....hh......",
+        "...H...ccccccccccccc.ggggg....",
+        "......AAAAAAAAAAAAA....sS.....",
+        "......ttttttttttttt....sS.....",
+        "......tttttttttttttt...sS.....",
+        "......ttTttttttttTtt...sS.....",
+        "......ttTtttttttttTt...sS.....",
+        ".....tttTtttttttttTt...sS.....",
+        ".....tttTtt.tttttttTt..sS.....",
+        ".....tt.Tt...ttt.t.Tt..sS.....",
+        "......t..t.....t...t...sS.....",
+        "........llll..llll.....sS.....",
+        "........llll..llll.....sS.....",
+        "........lLll..lLll.....sS.....",
+        "........llll..llll......S.....",
+        "........llll..llll............",
+        ".......fffff.fffff............",
+        ".......fffff.fffff............",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "iIoek", rows: [0, 9], cols: [7, 25] }, eyes: { chars: "e", to: "I" }, glow: { e: GF2, K: GFD }, top: [12, -7],
+      gear: { chars: "sSgh", rows: [13, 33], cols: [21, 27] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, 1], fx: [["spark", 24, 33]], ms: 140 }, { ms: 300 }],
+    };
+    // Comes loose: the helm sags on a broken neck, hangs, and snaps back up with a flare in the visor;
+    // the ribs rattle, the bone arm swings, and ghost-fire leaks from between the ribs.
+    const ARM = (dx, dy) => ({ moves: [{ chars: "H", rows: [16, 19], cols: [3, 5], dx, dy }] });
+    IDLE[NAME] = idleOf([
+      { head: [0, 1], ms: 240 },
+      { head: [-1, 2], ms: 200 },
+      { head: [-1, 3], recolor: { e: GFD }, ms: 420 },
+      { head: [0, -1], recolor: { e: GF2, K: GFD }, vfx: [["dots", GF2, 19, 4, 20, 4, 21, 6, 22, 6], ["dots", GF, 20, 2, 23, 5]], glow: 1, ms: 90 },
+      { head: [0, 0], recolor: { K: GFX }, dx: 1, ...ARM(-1, 0), ms: 70 },
+      { dx: -1, recolor: { K: GFX }, ...ARM(1, 0), ms: 70 },
+      { dx: 1, ...ARM(-1, 0), ms: 70 },
+      { ...ARM(0, 0), ms: 200 },
+      { ...ARM(-1, 0), recolor: { K: GFD }, vfx: [["dots", GF, 11, 13, 12, 13]], ms: 180 },
+      { ...ARM(0, -1), recolor: { K: GFX }, vfx: [["dots", GF, 10, 11, 11, 11], ["dots", GFD, 12, 13]], ms: 180 },
+      { ...ARM(-1, 0), vfx: [["dots", GFD, 9, 9, 10, 9], ["dots", GFX, 11, 11]], ms: 180 },
+      { vfx: [["dots", GFX, 8, 7]], blink: 1, ms: 120 },
+      { ms: 300 },
+    ]);
+  }
+
+  // ── The Weeping Banshee: a white shroud that never touches the ground, a wild pale crest, hollow
+  //    burning eyes. She does not scream for you: the ring is the sound. ──
+  {
+    const NAME = "Weeping Banshee";
+    WARRIORS.push({
+      name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
+      regions: {
+        w: "ash", W: { ramp: "ash", tone: 0 }, y: "wan", e: flat(GF), k: flat("#120e14"), b: "wan", B: { ramp: "beak", tone: 2 },
+        s: "shroud", S: { ramp: "shroud", tone: 1 }, a: "shroud", n: "shroudM", m: "shroudD", h: "bone", d: flat(GFD),
+      },
+      marks: [],
+      glints: [[15, 4]],
+      rows: G([
+        ".........w..w.................",
+        "........ww.wwww...............",
+        "......wwwwwwwwwwwww...........",
+        ".....wwwwwwwwwwwwwwyyy........",
+        "....wwwwwwwwwwwwwyyyyyy.......",
+        "...wwwwwwwwwwwwwykkyyyy.......",
+        "..wwwwwwwwwwwwwykekyyybbb.....",
+        "..wwWwwwwwwwwwwydkyyybbbbB....",
+        ".wwwWwwwwwwwwwwdyyyy...B......",
+        ".wwWwwwwwwwwwwwwyyy...........",
+        ".wWwWwwwwwwwwwwsss............",
+        ".wwwWwwwwwwwwsssss............",
+        ".w.wWwwwwwwwsssssssaa.........",
+        ".w..wWwwwwwssssssssaaaa.......",
+        "....wWwwwsssssssssssaaaaa.....",
+        "....w.Wwssssssssssssaaaaahhhh.",
+        ".....w.wssssssssssssaaaa..h.h.",
+        ".......wsssssssssssssaaaa.....",
+        "......sssssssssssssaaaa.......",
+        "......sssssssssssssaaa........",
+        "......ssssssssssssssaa........",
+        ".....sssssssssssssssaa........",
+        ".....ssssssssssssssssa.a......",
+        ".....ssssssssssssssss..a......",
+        "....ssssssssssssssssss........",
+        "....ssssssssssssssssss........",
+        "....ssssssssssssssssss........",
+        "....mmmmmmmmmmmmmmmmmm........",
+        "....mmmmmmmmmmmmmmmmmmm.......",
+        "....mmmm.mmmmmmmm.mmmmm.......",
+        "....mmm..mmm.mmmm..mmm........",
+        ".....mm...mm.mm.mm...mm.......",
+        ".....m....m...m..m...m........",
+        "..........m.......m...........",
+      ]),
+    });
+    ANIM[NAME] = {
+      head: { chars: "wWyekbBd", rows: [0, 9], cols: [1, 26] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2 }, top: [12, -6],
+      gear: { chars: "ah", rows: [12, 24], cols: [17, 26] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 200 }, { ms: 300 }],
+    };
+    // Grieves: the hem drifts, she lifts her face and wails without a sound (the arcs are the wail,
+    // her crest streams back), the shroud thins nearly to nothing but her eyes, and she gathers again.
+    const DIM = { n: "#56606e", a: "#6e7a8a", s: "#6e7a8a", S: "#4a5462", m: "#4a5464", w: "#9a9aa4", W: "#6a6a74", h: "#8a826c", y: "#8a7c50", b: "#8a7c50", B: "#3a3630" };
+    const GONE = { n: "#2c333e", a: "#343c48", s: "#343c48", S: "#262c36", m: "#232a34", w: "#4e4e58", W: "#383842", h: "#4a4538", y: "#4a4430", b: "#4a4430", B: "#26231f" };
+    const HEM = (dx) => ({ hem: { rows: [27, 33], dx } });
+    const CREST = { moves: [{ chars: "wW", rows: [1, 14], cols: [0, 9], dx: -1 }] };
+    const wail = (r, c, r2, c2) => [["arc", 24, 6, r, -55, 55, c, 1], ...(r2 ? [["arc", 24, 6, r2, -45, 45, c2, 1]] : [])];
+    IDLE[NAME] = idleOf([
+      { ...HEM(1), ms: 300 },
+      { ...HEM(1), head: [0, -1], ms: 280 },
+      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF }, vfx: wail(3, GF2), ms: 140 },
+      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF2 }, vfx: wail(5, GF, 2, GF2), ms: 140 },
+      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(7, GFD, 4, GF), ms: 150 },
+      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(8, GFX, 6, GFD), ms: 160 },
+      { ...HEM(-1), head: [1, -1], vfx: wail(8, "#0f2a26"), recolor: DIM, ms: 200 },
+      { ...HEM(-1), recolor: GONE, ms: 420 },
+      { recolor: DIM, ms: 200 },
+      { ...HEM(1), blink: 1, ms: 120 },
+      { ...HEM(1), ms: 260 },
+    ]);
+  }
+  // ── The Ramskull Reaver: a white-backed vulture who dug himself out of the barrow and armed himself
+  //    from it: a ram's skull for a helm, a ribcage for a breastplate with a ghost-fire ember for a
+  //    heart, a round shield rimmed with vertebrae, a jawbone axe on a femur. Hand-shaded, light from
+  //    the upper left, so every region is a flat colour; the axe and the shield have chars of their own.
+  {
+    const NAME = "Ramskull Reaver";
+    WARRIORS.push({
+      name: NAME, species: "White-backed vulture", waist: 33, era: 3,
+      regions: {
+        // bone: highlight to crevice
+        t: flat("#fff8e8"), o: flat("#ece2c8"), O: flat("#c4b896"), R: flat("#a8966e"), r: flat("#6e5e42"), q: flat("#3e3424"),
+        // the ram's horn
+        z: flat("#4e4028"), Z: flat("#7e6a44"), x: flat("#b09868"),
+        // the ember in his ribs, and its dark
+        n: flat("#141016"), y: flat("#6af0c8"), Y: flat("#d2fff2"), G: flat("#24a088"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // his bare face, the eyes, the beak
+        h: flat("#3a3236"), H: flat("#5e5458"), j: flat("#7e7478"), B: flat("#d8d0d2"), b: flat("#9a9298"), D: flat("#5a5258"),
+        // the white ruff
+        w: flat("#ece4d4"), W: flat("#bfb6a6"), g: flat("#857e72"),
+        // the cape, its grave-green lining
+        c: flat("#121016"), a: flat("#201e28"), A: flat("#2c2a36"), V: flat("#3e3c4c"), E: flat("#2e413a"),
+        // the shield's hide and stitches
+        s: flat("#2e2620"), S: flat("#463a2e"), K: flat("#6a5440"),
+        // boots
+        L: flat("#221c20"), M: flat("#3e363a"),
+        // the jawbone axe: blade, teeth, femur haft, leather wrap
+        P: flat("#ece2c8"), p: flat("#c4b896"), Q: flat("#a8966e"), v: flat("#6e5e42"), T: flat("#fff8e8"), N: flat("#141016"), I: flat("#ece2c8"), i: flat("#c4b896"), J: flat("#fff8e8"), d: flat("#6e4a30"), k: flat("#3a2a20"),
+        // the shield's rim of vertebrae, the skull boss
+        "<": flat("#fff8e8"), ">": flat("#ece2c8"), "{": flat("#c4b896"), "}": flat("#a8966e"), "~": flat("#6e5e42"), "^": flat("#fff8e8"), "*": flat("#ece2c8"), "%": flat("#c4b896"), "&": flat("#141016"), "@": flat("#6af0c8"), "$": flat("#a8966e"), "#": flat("#6e5e42"),
+        // the sleeve, a step lighter than the cape
+        u: flat("#46445a"), l: flat("#5e5c74"), m: flat("#7a7892"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+      },
+      rows: [
+        "3. v 2p 5. 2t 4o",
+        "2. T 3p 3. 2t 3o r 2o O o",
+        ". N 3P p 2. t o O 4o r 2q 2O",
+        "T p 2P p Q 2. o O z 3Z 4o 3O o",
+        "N p P p P Q 2. z Z z 2. Z x O 7o O",
+        "T p P 2p Q 2. z Z . z x . Z h H h 3O R O o",
+        "N 3p Q v 2. z Z . z 2Z x h H j 2h U f h D 2B",
+        ". T p Q . i 3. z Z x 2. h 2H 2h n 3h D 4B",
+        "2. T p . I 4. 2z x . h 2H 5h 2. 2b B b",
+        "3. v . i 8. h H 5h 5. b B",
+        "5. d 8. g W w W 2h",
+        "5. d a A 2t o a g W 4w W",
+        "5. k a t 3o g W w W 3w W g",
+        "4. u l m o 3O r 3n o",
+        "3. c u l m 2O 2r G 2o 2O",
+        "3. c u l m 2r R 2o y G n o 5. > < >",
+        "3. c u l m a r G y Y 2o 2O 3. 2< > < 2> <",
+        "3. c C F C a O R 2o y G n o . < > 2~ S K S 2~ 2>",
+        "3. c 3C a r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+        "3. c W i A a O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+        "3. c g I A a r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+        "2. r o r i r o r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+        "2. 2c A I c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+        "2. 2c A i c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+        "2. 2c A I c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+        "2. 2c A i c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+        "2. 2c A I c A a c A a c A a c . { ~ 3s K 3s ~ {",
+        "2. 2c A i c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+        ". c g . A I . t O r A 2. t O r 3. 2{ } { 2} {",
+        ". c W 2A i V a o R V 3a o R 5. } { }",
+        ". c E 2A I V a o R V 3a o R",
+        ". c . 2A i V a O r V 3a O r",
+        "2. E A . I V t O r V 2a t O r",
+        "5. i . L 3M t . L 3M t",
+        "5. J 6L t 6L",
+        "6. 6L . 6L",
+      ],
+      // "bare": the axe put away and the far arm hanging; "front": turned to you, the shield before
+      // him, the axe drawn by the clips.
+      views: {
+        bare: [
+          "11. 2t 4o",
+          "9. 2t 3o r 2o O o",
+          "8. t o O 4o r 2q 2O",
+          "8. o O z 3Z 4o 3O o",
+          "8. z Z z 2. Z x O 7o O",
+          "8. z Z . z x . Z h H h 3O R O o",
+          "8. z Z . z 2Z x h H j 2h U f h D 2B",
+          "9. z Z x 2. h 2H 2h n 3h D 4B",
+          "10. 2z x . h 2H 5h 2. 2b B b",
+          "14. h H 5h 5. b B",
+          "14. g W w W 2h",
+          "5. c a A 2t o a g W 4w W",
+          "5. c a t 3o g W w W 3w W g",
+          "5. u l m 3O r 3n o",
+          "3. c a u l m O 2r G 2o 2O",
+          "3. c W u l m r R 2o y G n o 5. > < >",
+          "3. c g u l m r G y Y 2o 2O 3. 2< > < 2> <",
+          "3. c W u l m O R 2o y G n o . < > 2~ S K S 2~ 2>",
+          "3. c W u l m r G 2y 2o 2O . < ~ S ^ 3* 2s ~ <",
+          "3. c W u l m O R 2o G 2n o > ~ S ^ 3* 2% K s ~ >",
+          "3. c g C F C r 3n 3o O < ~ S * & 2* & % 2s ~ <",
+          "2. r o r 3C r o r 2o n y 2< 2S * @ * % @ % 3s 2<",
+          "2. 2c A a c A a c A a c A a 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A a 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a c { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a c } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A a c . { ~ 3s K 3s ~ {",
+          "2. 2c A a c A a c A a c A a c . { } 2~ s K s 2~ 2}",
+          ". c g . A 2. t O r A 2. t O r 3. 2{ } { 2} {",
+          ". c W 2A c V a o R V 3a o R 5. } { }",
+          ". c E 2A c V a o R V 3a o R",
+          ". c . 2A c V a O r V 3a O r",
+          "2. E A . c V t O r V 2a t O r",
+          "7. L 3M t . L 3M t",
+          "6. 6L t 6L",
+          "6. 6L . 6L",
+        ],
+        front: [
+          "9. 2t 10o",
+          "7. 2t 3o r 4o r 5o",
+          "6. t O 14o O o",
+          "5. z 2Z z O 4o 2O 4o O z 2Z z",
+          "4. z Z 2. Z x 2O o 4O o 2O 2Z 2. Z z",
+          "4. z Z . z . Z 3h 4O 3h Z . z . Z z",
+          "4. z Z . z Z x h U f h 2O h f U h 2Z z . Z z",
+          "5. z Z x . h H 10h . 2Z z",
+          "6. 2z . h H j 2h 2D 2h H 2h . 2z",
+          "9. 5h 2B 5h",
+          "5. 2t o 2. 4h 2B 4h 2. 3o",
+          "4. t 3o 2a g W 2w B b 2W 2g 2a 4o",
+          "3. t o 3O g W 2w W w O b W g 2W 2g 3O 2o",
+          "2. t o 2O 2r 2n 10o 2n 2r 2O 2o",
+          "2. r m l u 2a 2R 3n G 2O G 3n 2R 2a u 2l r",
+          "3. m l u 2a 2n 10o 2n 2a u 2l",
+          "3. m l u 2a 2R 2n G y 2O y G 2n > < > a u 2l",
+          "3. m l u 2a 2n 8o 2< > < 2> < 2l",
+          "3. m l u 2a 2R 2n G y 2O < > 2~ S K S 2~ 2>",
+          "3. m l u 2a 2n 6o < ~ S ^ 3* 2s ~ <",
+          "3. F 2C 2a 2R 4n o > ~ S ^ 3* 2% K s ~ >",
+          "3. o r o r o r o r o r o n < ~ S * & 2* & % 2s ~ <",
+          "3. c A a c A a c A a c A 2< 2S * @ * % @ % 3s 2<",
+          "3. c A a c A a c A a c A 2} 3K 2* 2% s 3K 2}",
+          "2. 2c A a c A a c A a c A 2{ 3S * 2& # 4s 2{",
+          "2. 2c A a c A a c A a c A a { ~ 2s K % $ s K 2s ~ {",
+          "2. 2c A a c A a c A a c A a } ~ s K 2s K 2s K s ~ }",
+          "2. 2c A a c A a c A a c A 2a { ~ 3s K 3s ~ { c",
+          "2. c . A 2. A . t O r . A 2. { } 2~ s K s 2~ 2} c",
+          "2. c E A V 4a o R 6a 2{ } { 2} { a E c",
+          "2. c E A V 4a o R 6a R o } { } a A a E c",
+          "2. c E A V 4a O r 6a r O 4a A a E c",
+          "2. c E A V 3a t O r 6a r O o 3a A a E c",
+          "7. L 3M t 6. o 3M L",
+          "6. 6L t 4. o 6L",
+          "6. 6L 6. 6L",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "toORrqzZxnfUhHjBbD", rows: [0, 10], cols: [6, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~sSK^*%&@$#", rows: [14, 30], cols: [14, 30] },
+      // Raps the shield's rim with the axe haft; the ember in his ribs answers.
+      work: [{ ms: 260 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { y: GF2, G: GF }, vfx: [["burst", 28, 22, 2, "#c4b896"]], ms: 200 }, { ms: 320 }],
+    };
+    // Idle: the ember in his ribs breathes, brightening and dimming; he looks back over his shoulder,
+    // the horns turning with him.
+    IDLE[NAME] = idleOf([
+      { ms: 420 },
+      { recolor: { G: GF, y: GF2 }, ms: 360 },
+      { recolor: { G: GF, y: GF2, Y: "#ffffff" }, band: 1, ms: 300 },
+      { recolor: { G: GF }, ms: 300 },
+      { head: [-1, 0], ms: 460 }, { head: [-1, 0], blink: 1, ms: 120 }, { head: [-1, 0], ms: 260 },
+      { ms: 300 },
+    ]);
+  }
+  // ── The Stonegate Keeper: a slender-billed vulture who has kept the crypt's door so long the stone
+  //    has crept up him: a stone collar and shoulder under a mantle of grave-moss, his robe gone to
+  //    stone below the knee, his feet stone. The door itself is his tower shield, a carved skull under
+  //    its burning keyhole; his weapon a headstone bound to a haft. Hand-shaded, light from the upper
+  //    left, so every region is a flat colour; the hammer and the door have chars of their own.
+  {
+    const NAME = "Stonegate Keeper";
+    WARRIORS.push({
+      name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
+      regions: {
+        // stone: crevice to highlight; grave-moss and a mushroom cap
+        k: flat("#1c1a22"), s: flat("#3e3c48"), S: flat("#5a5866"), T: flat("#7a7886"), X: flat("#a2a0ae"), g: flat("#243c2a"), G: flat("#3e6040"), H: flat("#6a9050"), q: flat("#d8c8a0"),
+        // his bare head, the slender beak, the eyes
+        h: flat("#2a282e"), j: flat("#48464e"), J: flat("#6a6872"), K: flat("#8a8892"), D: flat("#56535e"), E: flat("#a6a2ac"), B: flat("#d8ceb8"), b: flat("#a49a84"), f: flat("#6af0c8"), U: flat("#d2fff2"),
+        // ghost-fire in the stone's cracks
+        n: flat("#0c0a10"), e: flat("#24a088"), w: flat("#3e6040"), W: flat("#6a9050"),
+        // the robe, its folds
+        c: flat("#101614"), a: flat("#18221e"), A: flat("#22302a"), V: flat("#30443a"), O: flat("#405848"),
+        // the belt cord and the ring of keys
+        x: flat("#3a2a1c"), i: flat("#7a7a88"), I: flat("#a8a8b6"),
+        // the sleeve
+        u: flat("#30443a"), l: flat("#405848"), m: flat("#56705e"),
+        // glove
+        C: flat("#3a2a20"), F: flat("#6e4a30"),
+        // the headstone hammer: stone, moss, iron bands, the haft
+        N: flat("#1c1a22"), P: flat("#5a5866"), Z: flat("#a2a0ae"), p: flat("#7a7886"), t: flat("#3e3c48"), v: flat("#243c2a"), Q: flat("#a8a8b6"), R: flat("#7a7a88"), d: flat("#3a2a1c"), z: flat("#5a4430"),
+        // the crypt door: stone, moss, the keyhole's fire, the iron hinges
+        "<": flat("#1c1a22"), ">": flat("#5a5866"), "{": flat("#7a7886"), "}": flat("#a2a0ae"), "~": flat("#3e3c48"), "&": flat("#0c0a10"), "@": flat("#6af0c8"), "$": flat("#24a088"), "^": flat("#3e6040"), "*": flat("#243c2a"), "%": flat("#6a9050"), "#": flat("#a8a8b6"),
+      },
+      rows: [
+        "3. 5N 5. 5h",
+        "2. N P 2Z p P N 2. 2h 2j 3J h",
+        ". N P Z p N 2p P N h 2j J 2K 2J j h",
+        ". N P Z 3N p P N h j J K 2J 2j 2k h",
+        ". N P 2p N 2p P N 2j 2J 3j n U j h 2D 3E",
+        ". N P 2p N p P t N 7j n f j h D 4E 2B",
+        ". N v w W w v w v N h 9j h . D 3E B b",
+        ". N Q R Q R Q R Q N . h 7j h 6. b",
+        "4. N d N 4. k 2h 3j 2h",
+        "5. d 4. k S 5T S k",
+        "5. z 2. s 2k S s S s S s S 2k",
+        "5. d g 2H g 2T S s g 5. 4<",
+        "5. z 3H G g S s g H g & # 2& # & } > 2<",
+        "4. u l m G g 2H g G 2H G g < > { } 2{ } { > <",
+        "3. g u l m G H 2G q 4G < > { 6< { > <",
+        "3. g u l m g G g G g G g A g < > { < > 2{ > < { ~ <",
+        "3. g u l m a g V 2g O g 2A < > < > { 2} { > < > <",
+        "3. g C F C a O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+        "4. 3C a O g A a O V 2A < > < { > 2@ > { < ~ <",
+        "4. c d A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+        "4. c z A a O V 2A a O V A < > < > { @ $ { > < ~ <",
+        "4. c d A a O V 2A a O V A < > < > 4{ > < ~ <",
+        "3. T x z T 2x T i I i 2x T < > { 6< { ~ <",
+        "3. c a d a O V i A a O I 2A & # 2& # & { > { > ~ <",
+        "3. c a R a O V A i I i V 2A < > 5} > { $ ~ <",
+        "3. c a d a G V A x a x V G A < > } & 2} & > { $ ~ <",
+        "3. c G z a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+        "3. c s d G X G S I S i G T G < > { 4} > { > ~ <",
+        "2. k G S z k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+        "2. k s S d e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S z e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+        "2. k s S d X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+        "2. k s S R s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+        "5. d k S 2T S k S 2T S k 10<",
+        "5. z 11k",
+        "",
+      ],
+      // "bare": the hammer put away and the far arm hanging; "front": turned to you, the door before
+      // him, the hammer drawn by the clips.
+      views: {
+        bare: [
+          "13. 5h",
+          "11. 2h 2j 3J h",
+          "10. h 2j J 2K 2J j h",
+          "10. h j J K 2J 2j 2k h",
+          "9. h 2j 2J 3j n U j h 2D 3E",
+          "9. h 7j n f j h D 4E 2B",
+          "10. h 9j h . D 3E B b",
+          "11. h 7j h 6. b",
+          "11. k 2h 3j 2h",
+          "10. k S 5T S k",
+          "8. s 2k S s S s S s S 2k",
+          "6. g 2H g 2T S s g 5. 4<",
+          "5. g 3H G g S s g H g & # 2& # & } > 2<",
+          "4. g u l m g 2H g G 2H G g < > { } 2{ } { > <",
+          "3. g G u l m H 2G q 4G < > { 6< { > <",
+          "3. g G u l m G g G g G g A g < > { < > 2{ > < { ~ <",
+          "3. g c u l m g V 2g O g 2A < > < > { 2} { > < > <",
+          "3. g c u l m O g A a O V g A < > < 2{ 2& 2{ < ~ <",
+          "4. c u l m O g A a O V 2A < > < { > 2@ > { < ~ <",
+          "4. c u l m O V 2A a O V A < > < 2{ 2@ 2{ < ~ <",
+          "4. c C F C O V 2A a O V A < > < > { @ $ { > < ~ <",
+          "4. c 3C O V 2A a O V A < > < > 4{ > < ~ <",
+          "3. T 2x T 2x T i I i 2x T < > { 6< { ~ <",
+          "3. c a A a O V i A a O I 2A & # 2& # & { > { > ~ <",
+          "3. c a A a O V A i I i V 2A < > 5} > { $ ~ <",
+          "3. c a G a G V A x a x V G A < > } & 2} & > { $ ~ <",
+          "3. c G S a X V G i G I O T A < > } @ 2} @ > { > ~ <",
+          "3. c s S G X G S I S i G T G < > { 4} > { > ~ <",
+          "2. k G S s k T 2S G s k T 2S < > { } 2& } { 2> ~ <",
+          "2. k s S s e k 3S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s e 2k 2S k X T 2S < > $ > 2{ > { > 2~ <",
+          "2. k s S s X s S T S 2s S T S < ^ > { 2> { > ~ ^ ~ <",
+          "2. k s S 2s S T X 2s S T X s < * ^ % ^ * ^ % ^ 2* <",
+          "6. k S 2T S k S 2T S k 10<",
+          "6. 11k",
+          "",
+        ],
+        front: [
+          "13. 4h",
+          "11. 2h j J 2j 2h",
+          "10. h j J 2K 2J 2j h",
+          "10. h j 2k 2D 2k j h",
+          "9. h 2j n U 2E f n 2j h",
+          "9. h 2j n f 2E f n 2j h",
+          "10. h 3j 2E 3j h",
+          "11. h 2j 2E 2j h",
+          "11. k 2h 2E 2h k",
+          "10. k S 2T 2B 2T S k",
+          "4. s S T X s 2k S s S 2b S s S 2k s 2T S s",
+          "3. g 2H g T S s g 2H g 2. g 2G g s S T g 2G g",
+          "2. g 3H G g S g 2H 2G 2g 4G g S g 4G g",
+          ". g H 2G g 2H g G H 2G g 2G g 2G 4< G g 3G g",
+          ". g 2G g G H 2G q 2G g 2G & # 2& # & } > 2< g 2G g",
+          ". g G g a g G g G g G g V g 2G < > { } 2{ } { > < g G g",
+          ". g m l u A g O 2g a g V A g < > { 6< { > < l g",
+          ". g m l u A a g V A a O g 2A < > { < > 2{ > < { ~ < l g",
+          "2. m l u A a O V A a O V 2A < > < > { 2} { > < > < l",
+          "2. m l u A a O V 2A a O V A < > < 2{ 2& 2{ < ~ < l",
+          "2. m l u A a O V 2A a O V A < > < { > 2@ > { < ~ < l",
+          "2. F 2C A a O V 2A a O V A < > < 2{ 2@ 2{ < ~ < C",
+          "2. 3C x T 2x i I i T 2x < > < > { @ $ { > < ~ < C",
+          "2. c a A a O V i A a O V 2A < > < > 4{ > < ~ < c",
+          "2. c a A a O V A i I i V 2A < > { 6< { ~ < c",
+          "2. c a A G O G A x a x G A G & # 2& # & { > { > ~ < c",
+          "2. G a G s O T A i A I X V S < > 5} > { $ ~ < G",
+          "2. k a S s G T G S A s X G S < > } & 2} & > { $ ~ < k",
+          ". k s G s X T 3S G k T 2S < > } @ 2} @ > { > ~ < s k",
+          ". k s S s X k 3S k X T 2S < > { 4} > { > ~ < s k",
+          ". k s S s X T k 2S k X T 2S < > { } 2& } { 2> ~ < s k",
+          ". k s S s X T S s S T X T 2S < > $ > 2{ > { > 2~ < s k",
+          ". k s S s X T s S T X s T 2S < > $ > 2{ > { > 2~ < s k",
+          "7. k S 2T S k 2. < ^ > { 2> { > ~ ^ ~ <",
+          "7. 6k 2. < * ^ % ^ * ^ % ^ 2* <",
+          "16. 10<",
+        ],
+      },
+    });
+    ANIM[NAME] = {
+      head: { chars: "hjJKDEBbnfU", rows: [0, 8], cols: [8, 29] }, eyes: { chars: "fU", to: "h" }, glow: { f: GF2, U: "#ffffff" }, top: [13, -6],
+      gear: { chars: "<>{}~&@$^*%#", rows: [11, 33], cols: [15, 28] },
+      // Knocks on his door with the hammer's foot; the keyhole answers.
+      work: [{ ms: 300 }, { gear: [-1, 0], ms: 140 }, { gear: [1, 0], recolor: { "@": GF2, $: GF }, vfx: [["burst", 28, 20, 2, "#7a7886"]], ms: 200 }, { ms: 340 }],
+    };
+    // Idle: he stands so still the stone could take him. The keyhole on his door flickers; he turns
+    // his head to it and back; a drop of water falls from the moss.
+    IDLE[NAME] = idleOf([
+      { ms: 500 },
+      { recolor: { "@": GF2, $: GF }, ms: 200 }, { ms: 300 },
+      { head: [1, 1], ms: 520 }, { head: [1, 1], blink: 1, ms: 140 }, { head: [1, 1], ms: 300 },
+      { vfx: [["dots", "#8ab4ff", 4, 19]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 4, 23]], ms: 160 }, { vfx: [["dots", "#8ab4ff", 3, 27]], ms: 160 },
+      { ms: 300 },
+    ]);
+  }
+}

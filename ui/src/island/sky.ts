@@ -65,6 +65,13 @@ const restMs = (species: string) => REST_MS * behaviorOf(species).rest;
 // The core says rested after its 30 s; a slow temper (a condor, a king) stays on past that for
 // the rest of its own (a quick one goes then: the core's rest is the shortest there is).
 const restAfter = (s: SessionView) => s.rested === true ? Math.max(0, restMs(s.species) - REST_MS) : restMs(s.species);
+/** A resting bird sleeps on the wire first (the scene's nap): it goes up only after this long, so a
+ *  bird in the sky has been idle a while and one on the wire says at a glance whether it works. */
+const FIRST_FLIGHT_MS = 4 * 60_000;
+/** Laps a flight lasts before the bird comes back to the wire and sleeps again. */
+const SORTIE_LAPS = 2;
+/** Between two flights while it keeps resting: 8 to 12 minutes, by its key, so a wire never flies in step. */
+const flyEvery = (hash: number) => (8 + (hash % 5)) * 60_000;
 /**
  * Each running subagent shows as a scout: a small Cathartes (the vultures that find food by smell)
  * taking off from its session's perch and circling low near it, gone when the subagent ends.
@@ -99,6 +106,8 @@ export class Sky {
     bird: Bird; set: SpriteSet; session: SessionView; idleAt: number | null; airborne: boolean;
     landingAt: number | null; scale: number; leaving: boolean; hash: number;
     takeoffAt: number; launchScale: number; music: boolean; part: string;
+    /** When it may next take off, and when its flight ends. */
+    flyAt?: number; landAt?: number;
     /** The thermal it circles in while up; kept while it trails another bird's. */
     thermal?: Thermal; follows?: boolean;
     /** The session whose bird's thermal it joined, while it trails it. */
@@ -161,7 +170,8 @@ export class Sky {
     const now = Clock.now();
     f.bird.want("idle", now);
     f.landingAt = now;
-    if (f.idleAt !== null) f.idleAt = now + restMs(f.session.species);
+    f.landAt = undefined;
+    f.flyAt = now + flyEvery(f.hash);
     this.draw();
   }
 
@@ -248,11 +258,13 @@ export class Sky {
       if (resting(session)) {
         if (f.idleAt === null || statusChanged) {
           f.idleAt = now;
+          f.flyAt = f.landAt = undefined;
           // A finished bird keeps its done clip until it takes off; the scene plays it.
           if (session.status === "idle" && !f.bird.isSoaring()) f.bird.want("idle", now);
         }
       } else {
         f.idleAt = null;
+        f.flyAt = f.landAt = undefined;
         if (f.bird.isSoaring()) {
           // Keep web work on its perch after landing; the scene owns its next sortie.
           f.bird.want(clipFor(session) === "fly" ? "idle" : clipFor(session), now);
@@ -374,7 +386,14 @@ export class Sky {
       }
       if (!this.active) continue;
       if (f.leaving && f.bird.gone(now)) { this.birds.delete(id); changed = true; continue; }
-      if (!f.leaving && f.idleAt !== null && ((!f.airborne && now - f.idleAt >= restAfter(f.session)) || f.bird.isSoaring())) {
+      if (f.idleAt !== null) f.flyAt ??= f.idleAt + Math.max(restAfter(f.session), FIRST_FLIGHT_MS);
+      if (!f.leaving && f.landAt !== undefined && now >= f.landAt && f.bird.isSoaring()) {
+        // Its laps flown: back to the wire, where the scene puts it to sleep, until the next flight.
+        f.bird.want("idle", now);
+        f.landingAt = now;
+        f.landAt = undefined;
+        f.flyAt = now + flyEvery(f.hash);
+      } else if (!f.leaving && f.idleAt !== null && ((!f.airborne && now >= f.flyAt!) || f.bird.isSoaring())) {
         const hash = f.hash;
         // Its species may have changed while it was up (it became king): take off as the new one.
         const set = speciesOf(id);
@@ -414,6 +433,7 @@ export class Sky {
         f.bird.soar(thermal, now);
         if (!f.airborne) {
           f.airborne = true; f.landingAt = null; f.takeoffAt = now; f.launchScale = f.scale; changed = true;
+          f.landAt = now + thermal.lapMs * SORTIE_LAPS;
         }
       }
       if (!f.airborne) continue;

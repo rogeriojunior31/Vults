@@ -7,10 +7,15 @@
 #island .model-usage .usage-pace { display: none; }
 
 .composer { position: relative; }
-.composer > .mention-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: 0; min-width: 0; max-width: none; max-height: min(240px, 35vh); overflow-y: auto; box-sizing: border-box; z-index: 5; }
+.composer > .mention-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: 0; min-width: 0; max-width: none; max-height: min(360px, 45vh); overflow-y: auto; box-sizing: border-box; z-index: 5; }
 .mention-menu .menu-item { flex: none; min-height: 36px; white-space: normal; overflow-wrap: anywhere; }
 .mention-menu strong, .mention-menu small { display: block; }
 .mention-menu small { color: var(--fg-muted); font-weight: 400; }
+.mention-menu .menu-item.has-mark { display: flex; align-items: flex-start; gap: 8px; }
+.mention-menu .mention-mark { flex: none; display: inline-flex; margin-top: 2px; color: var(--fg-muted); }
+.mention-menu .mention-text { min-width: 0; }
+.mention-menu .mention-group { padding: 8px 10px 3px; color: var(--fg-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.mention-menu .mention-group:first-child { padding-top: 4px; }
 .mention-menu .menu-item[aria-selected="true"] { background: var(--raised); }
 
 .chat-caption { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -28,6 +33,10 @@
 .chat .approval-queue button { min-height: 28px; border: 0; border-radius: var(--radius-control); background: var(--float); color: var(--fg-dim); padding: 4px 8px; font: 12px var(--font); cursor: pointer; }
 .chat .approval-queue .approval-review { min-width: 0; color: var(--warn); text-align: left; }
 .chat .approval-queue .approval-settings { margin-left: auto; }
+/* The card waiting on the user sits on the composer, the column's width; a long one scrolls inside. */
+.chat .approval-dock { display: none; flex: none; flex-direction: column; gap: 6px; width: 100%; max-width: 760px; max-height: min(60vh, 560px); margin: 0 auto 6px; overflow-y: auto; box-sizing: border-box; }
+.chat .approval-dock.on { display: flex; }
+.chat .approval-dock > .ask { flex: none; box-shadow: 0 8px 22px color-mix(in srgb, #000 28%, transparent); }
 .chat .chat-activity, .chat .approval-receipt { align-self: stretch; color: var(--fg-dim); font-size: 12px; min-width: 0; }
 .chat :is(.chat-activity, .approval-receipt, .activity-tool) > summary { cursor: pointer; min-height: 28px; box-sizing: border-box; padding: 6px 0; overflow-wrap: anywhere; }
 .chat :is(.chat-activity, .approval-receipt, .activity-tool) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

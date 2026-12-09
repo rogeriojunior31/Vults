@@ -5,8 +5,8 @@
 // never a session's bird: a session keeps its own even in front, so the flock never trades birds.
 import type { SessionView } from "../bridge";
 import { sessionKey } from "../session-key";
-import { speciesSet, type Rig } from "../character/flock";
-import { dress } from "../character/looks";
+import { figureFor, figureSet } from "../character/casts";
+import { ZECA } from "../character/zeca";
 import { specialistSpriteSet } from "../character/specialist";
 import type { SpriteSet } from "../character/sprites";
 
@@ -43,19 +43,24 @@ export function hash(text: string): number {
 /** 0.88 to 1.12, the same for a key every time: long waits that differ from bird to bird. */
 export const jitter = (key: string): number => 0.88 + (hash(key) % 25) / 100;
 
-let assigned = new Map<string, { species: string; look: string | null }>();
+let assigned = new Map<string, { species: string; look: string | null; specialist: boolean }>();
 
 /** Every session's species for this render, and a specialist's run its profile's look. */
 export function assignSpecies(shown: SessionView[]): void {
-  assigned = new Map(shown.map((s) => [key(s), { species: s.species, look: s.specialist?.look ?? null }]));
+  assigned = new Map(shown.map((s) => [key(s), { species: s.species, look: s.specialist?.look ?? null, specialist: !!s.specialist }]));
 }
 
-/** Zeca's own sprite set: the chat and the empty wire. */
-export const zecaSet = (): Rig => dress(speciesSet(zecaSpecies()), look);
+/** Zeca's own sprite set: the chat and the empty wire. He never follows the Flock's Type: he is a
+ *  drawn character only when his look is one (Settings → Zeca → Type). */
+export const zecaSet = (): SpriteSet => figureSet(zecaSpecies(), look, false);
 /** The sprite set of a session's bird, by its key ("agent:id"). Zeca wears a look, and a
  *  specialist's run its profile's (UX8-PROJ); every other bird none. */
 export const speciesOf = (k: string): SpriteSet => {
   const bird = assigned.get(k);
-  if (!bird) return speciesSet(zecaSpecies());
-  return specialistSpriteSet(bird.species, bird.look).set;
+  if (!bird) return figureSet(zecaSpecies(), null);
+  // A specialist's run is what its profile picked; any other session follows Settings → Type.
+  return bird.specialist ? specialistSpriteSet(bird.species, bird.look).set : figureSet(bird.species, null);
 };
+
+/** The face Zeca's chat shows: the drawn black vulture, or the drawn character his look is. */
+export const zecaFace = (): SpriteSet => (figureFor(zecaSpecies(), look, false) ? zecaSet() : ZECA);

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>/*TITLE*/</title>
+<style>
+body{margin:0;background:#0d0e10;color:#9a9aa6;font:12px system-ui;padding:16px}
+h1{font-size:15px;color:#d8d8de;margin:0 0 4px}p{margin:0 0 14px}
+.row{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-bottom:22px}
+.w{display:flex;flex-direction:column;gap:6px;align-items:center}
+.w b{color:#d8d8de;font-weight:600}.w i{font-style:normal;color:#6a6a76}
+canvas{image-rendering:pixelated;background:#141518}
+.sizes{display:flex;gap:10px;align-items:flex-end}
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 16px}
+</style></head><body>
+<h1>/*TITLE*/</h1>
+<p>/*LINE*/</p>
+<div id="live" class="row"></div>
+<div id="strips"></div>
+<script src="core.js"></script><script src="anim.js"></script><script src="weapons.js"></script>
+<script src="actions.js"></script><script src="moves.js"></script><script src="idles.js"></script>
+<script src="crypt.js"></script><script src="guns.js"></script><script src="techno.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), BIG = +(Q.get("s") ?? 6);
+const ERA = /*ERA*/0, crypt = WARRIORS.filter((w) => w.era === ERA), only = Q.get("only"), cast = only ? [crypt[+only]] : [WARRIORS[0], ...crypt];
+const paint = (cv, px, cw, s) => { const c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height); for (let p = 0; p < px.length; p++) if (px[p]) { c.fillStyle = px[p]; c.fillRect((p % cw) * s, Math.floor(p / cw) * s, s, s); } };
+const tiles = [];
+for (const war of cast) {
+  useSize(war);
+  const cw = W + 6, el = document.createElement("div"); el.className = "w";
+  const sizes = document.createElement("div"); sizes.className = "sizes";
+  const cvs = [BIG, 2, 1].map((s) => { const c = document.createElement("canvas"); c.width = cw * s; c.height = CH * s; sizes.appendChild(c); return [c, s]; });
+  el.append(sizes);
+  el.insertAdjacentHTML("beforeend", `<b>${war.name}</b><i>${war.species}${war.era === ERA ? "" : " (Era I, for scale)"}</i>`);
+  document.getElementById("live").appendChild(el);
+  tiles.push({ war, cw, cvs, clip: { loop: true, frames: IDLE[war.name] } });
+}
+const t0 = performance.now();
+let last = -1;
+function tick() {
+  const t = performance.now() - t0, flick = Math.floor(t / 160) % 2;
+  const FS = Q.get("f")?.split(",");
+  for (const [n, T] of tiles.entries()) {
+    const [f] = FS ? [T.clip.frames[+(FS[n] ?? FS.at(-1))] ?? T.clip.frames[0]] : frameAt(T.clip, t);
+    const px = render(T.war, f, flick, T.cw);
+    for (const [c, s] of T.cvs) paint(c, px, T.cw, s);
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+if (Q.has("strip")) for (const war of crypt) {
+  useSize(war); const cw = W + 6, d = document.createElement("div"); d.className = "strip";
+  IDLE[war.name].forEach((f, i) => { const c = document.createElement("canvas"); c.width = cw * 3; c.height = CH * 3; paint(c, render(war, f, i % 2, cw), cw, 3); d.appendChild(c); });
+  document.getElementById("strips").append(Object.assign(document.createElement("b"), { textContent: war.name }), d);
+}
+</script>
+</body></html>

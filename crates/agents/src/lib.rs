@@ -395,6 +395,35 @@ pub(crate) fn mcp_label(tool: &str) -> Option<String> {
 }
 
 /// `main.rs` for a file, the first 40 characters of a command or query.
+/// A shell tool's step is what its command does (`vults_core::shell`): a `cat` reads, a `grep`
+/// searches. Any other tool, or one with no command, keeps the activity its name gave.
+pub(crate) fn shell_step(activity: vults_core::Activity, input: &Value) -> vults_core::Activity {
+    if activity != vults_core::Activity::Run {
+        return activity;
+    }
+    let line = match input.get("command") {
+        Some(Value::String(c)) => c.clone(),
+        // `["bash", "-lc", "cargo test"]` runs its last word; `["ls", "-la"]` is the command itself.
+        Some(Value::Array(words)) => {
+            let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
+            let shell = words.first().is_some_and(|w| {
+                let w = w.rsplit(['/', '\\']).next().unwrap_or(w).trim_end_matches(".exe");
+                matches!(
+                    w,
+                    "bash" | "sh" | "zsh" | "dash" | "fish" | "pwsh" | "powershell" | "cmd"
+                )
+            });
+            if shell {
+                words.last().copied().unwrap_or_default().to_owned()
+            } else {
+                words.join(" ")
+            }
+        }
+        _ => return activity,
+    };
+    vults_core::shell::activity(&line)
+}
+
 pub(crate) fn detail(input: &serde_json::Value) -> Option<String> {
     let (field, value) = first_field(input, DETAIL_FIELDS)?;
     Some(match field {

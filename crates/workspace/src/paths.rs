@@ -37,10 +37,13 @@ const MAX_HITS: usize = 12;
 
 /// The best matches for `query` (case-insensitive, on the relative path) in `folder`. A name that
 /// starts with the query comes first, then a name that holds it, then a path that holds it; the
-/// shorter path first within each.
+/// shorter path first within each. Nothing typed yet: the folder's own top level, folders first.
 pub fn find(folder: &Path, query: &str) -> Vec<Hit> {
     let query = query.trim().to_lowercase();
-    if query.is_empty() || query.len() > 200 {
+    if query.is_empty() {
+        return top_level(folder);
+    }
+    if query.len() > 200 {
         return Vec::new();
     }
     let mut scored: Vec<(u8, usize, Hit)> = Vec::new();
@@ -102,6 +105,27 @@ pub fn find(folder: &Path, query: &str) -> Vec<Hit> {
     scored.into_iter().take(MAX_HITS).map(|(_, _, hit)| hit).collect()
 }
 
+/// What `@` shows before a letter is typed: the folder's entries, never a link nor what SKIP leaves out.
+fn top_level(folder: &Path) -> Vec<Hit> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut hits: Vec<Hit> = entries
+        .flatten()
+        .take(MAX_SEEN)
+        .filter_map(|entry| {
+            let kind = entry.file_type().ok().filter(|k| !k.is_symlink())?;
+            let path = entry.file_name().to_string_lossy().into_owned();
+            let dir = kind.is_dir();
+            (!(dir && SKIP.contains(&path.as_str()))).then_some(Hit { path, dir })
+        })
+        .collect();
+    // Folders first; hidden ones (dotfiles, .github) after what one means by "this folder".
+    hits.sort_by_key(|h| (!h.dir, h.path.starts_with('.'), h.path.to_lowercase()));
+    hits.truncate(MAX_HITS);
+    hits
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,7 +134,7 @@ mod tests {
     fn names_that_start_with_the_query_come_first_and_dependencies_stay_out() {
         let root = std::env::temp_dir().join(format!("vults-chat-paths-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for dir in ["src/auth", "node_modules/auth", ".git", "docs"] {
+        for dir in ["src/auth", "node_modules/auth", ".git", ".github", "docs"] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
         for file in [
@@ -127,7 +151,13 @@ mod tests {
         assert_eq!(paths, ["src/auth", "docs/auth-guide.md", "src/auth/token.rs"]);
         assert!(hits[0].dir && !hits[1].dir);
         assert!(find(&root, "index").is_empty(), "node_modules is never walked");
-        assert!(find(&root, "  ").is_empty());
+        let top = find(&root, "  ");
+        let top: Vec<&str> = top.iter().map(|h| h.path.as_str()).collect();
+        assert_eq!(
+            top,
+            ["docs", "src", ".github", "README.md"],
+            "nothing typed: the top level, folders first, hidden ones after, no .git or node_modules"
+        );
         assert_eq!(find(&root, "MAIN")[0].path, "src/main.rs", "case does not matter");
         std::fs::remove_dir_all(&root).unwrap();
     }

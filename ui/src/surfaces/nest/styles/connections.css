@@ -540,7 +540,7 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .nest-recent-menu-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .nest-recent-menu-item:hover { background: var(--float); }
 .nest-recent-menu-item.danger { color: var(--danger, #f87171); }
-.nest-recent-title svg { margin-right: 5px; vertical-align: -1px; color: var(--fg-dim); }
+.nest-recent-title > svg { color: var(--fg-dim); }
 .nest-recent-item.archived .nest-recent-title { color: var(--fg-dim); }
 .nest-recent-rename { min-width: 0; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--focus-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: 12px; }
 .nest-recent-confirm { position: fixed; z-index: 50; display: grid; gap: 8px; width: 260px; margin: 0; padding: 10px; box-sizing: border-box; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.35); }

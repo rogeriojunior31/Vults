@@ -1,5 +1,6 @@
 import { drawFrame, type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
+import { fullSet } from "../character/casts";
 
 /** The drop zone's border: a dashed rounded rectangle that marches. */
 export function dashes(): SVGSVGElement {
@@ -13,10 +14,11 @@ export function dashes(): SVGSVGElement {
   return svg;
 }
 
-/** Zeca's flight frames side by side (wings up, gliding, down), drawn once, for the carrying bird. */
-let strip: string | null = null;
-export function flightStrip(): string {
-  if (strip) return strip;
+/** A figure's flight frames side by side (wings up, gliding, down), drawn once per figure, for the carrying bird. */
+const strips = new WeakMap<SpriteSet, string>();
+export function flightStrip(figure: SpriteSet = ZECA): string {
+  const cached = strips.get(figure);
+  if (cached) return cached;
   const parts = ["fly_up", "glide", "fly_down"];
   const w = 37;
   const h = 17;
@@ -24,15 +26,18 @@ export function flightStrip(): string {
   canvas.width = w * parts.length;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
-  parts.forEach((part, i) => drawFrame(ctx, ZECA, { ms: 0, dx: 0, dy: 0, layers: [[part, 0, 0]] }, i * w, 0, 1));
-  strip = canvas.toDataURL();
-  return strip;
+  parts.forEach((part, i) => drawFrame(ctx, figure, { ms: 0, dx: 0, dy: 0, layers: [[part, 0, 0]] }, i * w, 0, 1));
+  const url = canvas.toDataURL();
+  strips.set(figure, url);
+  return url;
 }
 
 const faces = new WeakMap<SpriteSet, string>();
 
 /** Cache the complete resting sprite, including accessories above or beside its body. */
-export function faceImage(set: SpriteSet): string {
+export function faceImage(figure: SpriteSet): string {
+  // A warrior's from its drawing as made, not the island's small cells.
+  const set = fullSet(figure);
   const cached = faces.get(set);
   if (cached) return cached;
   const frame = set.clips.idle?.frames[0] ?? Object.values(set.clips)[0].frames[0];

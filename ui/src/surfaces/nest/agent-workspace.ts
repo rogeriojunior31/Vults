@@ -6,6 +6,8 @@ import { t } from "../../i18n";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
+import { CASTS, castOfLook, figureReady, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
+import { greetOnHover, liveFigures } from "../settings/figures";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
 import { brandTile, packMark } from "../../brands";
@@ -151,16 +153,30 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   // The open editor's room line, repainted as the instructions are typed, not only on a skill.
   let paintRoom = () => {};
   // Drawn at its shown size, 3 pixels a cell: a canvas shrunk by CSS is resampled, and smears.
-  const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false });
+  const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false, headroom: 28 });
   scene.setActive(false);
-  const motion = () => scene.setActive(active && !document.hidden && root.isConnected && !!root.querySelector(".agent-preview-hero"));
+  const motion = () => scene.setActive(active && !document.hidden && scene.canvas.isConnected);
   document.addEventListener("visibilitychange", motion);
   const syncPortrait = (node: HTMLElement, species: string, look: string) => {
     const { set } = specialistSpriteSet(species, look);
+    // A character is drawn from its own sheet, whole: the scene would blow up
+    // the island's small cells and smear its detail. 3 pixels a cell, as the scene draws a bird.
+    if (memberByLook(look) && set !== specialistSpriteSet(species, null).set) {
+      const [figure] = liveFigures([set], 3, 4);
+      figure!.classList.add("is-figure");
+      node.replaceChildren(figure!);
+      greetOnHover(node, figure!);
+      scene.setActive(false);
+      return;
+    }
     scene.update([], null, { clip: "idle", agent: "other", alone: true, set });
     scene.canvas.setAttribute("aria-hidden", "true");
     node.replaceChildren(scene.canvas);
     motion();
+    // A drawn character's sheet loads on first use: the bird stood in, it takes its place.
+    void figureReady(species, look, false).then(() => {
+      if (specialistSpriteSet(species, look).set !== set && node.isConnected) syncPortrait(node, species, look);
+    });
   };
   const portrait = (agent: Example) => {
     const node = button("", () => {
@@ -373,6 +389,25 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       .map((l): [string, string] => [l.value, t(l.label)]);
     const looksSlot = el("div", { class: "specialist-identity-looks" });
     const paintLooks = () => {
+      // Each specialist picks its own Type: a vulture (species and accessory) or one of a cast.
+      const kind = castOfLook(agent.look);
+      const typeSelect = select(t("Type"), CASTS.map((c): [string, string] => [c.id, t(c.label)]), kind, value => {
+        if (value === castOfLook(agent.look)) return;
+        ({ species: agent.species, look: agent.look } = switchCast(value, agent.species));
+        syncPortrait(hero, agent.species, agent.look);
+        paintLooks();
+      });
+      if (kind !== VULTS) {
+        const memberSelect = select(t("Character"), membersOf(kind).map((m): [string, string] => [m.lookId, t(m.label)]), agent.look, value => {
+          const m = memberByLook(value);
+          if (!m) return;
+          agent.look = m.lookId;
+          agent.species = m.species;
+          syncPortrait(hero, agent.species, agent.look);
+        });
+        looksSlot.replaceChildren(typeSelect, memberSelect);
+        return;
+      }
       const speciesSelect = select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => {
         agent.species = value;
         syncPortrait(hero, value, agent.look);
@@ -383,7 +418,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         agent.look = value;
         syncPortrait(hero, agent.species, value);
       });
-      looksSlot.replaceChildren(speciesSelect, accessorySelect);
+      looksSlot.replaceChildren(typeSelect, speciesSelect, accessorySelect);
     };
     paintLooks();
     const identity = el("section", { class: `specialist-identity${defaultsOnly ? " is-compact" : ""}` }, hero, el("div", { class: "specialist-identity-body" },

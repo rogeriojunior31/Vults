@@ -2,7 +2,7 @@ use super::*;
 
 /// `reduce` without its audit lines: the tests below are about what the app does. Every call still
 /// checks that each answer came with exactly its audit line, so all of them guard the audit log.
-fn visible(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
+pub(crate) fn visible(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
     let effects = reduce(state, input, now);
     let answers = effects
         .iter()
@@ -2372,7 +2372,7 @@ fn the_editor_comes_from_the_terminal() {
 
 // ---- the flock: which vulture each session's bird is ----
 
-fn in_project(session: &str, project: &str) -> Input {
+pub(crate) fn in_project(session: &str, project: &str) -> Input {
     in_project_event(session, project, AgentEvent::SessionStarted)
 }
 

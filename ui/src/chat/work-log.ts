@@ -378,6 +378,10 @@ export function renderActivityNode(
     kept = { node, summary, reasoningHeading, reasoning, tools, decisions, warning, plan, toolNodes: new Map() };
     cache.set(m, kept);
   }
+  // Built before the language was known on a reopened conversation: the labels follow it.
+  kept.reasoningHeading.textContent = t("Thinking details");
+  kept.reasoning.setAttribute("aria-label", t("Thinking details"));
+  kept.plan.setAttribute("aria-label", t("Plan"));
   const { data } = m;
   const rows = buildWorkLogRows(data.tools, m.ended, workLog);
   const visibleDecisions = filterDecisions(data.decisions, workLog);

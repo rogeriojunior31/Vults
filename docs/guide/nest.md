@@ -362,8 +362,8 @@ while preparation waits. A different recipient or a conversation switch rejects 
 without resetting a conversation or sending anything. Preparation errors leave a running reply
 and its permission cards active.
 
-The island's conversation with Zeca, wide, with replies in full Markdown (a link shows its address
-and is never followed); a message, **New** or another engine in either one shows in both. Cards
+The island's conversation with Zeca, wide, with replies in full Markdown (a web link opens on a
+click, its host beside it, and a file a reply names opens in your editor); a message, **New** or another engine in either one shows in both. Cards
 are answered here too, with **Deny**, **Allow** and **Always in this chat**, as on the island.
 The title bar holds the conversation's title, the engine pill (as on the island: the engine in its
 color and its model; its menu holds the engines, the models and the effort), the folder, and

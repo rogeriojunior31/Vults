@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 4865d9992ff4 -->
+<!-- source: 6a098e4fefff -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -35,14 +35,31 @@ lugar dele. Toda outra sessão é um **vult**.
 
 ![O bando do mundo todo: um grifo-do-himalaia na frente, depois um condor-dos-andes, um abutre-preto, um abutre-real-africano e um grifo](../../assets/island-flock.png)
 
-As aves encenam o que as sessões fazem: leem, bicam o fio enquanto editam, levantam voo para a web e
+As aves encenam o que as sessões fazem: leem, buscam com viradas rápidas de cabeça, bicam o fio
+enquanto editam, puxam o fio enquanto um build ou teste roda (um comando de shell conta como o que ele
+faz: um `cat` lê, um `grep` busca, um `sed -i` edita) e
 abrem as asas quando uma permissão espera (com uma marca sobre a cabeça; ao amanhecer as aves
 em descanso se aquecem de lado com uma asa meio erguida, nunca viradas para você, para nunca parecerem um card). Sessões novas chegam voando; as que terminam vão embora:
 uma sessão sai quando o processo dela termina, e uma cujo processo o Vults nunca viu rodando (nenhum
 informado, ou um que ele não consegue consultar) sai depois de um dia sem nenhum evento; o próximo evento
 dela a traz de volta.
-Com movimento reduzido, elas ficam nos poleiros. **Settings → Flock** escolhe o conjunto de espécies e
-os visitantes raros; **Settings → Zeca**, a espécie e o visual dele. [Animações](../contributing/animations.md) lista cada clipe.
+Com movimento reduzido, elas ficam nos poleiros. Uma ave só alça voo depois de um longo descanso, nunca
+por um passo. **Settings → Flock** escolhe o Tipo, o conjunto de espécies e os visitantes raros;
+**Settings → Zeca**, o Tipo, a espécie e o visual dele. [Animações](../contributing/animations.md) lista cada clipe.
+
+### Vults Warriors
+
+**Settings → Flock → Type** desenha o bando como urubus ou como os **Vults Warriors**: vinte e cinco
+figuras, uma por espécie, em cinco eras: os Alfas, os brutos da Era II (mais altos), os mortos, os
+gângsteres e os técnicos. Cada uma encena todo passo que as aves encenam, com uma cena só sua quando
+o agente planeja, manda um subagente ou vai à web. A maioria mostra também o que uma ave não mostra:
+carrega um peso quando o contexto da sessão passa de 85%, espera acordada um limite de uso em vez de
+dormir e boceja antes de cochilar. Depois de um longo descanso, vira a sua própria ave
+para voar e pousa de volta como ela mesma. Toda sessão é o guerreiro da sua espécie; o Zeca continua
+um urubu (o urubu-preto, por padrão), seja qual for o Tipo do Bando, até que **Settings → Zeca → Type** (ou a configuração
+inicial) escolha para ele um guerreiro de uma grade deles. Um especialista ou uma tarefa agendada escolhe o seu Tipo e
+personagem no editor. Nas páginas Flock e Zeca as figuras se mexem e cumprimentam o ponteiro parado
+sobre elas.
 
 <a id="zecas-seasonal-looks"></a>
 
@@ -105,7 +122,9 @@ na sessão dele (lá na frente, ele percebe você), ou **clique com o botão dir
 menu ou Shift+F10) para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
 
 Uma sessão ociosa ou concluída com sucesso mantém seu círculo verde por 30 segundos. Depois a marca
-some e, de dia, sua ave circula no céu da ilha. Abrir o Quick ou voltar do Nest mantém esse prazo.
+some e sua ave cochila no fio: uma ave dormindo é uma sessão sem nada para fazer. De dia, depois de
+cerca de quatro minutos parada, ela dá duas voltas no céu da ilha e volta a dormir, e de novo a cada
+8 a 12 minutos enquanto descansa. Abrir o Quick ou voltar do Nest mantém esse prazo.
 Trabalho, uma permissão ou uma pergunta trazem a ave de volta para baixo. Ao amanhecer, ao entardecer
 e à noite, com movimento reduzido ou animação pausada, as aves ficam pousadas; aves ociosas também
 ficam no fio enquanto toca música. A resposta concluída continua disponível depois que a marca

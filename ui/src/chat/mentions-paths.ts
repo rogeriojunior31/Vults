@@ -1,6 +1,8 @@
 import type { ChatMention, ChatProvider, SessionView } from "../bridge";
 import { NAME_BY_KIND } from "../agents";
+import { brandMark } from "../brands";
 import { el } from "../dom";
+import { icon } from "../island/icons";
 import { t, tk } from "../i18n";
 
 /** The chat's own commands, for the `/` menu: what each does, in a few words. */
@@ -18,6 +20,10 @@ export type MentionRow = {
   mention: ChatMention;
   path?: string;
   command?: string;
+  /** What the row is at a glance: a file, a folder, the agent's mark. */
+  mark?: () => Element;
+  /** The heading over the first row of its kind in the `/` menu. */
+  group?: string;
 };
 
 /** Builds a session `@` mention entry and disambiguates duplicate session titles. */
@@ -54,7 +60,7 @@ export interface MentionsHost {
   mentions: ChatMention[];
   hasMenuOpen(): boolean;
   closeMenus(): void;
-  fetchSkills?: (folder: string | null) => Promise<{ name: string; about: string }[]>;
+  fetchSkills?: (folder: string | null) => Promise<{ name: string; about: string; command?: boolean }[]>;
   fetchPaths?: (folder: string | null, query: string) => Promise<{ path: string; dir: boolean }[]>;
   onNewCommand(): void;
   onDraftEdited(): void;
@@ -65,7 +71,7 @@ export class ChatMentionsController {
   readonly menu = el("div", { class: "menu mention-menu" });
   rows: MentionRow[] = [];
   pathHits: { folder: string | null; query: string; hits: { path: string; dir: boolean }[] } | null = null;
-  skills: { folder: string | null; list: { name: string; about: string }[] } | null = null;
+  skills: { folder: string | null; list: { name: string; about: string; command?: boolean }[] } | null = null;
   pathsAsked = 0;
   index = 0;
   start = 0;
@@ -135,13 +141,20 @@ export class ChatMentionsController {
         }, () => {});
       }
       const skills = skilled ? (this.skills?.list ?? []).filter(s => !COMMANDS.some(c => c.name === s.name)) : [];
-      this.rows = [
-        ...COMMANDS.filter(c => c.name.startsWith(slash) && !(c.zeca && this.host.specialist)).map(c => ({ name: c.name, about: t(c.about) })),
-        ...skills.filter(s => s.name.startsWith(slash)).map(s => ({ name: s.name, about: s.about || t("A Claude Code skill") })),
-      ].slice(0, 30).map(c => ({
+      // A name that starts with what is typed first, then one that holds it or says it in its words.
+      const fits = (name: string, about: string) => !slash || name.includes(slash) || about.toLocaleLowerCase().includes(slash);
+      const first = (a: { name: string }, b: { name: string }) => Number(!a.name.startsWith(slash)) - Number(!b.name.startsWith(slash));
+      const own = COMMANDS.filter(c => c.name.startsWith(slash) && !(c.zeca && this.host.specialist)).map(c => ({ name: c.name, about: t(c.about), kind: "chat" as const }));
+      const theirs = (command: boolean) => skills.filter(s => !!s.command === command && fits(s.name, s.about)).sort(first)
+        .map(s => ({ name: s.name, about: s.about || (command ? t("A Claude Code command") : t("A Claude Code skill")), kind: command ? "command" as const : "skill" as const }));
+      const GROUPS = { chat: t("Chat"), command: t("Commands"), skill: t("Skills") };
+      const MARKS = { chat: "bird", command: "terminal", skill: "zap" } as const;
+      this.rows = [...own, ...theirs(true), ...theirs(false)].map((c, i, all) => ({
         label: `/${c.name}`,
         detail: c.about,
         command: c.name,
+        mark: () => icon(MARKS[c.kind], 14),
+        group: all[i - 1]?.kind === c.kind ? undefined : GROUPS[c.kind],
         mention: { token: `/${c.name}`, target: { kind: "project", cwd: "" } },
       }));
       if (!this.rows.length) {
@@ -167,14 +180,16 @@ export class ChatMentionsController {
       const duplicates = [...projects.values()].filter(p => p === project).length > 1;
       const label = t("Project: {project}", { project });
       const tokenLabel = duplicates ? t("Project: {project}", { project: cwd }) : label;
-      rows.push({ label, detail: cwd, mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "project", cwd } } });
+      rows.push({ label, detail: cwd, mark: () => icon("folder", 14), mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "project", cwd } } });
     }
     for (const s of sessions) {
-      rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · ") });
+      const agent = s.agent_name ?? NAME_BY_KIND[s.agent as keyof typeof NAME_BY_KIND] ?? t("Agent");
+      rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · "), mark: () => brandMark(s.agent, agent, 14) });
     }
     this.start = end - (typed.length + 1);
     const pathRows: MentionRow[] = [];
-    if (query && this.host.folder && this.host.fetchPaths) {
+    // Nothing typed after @ yet: the folder's top level, as soon as the menu opens.
+    if (this.host.folder && this.host.fetchPaths) {
       const hits = this.pathHits;
       if (hits && hits.folder === this.host.folder && hits.query === query) {
         for (const hit of hits.hits) {
@@ -182,6 +197,7 @@ export class ChatMentionsController {
           pathRows.push({
             label: hit.dir ? t("Folder: {path}", { path: hit.path }) : t("File: {path}", { path: hit.path }),
             detail: this.host.folder,
+            mark: () => icon(hit.dir ? "folder" : "file", 14),
             mention: { token, target: { kind: "project", cwd: this.host.folder } },
             path: token,
           });
@@ -210,26 +226,29 @@ export class ChatMentionsController {
 
   paint(): void {
     this.menu.replaceChildren(
-      ...this.rows.map((row, i) => {
+      ...this.rows.flatMap((row, i) => {
         const button = el(
           "button",
-          { class: `menu-item${i === this.index ? " on" : ""}`, onclick: () => { this.index = i; this.pick(); } },
-          el("strong", { text: row.label }),
-          el("small", { text: row.detail }),
+          { class: `menu-item${i === this.index ? " on" : ""}${row.mark ? " has-mark" : ""}`, onclick: () => { this.index = i; this.pick(); } },
+          ...(row.mark ? [el("span", { class: "mention-mark" }, row.mark())] : []),
+          el("span", { class: "mention-text" }, el("strong", { text: row.label }), el("small", { text: row.detail })),
         );
         button.id = `${this.menu.id}-${i}`;
         button.setAttribute("role", "option");
         button.tabIndex = -1;
         button.setAttribute("aria-selected", String(i === this.index));
         button.addEventListener("pointerdown", event => event.preventDefault());
-        return button;
+        if (!row.group) return [button];
+        const heading = el("div", { class: "mention-group", text: row.group });
+        heading.setAttribute("role", "presentation");
+        return [heading, button];
       }),
     );
     this.menu.classList.add("on");
     this.size();
     this.host.input.setAttribute("aria-expanded", "true");
     this.host.input.setAttribute("aria-activedescendant", `${this.menu.id}-${this.index}`);
-    this.menu.children[this.index]?.scrollIntoView?.({ block: "nearest" });
+    Array.from(this.menu.children).find(node => node.id === `${this.menu.id}-${this.index}`)?.scrollIntoView?.({ block: "nearest" });
   }
 
   size(): void {
@@ -238,7 +257,7 @@ export class ChatMentionsController {
     const composer = this.menu.parentElement?.getBoundingClientRect();
     const zoom = box.height / this.host.element.offsetHeight || 1;
     if (composer && Number.isFinite(composer.top - box.top)) {
-      this.menu.style.maxHeight = `${Math.max(40, Math.min(240, (composer.top - box.top) / zoom - 6))}px`;
+      this.menu.style.maxHeight = `${Math.max(40, Math.min(360, (composer.top - box.top) / zoom - 6))}px`;
     }
   }
 

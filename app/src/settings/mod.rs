@@ -6,6 +6,8 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+mod defaults;
+use defaults::{api_provider, fold_after, volume, zeca_species};
 pub mod chat_web;
 pub mod dictation;
 pub mod general;
@@ -314,6 +316,9 @@ pub struct Settings {
     /// Where the other sessions' birds are drawn from.
     #[serde(default)]
     pub flock: vults_core::flock::Flock,
+    /// What every bird is drawn as: a vulture of its species, or a Vults Warrior.
+    #[serde(default)]
+    pub cast: vults_core::flock::Cast,
     /// Now and then a vulture from outside the flock crosses the sky.
     #[serde(default = "yes")]
     pub visitors: bool,
@@ -532,20 +537,8 @@ pub(crate) fn web_engine() -> String {
     "brave".into()
 }
 
-fn zeca_species() -> String {
-    "atratus".into()
-}
-
-fn api_provider() -> String {
-    "anthropic".into()
-}
-
 fn yes() -> bool {
     true
-}
-
-fn volume() -> u8 {
-    50
 }
 
 pub(crate) fn natural_style() -> vults_dictation::cleanup::Style {
@@ -554,10 +547,6 @@ pub(crate) fn natural_style() -> vults_dictation::cleanup::Style {
 
 pub(crate) fn dictation_keep() -> String {
     "30".into()
-}
-
-fn fold_after() -> u32 {
-    15
 }
 
 fn usage_keep_default() -> u32 {
@@ -734,6 +723,7 @@ impl Default for Settings {
             zeca_species: zeca_species(),
             zeca_look: Default::default(),
             flock: Default::default(),
+            cast: Default::default(),
             visitors: true,
             presence: Default::default(),
             notifications: true,

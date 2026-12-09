@@ -1,5 +1,5 @@
 # Desenvolvimento no Windows
-<!-- source: fc5395a39a6d -->
+<!-- source: 1f599a73cb29 -->
 
 Compile e rode o Vults a partir de um checkout no Windows. O Linux tem a configuração própria em
 [Primeiros passos](../getting-started.md#install).
@@ -25,7 +25,11 @@ próprio ambiente. Se uma compilação anterior guardou outro gerador CMake no c
 
 O inicializador ativa o recurso de compilação `voice-vulkan` quando os cabeçalhos do Vulkan SDK,
 `glslc` e `vulkan-1.lib` estão disponíveis por `VULKAN_SDK`, `C:\VulkanSDK` ou
-`target/local-tools/vulkan`. Use `scripts\dev-windows.cmd --gpu` para exigir essa compilação,
+`target/local-tools/vulkan`. Quando nenhum deles tem o SDK, o inicializador antes prepara em
+`target/windows-vulkan` as ferramentas do SDK com versão fixa e SHA-256 verificado que o instalador
+usa (um download único de cerca de 300 MB), para o ditado rodar na GPU como no Linux: na CPU, o
+Large v3 Turbo leva cerca de duas vezes a duração da gravação.
+Use `scripts\dev-windows.cmd --gpu` para exigir essa compilação,
 ou `--cpu` como alternativa pela CPU. O SDK é uma dependência de compilação; a execução usa o
 driver Vulkan do fabricante da GPU. O inicializador informa a compilação escolhida antes de abrir.
 Compilações com GPU mapeiam temporariamente uma unidade livre de V a Z para seu cache local no

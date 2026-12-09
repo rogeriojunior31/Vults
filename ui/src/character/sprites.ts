@@ -28,6 +28,59 @@ export interface SpriteSet {
   perch?: number;
   /** The real bird's wingspan in cm (the middle of its range): the wider, the rarer its wingbeats. */
   span?: number;
+  /** A figure drawn finer than these cells (a Vults Warrior): each mapped frame is drawn from it
+   *  instead, at `fineScale` pixels a cell, its feet on the same wire. Its cells stay for 1x. */
+  fine?: Fine;
+}
+
+export interface Fine {
+  set: SpriteSet;
+  frames: WeakMap<Frame, Frame>;
+  /** Rows from the fine drawing's top-left down to the wire. */
+  perch: number;
+  /** The drawing's middle column: it stays over the cells' middle whatever size it is drawn at. */
+  pivot: number;
+  /** Drawn cells per coarse cell (the coarse sheet is the drawing resampled by it). */
+  per: number;
+}
+
+/** Rows over the wire the Nest's stage gives a figure: the most a figure's size is set by. More
+ *  room (a portrait's headroom, Quick's zoom) only keeps a hop on the canvas; it never makes a
+ *  character larger beside a bird than on the stage. */
+export const SIZE_ROOM = 116 / 3;
+
+/** Rows the tallest warrior (Era II) stands over the wire as drawn. */
+const TALLEST = 48;
+/** Rows kept free over the tallest: its take-off's hop and a raised arm stay on the canvas. */
+const HEADROOM = 4;
+
+/** Pixels a drawn cell, for a scene of `scale` pixels a cell with `room` rows over the wire. Every
+ *  figure shrinks alike (the brutes stay a third taller) to what the room holds, never past the
+ *  drawing as made nor under its cells (`fine.per` drawn cells each); under a pixel a drawn cell, 0:
+ *  the cells are drawn. Without a room (a list, a preview) only from 3x up, at its cells' size. */
+export function fineScale(fine: Fine, scale: number, room?: number): number {
+  const least = 1 / fine.per;
+  if (room) room = Math.min(room, SIZE_ROOM);
+  const fs = room ? scale * Math.max(least, Math.min(1, (room - HEADROOM) / TALLEST)) : scale >= 3 ? Math.floor(scale * least) : 0;
+  return fs >= 1 ? fs : 0;
+}
+
+/** Where a fine frame's ink sits, in the coarse cells of its set: rows from the frame's top-left
+ *  to its top (negative over it), its left and its width; null where the coarse frame is drawn. */
+export function fineBox(set: SpriteSet, frame: Frame, scale: number, room?: number): { top: number; left: number; w: number } | null {
+  const ff = set.fine?.frames.get(frame);
+  const fine = set.fine;
+  if (!ff || !fine) return null;
+  const fs = fineScale(fine, scale, room);
+  if (!fs) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity;
+  for (const [p, lx, ly] of ff.layers) {
+    const g = fine.set.parts[p] ?? [];
+    minX = Math.min(minX, lx); minY = Math.min(minY, ly);
+    maxX = Math.max(maxX, lx + Math.max(0, ...g.map((r) => r.length)));
+  }
+  const k = fs / scale;
+  return { top: (set.perch ?? 20) - (fine.perch - minY) * k, left: fine.pivot / fine.per + (minX - fine.pivot) * k, w: (maxX - minX) * k };
 }
 
 export function clipLength(clip: Clip): number {
@@ -92,14 +145,14 @@ export class FrameCache {
 
   constructor(private readonly set: SpriteSet) {}
 
-  drawShot(ctx: CanvasRenderingContext2D, shot: Shot, scale: number, colors?: Record<string, string>): void {
+  drawShot(ctx: CanvasRenderingContext2D, shot: Shot, scale: number, colors?: Record<string, string>, room?: number): void {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = shot.alpha ?? 1;
     // A banking bird is drawn, not rotated: whole cells, the same size as when it flies level.
     const step = Math.max(-2, Math.min(2, Math.round((shot.bank ?? 0) / 0.05)));
     const frame = step ? this.banked(shot.frame, shot.flip ? -step : step) : shot.frame;
-    this.draw(ctx, frame, shot.x, shot.y, scale, shot.flip, colors);
+    this.draw(ctx, frame, shot.x, shot.y, scale, shot.flip, colors, room);
     ctx.restore();
   }
 
@@ -129,7 +182,35 @@ export class FrameCache {
     scale: number,
     flip = false,
     colors?: Record<string, string>,
+    room?: number,
   ): void {
+    // A check's stand-in canvas draws rects only: the cells, one by one.
+    if (typeof ctx.drawImage !== "function") return drawFrame(ctx, this.set, frame, x, y, scale, flip, colors);
+    const fine = this.set.fine;
+    const ff = fine?.frames.get(frame);
+    const fs = fine ? fineScale(fine, scale, room) : 0;
+    if (fine && ff && fs) {
+      // The drawing, drawn once a pixel a cell and stretched by whole pixels (nearest, no blur):
+      // its middle over the cells' middle, its feet on the same wire.
+      const cache = (this.fineCache ??= new FrameCache(fine.set));
+      const e = cache.entry(ff, 1, flip, colors);
+      const pivot = flip ? frameWidth(fine.set, ff) - fine.pivot : fine.pivot;
+      const middle = flip ? frameWidth(this.set, frame) - fine.pivot / fine.per : fine.pivot / fine.per;
+      const wire = (y + frame.dy + (this.set.perch ?? 20)) * scale;
+      const smooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(e.canvas, Math.round((x + frame.dx + middle) * scale + (e.ox - pivot) * fs), Math.round(wire + (e.oy - fine.perch) * fs),
+        Math.round(e.canvas.width * fs), Math.round(e.canvas.height * fs));
+      ctx.imageSmoothingEnabled = smooth;
+      return;
+    }
+    const entry = this.entry(frame, scale, flip, colors);
+    ctx.drawImage(entry.canvas, (x + frame.dx + entry.ox) * scale, (y + frame.dy + entry.oy) * scale);
+  }
+
+  private fineCache: FrameCache | null = null;
+
+  private entry(frame: Frame, scale: number, flip: boolean, colors?: Record<string, string>) {
     const key = `${scale}|${flip ? 1 : 0}|${colors ? Object.values(colors).join(",") : ""}`;
     let byKey = this.cache.get(frame);
     if (!byKey) {
@@ -141,7 +222,7 @@ export class FrameCache {
       entry = this.render(frame, scale, flip, colors);
       byKey.set(key, entry);
     }
-    ctx.drawImage(entry.canvas, (x + frame.dx + entry.ox) * scale, (y + frame.dy + entry.oy) * scale);
+    return entry;
   }
 
   /** The frame into its own canvas, trimmed to the cells it covers (offsets may be negative). */

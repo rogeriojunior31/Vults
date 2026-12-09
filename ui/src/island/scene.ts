@@ -10,7 +10,7 @@ import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
 import { isLocal, sessionKey } from "../session-key";
 import { Bird, type Shot } from "../character/director";
-import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
+import { FrameCache, fineBox, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
 import { perchOf } from "../character/zeca";
 import { BandColors, groundOf } from "../character/edge";
 import { clipFor, emoteFor } from "./behavior";
@@ -156,7 +156,6 @@ export class Scene {
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
-
   /**
    * `zoom`: the CSS zoom of the page part it sits in (the open island's). The scene then works in
    * screen pixels: its places and wire grow with the zoom, its canvas shrinks by it, and the birds
@@ -185,11 +184,12 @@ export class Scene {
     });
   }
 
-  private size(height: number): void {
-    this.canvas.width = this.layout.width * this.dpr;
-    this.canvas.height = height * this.dpr;
-    this.canvas.style.width = `${this.layout.width / this.zoom}px`;
-    this.canvas.style.height = `${height / this.zoom}px`;
+  private get top(): number { return this.layout.headroom ?? 0; } // headroom: the layout's rows shift down by it
+  private size(rows: number): void {
+    const height = rows + this.top;
+    [this.canvas.width, this.canvas.height] = [this.layout.width * this.dpr, height * this.dpr];
+    Object.assign(this.canvas.style, { width: `${this.layout.width / this.zoom}px`, height: `${height / this.zoom}px`,
+      marginTop: this.top ? `${-this.top / this.zoom}px` : "", pointerEvents: this.top ? "none" : "" }); // headroom over what is above
   }
 
   /** A new width and places (the Nest's pane was resized, or its columns changed): `max` birds at
@@ -283,12 +283,12 @@ export class Scene {
     const { zeca, vults } = this.layout;
     const out = [];
     if (this.zeca && zeca) out.push({ key: this.zeca.key,
-      x: zeca.x + 10 * zeca.scale, y: zeca.wire - (perchOf(this.zeca.set) - 6) * zeca.scale, scale: zeca.scale });
+      x: zeca.x + 10 * zeca.scale, y: this.top + zeca.wire - (perchOf(this.zeca.set) - 6) * zeca.scale, scale: zeca.scale });
     for (const [key, v] of this.vults) {
       if (v.leaving) continue;
       const at = vults.at(v.slot);
       out.push({ key, x: at.x + 10 * vults.scale,
-        y: at.wire - (perchOf(v.set) - 6) * vults.scale, scale: vults.scale });
+        y: this.top + at.wire - (perchOf(v.set) - 6) * vults.scale, scale: vults.scale });
     }
     return out;
   }
@@ -463,7 +463,7 @@ export class Scene {
     const z = this.layout.zeca;
     if (!this.zeca || !z) return null;
     const h = (perchOf(this.zeca.set) + 3) * z.scale;
-    return { x: z.x, y: z.wire - h + 3 * z.scale, w: BIRD_W * z.scale, h };
+    return { x: z.x, y: this.top + z.wire - h + 3 * z.scale, w: BIRD_W * z.scale, h };
   }
 
   /** The vult under the pointer looks at you; `null` lets them all be. A dozing one stays asleep,
@@ -589,7 +589,7 @@ export class Scene {
    * Draws the mark over a bird's head for its state, centred over whatever head pose it is in
    * (in flight there is no head layer: no mark). Returns when it next changes.
    */
-  private emote(f: Flock, shot: Shot, scale: number, now: number, top = -Infinity, extraEmote: string | null = null): number {
+  private emote(f: Flock, shot: Shot, scale: number, now: number, top = -Infinity, extraEmote: string | null = null, room?: number): number {
     const name = f.roosting ? "sleep" : (f.emote ?? extraEmote);
     const clip = name && this.layout.emotes ? (f.set.emotes?.[name] ?? reactionEmoteClip(f.set, name)) : undefined;
     // Asleep the head is turned back onto the back, its own part: the mark sits over its crown.
@@ -597,13 +597,16 @@ export class Scene {
     if (!clip || !head || shot.flip) return Infinity;
     const mark = frameAt(clip, now);
     const size = extent(f.set, mark);
-    const headW = Math.max(0, ...(f.set.parts[head[0]] ?? []).map((r) => r.length));
-    let x = shot.x + shot.frame.dx + head[1] + Math.round((headW - size.w) / 2) + 2;
-    let y = shot.y + shot.frame.dy + head[2] - size.h - 1;
+    // A warrior drawn finer than its cells: the mark goes over the drawing shown, not the cells.
+    const fine = fineBox(f.set, shot.frame, scale * this.dpr, room);
+    const headX = fine ? fine.left : head[1], headY = fine ? fine.top : head[2];
+    const headW = fine ? fine.w : Math.max(0, ...(f.set.parts[head[0]] ?? []).map((r) => r.length));
+    let x = Math.round(shot.x + shot.frame.dx + headX + (headW - size.w) / 2) + 2;
+    let y = Math.floor(shot.y + shot.frame.dy + headY) - size.h - 1;
     // No room over the head (a tall bird in a list row, Zeca in a hat): the mark goes beside it.
     if (y < top) {
       // Beside the head, as far as the narrow list canvas allows.
-      x = Math.min(shot.x + shot.frame.dx + head[1] + headW + 1, this.layout.width / scale - size.w);
+      x = Math.min(shot.x + shot.frame.dx + headX + headW + 1, this.layout.width / scale - size.w);
       y = top;
     }
     this.ctx.globalAlpha = 1;
@@ -697,7 +700,7 @@ export class Scene {
     // Each bird's band in its agent's color; a tool the theme has no color for, "other"'s.
     const accent = (f: Flock) => this.accents.of(f.set, colors[f.tint ?? f.agent] || colors.other, colors.ground);
     const { wire, vults, zeca } = this.layout;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform?.(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); if (this.top) ctx.setTransform?.(1, 0, 0, 1, 0, this.top * this.dpr);
     ctx.fillStyle = colors.wire;
     if (wire !== null)
       ctx.fillRect(0, wire * this.dpr, this.canvas.width, this.dpr);
@@ -753,7 +756,7 @@ export class Scene {
         } else next = Math.min(next, v.glanceUntil - now);
       }
       const s = v.bird.shot(now);
-      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v));
+      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v), (vults.at(v.slot).wire + this.top) / vults.scale);
       if (v.key === this.highlighted && !v.bird.isFlying()) {
         const at = vults.at(v.slot), d = this.dpr;
         ctx.fillStyle = colors.mark ?? colors.wire;
@@ -766,7 +769,7 @@ export class Scene {
         ctx.fillStyle = colors.remote;
         ctx.fillRect(Math.round((at.x + BIRD_W * vults.scale - 3) * d), Math.round((at.wire - 3) * d), Math.max(2, Math.round(2 * d)), Math.max(2, Math.round(2 * d)));
       }
-      next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));
+      next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity, null, (vults.at(v.slot).wire + this.top) / vults.scale));
       next = Math.min(next, v.bird.nextChange(now));
     }
     if (this.zeca && zeca && !inSky(this.zeca)) {
@@ -791,9 +794,9 @@ export class Scene {
         next = Math.min(next, z0.signatureAt - now);
       }
       const z = this.zeca.bird.shot(now, !!zr?.blinking && !z0.roosting && !paused);
-      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca));
+      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca), (zeca.wire + this.top) / zeca.scale);
       // A hat lifts the top of his head: with no room over it, the mark goes beside it.
-      next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0, zr?.emote ?? null));
+      next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0, zr?.emote ?? null, (zeca.wire + this.top) / zeca.scale));
       next = Math.min(next, this.zeca.bird.nextChange(now));
     }
     ctx.globalAlpha = 1;

@@ -56,6 +56,20 @@ export const NEST_SHORTCUTS: NestShortcutDef[] = [
     when: "chatTab && !modalOpen",
   },
   {
+    id: "prev-chat",
+    label: tk("Previous conversation"),
+    about: tk("Opens the conversation above this one in the conversations list."),
+    defaultBinding: "Alt+Up",
+    when: "chatTab && !modalOpen",
+  },
+  {
+    id: "next-chat",
+    label: tk("Next conversation"),
+    about: tk("Opens the conversation below this one in the conversations list."),
+    defaultBinding: "Alt+Down",
+    when: "chatTab && !modalOpen",
+  },
+  {
     id: "focus-composer",
     label: tk("Focus message box"),
     about: tk("Moves focus into the Chat composer."),

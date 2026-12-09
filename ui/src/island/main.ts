@@ -7,6 +7,7 @@ import { actorChat, sharedChat } from "../chat/shared-backend";
 import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
+import { onFigureReady, setCast } from "../character/casts";
 import { resting, setNestHolds, setNestOpen } from "./fsm";
 import { createIsland } from "./render";
 import { moltSeason, setMolt } from "../character/director";
@@ -135,7 +136,7 @@ const changeView = savedTransition(() => island.chat.flushDraft(), () => {
   island.chat.receive({ kind: "error", message: t("Could not change the view. Your draft stays here; try again.") });
 });
 Dock.routeLayout((x, y, w, h) => void Bridge.layout(x, y, w, h));
-island.render({ sessions: [], approval: null, alerts: [] });
+island.render({ sessions: [], approval: null, alerts: [], cast: "vults" });
 // Where it lives first: only the Island preset says hello (by the panel it would open the island
 // by the tray at every start; Quiet and Paused show nothing at rest). The hello waits for the
 // name, and goes without it if the app cannot say. A new preset redraws at once (Paused empties
@@ -173,10 +174,13 @@ Bridge.onView((view) => {
   // A card waiting in any of Quick's chats keeps dictation away, shown or not.
   dictation.context(view, island.chats().some(chat => chat.hasWaitingApproval()));
   setZecaLook(view.look ?? null);
+  setCast(view.cast);
   island.render(view);
   dictationViewReady = true;
 });
 // Zeca's stream is his chat's, whichever recipient Quick shows; a specialist's goes to its own.
+// A drawn character's sheet arrived: the bird drawn in its place gives way.
+onFigureReady(() => island.render(island.last()));
 Bridge.onChat((d) => island.companion.receive(d));
 Bridge.onChatSync((s) => island.companion.sync(s));
 Bridge.onChatResume(() => { for (const chat of island.chats()) chat.refreshResume(); });

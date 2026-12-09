@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: b451e9f4f5b5 -->
+<!-- source: 1e201ebc9e64 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -143,7 +143,9 @@ Numa pasta git, o Vults salva os arquivos antes e depois de cada turno, em refs 
 repositório (`refs/vults/checkpoints/…`): nenhum commit, nenhuma branch, e o índice nunca é tocado.
 **Voltar para cá** numa mensagem mantém a conversa até aquele turno. Também pode devolver os arquivos
 como estavam então, mas só numa worktree própria (veja acima) onde nenhuma outra conversa ou
-subagente está trabalhando; em qualquer outro lugar, volta só a conversa e diz por quê.
+subagente está trabalhando; em qualquer outro lugar, volta só a conversa e diz por quê. Numa
+mensagem sua antes da última, o mesmo botão diz **Editar daqui**: a conversa volta para antes daquela
+mensagem, e as palavras dela voltam para a caixa, para você mudar e enviar de novo.
 
 Antes de qualquer mudança, o diálogo lista cada arquivo que a volta mudaria: um diff quando dá para
 mostrar, e uma linha para cada arquivo binário, arquivo grande demais para mostrar, link simbólico ou
@@ -205,8 +207,9 @@ conversa continua; uma resposta que já está chegando mantém o que começou us
 
 ## Mencionando o bando
 
-Numa conversa com pasta, **@** e algumas letras também listam os arquivos e pastas dela
-(`File: src/main.rs`, `Folder: src/auth`), primeiro. Escolher um coloca o caminho no rascunho como
+Numa conversa com pasta, **@** sozinho lista o topo da pasta (pastas primeiro, as ocultas no fim),
+e **@** com algumas letras lista os arquivos e pastas dela (`File: src/main.rs`,
+`Folder: src/auth`), primeiro, cada um com o seu ícone de arquivo ou pasta. Escolher um coloca o caminho no rascunho como
 texto, como `@src/main.rs`, para o agente abrir onde roda; controle de versão, dependências e
 pastas de build ficam de fora. Uma pasta solta no chat entra do mesmo jeito, pelo caminho completo,
 e nunca é copiada.
@@ -371,6 +374,8 @@ Na lista do Ninho cada conversa tem um menu (**⋯**): **Fixar** a mantém no to
 além das 200 guardadas; **Renomear**; **Arquivar** a guarda em *Arquivadas*, no fim da lista, onde
 **Desarquivar** a traz de volta; **Excluir…** pergunta antes, com *Manter* como resposta padrão. O
 Quick lista as fixadas primeiro e deixa as arquivadas de fora.
+Um clique duplo no título da conversa, no alto (ou **F2** nele), a renomeia ali mesmo: **Enter** ou
+clicar fora guarda o nome novo, **Esc** mantém o antigo.
 
 A busca do Ninho olha títulos, pastas e motores de uma vez e, a partir de duas letras, também o que
 foi dito em todas as conversas, lido do banco local: uma conversa achada pelas palavras mostra a linha
@@ -416,10 +421,11 @@ põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenh
 conversas dele, e uma busca continua achando-as.
 
 Enquanto o Zeca ou um especialista responde, você pode abrir outra conversa daquele chat ou começar uma nova: a resposta continua
-por trás, com *Replying…* ao lado dela em Recentes (*Waiting for you* enquanto um card dela espera a sua
+por trás, com *Respondendo…* ao lado dela em Recentes (*Esperando por você* enquanto um card dela espera a sua
 resposta), e reabrir a conversa mostra a resposta enquanto ela vem, com esse card para você responder
 ali; nada o responde por você. Uma conversa com mensagens na fila para depois da
-resposta espera a resposta terminar.
+resposta espera a resposta terminar. Quando uma resposta termina enquanto você está em outra conversa,
+Recentes a marca como *Concluído*, ou *Falhou* quando o turno terminou num erro, até você abri-la.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
 sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma
@@ -479,11 +485,15 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho
   lista os comandos do chat: `/remember`, `/forget`, `/continue` e `/new`, que começa uma conversa
   nova na hora. O chat de um especialista lista só `/new`: a memória do Zeca e as outras sessões
-  ficam de fora dele. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista as suas
-  skills (`~/.claude/skills` e o `.claude/skills` da pasta, lidos localmente) pelo nome e descrição;
-  escolher uma põe `/nome` no rascunho.
-- Quando o agente te pergunta algo (`AskUserQuestion` do Claude Code), o card mostra cada pergunta
-  com as opções: um clique em cada volta como a sua resposta, ou escreva a sua e aperte **Enter**.
+  ficam de fora dele. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista os seus
+  comandos personalizados (`~/.claude/commands` e o `.claude/commands` da pasta) e as suas skills
+  (`~/.claude/skills` e o `.claude/skills` da pasta), lidos localmente, cada grupo com o seu título e
+  a descrição inteira; o que você digita acha um nome ou palavras da descrição. Escolher um põe
+  `/nome` no rascunho.
+- Quando o agente te pergunta algo (`AskUserQuestion` do Claude Code), o card mostra uma pergunta por
+  vez (*Pergunta 1 de 2*, com setas para ir e voltar), cada opção numa linha com o seu número: um
+  clique em cada, ou o número dela, responde e mostra a próxima; as respostas voltam juntas, ou
+  escreva a sua e aperte **Enter**. Respondida, ela aparece como *Pergunta respondida* na conversa.
   O acesso total nunca responde uma pergunta por você. Enquanto um card de permissão espera,
   escrever e apertar **Enter** também responde: um não com as suas palavras, que o Claude Code lê (o
   Codex e os agentes ACP recebem um não simples).
@@ -501,9 +511,14 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   mais antiga mostra o botão quando o ponteiro passa sobre ela. Um bloco de código tem o seu próprio
   **Copy**. Se a cópia falhar, o botão avisa e permite tentar de novo.
 - Tanto Quick quanto Room mostram títulos, listas, citações, código e tabelas. Código e tabelas
-  largas têm uma área de rolagem própria que aceita foco pelo teclado. Links continuam como
-  texto, com o endereço ao lado do rótulo; um endereço solto aparece como um. `~~texto~~` risca o
-  texto, e listas `- [ ]` / `- [x]` ganham as suas caixas. O código é colorido pela linguagem do
+  largas têm uma área de rolagem própria que aceita foco pelo teclado. No Nest, um link para um
+  endereço da web abre com um clique onde Configurações → Geral manda abrir links (o navegador do
+  sistema com Ctrl+clique), com o domínio ao lado das palavras para que ele não se passe por outro;
+  qualquer outro (`javascript:`, `file:`) continua como texto. Um arquivo que a resposta cita em
+  código, como `src/main.ts:12`, ganha um ícone de arquivo e abre naquela linha no editor que o
+  **Abrir no** usa. Citações têm suas próprias listas e parágrafos, e os `> [!NOTE]`, `[!TIP]`,
+  `[!IMPORTANT]`, `[!WARNING]` e `[!CAUTION]` do GitHub aparecem como notas coloridas com título.
+  `~~texto~~` risca o texto, e listas `- [ ]` / `- [x]` ganham as suas caixas. O código é colorido pela linguagem do
   bloco (comentários, strings, números, palavras-chave; um bloco `diff` pelas suas linhas), e um bloco
   com mais de 20.000 caracteres fica sem cor.
 - Um turno que falha diz por quê, com **Try again**: ele envia as mesmas palavras e arquivos mais uma
@@ -518,7 +533,8 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 - **Ctrl+F** (**⌘F**) busca na conversa: conta as mensagens que batem, **Enter** e
   **Shift+Enter** passam por elas, **Escape** fecha.
 - No Nest, **Ctrl+N** começa uma conversa nova e **Ctrl+B** mostra ou recolhe a lista de conversas
-  ao lado do Chat, como o botão à esquerda do cabeçalho dele. **Configurações → Atalhos de teclado**
+  ao lado do Chat, como o botão à esquerda do cabeçalho dele. **Alt+↑** e **Alt+↓** abrem a conversa
+  acima ou abaixo nessa lista. **Configurações → Atalhos de teclado**
   lista todas as teclas do Nest e do chat.
 - **Ctrl+K** abre a paleta: sessões, as abas do Nest, **Nova conversa**, as suas conversas salvas,
   as páginas das Configurações e os temas (**Tema: Claro**…, trocado na hora). Quando você digita,
@@ -588,12 +604,15 @@ resultado informado**; o Vults não inventa pensamento nem trata a duração do 
 medido de pensamento. O Codex mostra seus resumos públicos de raciocínio; motores que não fornecem
 detalhes informam isso.
 
-Somente uma aprovação pendente fica expandida por vez. **Revisar aprovação** volta àquela
-solicitação exata; Anterior/Próxima seleciona outra sem responder. Cartões novos entram subindo
-com uma transição curta, desativada com movimento reduzido. Cartões respondidos viram registros
-recolhidos com o escopo disponível nos detalhes. O fim do turno expira os cartões sem resposta como
-**Cancelado**. Ler mensagens anteriores preserva sua rolagem; o controle de revisão continua
-acessível acima da conversa.
+Um cartão esperando por você fica logo acima da caixa de mensagem, como em qualquer chat, e a
+conversa acima dele continua rolando; respondido, ele vira um registro na conversa, onde foi
+pedido. Só um cartão em espera aparece por vez: com mais de um, **Revisar aprovação** e
+Anterior/Próxima sobre ele selecionam outro sem responder. Enquanto uma permissão espera, a caixa de
+mensagem avisa que o que você escrever a nega e diz ao agente o que fazer no lugar (nos motores que
+aceitam palavras junto do não). Quando outra conversa espera um cartão, uma linha acima da caixa de
+mensagem diz **Esperando por você** com o título dela, e **Abrir conversa** leva até lá. Cartões
+novos entram subindo com uma transição curta, desativada com movimento reduzido. Cartões respondidos viram registros recolhidos com o escopo disponível nos
+detalhes. O fim do turno expira os cartões sem resposta como **Cancelado**.
 
 A atividade é salva localmente com a conversa, com segredos reconhecidos ocultados, tamanho de detalhes limitado e aviso explícito
 quando reduzida. Reabrir mostra apenas o histórico: nunca repete um comando ou resposta de permissão.

@@ -11,6 +11,7 @@ import { LABS } from "../../labs";
 import { THEMES } from "../../theme";
 import { OUTPUT_LANGUAGES, STYLES } from "../../dictation-styles";
 import { FLOCKS } from "./flock-pools";
+import { CASTS, FIGURES } from "../../character/casts";
 import { button } from "./pieces";
 
 export interface SettingDiffEntry {
@@ -63,6 +64,7 @@ const SIMPLE_SPECS: SimpleSpec[] = [
   { prop: "zecaLook", label: tk("What he wears"), patch: (value: AppSettings["zecaLook"]) => ({ field: "zecaLook", value }) },
   { prop: "zecaSpeaks", label: tk("When Zeca speaks unasked"), patch: (value: AppSettings["zecaSpeaks"]) => ({ field: "zecaSpeaks", value }) },
   { prop: "flock", label: tk("The flock draws from"), patch: (value: AppSettings["flock"]) => ({ field: "flock", value }) },
+  { prop: "cast", label: tk("Type"), patch: (value: AppSettings["cast"]) => ({ field: "cast", value }) },
   { prop: "visitors", label: tk("Rare visitors"), patch: (value: boolean) => ({ field: "visitors", value }) },
   { prop: "memory", label: tk("Zeca's memory"), patch: (value: boolean) => ({ field: "memory", value }) },
   { prop: "journalSummary", label: tk("A summary of each day"), patch: (value: boolean) => ({ field: "journalSummary", value }) },
@@ -128,7 +130,7 @@ const engineName = (none: string) => (value: unknown): string => {
   return NAME_BY_ID[id] ?? id;
 };
 
-const LOOK_LABELS = LOOK_GROUPS.flatMap((g) => g.looks.map((l) => [l.value, l.label] as const));
+const LOOK_LABELS = [...LOOK_GROUPS.flatMap((g) => g.looks.map((l) => [l.value, l.label] as const)), ...FIGURES.map((m) => [m.lookId, m.label] as const)];
 
 /** Each setting's value in the words and units its Settings page uses. */
 const FORMAT: Partial<Record<string, (value: never) => string>> = {
@@ -153,6 +155,7 @@ const FORMAT: Partial<Record<string, (value: never) => string>> = {
   chatAccess: named(ACCESS_OPTIONS.map((a) => [a.id, a.label] as const)),
   zecaSpeaks: named([["now", tk("Now")], ["debrief", tk("On your return")], ["never", tk("Never")]]),
   flock: named(FLOCKS.map((f) => [f.value, f.label] as const)),
+  cast: named(CASTS.map((c) => [c.id, c.label] as const)),
   // A combined look ("hat+glasses") reads as both of its names.
   zecaLook: (look: string) => look.split("+").map(named(LOOK_LABELS)).join(" + "),
   zecaSpecies: (id: string) => { const s = SPECIES.find((x) => x.id === id); return s ? t(s.name) : id; },

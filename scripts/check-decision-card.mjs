@@ -430,6 +430,23 @@ const session = {
   assert.ok(chatCard.querySelector(".ask-diff-preview"), "Shared Chat ask card renders pre-approval diff preview");
 }
 
+{
+  // Several questions read one at a time, the first unanswered shown; the arrows move between them.
+  const model = {
+    tool: "AskUserQuestion", target: "", contextLabel: "Folder", contextValue: "/work/app", headingLabel: "Question", armKey: "q-steps",
+    questions: [{ question: "Which database?", options: ["Postgres", "SQLite"] }, { question: "Which port?", options: ["5432", "8080"] }],
+    picks: ["Postgres", ""],
+  };
+  const card = renderChatAskCard(model, { keys: {}, onAnswer() {}, onPickOption() {} });
+  const items = card.querySelectorAll(".ask-question");
+  assert.deepEqual(items.map(q => q.hidden), [true, false], "the first unanswered question is the one shown");
+  assert.equal(card.querySelector(".ask-step-count").textContent, "Question 2 of 2");
+  card.querySelectorAll(".ask-step")[0].click();
+  assert.deepEqual(items.map(q => q.hidden), [false, true], "back shows the answered one, its pick kept");
+  const unanswered = renderChatAskCard({ ...model, questions: [model.questions[0]], picks: [] }, { keys: {}, onAnswer() {}, onPickOption() {} });
+  assert.equal(unanswered.querySelector(".ask-steps"), null, "one question has no steps");
+}
+
 // 2. Change plan... (revisePlan) in both Quick Island and Nest Flock.
 {
   const calls = [];

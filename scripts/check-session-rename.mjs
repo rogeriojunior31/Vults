@@ -22,6 +22,8 @@ class Element {
   getAttribute(name) { return this.attributes[name]; }
   focus() { focused = this; }
   select() {}
+  after(node) { const list = this.parent.children; list.splice(list.indexOf(this) + 1, 0, node); node.parent = this.parent; }
+  remove() { const list = this.parent?.children; if (list) list.splice(list.indexOf(this), 1); this.parent = null; }
 }
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 const windowListeners = {};
@@ -72,4 +74,45 @@ assert.equal(sessionName({ ...session, project: "agent-a18df", roost: "rogerioju
 const render = readFileSync(new URL("../ui/src/island/render.ts", import.meta.url), "utf8");
 assert.match(render, /renaming: \(on\) => \{ renamingMenu = on; holdKeys\("rename", on\); \}/, "renaming holds the island's keyboard");
 assert.match(render, /if \(!menu && renamingMenu\) \{ renamingMenu = false; holdKeys\("rename", false\); \}/, "a menu closed elsewhere gives the keyboard back");
-console.log("check-session-rename: Rename takes the keyboard, the field keeps the focus, Enter sends the name and gives the keys back");
+// The Nest's title: a double-click renames the conversation in place; Alt+Up/Down step through Recent.
+const titleBundle = await build({ configFile: false, root, logLevel: "silent", build: {
+  write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/chat-title.ts`, formats: ["es"] },
+} });
+const titleCode = titleBundle[0].output.find(part => part.type === "chunk").code;
+const { renameOnTitle, stepConversation } = await import(`data:text/javascript;base64,${Buffer.from(titleCode).toString("base64")}`);
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const rows = [
+  { id: 1, title: "Old", updatedMs: 10, current: false },
+  { id: 2, title: "Pinned", updatedMs: 5, current: false, pinned: true },
+  { id: 3, title: "Shown", updatedMs: 20, current: true },
+  { id: 4, title: "Gone", updatedMs: 30, current: false, archived: true },
+];
+const calls = [];
+const fakeChat = { conversations: async () => rows, renameConversation: async (id, name) => { calls.push(["rename", id, name]); return true; }, openConversation: id => calls.push(["open", id]) };
+const bar = new Element("root");
+const heading = new Element("h2");
+heading.textContent = "Shown";
+bar.append(heading);
+let refreshed = 0;
+renameOnTitle(heading, () => fakeChat, () => { refreshed++; });
+heading.listeners.dblclick();
+await tick();
+const titleField = bar.children.find(node => node.tag === "input");
+assert.ok(titleField && heading.hidden, "a double-click puts a field in place of the title");
+assert.equal(titleField.value, "Shown", "the field starts with the current name");
+assert.equal(focused, titleField, "the field has the focus");
+titleField.value = "  Better name ";
+titleField.listeners.keydown({ key: "Enter", preventDefault() {} });
+await tick();
+assert.deepEqual(calls, [["rename", 3, "Better name"]], "Enter renames the current conversation, trimmed");
+assert.ok(!heading.hidden && !bar.children.includes(titleField) && refreshed === 1, "the title comes back and is read again");
+heading.listeners.keydown({ key: "F2", preventDefault() {} });
+await tick();
+const again = bar.children.find(node => node.tag === "input");
+again.value = "Not this";
+again.listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+assert.equal(calls.length, 1, "Escape keeps the old name");
+await stepConversation(fakeChat, -1);
+await stepConversation(fakeChat, 1);
+assert.deepEqual(calls.slice(1), [["open", 2], ["open", 1]], "up opens the one above in Recent (pinned first), down the one below; archived ones are skipped");
+console.log("check-session-rename: Rename takes the keyboard, the field keeps the focus, Enter sends the name and gives the keys back; the Nest's title renames in place and Alt+Up/Down step through Recent");

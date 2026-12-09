@@ -1,0 +1,62 @@
+/* The Chat's side panel: the conversations column's twin. One top row holds the tabs and the panel's own
+   buttons, sections read as text under a small label, and a list with nothing in it says so in a line
+   instead of a box. Folded, the panel keeps the shared vertical strip (pages.css). */
+
+/* Closed (its X, or Side panel) it is [hidden]: its own display must not bring it back. */
+.nest-memory[hidden] { display: none !important; }
+.nest-memory:not(.panel-folded) { position: relative; display: flex; flex-direction: column; padding: 0; background: var(--chrome); border-left-color: var(--chrome-line); }
+.nest-memory:not(.panel-folded) > .panel-tools { position: absolute; top: 8px; right: 8px; z-index: 2; min-height: 0; margin: 0; }
+.nest-memory:not(.panel-folded) > .panel-tools > strong { display: none; }
+.nest-memory .panel-fold { width: 28px; height: 28px; }
+/* The tab row's line runs under the buttons too. */
+.nest-memory > .workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(var(--chrome-line), var(--chrome-line)) 0 43px / 100% 1px no-repeat; }
+
+/* Tabs: underlined in the mark's colour, as Specialists' are; the right padding leaves room for the buttons. */
+/* Narrow, the tabs scroll sideways under their own row and never run under the buttons. */
+.nest-memory .workspace-tabs { flex: none; align-items: stretch; gap: 16px; height: 44px; margin-right: 76px; padding: 0 0 0 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.nest-memory .workspace-tab { flex: none; padding: 0 1px; border-radius: 0; background: none; color: var(--fg-muted); font: 500 13px/1 var(--font); transition: color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.nest-memory .workspace-tab:hover { color: var(--fg); }
+.nest-memory .workspace-tab.on { background: none; color: var(--fg-bright); box-shadow: inset 0 -2px 0 var(--mark); }
+.nest-memory .workspace-body { padding: 16px 16px 24px; }
+
+/* Memory: what it is in one line, then two labelled lists. The tab already says Memory. */
+.nest-memory .memory-heading-group { margin: 0 0 20px; padding: 0; border: 0; }
+.nest-memory .memory-heading { display: none; }
+.nest-memory .memory-heading-group p { color: var(--fg-muted); font-size: 12.5px; line-height: 1.5; }
+.nest-memory .memory-part { margin: 0 0 20px; }
+.nest-memory .memory-part > h4 { margin: 0 0 8px; font: 600 11px/1.2 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
+.nest-memory .memory-count { padding: 0; background: none; color: var(--fg-muted); font: 500 11px/1 var(--font); }
+/* Something waiting keeps the warning's colour; nothing waiting is not a warning. */
+.nest-memory .memory-proposals:has(> .view-state.empty) > h4 .memory-count { color: var(--fg-muted); }
+.nest-memory .memory-part > .view-state.empty { display: block; margin: 0; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--fg) 10%, transparent); border-radius: 8px; background: none; box-shadow: none; }
+.nest-memory .memory-part > .view-state.empty .view-state-mark { display: none; }
+.nest-memory .memory-part > .view-state.empty h3 { margin: 0; font: 500 13px/1.4 var(--font); color: var(--fg-dim); }
+.nest-memory .memory-part > .view-state.empty p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-muted); }
+
+/* Changes: where they come from as one switch, the diff's options as plain toggles. */
+.nest-memory .workspace-sources { margin: 0 0 12px; }
+.nest-memory .workspace-sources button { min-height: 28px; padding: 4px 6px; line-height: 1.2; white-space: nowrap; }
+.nest-memory .workspace-diff-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 12px; }
+.nest-memory .workspace-diff-toolbar > :is(button, select) { min-height: 26px; padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg-muted); font-size: 12px; }
+.nest-memory .workspace-diff-toolbar > :is(button, select):hover { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
+.nest-memory .workspace-diff-toolbar > button[aria-pressed="true"] { border-color: var(--border); color: var(--fg); }
+.nest-memory .workspace-empty { margin: 0 0 16px; color: var(--fg-muted); font-size: 12.5px; line-height: 1.5; }
+.nest-memory .git-ship { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--chrome-line); }
+.nest-memory .git-ship-why { color: var(--fg-muted); font-size: 12px; }
+
+/* Project: three sections under small labels, a line between them, one field per row with its label above. */
+.nest-memory .workspace-notes-head { margin: 0 0 4px; }
+.nest-memory .workspace-notes-head strong { font: 600 11px/1.2 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
+.nest-memory .workspace-hint { margin: 0 0 12px; color: var(--fg-muted); font-size: 12.5px; line-height: 1.5; }
+.nest-memory .workspace-defaults { margin: 0 0 20px; padding: 0 0 20px; border-bottom: 1px solid var(--chrome-line); }
+.nest-memory .project-actions { margin: 20px 0 0; padding: 20px 0 0; border-top: 1px solid var(--chrome-line); }
+.nest-memory .workspace-default { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 10px; }
+.nest-memory .workspace-default > span { color: var(--fg-dim); font-size: 12px; }
+.nest-memory .workspace-default-input { width: 100%; min-height: 32px; border-radius: 8px; font-size: 13px; }
+.nest-memory .workspace-notes { width: 100%; min-height: 120px; border-radius: 8px; font-size: 13px; }
+.nest-memory .workspace-notes-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; }
+.nest-memory .workspace-notes-count { color: var(--fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.nest-memory .workspace-notes-note { margin: 6px 0 0; color: var(--fg-muted); font-size: 12px; }
+.nest-memory .workspace-notes-note:empty { display: none; }
+/* A button kept hidden (Try again, before anything failed) stays hidden: .btn sets display and would beat [hidden]. */
+.nest-memory .btn[hidden] { display: none; }

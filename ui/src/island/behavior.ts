@@ -8,7 +8,8 @@ const BY_STATUS: Partial<Record<SessionView["status"], string>> = {
   question: "question",
   finished: "done",
   failed: "fail",
-  ratelimited: "sleep",
+  // A drawn figure waits it out under its own weather; a bird sleeps (director.ts, NEAREST_STEP).
+  ratelimited: "waiting",
   idle: "idle",
   thinking: "think",
 };
@@ -18,12 +19,18 @@ const BY_ACTIVITY: Record<NonNullable<SessionView["activity"]>, string> = {
   search: "search",
   edit: "edit",
   run: "run",
-  web: "fly",
-  plan: "read",
-  subagent: "search",
+  // A web or connector tool is a step like any other (a click of computer use is one). A drawn
+  // figure acts these three out as its own; a bird plays its nearest (director.ts, NEAREST_STEP).
+  // A bird flies only when it has rested a long time (sky.ts), never per step.
+  web: "web",
+  plan: "plan",
+  subagent: "subagent",
   think: "think",
   work: "run",
 };
+
+/** Context this full, in percent: a drawn figure shoulders the load over its step. */
+const HEAVY_AT = 85;
 
 /** Music is playing: Zeca dances, and the flock's idle birds court on the wire instead of soaring. */
 let music = false;
@@ -46,7 +53,9 @@ export function clipFor(s: SessionView): string {
   if (s.status === "finished" && s.rested === true) return clipFor({ ...s, status: "idle" });
   if (s.status === "idle") return music ? "court" : sunning() ? "sun" : "idle";
   if (s.status !== "working") return BY_STATUS[s.status] ?? "idle";
-  return s.activity ? BY_ACTIVITY[s.activity] : "run";
+  const step = s.activity ? BY_ACTIVITY[s.activity] : "run";
+  // "a|b": a if the figure has it, else b (director.ts, playable): a bird keeps playing its step.
+  return (s.context_percent ?? 0) >= HEAVY_AT ? `heavy|${step}` : step;
 }
 
 /** The mark over a bird's head: the states worth seeing at a glance. Working needs none. */

@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
 import { distroFailure } from "../../machine-errors";
+import { inFolder } from "./workspace";
 
 export type { EditorFound };
 export type OpenInBackend = {
@@ -97,5 +98,21 @@ export function createOpenIn(backend: OpenInBackend): {
     openFile: async (path, line) => { await load(); await openWith(preferred(), path, line); },
     label: () => preferred().name,
     relabel: () => { for (const p of painters) p(); },
+  };
+}
+
+/** A reply's links and files (markdown.ts marks them, ChatPanel catches the click). */
+export function replyOpeners(
+  openLink: ((url: string) => Promise<void>) | undefined,
+  openIn: () => ReturnType<typeof createOpenIn> | null,
+  folder: () => string | null,
+): { openLink?: (url: string) => void; openFile: (path: string, line: number | null) => void } {
+  return {
+    openLink: openLink ? url => void openLink(url).catch(error => console.warn("open link", error)) : undefined,
+    // In the editor *Open in* defaults to; a relative path is the chat's folder's.
+    openFile: (path, line) => {
+      const editor = openIn(), at = folder();
+      if (editor && at) editor.openFile(inFolder(at, path), line).catch(error => console.warn("open file", error));
+    },
   };
 }
