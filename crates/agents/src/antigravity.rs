@@ -252,6 +252,18 @@ pub fn metrics_files(
     if install && line.is_none() {
         next["statusLine"]["stack_with_default"] = true.into();
     }
+    // refreshInterval is Claude Code's timer: agy drops the unknown key whenever it saves its
+    // settings, and our status then read outdated again on every start. One the user set stays.
+    let theirs = current
+        .get("statusLine")
+        .and_then(|l| l.get("refreshInterval"))
+        .is_some();
+    if install
+        && !theirs
+        && let Some(l) = next.get_mut("statusLine").and_then(Value::as_object_mut)
+    {
+        l.shift_remove("refreshInterval");
+    }
     Ok(vec![
         (
             hooks,

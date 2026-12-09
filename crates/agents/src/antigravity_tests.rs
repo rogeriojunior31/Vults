@@ -61,6 +61,27 @@ fn cli_metric_setup_preserves_and_restores_the_previous_status_command() {
 }
 
 #[test]
+fn an_installed_status_line_stays_current_after_agy_saves_its_settings() {
+    let root = std::env::temp_dir().join(format!("vults-agy-refresh-{}", std::process::id()));
+    let settings = root.join(".gemini/antigravity-cli/settings.json");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    let dirs = Dirs::home_only(&root);
+    let hook = root.join("bin/vults-hook");
+    let files = metrics_files(&dirs, &hook, true).unwrap();
+    let plan = vults_agent_config::json_bundle::preview(&files).unwrap();
+    vults_agent_config::json_bundle::apply(&files, &plan.fingerprint, std::time::SystemTime::now()).unwrap();
+    // agy rewrites its settings with only the keys it knows; nothing of ours may be one it drops.
+    let written = vults_agent_config::read_json(&settings).unwrap();
+    assert!(written["statusLine"].get("refreshInterval").is_none());
+    let again = metrics_files(&dirs, &hook, true).unwrap();
+    assert!(
+        again.iter().all(|(_, before, next)| before == next),
+        "a second install changes nothing"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_real_session_reads_as_steps() {
     let updates = updates();
     let first = &updates[0];

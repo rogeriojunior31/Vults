@@ -22,6 +22,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Antigravity**: its hooks no longer ask to be updated every time the app starts. Antigravity drops a status line option it does not know when it saves its settings, and the app read that as an outdated install.
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.
 - **Nest**: a conversation's menu (⋯) floats beside its button, upwards by the last one, instead of opening inside the list and pushing it down.
 - **Nest**: deleting a conversation asks in a box that floats beside its ⋯, like the menu, instead of inside the list; a click elsewhere closes either.
