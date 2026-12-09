@@ -2236,6 +2236,7 @@ export default {
   "Every session is its species' character. Zeca stays a vulture unless you pick him one.": "每个会话都是其物种的角色。Zeca 仍是一只秃鹫，除非你为他选一个角色。",
   "A vulture in his own feathers, or a character of a drawn cast.": "保留自己羽毛的秃鹫，或某个绘制阵容中的角色。",
   "He is a vulture until you pick him a character; the Flock's Type does not change him.": "在你为他选择角色之前，他是一只秃鹫；鸟群的类型不会改变他。",
+  "Zeca's other options, in Settings": "Zeca 的其他选项，在设置中",
   "Carrion Knight · Black vulture": "腐肉骑士 · 黑头美洲鹫",
   "Ash Pyromancer · Bearded vulture": "灰烬火法师 · 胡兀鹫",
   "Dusk Hunter · Turkey vulture": "黄昏猎手 · 红头美洲鹫",

@@ -2236,6 +2236,7 @@ export default {
   "Every session is its species' character. Zeca stays a vulture unless you pick him one.": "Cada sessão é o personagem da sua espécie. O Zeca continua urubu, a menos que você escolha um para ele.",
   "A vulture in his own feathers, or a character of a drawn cast.": "Um urubu com as próprias penas, ou um personagem de um elenco desenhado.",
   "He is a vulture until you pick him a character; the Flock's Type does not change him.": "Ele é um urubu até você escolher um personagem para ele; o Tipo do Bando não o muda.",
+  "Zeca's other options, in Settings": "As outras opções do Zeca, nas Configurações",
   "Carrion Knight · Black vulture": "Cavaleiro da Carniça · Urubu-de-cabeça-preta",
   "Ash Pyromancer · Bearded vulture": "Piromante das Cinzas · Abutre-barbudo",
   "Dusk Hunter · Turkey vulture": "Caçador do Crepúsculo · Urubu-de-cabeça-vermelha",

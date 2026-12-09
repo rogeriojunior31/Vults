@@ -2236,6 +2236,7 @@ export default {
   "Every session is its species' character. Zeca stays a vulture unless you pick him one.": "Cada sesión es el personaje de su especie. Zeca sigue siendo un buitre, salvo que le elijas uno.",
   "A vulture in his own feathers, or a character of a drawn cast.": "Un buitre con sus propias plumas, o un personaje de un elenco dibujado.",
   "He is a vulture until you pick him a character; the Flock's Type does not change him.": "Es un buitre hasta que le elijas un personaje; el Tipo de la Bandada no lo cambia.",
+  "Zeca's other options, in Settings": "Las demás opciones de Zeca, en Ajustes",
   "Carrion Knight · Black vulture": "Caballero de la Carroña · Zopilote negro",
   "Ash Pyromancer · Bearded vulture": "Piromante de Ceniza · Quebrantahuesos",
   "Dusk Hunter · Turkey vulture": "Cazador del Ocaso · Aura gallipavo",

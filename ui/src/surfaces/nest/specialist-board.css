@@ -307,7 +307,7 @@ section.agent-preview .agent-preview-save {
 .nest-specialists-pane:has(.agent-preview.is-roster) { display: flex; padding: 0; overflow: hidden; }
 .nest-specialists-pane > .agent-profiles { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: visible; }
 .nest-specialists-pane:not(:has(.agent-preview.is-roster)) > .agent-profiles { flex: none; display: block; }
-.zeca-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px 20px; box-sizing: border-box;
+.zeca-card { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 14px 20px; box-sizing: border-box;
   padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px;
   background: radial-gradient(ellipse 45% 90% at 8% 50%, color-mix(in srgb, var(--mark) 14%, transparent), transparent 72%), var(--float); }
 .zeca-card-text { min-width: 0; }
@@ -317,9 +317,27 @@ section.agent-preview .agent-preview-save {
 .zeca-card-actions [hidden] { display: none; }
 .zeca-card-toggle.secondary { margin-left: auto; background: transparent; border-color: transparent; color: var(--fg-dim); }
 .zeca-card-toggle.secondary:hover { background: var(--raised); border-color: var(--border); color: var(--fg); }
-.zeca-card-face { width: 96px; height: 96px; border-radius: 12px; background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%); display: grid; place-items: center; }
-.zeca-card-face canvas { width: 96px; height: 96px; image-rendering: pixelated; }
+.zeca-card-face { width: 140px; height: 150px; border-radius: 12px; background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%); display: grid; place-items: center; }
+.zeca-card-face canvas { image-rendering: pixelated; }
 .zeca-card-face.off { opacity: 0.45; filter: grayscale(1); }
 
 /* Nothing picked is not a warning: the count stays quiet at zero. */
 section.agent-preview .agent-preview-count.is-zero { border-color: var(--border); background: transparent; color: var(--fg-dim); }
+
+/* His look, picked in the card: the Type beside the figures of the one picked. */
+.zeca-card-look { grid-column: 1 / -1; border-top: 1px solid var(--border); padding-top: 14px; }
+.zeca-card-look[hidden] { display: none; }
+.zeca-look { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.zeca-look-figures { max-height: min(60vh, 560px); overflow: auto; padding-right: 4px; }
+.zeca-look-group { margin: 12px 0 6px; font: 600 var(--text-s)/1.3 var(--font); color: var(--fg-dim); }
+.zeca-look-group:first-child { margin-top: 0; }
+.zeca-look .species-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.zeca-look .species { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 8px 10px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; color: var(--fg); text-align: center; cursor: pointer; }
+.zeca-look .species:hover { border-color: var(--fg-muted); }
+.zeca-look .species.on { border-color: var(--mark); box-shadow: inset 0 0 0 1px var(--mark); cursor: default; }
+.zeca-look .species canvas { image-rendering: pixelated; }
+.zeca-look .species-name { font-size: var(--text-s); font-weight: 600; color: var(--fg-bright); }
+.zeca-look .species-latin { font-size: 11px; color: var(--fg-dim); }
+.zeca-card .btn.on { border-color: var(--mark); }
+@media (max-width: 640px) { .zeca-look { grid-template-columns: 1fr; } }

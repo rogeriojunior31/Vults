@@ -159,8 +159,8 @@ export interface NestBackend {
   media: (action: MediaAction) => void;
   /** The header's moon: ends do not disturb. */
   endDnd: () => void;
-  /** The footer's *Zeca's look*: Settings › Flock & Zeca. */
-  look: () => void;
+  /** The footer's *Zeca's look* opens Settings › Flock & Zeca; his card picks one in place. */
+  look: () => void; dressZeca: (next: { species: string; look: string }) => Promise<void>;
   /** The size switch (ADR 0006), with the tab shown now to keep the place. */
   size: (size: Size, tab: string) => void;
   savePlace?: (tab: string) => Promise<void>;
@@ -779,7 +779,7 @@ export function createNest(
     ...backend.routines, openSettings: () => backend.settings("tasks"),
     openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete);
-  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
+  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), dress: next => backend.dressZeca(next), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
