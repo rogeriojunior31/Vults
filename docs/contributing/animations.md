@@ -148,7 +148,9 @@ pill has no room over the heads and keeps its badges.
   and goes on its way, never landing; it passes behind the cards and rows, never over their text.
   Off in Settings → Flock; none with reduced motion or while the island is hidden.
 - An idle or successfully finished session keeps a green circle for 30 seconds, then loses the
-  mark and takes off into the shared sky below the island. Core owns the monotonic rest deadline;
+  mark and dozes on the wire: a sleeping bird has nothing to do. By day, after four minutes at rest,
+  it flies two laps of the shared sky below the island and comes back to sleep, then again every 8
+  to 12 minutes (by its key) while it rests. Core owns the monotonic rest deadline;
   metadata, navigation and returning from the Nest never restart it. The done clip and species'
   signature play on the perch during that grace period; the finished reply stays available.
   Each session keeps its bird across compact/open transitions, at its own phase and lap speed.

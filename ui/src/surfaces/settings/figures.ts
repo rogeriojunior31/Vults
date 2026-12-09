@@ -13,6 +13,9 @@ import "./figures.css";
 
 interface Live {
   canvas: HTMLCanvasElement;
+  /** On the page once: a canvas is built before its card is placed, so only one that left stops. */
+  placed?: boolean;
+  born: number;
   set: SpriteSet;
   x: number;
   y: number;
@@ -42,8 +45,9 @@ function tick(): void {
   if (document.hidden) return;
   const now = performance.now();
   for (const l of live) {
-    if (l.canvas.isConnected) paint(l, now);
-    else live.delete(l);
+    if (l.canvas.isConnected) { l.placed = true; paint(l, now); }
+    // Never placed within a minute: it was built and dropped.
+    else if (l.placed || now - l.born > 60_000) live.delete(l);
   }
   if (!live.size) {
     window.clearInterval(timer);
@@ -78,7 +82,7 @@ export function liveFigures(sets: readonly SpriteSet[], scale = 3, room = 6): HT
     canvas.style.height = `${(WIRE + 2) * scale}px`;
     canvas.setAttribute("aria-hidden", "true");
     const ink = inks[n]!;
-    const l: Live = { canvas, set, x: Math.round((W - (ink.right - ink.left)) / 2 - ink.left), y: WIRE - perchOf(set), scale, hoverAt: null, cache: new FrameCache(set) };
+    const l: Live = { canvas, set, x: Math.round((W - (ink.right - ink.left)) / 2 - ink.left), y: WIRE - perchOf(set), scale, hoverAt: null, cache: new FrameCache(set), born: performance.now() };
     paint(l, 0);
     if (!still()) {
       live.add(l);

@@ -105,7 +105,9 @@ on the open island, focus it and press the menu key or Shift+F10) for its quick 
 news waits in the open island.
 
 An idle or successfully finished session keeps its green circle for 30 seconds. Then the mark goes
-and, by day, its bird circles in the island's sky. Opening Quick or returning from the Nest keeps
+and its bird dozes off on the wire, so a sleeping bird is one with nothing to do. By day, after about
+four minutes at rest, it flies two laps of the island's sky and comes back to sleep, then again
+every 8 to 12 minutes while it rests. Opening Quick or returning from the Nest keeps
 that deadline. Work, a permission or a question brings the bird back down. At dawn, dusk and night,
 with reduced motion or paused animation, birds stay perched; idle birds also stay on the wire while
 music plays. The finished reply remains available after the green mark goes.

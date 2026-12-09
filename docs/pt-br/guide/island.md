@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: e030057fdf7d -->
+<!-- source: 7c836467856f -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -120,7 +120,9 @@ na sessão dele (lá na frente, ele percebe você), ou **clique com o botão dir
 menu ou Shift+F10) para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
 
 Uma sessão ociosa ou concluída com sucesso mantém seu círculo verde por 30 segundos. Depois a marca
-some e, de dia, sua ave circula no céu da ilha. Abrir o Quick ou voltar do Nest mantém esse prazo.
+some e sua ave cochila no fio: uma ave dormindo é uma sessão sem nada para fazer. De dia, depois de
+cerca de quatro minutos parada, ela dá duas voltas no céu da ilha e volta a dormir, e de novo a cada
+8 a 12 minutos enquanto descansa. Abrir o Quick ou voltar do Nest mantém esse prazo.
 Trabalho, uma permissão ou uma pergunta trazem a ave de volta para baixo. Ao amanhecer, ao entardecer
 e à noite, com movimento reduzido ou animação pausada, as aves ficam pousadas; aves ociosas também
 ficam no fio enquanto toca música. A resposta concluída continua disponível depois que a marca

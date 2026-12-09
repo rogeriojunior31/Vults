@@ -1,5 +1,5 @@
 # Animações
-<!-- source: bec26dfa835c -->
+<!-- source: 4caf8aedf0ab -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -165,7 +165,9 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   e segue o caminho, sem nunca pousar; ele passa por trás dos cards e das linhas, nunca por cima do texto deles.
   Desligue em Settings → Flock; nenhum com movimento reduzido ou enquanto a ilha está escondida.
 - Uma sessão ociosa ou concluída com sucesso mantém um círculo verde por 30 segundos, depois perde a
-  marca e decola para o céu compartilhado abaixo da ilha. O core controla o prazo monotônico de repouso;
+  marca e cochila no fio: uma ave dormindo não tem nada para fazer. De dia, depois de quatro minutos
+  parada, ela dá duas voltas no céu compartilhado abaixo da ilha e volta a dormir, e de novo a cada 8
+  a 12 minutos (conforme a sua chave) enquanto descansa. O core controla o prazo monotônico de repouso;
   metadados, navegação e a volta do Nest nunca o reiniciam. O clipe de concluído e a assinatura da
   espécie tocam no poleiro durante esse intervalo; a resposta concluída continua disponível.
   Cada sessão mantém a sua ave nas transições entre compacto e aberto, na própria fase e velocidade de volta.
