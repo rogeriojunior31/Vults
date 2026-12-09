@@ -348,7 +348,7 @@ export function createNest(
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
-  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 240, 1120, 0.72, () => setMemory(false, true));
+  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
   memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
   const memoryButton = el(
