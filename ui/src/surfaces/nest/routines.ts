@@ -4,8 +4,7 @@ import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { nextRunWords, outcomeWords, refusal, scheduleWords } from "../../chat/scheduled-mark";
 import { specialistSpriteSet } from "../../character/specialist";
-import { drawFrame, frameAt } from "../../character/sprites";
-import { icon } from "../../island/icons";
+import { faceCanvas } from "./face";
 import { initialDraft, renderRoutineEditor, type EditorDraft } from "./routines-editor";
 
 export interface NestRoutinesApi {
@@ -32,24 +31,8 @@ function birdIcon(species: string, look: string): HTMLElement {
   const wrap = el("span", { class: "routine-bird" });
   wrap.dataset.species = species;
   wrap.dataset.look = look;
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 48;
-  canvas.setAttribute("aria-hidden", "true");
-  const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
-  if (ctx) {
-    const { set } = specialistSpriteSet(species, look);
-    const frame = frameAt(set.clips.idle, 0);
-    const left = Math.min(...frame.layers.map(([, x]) => x));
-    const top = Math.min(...frame.layers.map(([, , y]) => y));
-    const right = Math.max(...frame.layers.map(([part, x]) => x + Math.max(...set.parts[part].map((r) => r.length))));
-    const bottom = Math.max(...frame.layers.map(([part, , y]) => y + set.parts[part].length));
-    const scale = Math.max(1, Math.min(2, Math.floor(40 / Math.max(right - left, bottom - top))));
-    drawFrame(ctx, set, frame, Math.floor((48 / scale - right + left) / 2) - left - frame.dx, Math.floor((48 / scale - bottom + top) / 2) - top - frame.dy, scale);
-    wrap.append(canvas);
-  } else {
-    wrap.append(icon("bird", 18, 1.8));
-  }
+  // The one rule for small faces (face.ts): a bird and a character at the same zoom, the head whole.
+  wrap.append(faceCanvas(specialistSpriteSet(species, look).set, 48, "routine-face"));
   return wrap;
 }
 

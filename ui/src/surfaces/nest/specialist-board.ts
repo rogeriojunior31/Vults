@@ -4,8 +4,7 @@ import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { specialistSpriteSet } from "../../character/specialist";
-import { fullSet } from "../../character/casts";
-import { drawFrame, frameAt } from "../../character/sprites";
+import { faceCanvas } from "./face";
 import { icon, type IconName } from "../../island/icons";
 import { statusText } from "../../island/views";
 
@@ -161,30 +160,10 @@ function profileName(profile: AgentProfile): string {
   return profile.built_in ? t(profile.title) : profile.title;
 }
 
+// Every small face is cut by one rule (face.ts): the same zoom for a bird and a character, the head whole.
 function birdFace(profile: AgentProfile, column: SpecialistColumn): HTMLCanvasElement {
-  const canvas = el("canvas", { class: "specialist-board-face" });
-  canvas.width = 112;
-  canvas.height = 112;
-  canvas.setAttribute("aria-hidden", "true");
-
-  const ctx = canvas.getContext?.("2d");
-  if (!ctx) return canvas;
-
-  const set = fullSet(specialistSpriteSet(profile.species, profile.look).set);
-  const clip = (column === "asleep" ? set.clips.sleep : undefined) ?? set.clips.idle;
-  const frame = frameAt(clip, 0);
-  const left = Math.min(...frame.layers.map(([, x]) => x));
-  const top = Math.min(...frame.layers.map(([, , y]) => y));
-  const right = Math.max(
-    ...frame.layers.map(([part, x]) => x + Math.max(...set.parts[part].map((row) => row.length))),
-  );
-  const bottom = Math.max(...frame.layers.map(([part, , y]) => y + set.parts[part].length));
-  const span = Math.max(1, right - left, bottom - top);
-  const scale = Math.max(1, Math.min(2, Math.floor(104 / span)));
-  const dx = Math.floor((112 / scale - right + left) / 2) - left - frame.dx;
-  const dy = Math.floor((112 / scale - bottom + top) / 2) - top - frame.dy;
-  drawFrame(ctx, set, frame, dx, dy, scale);
-  return canvas;
+  const set = specialistSpriteSet(profile.species, profile.look).set;
+  return faceCanvas(set, 48, "specialist-board-face", column === "asleep" ? "sleep" : "idle");
 }
 
 function statusLineFor(column: SpecialistColumn, session: SessionView | null): string {

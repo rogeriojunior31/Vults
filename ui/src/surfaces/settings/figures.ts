@@ -2,9 +2,10 @@
 // the pointer resting on it, as Zeca's page does with the species. One timer for every card on the
 // page; it stops once none is left in the DOM.
 import { CASTS, castNow, type CastEntry, type CastId } from "../../character/casts";
-import { drawFrame, frameAt, type Frame, type SpriteSet } from "../../character/sprites";
+import { FrameCache, frameAt, type Frame, type SpriteSet } from "../../character/sprites";
 import { perchOf } from "../../character/zeca";
 import { el } from "../../dom";
+import { STAGE_ROOM } from "../../island/scene-layouts";
 import { t } from "../../i18n";
 import { faceCanvas } from "../nest/face";
 import { saveSetting } from "./pieces";
@@ -18,6 +19,7 @@ interface Live {
   scale: number;
   hoverAt: number | null;
   shown?: Frame;
+  cache: FrameCache;
 }
 
 const live = new Set<Live>();
@@ -31,7 +33,9 @@ function paint(l: Live, now: number): void {
   l.shown = frame;
   const c = l.canvas.getContext("2d")!;
   c.clearRect(0, 0, l.canvas.width, l.canvas.height);
-  drawFrame(c, l.set, frame, l.x, l.y, l.scale);
+  // The island's own drawing: a character from its fine sheet at the size the wire gives it
+  // beside a bird drawn at the same scale, never fitted to the card.
+  l.cache.draw(c, frame, l.x, l.y, l.scale, false, undefined, STAGE_ROOM);
 }
 
 function tick(): void {
@@ -61,7 +65,7 @@ function inkOf(set: SpriteSet): { left: number; right: number } {
 /** One canvas per set, all on one wire line and as wide as the widest (a row of cards compares at
  *  a glance), each drawn centred at `scale` pixels a cell. `room` leaves space for the greeting's
  *  raised wings. */
-export function liveFigures(sets: readonly SpriteSet[], scale = 2, room = 6): HTMLCanvasElement[] {
+export function liveFigures(sets: readonly SpriteSet[], scale = 3, room = 6): HTMLCanvasElement[] {
   const inks = sets.map(inkOf);
   const W = Math.max(...inks.map((i) => i.right - i.left)) + room * 2;
   const WIRE = Math.max(...sets.map(perchOf)) + room;
@@ -74,7 +78,7 @@ export function liveFigures(sets: readonly SpriteSet[], scale = 2, room = 6): HT
     canvas.style.height = `${(WIRE + 2) * scale}px`;
     canvas.setAttribute("aria-hidden", "true");
     const ink = inks[n]!;
-    const l: Live = { canvas, set, x: Math.round((W - (ink.right - ink.left)) / 2 - ink.left), y: WIRE - perchOf(set), scale, hoverAt: null };
+    const l: Live = { canvas, set, x: Math.round((W - (ink.right - ink.left)) / 2 - ink.left), y: WIRE - perchOf(set), scale, hoverAt: null, cache: new FrameCache(set) };
     paint(l, 0);
     if (!still()) {
       live.add(l);

@@ -1,6 +1,6 @@
 import { Bridge } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
-import { CASTS, castNow, figureSet, fullSet, onFigureReady, setCast, VULTS, type CastEntry, type CastMember } from "../../../character/casts";
+import { CASTS, castNow, figureSet, onFigureReady, setCast, VULTS, type CastEntry, type CastMember } from "../../../character/casts";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
 import { FLOCK_POOLS, FLOCKS } from "../flock-pools";
@@ -35,7 +35,7 @@ function flockBirds(ctx: SettingsPageContext): HTMLElement {
 function castRoster(cast: CastEntry): HTMLElement {
   const groups = cast.groups.length ? cast.groups : [{ id: "", label: "" }];
   const rowOf = (members: readonly CastMember[], title: string): HTMLElement[] => {
-    const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+    const canvases = liveFigures(members.map((m) => figureSet(m.species, m.lookId, false)));
     const list = el("ul", { class: "flock-birds warrior-era" }, ...members.map((m, n) => figureCard(canvases[n]!, ...splitLabel(m.label), null)));
     list.setAttribute("aria-label", title || t(cast.label));
     return title ? [el("h3", { class: "species-family", text: title }), list] : [list];

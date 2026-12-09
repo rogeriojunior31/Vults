@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
-import { CASTS, castOfLook, figureReady, fullSet, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
+import { CASTS, castOfLook, figureReady, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
 import { greetOnHover, liveFigures } from "../settings/figures";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
@@ -162,7 +162,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     // A character is drawn from its own sheet, whole: the scene would blow up
     // the island's small cells and smear its detail. 3 pixels a cell, as the scene draws a bird.
     if (memberByLook(look) && set !== specialistSpriteSet(species, null).set) {
-      const [figure] = liveFigures([fullSet(set)], 3, 4);
+      const [figure] = liveFigures([set], 3, 4);
       figure!.classList.add("is-figure");
       node.replaceChildren(figure!);
       greetOnHover(node, figure!);

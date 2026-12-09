@@ -5,13 +5,14 @@
 import { AGENTS as REGISTRY } from "../../agents";
 import { Bridge, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type VoiceStatus } from "../../bridge";
 import { brandMark } from "../../brands";
-import { CASTS, figureSet, fullSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastEntry, type CastMember } from "../../character/casts";
+import { CASTS, figureSet, memberByLook, membersOf, onFigureReady, setCast, switchCast, VULTS, type CastEntry, type CastMember } from "../../character/casts";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
-import { drawFrame, frameAt, type Clip, type SpriteSet } from "../../character/sprites";
+import { FrameCache, frameAt, type Clip, type SpriteSet } from "../../character/sprites";
 import { perchOf } from "../../character/zeca";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { el } from "../../dom";
+import { STAGE_ROOM } from "../../island/scene-layouts";
 import { failure } from "../../errors";
 import { LANGUAGES, setLang, t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
@@ -83,13 +84,16 @@ const announce = (text: string) => { live.textContent = ""; window.setTimeout(()
 /** Canvases that animate while their step is shown: one timer repaints them all. */
 let birds: { canvas: HTMLCanvasElement; set: () => SpriteSet; clip: () => Clip; scale: number; wire: number }[] = [];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const caches = new WeakMap<SpriteSet, FrameCache>();
+const cacheOf = (set: SpriteSet): FrameCache => { let c = caches.get(set); if (!c) caches.set(set, (c = new FrameCache(set))); return c; };
 function paintBirds(): void {
   if (document.hidden) return;
   const now = performance.now();
   for (const b of birds) {
     const set = b.set(), ctx = b.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, b.canvas.width, b.canvas.height);
-    drawFrame(ctx, set, reduced ? b.clip().frames[0]! : frameAt(b.clip(), now), 10, b.wire - perchOf(set), b.scale);
+    // The island's drawing: a character from its fine sheet at its size beside a bird, never fitted.
+    cacheOf(set).draw(ctx, reduced ? b.clip().frames[0]! : frameAt(b.clip(), now), 10, b.wire - perchOf(set), b.scale, false, undefined, STAGE_ROOM);
   }
 }
 window.setInterval(paintBirds, 100);
@@ -122,7 +126,7 @@ function castGroups(c: CastEntry, picked: CastMember | null, pick?: (m: CastMemb
   return groups.flatMap((g) => {
     const members = membersOf(c.id).filter((m) => !c.groups.length || m.group === g.id);
     if (!members.length) return [];
-    const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+    const canvases = liveFigures(members.map((m) => figureSet(m.species, m.lookId, false)));
     const cards = members.map((m, n) => figureCard(canvases[n]!, ...splitLabel(m.label), pick ? m === picked : null, pick && (() => pick(m))));
     const list = el(pick ? "div" : "ul", { class: pick ? "species-grid" : "flock-birds setup-wire" }, ...cards);
     list.setAttribute("aria-label", g.label ? t(g.label) : t(c.label));
@@ -378,9 +382,9 @@ function zecaStep(): HTMLElement[] {
             : [
                 el("h2", { class: "setup-label", text: t("Vultures of the Americas") }),
                 el("div", { class: "species-grid" }, ...SPECIES.filter((x) => x.family === "new-world").map(speciesCard)),
-                // The one picked from the far list keeps it open.
-                fold("fold:species", t("Vultures of Africa, Europe and Asia"), others.some((x) => x.id === zecaSpecies),
-                  el("div", { class: "species-grid" }, ...others.map(speciesCard))),
+                // Open, as the Warriors' eras are: every species shows, grouped by where it lives.
+                el("h2", { class: "setup-label", text: t("Vultures of Africa, Europe and Asia") }),
+                el("div", { class: "species-grid" }, ...others.map(speciesCard)),
               ]),
         ]
       : []),

@@ -1,58 +1,61 @@
-// A bird's idle frame, cropped to its own pixels (the layers' boxes carry empty margins) and blown
-// up by a whole number into a square canvas drawn at the size it is shown: a canvas the page shrinks
-// or stretches is resampled, and its pixels smear. Every roster face, Zeca's too, fills its box the same.
+// A figure's face for a small square tile: drawn as the island draws it, at a bird's zoom, then
+// cropped to the head and what fits under it. A canvas the page shrinks or stretches is
+// resampled and its pixels smear, so this one is drawn at the size it is shown.
 import { el } from "../../dom";
-import { drawFrame, frameAt, type SpriteSet } from "../../character/sprites";
+import { FrameCache, frameAt, type SpriteSet } from "../../character/sprites";
 import { pixelRatio } from "../../pixel-ratio";
-import { fullSet } from "../../character/casts";
+import { STAGE_ROOM } from "../../island/scene-layouts";
 
-const SCRATCH = 160;
-/** Zeca's resting width, in cells: the size every face is zoomed for. */
-const BIRD = 22;
+/** Cells across a tile at its zoom: a head with its shoulders. 40 and 48 px tiles both get 2x. */
+const BIRD = 20;
+/** Cells around the figure on the scratch canvas: a raised wing or a weapon stays on it. */
+const ROOM = 24;
 
-export function faceCanvas(figure: SpriteSet, size = 48, className = "agent-preview-face"): HTMLCanvasElement {
-  // A warrior's face is cut from its drawing as made, not the island's small cells.
-  const set = fullSet(figure);
-  const scratch = document.createElement("canvas"); scratch.width = scratch.height = SCRATCH;
-  const frame = frameAt(set.clips.idle, 0);
-  drawFrame(scratch.getContext("2d")!, set, frame, SCRATCH / 4 - frame.dx, SCRATCH / 4 - frame.dy, 1);
-  const read = scratch.getContext("2d");
+export function faceCanvas(figure: SpriteSet, size = 48, className = "agent-preview-face", clip = "idle"): HTMLCanvasElement {
   const canvas = el("canvas", { class: className });
-  // A canvas whose pixels cannot be read (a check's stand-in DOM) stays blank but sized.
-  if (typeof read?.getImageData !== "function") { canvas.width = canvas.height = size * 2; canvas.setAttribute("aria-hidden", "true"); return canvas; }
-  const ink = read.getImageData(0, 0, SCRATCH, SCRATCH).data;
-  let left = SCRATCH, top = SCRATCH, right = -1, bottom = -1;
-  for (let y = 0; y < SCRATCH; y++) for (let x = 0; x < SCRATCH; x++) {
-    if (!ink[(y * SCRATCH + x) * 4 + 3]) continue;
-    left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
-  }
+  canvas.setAttribute("aria-hidden", "true");
   // One canvas pixel per screen pixel, the CSS box pinned to `size`.
   const px = size * pixelRatio();
   canvas.width = canvas.height = px;
   canvas.style.width = canvas.style.height = `${size}px`;
-  canvas.setAttribute("aria-hidden", "true");
-  if (right < 0) return canvas;
-  const w = right - left + 1, h = bottom - top + 1;
-  // A bird's zoom for every face, a bird or a character alike. The head always shows whole, with a
-  // cell of air above it and in front: what does not fit is cut from the body and the tail, never
-  // the head. A bird's head is the top of its front columns; a character's, its upper rows.
+  // One zoom for a bird and a character alike, so neither reads larger than the other: the
+  // island's own drawing (a character from its fine sheet only where the island would use it).
   const scale = Math.max(1, Math.floor(px / BIRD));
-  const sw = Math.min(w + 2, Math.floor(px / scale)), sh = Math.min(h + 2, Math.floor(px / scale));
-  const ctx = canvas.getContext("2d")!; ctx.imageSmoothingEnabled = false;
-  const at = (x: number, y: number) => ink[(y * SCRATCH + x) * 4 + 3] !== 0;
-  const drawn = set !== figure;
-  let hx0 = SCRATCH, hx1 = -1, hy0 = SCRATCH, sum = 0, n = 0;
-  for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
-    if (!at(x, y) || (drawn ? y >= top + 10 : x < right - 7 || y > top + 12)) continue;
-    hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy0 = Math.min(hy0, y); sum += x; n++;
+  const frame = frameAt(figure.clips[clip] ?? figure.clips.idle, 0);
+  const span = (figure.perch ?? 20) + ROOM * 2;
+  const scratch = document.createElement("canvas");
+  scratch.width = scratch.height = span * scale;
+  const read = scratch.getContext("2d");
+  if (!read) return canvas;
+  new FrameCache(figure).draw(read, frame, ROOM - frame.dx, ROOM - frame.dy, scale, false, undefined, STAGE_ROOM);
+  // A canvas whose pixels cannot be read (a check's stand-in DOM) stays blank but sized.
+  if (typeof read.getImageData !== "function") return canvas;
+  const S = scratch.width;
+  const ink = read.getImageData(0, 0, S, S).data;
+  const at = (x: number, y: number) => ink[(y * S + x) * 4 + 3] !== 0;
+  let left = S, top = S, right = -1, bottom = -1;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (!at(x, y)) continue;
+    left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
   }
-  let sx: number;
-  if (!n) sx = left + Math.floor((w - sw) / 2);
-  else if (drawn) sx = Math.round(sum / n - sw / 2); // the head's mass, a shaft beside it weighs little
-  else sx = hx1 + 2 - sw; // the beak a cell from the edge, the tail cut first
-  // The figure as a whole, when it is narrower than the tile, is centred instead.
-  if (w + 2 <= sw) sx = left - 1 - Math.floor((sw - w - 2) / 2);
-  const sy = (n ? hy0 : top) - 1;
-  ctx.drawImage(scratch, sx, sy, sw, sh, Math.floor((px - sw * scale) / 2), 0, sw * scale, sh * scale);
+  if (right < 0) return canvas;
+  // The head always shows whole, with a cell of air above it and in front; what does not fit is
+  // cut from the body and the tail. A bird's head is the top of its front columns; a
+  // character's, its upper rows, centred on their ink, where the head outweighs a thin shaft.
+  const air = scale, w = right - left + 1, h = bottom - top + 1;
+  const drawn = !!figure.fine;
+  let headTop = S, headFront = -1, sum = 0, n = 0;
+  for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+    if (!at(x, y) || (drawn ? y >= top + 9 * scale : x < right - 7 * scale || y > top + 12 * scale)) continue;
+    headTop = Math.min(headTop, y); headFront = Math.max(headFront, x); sum += x; n++;
+  }
+  let sx = !n ? left + Math.floor((w - px) / 2) : drawn ? Math.round(sum / n - px / 2) : headFront + 1 + air - px;
+  // A figure narrower than the tile is centred whole instead.
+  if (w + 2 * air <= px) sx = left - Math.floor((px - w) / 2);
+  // A figure that fits the tile whole stands in its middle.
+  const sy = h + 2 * air <= px ? top - Math.floor((px - h) / 2) : (n ? headTop : top) - air;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(scratch, sx, sy, px, px, 0, 0, px, px);
   return canvas;
 }

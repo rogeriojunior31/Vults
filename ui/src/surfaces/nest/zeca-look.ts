@@ -1,6 +1,6 @@
 // Zeca's look, picked in his card: the Type, then a vulture species or a drawn character. It saves
 // as Settings → Zeca does; the card repaints when the app's view says what he wears.
-import { CASTS, figureSet, fullSet, memberByLook, membersOf, switchCast, VULTS, type CastEntry } from "../../character/casts";
+import { CASTS, figureSet, memberByLook, membersOf, switchCast, VULTS, type CastEntry } from "../../character/casts";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { el } from "../../dom";
 import { t } from "../../i18n";
@@ -26,7 +26,7 @@ function castGrid(c: CastEntry, look: string | null, pick: (next: ZecaLookChoice
   return groups.flatMap((g) => {
     const members = membersOf(c.id).filter((m) => !c.groups.length || m.group === g.id);
     if (!members.length) return [];
-    const canvases = liveFigures(members.map((m) => fullSet(figureSet(m.species, m.lookId, false))));
+    const canvases = liveFigures(members.map((m) => figureSet(m.species, m.lookId, false)));
     const grid = el("div", { class: "species-grid" }, ...members.map((m, n) =>
       figureCard(canvases[n]!, ...splitLabel(m.label), m.lookId === look, () => pick({ species: m.species, look: m.lookId }))));
     grid.setAttribute("aria-label", t(g.label || c.label));
@@ -35,11 +35,16 @@ function castGrid(c: CastEntry, look: string | null, pick: (next: ZecaLookChoice
 }
 
 function birdGrid(species: string, look: string | null, pick: (next: ZecaLookChoice) => void): HTMLElement[] {
-  const canvases = liveFigures(SPECIES.map((s) => speciesSet(s.id)));
   // A species keeps the hat he wears; a character's look would make him that character again.
   const keep = !look || memberByLook(look) ? "auto" : look;
-  const grid = el("div", { class: "species-grid" }, ...SPECIES.map((s, n) =>
-    figureCard(canvases[n]!, t(s.name), s.latin, s.id === species, () => pick({ species: s.id, look: keep }))));
-  grid.setAttribute("aria-label", t("Species"));
-  return [grid];
+  // Grouped by where they live, as the Warriors by their eras.
+  const families: [string, string][] = [["new-world", "Vultures of the Americas"], ["old-world", "Vultures of Africa, Europe and Asia"]];
+  return families.flatMap(([family, title]) => {
+    const list = SPECIES.filter((s) => s.family === family);
+    const canvases = liveFigures(list.map((s) => speciesSet(s.id)));
+    const grid = el("div", { class: "species-grid" }, ...list.map((s, n) =>
+      figureCard(canvases[n]!, t(s.name), s.latin, s.id === species, () => pick({ species: s.id, look: keep }))));
+    grid.setAttribute("aria-label", t(title));
+    return [el("h3", { class: "zeca-look-group", text: t(title) }), grid];
+  });
 }

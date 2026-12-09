@@ -178,6 +178,8 @@ export class FrameCache {
     colors?: Record<string, string>,
     room?: number,
   ): void {
+    // A check's stand-in canvas draws rects only: the cells, one by one.
+    if (typeof ctx.drawImage !== "function") return drawFrame(ctx, this.set, frame, x, y, scale, flip, colors);
     const fine = this.set.fine;
     const ff = fine?.frames.get(frame);
     const fs = fine ? fineScale(fine, scale, room) : 0;

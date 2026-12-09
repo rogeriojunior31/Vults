@@ -138,3 +138,7 @@ export const NEST_HABITAT_SCENE: SceneLayout = {
   reflow: true,
   emotes: true,
 };
+
+/** Rows over the wire the Nest's stage gives a figure. A preview (a card, a portrait, a face)
+ *  draws with it, so a character stands beside a bird as it does on the wire, at any zoom. */
+export const STAGE_ROOM = NEST_HABITAT_WIRE / NEST_HABITAT_SCENE.vults.scale;
