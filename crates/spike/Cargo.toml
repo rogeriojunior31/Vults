@@ -20,7 +20,7 @@ serde_json.workspace = true
 serde.workspace = true
 tokio = { workspace = true, optional = true }
 vults-voice = { workspace = true, optional = true, features = ["whisper"] }
-sha2 = "0.10"
+sha2 = "0.11"
 
 [features]
 meeting-assets = ["dep:tokio", "dep:vults-voice", "vults-voice/meeting-assets"]

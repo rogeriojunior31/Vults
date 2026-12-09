@@ -11,7 +11,7 @@ vults-protocol.workspace = true
 serde.workspace = true
 url = "2"
 # The ledger's bindings: answers are matched to the exact request by SHA-256.
-sha2 = "0.10"
+sha2 = "0.11"
 
 [build-dependencies]
 # Reads the drawn casts' manifests (build.rs).

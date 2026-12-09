@@ -12,7 +12,7 @@ hound = "3.5"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "system-proxy"] }
 futures-util = { version = "0.3", default-features = false }
 serde.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 tokio = { workspace = true, features = ["fs"] }
 tracing = "0.1"
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "api-24"], optional = true }
