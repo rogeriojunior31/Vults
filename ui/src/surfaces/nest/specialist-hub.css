@@ -710,3 +710,6 @@ section.agent-preview .specialist-more > summary::-webkit-details-marker { displ
 section.agent-preview .specialist-more-menu { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; min-width: 180px;
   padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); }
 section.agent-preview .specialist-more-menu .btn { justify-content: flex-start; width: 100%; }
+
+/* A drawn character's portrait is its own canvas, whole, centred as drawn. */
+section.agent-preview .agent-preview-hero canvas.is-figure { transform: none; place-self: center; width: auto !important; height: auto !important; }

@@ -6,7 +6,8 @@ import { t } from "../../i18n";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
-import { CASTS, castOfLook, figureReady, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
+import { CASTS, castOfLook, figureReady, fullSet, memberByLook, membersOf, switchCast, VULTS } from "../../character/casts";
+import { greetOnHover, liveFigures } from "../settings/figures";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
 import { brandTile, packMark } from "../../brands";
@@ -154,10 +155,20 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   // Drawn at its shown size, 3 pixels a cell: a canvas shrunk by CSS is resampled, and smears.
   const scene = new Scene({ ...FOCUS_SCENE, width: 144, height: 132, wire: null, zeca: { x: 36, wire: 111, scale: 3 }, emotes: false });
   scene.setActive(false);
-  const motion = () => scene.setActive(active && !document.hidden && root.isConnected && !!root.querySelector(".agent-preview-hero"));
+  const motion = () => scene.setActive(active && !document.hidden && scene.canvas.isConnected);
   document.addEventListener("visibilitychange", motion);
   const syncPortrait = (node: HTMLElement, species: string, look: string) => {
     const { set } = specialistSpriteSet(species, look);
+    // A character is drawn from its own sheet, whole, at 2 pixels a cell: the scene would blow up
+    // the island's small cells and smear its detail.
+    if (memberByLook(look) && set !== specialistSpriteSet(species, null).set) {
+      const [figure] = liveFigures([fullSet(set)], 2, 4);
+      figure!.classList.add("is-figure");
+      node.replaceChildren(figure!);
+      greetOnHover(node, figure!);
+      scene.setActive(false);
+      return;
+    }
     scene.update([], null, { clip: "idle", agent: "other", alone: true, set });
     scene.canvas.setAttribute("aria-hidden", "true");
     node.replaceChildren(scene.canvas);
