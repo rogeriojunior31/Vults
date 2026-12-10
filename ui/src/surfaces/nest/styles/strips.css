@@ -300,7 +300,10 @@
 /* The waiting card says it in its state, its colour and its border: a lone "!" at the edge read as noise. */
 .flock-list .roost-label .marker { display: none; }
 /* The tabs stay in reach while a long tab scrolls. */
-.flock-selected .detail-tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.flock-selected .detail-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.detail-bar { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+.detail-bar > .detail-tabs { flex: 1; min-width: 0; border-bottom: 0; }
+.detail-ask:empty { display: none; }
 .nest-flock-tab .context-dl { grid-template-columns: fit-content(220px) minmax(0, 1fr); column-gap: 24px; }
 .flock-toolbar { flex: none; align-items: stretch; padding: 12px; gap: 10px; }
 .flock-toolbar h2 { width: 100%; }

@@ -470,9 +470,9 @@ for (const width of [480, 760, 900, 1180]) {
     const questionDraft = nest.chat.element.querySelector("textarea").value;
     assert.equal(page.querySelector('[data-fid="act:ask"]'), null, "While a decision waits, the card offers only its answers");
     const detailBefore = page.querySelector('.detail-tab[aria-selected="true"]')?.id;
-    page.querySelector("#nest-detail-zeca").click(); await tick();
-    const ask = page.querySelector('[data-fid="act:ask-pane"]');
-    assert.ok(ask, "The selected session retains its Ask Zeca action in the Zeca tab");
+    assert.equal(page.querySelector("#nest-detail-zeca"), null, "No tab only to hold a button");
+    const ask = page.querySelector('[data-fid="act:ask-tabs"]');
+    assert.ok(ask, "While its card holds only answers, Ask Zeca sits by the detail tabs");
     ask.click(); await tick(); await tick();
     assert.equal(nest.current(), "chat");
     assert.deepEqual(preparations.at(-1), ["nest", undefined]);

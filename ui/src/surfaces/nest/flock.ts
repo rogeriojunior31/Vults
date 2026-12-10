@@ -302,12 +302,11 @@ export function createFlock(on: FlockActions & FlockAsk): {
   expiredBox.hidden = true;
   const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts); const listPanel = sidePanel(list, "flock", "Sessions", 360, "left", 260, 600); let labelled = "";
   const focusBlock = el("section", { class: "focus-block" });
-  const detailTabs = el("nav", { class: "detail-tabs" });
+  const detailTabs = el("nav", { class: "detail-tabs" }), tabAsk = el("div", { class: "detail-ask" }); // tabAsk: outside the tablist
   detailTabs.setAttribute("role", "tablist");
   const detailBody = el("div", { class: "detail-content" });
-  detailBody.id = "nest-detail-panel";
-  detailBody.setAttribute("role", "tabpanel");
-  const details = el("section", { class: "details-pane" }, detailTabs, detailBody);
+  detailBody.id = "nest-detail-panel"; detailBody.setAttribute("role", "tabpanel");
+  const details = el("section", { class: "details-pane" }, el("div", { class: "detail-bar" }, detailTabs, tabAsk), detailBody);
   const body = el("div", { class: "app-body" }, focusBlock, details);
   const usage = el("div", { class: "usage-card" });
   usage.hidden = true;
@@ -983,8 +982,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         "div",
         { class: "app-card-actions" },
         s.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(s) }), "act:jump") : null,
-        // While a decision waits the card offers only its answers; asking Zeca stays in the Zeca tab.
-        zeca && !permission && !question ? fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), "act:ask") : null,
+        zeca && !permission && !question ? askZeca(s, "act:ask") : null, // while a decision waits: by the tabs
         s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
       // No card for it: it asks in its terminal (its card expired or went there, or it has none).
@@ -1212,10 +1210,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return [...(known ? [metrics] : []), health, ...consumption, ...(blank ? [blank] : [recent, changes])];
   };
 
-  const zecaPane = (s: SessionView): HTMLElement[] => [
-    el("p", { class: "detail-footnote", text: t("Zeca reads this session's steps and changes, and answers in the Chat. He never answers a card.") }),
-    fid(el("button", { class: "primary", text: t("Ask Zeca about this session"), onclick: () => on.ask(s) }), "act:ask-pane"),
-  ];
+  /** Ask Zeca, said once: on the card, or by the tabs while the card holds only its answers. */
+  const askZeca = (s: SessionView, id: string): HTMLElement => {
+    const b = fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), id);
+    b.title = t("Zeca reads this session's steps and changes, and answers in the Chat. He never answers a card."); b.dataset.session = key(s);
+    return b;
+  };
 
   const draw = () => {
     if (!view) return;
@@ -1279,14 +1279,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
     }
     if (front) {
       patch(focusBlock, waits(front) || !!v.approval, card(v, front));
-      if (detail === "zeca" && !zeca) detail = "session";
+      if (detail === "zeca") detail = "session"; // a tab saved before it left
       const tabs: [Detail, string][] = [
         ["session", t("Session")],
         ["diff", t("Changes")],
         ["activity", t("Activity")],
         ["context", t("Context")],
       ];
-      if (zeca) tabs.push(["zeca", t("Zeca")]);
       // The tab sums every file the session changed, as its card does, not just the ticker's edits.
       const counts = workspaceRead?.owner === key(front) && workspaceRead.data ? workspaceRead.data.files : (front.touched ?? []);
       const sums = counts.reduce((n, f) => ({ added: n.added + f.added, removed: n.removed + f.removed }), { added: 0, removed: 0 });
@@ -1315,7 +1314,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
           return b;
         }),
       );
-      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : detail === "context" ? context(front) : zecaPane(front)));
+      patch(tabAsk, false, ...(zeca && v.approval && askedBy(v.approval, front) ? [askZeca(front, "act:ask-tabs")] : []));
+      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : context(front)));
       detailBody.setAttribute("aria-labelledby", `nest-detail-${detail}`);
     }
     body.classList.toggle("details-focus", focusDiff && detail === "diff" && hasEdits);
@@ -1534,7 +1534,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       search.value = place.query;
       onlyNeeds = place.onlyNeeds;
       status = place.status ?? null;
-      detail = place.detail === "zeca" && !zeca ? "session" : place.detail;
+      detail = place.detail === "zeca" ? "session" : place.detail;
       shownDiff = null;
       restoredChange = place.change ?? null;
       focusDiff = false;

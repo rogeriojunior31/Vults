@@ -2699,7 +2699,6 @@ export default {
   "Branch": "Rama",
   "Editor": "Editor",
   "Cost so far": "Coste hasta ahora",
-  "Ask Zeca about this session": "Preguntar a Zeca por esta sesión",
   "No session matches. The flock stays in sight above.": "Ninguna sesión coincide. La bandada sigue a la vista arriba.",
   "Find a session…": "Buscar una sesión…",
   "What is {project} doing now?": "¿Qué está haciendo {project} ahora?",

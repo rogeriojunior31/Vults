@@ -375,7 +375,7 @@ assert.equal(restoredStatus.element.querySelector('[data-fid="filter:failed"]').
 assert.equal(restoredStatus.element.querySelectorAll('.roost-card').length, 0);
 const detailEvents = summaryUI.element.querySelector('.detail-tabs').listeners;
 detailEvents.keydown({ key: 'End', preventDefault() {} });
-assert.equal(selectedDetail(summaryUI), 'Zeca');
+assert.equal(selectedDetail(summaryUI), 'Context');
 detailEvents.keydown({ key: 'Home', preventDefault() {} });
 assert.equal(selectedDetail(summaryUI), 'Session');
 summaryUI.element.querySelector('.flock-back').listeners.click();

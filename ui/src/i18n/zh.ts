@@ -2699,7 +2699,6 @@ export default {
   "Branch": "分支",
   "Editor": "编辑器",
   "Cost so far": "目前的费用",
-  "Ask Zeca about this session": "向 Zeca 询问这个会话",
   "No session matches. The flock stays in sight above.": "没有匹配的会话。鸟群仍在上方可见。",
   "Find a session…": "查找会话…",
   "What is {project} doing now?": "{project} 现在在做什么？",

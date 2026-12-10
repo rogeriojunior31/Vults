@@ -250,7 +250,7 @@ A new request returns to its card, including while the narrow list is open.
 
 The search, status filter, detail tab and chosen diff survive closing and reopening the Nest or
 returning to the island until Vults exits. **Clear filters** clears search and status, keeping
-the selected detail. With Zeca off, his saved detail opens **Session**. Restoring navigation
+the selected detail. Restoring navigation
 only reads local state. Live updates preserve scroll and keyboard focus; tab changes respect
 reduced motion and manual pause. Left/Right and Home/End move between detail tabs.
 
@@ -266,7 +266,9 @@ actions. A finished or failed turn shows its last reply or error. **Snooze**, **
   a turn without a reported edit says *by a command*, without invented line counts.
 - **Activity** shows the kept recent steps and their start times.
 - **Context** lists the project, repository, branch, folder, agent, editor, state and reported metrics.
-- With Zeca on, **Zeca** opens Chat with a question about that session ready to send.
+
+With Zeca on, **Ask Zeca** on the card opens Chat with a question about that session ready to send;
+while the card waits for an answer it holds only its answers, and **Ask Zeca** sits beside the tabs.
 
 Metrics distinguish current context, cumulative session consumption and the time each agent actually reports. **Context** shows model/provider metadata, native versus catalog cost provenance, and independent reading ages for cost, time and context. Partial reports preserve other channels; an explicit Claude context reset clears its old gauge.
 

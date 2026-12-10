@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 9a0c74a593ad -->
+<!-- source: 560266b9bf84 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -128,7 +128,7 @@ conteúdo selecionado. Uma nova solicitação volta ao seu card, inclusive com a
 
 Busca, filtro de estado, aba de detalhes e diff escolhido sobrevivem ao fechar e reabrir o Nest
 ou voltar para a ilha, até sair do Vults. **Clear filters** limpa busca e estado, mantendo o
-detalhe selecionado. Com o Zeca desligado, a aba dele salva abre **Session**. Restaurar a navegação
+detalhe selecionado. Restaurar a navegação
 só lê o estado local. Atualizações ao vivo preservam rolagem e foco do teclado; trocas de aba
 respeitam movimento reduzido e pausa manual. Esquerda/direita e Home/End percorrem as abas de detalhes.
 
@@ -146,7 +146,9 @@ going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do
   sem inventar contagens de linhas.
 - **Activity** mostra os passos recentes guardados e seus horários de início.
 - **Context** lista projeto, repositório, branch, pasta, agente, editor, estado e métricas informadas.
-- Com o Zeca ligado, **Zeca** abre o Chat com uma pergunta sobre aquela sessão pronta para enviar.
+
+Com o Zeca ligado, **Ask Zeca** no card abre o Chat com uma pergunta sobre aquela sessão pronta para
+enviar; enquanto o card espera uma resposta ele mostra só as respostas, e **Ask Zeca** fica ao lado das abas.
 
 As métricas separam contexto atual, consumo acumulado e o tempo que cada agente informa. **Context** mostra modelo/provedor, origem do custo e a idade de leitura independente de custo, tempo e contexto. Relatórios parciais preservam os outros canais; um reset explícito do contexto do Claude limpa o medidor antigo.
 
