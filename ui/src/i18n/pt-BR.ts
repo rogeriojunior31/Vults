@@ -3210,7 +3210,6 @@ export default {
   "This preview skips binary or large files and may be truncated.": "Esta prévia não inclui arquivos binários ou grandes e pode estar truncada.",
   "Agent-reported edits": "Edições informadas pelo agente",
   "About these changes": "Sobre estas mudanças",
-  "Local changes against HEAD, including command edits.": "Mudanças locais em relação a HEAD, incluindo edições por comandos.",
   "Hermes plugin and local cost database": "Plugin do Hermes e banco local de custos",
   "Shortcuts applied.": "Atalhos aplicados.",
   "A shortcut is already used or reserved. Your previous shortcuts are unchanged.": "Um atalho já está em uso ou reservado. Seus atalhos anteriores foram mantidos.",

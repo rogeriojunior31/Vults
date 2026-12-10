@@ -3210,7 +3210,6 @@ export default {
   "This preview skips binary or large files and may be truncated.": "此预览不包含二进制或大文件，内容可能被截断。",
   "Agent-reported edits": "代理报告的编辑",
   "About these changes": "关于这些更改",
-  "Local changes against HEAD, including command edits.": "相对于 HEAD 的本地更改，包含命令编辑。",
   "Hermes plugin and local cost database": "Hermes 插件及本地费用数据库",
   "Shortcuts applied.": "快捷键已应用。",
   "A shortcut is already used or reserved. Your previous shortcuts are unchanged.": "某个快捷键已被占用或保留。原有快捷键保持不变。",

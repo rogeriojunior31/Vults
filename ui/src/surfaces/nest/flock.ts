@@ -509,7 +509,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let restoredChange: FlockPlace["change"] = null;
   let workspaceRead: { owner: string; cwd: string | null; data: Diff | null; loaded: boolean; pending: boolean; failed: boolean; why: string | null; file: string | null } | null = null;
   let workspaceTimer: number | undefined;
-  let workspaceAbout = false;
+  let workspaceAbout = false, agentEditsOpen = false;
 
   function armWorkspace(): void {
     if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view)) {
@@ -559,14 +559,14 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("p", { class: "detail-footnote", text: t("Current local files compared with HEAD, including command edits and pre-existing changes. This is not an attribution to one agent. Refreshes while this tab is open.") }));
     about.open = workspaceAbout;
     about.addEventListener("toggle", () => { workspaceAbout = about.open; });
-    const out = [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), refresh, focus),
-      el("p", { class: "detail-footnote", text: t("Local changes against HEAD, including command edits.") }), about];
+    const data = current.data, empty = !current.failed && !data?.files.length;
+    // Nothing to show is one quiet row: its explanations only make sense beside a diff.
+    if (empty) return [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), el("span", { class: "detail-footnote", text: data ? t("No local text changes found.") : "" }), refresh)];
+    const out = [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), refresh, focus)];
     // A distro that could not be asked says so itself; anything else is the folder's.
     if (current.failed) out.push(el("p", { class: "detail-footnote", text: current.why ?? t("Could not read repository changes. Check the session folder and try again.") }));
-    const data = current.data;
     if (!data) return out;
-    if (!data.files.length) out.push(el("p", { class: "detail-footnote", text: t("No local text changes found.") }));
-    else {
+    if (data.files.length) {
       const pick = fid(el("select", { class: "form-select" }), "act:workspace-file");
       pick.setAttribute("aria-label", t("Changed file"));
       for (const file of data.files) {
@@ -575,11 +575,11 @@ export function createFlock(on: FlockActions & FlockAsk): {
       }
       pick.addEventListener("change", () => { current.file = pick.value; draw(); });
       const file = data.files.find(f => f.path === current.file) ?? data.files[0];
-      out.push(pick, el("div", { class: "diff-caption", text: file.path }),
+      out.push(pick, // the picker names the file: no caption under it
         el("div", { class: "diff-block" }, ...diffRows({ files: [file], cut: data.cut })));
     }
     if (data.cut) out.push(el("p", { class: "detail-footnote", text: t("This preview skips binary or large files and may be truncated.") }));
-    return out;
+    return [...out, about]; // what these changes are, under them
   }
 
   /** Whose card is shown: Focus diff ends when another session comes in front. */
@@ -1069,12 +1069,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
     );
     focusButton.setAttribute("aria-pressed", String(focusDiff));
     focusButton.disabled = waits(s) || !!view?.approval || now.diff === null;
-    const sum = edits.find((e) => e.diff.step === now.step)!.diff;
-    const d = now.diff;
+    const sum = edits.find((e) => e.diff.step === now.step)!.diff, d = now.diff;
     const where = d && d.files.length === 1 ? d.files[0].path : t("{n} files", { n: sum.files });
-    const out: HTMLElement[] = [
-      ...local,
-      ...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []),
+    const agent: HTMLElement[] = [
       el("div", { class: "diff-toolbar" }, pick, localEdits ? null : focusButton), // one Focus diff: the repository's, when it has files
       el("div", { class: "diff-caption" }, el("span", { text: t("Modified · +{added} −{removed}", { added: sum.added, removed: sum.removed }) }), el("span", { text: where })),
       d === undefined
@@ -1083,7 +1080,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
           ? el("p", { class: "detail-footnote", text: t("This change is no longer kept: the session has moved on.") })
           : el("div", { class: "diff-block" }, ...diffRows(d)),
     ];
-    if (d?.cut) out.push(el("p", { class: "detail-footnote", text: t("Only the start of this change: the rest was too long to keep.") }));
+    if (d?.cut) agent.push(el("p", { class: "detail-footnote", text: t("Only the start of this change: the rest was too long to keep.") }));
+    const fold = localEdits ? el("details", { class: "agent-edits" }, el("summary", { text: t("Agent-reported edits") }), ...agent) : null; // beside the repository's diff it says it again: folded
+    if (fold) { fold.open = agentEditsOpen; fold.addEventListener("toggle", () => { agentEditsOpen = fold.open; }); }
+    const out: HTMLElement[] = [...local, ...(fold ? [fold] : [...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []), ...agent])];
     if (files.length) out.push(touchedList(s, files));
     return out;
   };

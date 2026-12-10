@@ -731,3 +731,9 @@
 @media (max-height: 560px) {
   .agent-profile-fields textarea { min-height: 140px; }
 }
+/* Changes: the agent's steps, folded under the repository's diff, read as a section of their own. */
+.agent-edits { margin-top: 20px; }
+.agent-edits > summary { margin-bottom: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.agent-edits:not([open]) > summary { margin-bottom: 0; }
+.workspace-head > .detail-footnote { margin: 0; }
+.workspace-head ~ .form-select { width: 100%; margin-bottom: 8px; }
