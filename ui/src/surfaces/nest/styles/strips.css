@@ -297,6 +297,8 @@
 .flock-list .roost-label { flex-wrap: wrap; row-gap: 4px; }
 .flock-list .roost-label strong { flex-basis: 100%; }
 .flock-list .roost-sub { max-width: 100%; }
+/* The waiting card says it in its state, its colour and its border: a lone "!" at the edge read as noise. */
+.flock-list .roost-label .marker { display: none; }
 /* The tabs stay in reach while a long tab scrolls. */
 .flock-selected .detail-tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); }
 .nest-flock-tab .context-dl { grid-template-columns: fit-content(220px) minmax(0, 1fr); column-gap: 24px; }
@@ -378,7 +380,7 @@
 .session-context-meter { display: block; width: 100%; height: 5px; margin-top: 8px; accent-color: var(--fg-dim); }
 .session-context-meter::-webkit-meter-bar { background: var(--raised); border: 0; border-radius: 3px; }
 .session-context-meter::-webkit-meter-optimum-value { background: var(--fg-dim); border-radius: 3px; }
-.flock-selected { min-width: 0; min-height: 0; overflow-y: auto; }
+.flock-selected { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; } /* a tab that grows past the pane no longer shifts it 15px */
 .flock-selected .app-body { display: flex; flex-direction: column; min-height: 0; }
 .flock-selected .app-body[hidden] { display: none; }
 .flock-selected .focus-block { border-right: 0; border-bottom: 1px solid var(--border); }
@@ -391,7 +393,7 @@
 .session-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; }
 .session-section-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .workspace-head .outline { flex: none; white-space: nowrap; }
-.workspace-head h3 { min-width: 0; }
+.workspace-head h3 { flex: 1; min-width: 0; }
 /* The empty flock: one pane, with the next step, in place of a list of nothing and a blank detail. */
 .nest-flock-tab.no-sessions .flock-workspace { display: block; overflow-y: auto; }
 .nest-flock-tab.no-sessions :is(.flock-list, .flock-back) { display: none; }
