@@ -36,6 +36,13 @@ pub struct MetricInfo {
     pub cache_write_tokens: Option<u64>,
     pub premium_requests: Option<f64>,
     pub service_credits: Option<f64>,
+    /// Prompts the user sent in the session, from its transcript.
+    pub turns: Option<u32>,
+    /// The session's whole history read back from its transcript: it replaces the trace sampled
+    /// live, so its chart spans the session from its start, after a restart too.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub history: Option<Vec<crate::trace::Sample>>,
     /// The agent's own title for the session, read with its numbers (Antigravity's summaries);
     /// the reducer takes it, so it is never part of the view.
     #[serde(skip)]
@@ -67,7 +74,9 @@ impl MetricInfo {
             cached_tokens,
             cache_write_tokens,
             premium_requests,
-            service_credits
+            service_credits,
+            turns,
+            history
         );
     }
 }

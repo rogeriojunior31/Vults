@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: d96dc06f2d31 -->
+<!-- source: c3afb84925de -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -136,10 +136,14 @@ O card da sessão selecionada mostra seu estado e o comando ou pergunta que ela 
 existentes. Um turno concluído ou com falha mostra a última resposta ou erro. **Snooze**, **Keep
 going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do card:
 
-- **Overview** abre por padrão. Tempo em execução, custo, uso de contexto (com a barra) e tokens
-  vêm primeiro. Custo e tokens ganham uma linha de como cresceram durante a sessão (passe o mouse
-  num ponto para ver o valor e o minuto), quando o Vults tem três leituras deles em cinco minutos
-  e o valor mudou; o histórico fica em memória e recomeça quando o Vults reinicia.
+- **Overview** abre por padrão. Tempo em execução (e seus turnos), custo (por hora e por turno),
+  uso de contexto (a barra e quanto da janela) e tokens (a parte lida do cache) vêm primeiro.
+  **Over the session** mostra custo, tokens ou contexto ao longo do tempo desde a primeira
+  resposta, pausas incluídas, um de cada vez; passe o mouse ou use as setas para ver o valor de um
+  ponto. Uma compactação aparece como uma queda no contexto. Uma sessão do Claude Desktop o lê de
+  volta do transcript, então cobre a conversa inteira, também depois de reiniciar; as outras o
+  montam conforme os números chegam. **Where the tokens went** divide os tokens em entrada nova,
+  leitura do cache, escrita no cache e saída.
   Depois, quatro passos recentes e até quatro arquivos alterados: **All steps** e
   **See the changes** abrem Activity e Changes completas que foram guardadas.
   **Session details** recolhe o resto: projeto, repositório, branch, pasta, agente, modelo,

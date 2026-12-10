@@ -258,10 +258,14 @@ The selected session's card shows its state and the command or question it asks,
 actions. A finished or failed turn shows its last reply or error. **Snooze**, **Keep going** and
 **Dismiss** remain on a session flagged for silence. Below the card:
 
-- **Overview** opens by default. Running time, cost, context use (with its bar) and tokens come
-  first. Cost and tokens carry a line of how they grew over the session (hover a point for its
-  value and minute), once Vults has three readings of them over five minutes that moved; the
-  history lives in memory, so it starts again when Vults restarts. Then four recent steps and up to four
+- **Overview** opens by default. Running time (and its turns), cost (an hour and a turn), context
+  use (its bar, and how much of the window) and tokens (the share read from cache) come first.
+  **Over the session** charts cost, tokens or context against the time since the first reply,
+  pauses included, one at a time; hover it or use the arrow keys for a point's value. A
+  compaction shows as a drop in context. A Claude Desktop session reads it back from its
+  transcript, so it spans the whole conversation, after a restart too; others build it as their
+  numbers arrive. **Where the tokens went** splits them into new input, cache read, cache write
+  and output. Then four recent steps and up to four
   changed files: **All steps** and **See the changes** open the full kept Activity and Changes.
   **Session details** folds the rest: project, repository, branch, folder, agent, model, editor,
   state, each token counter and when each number was last read. Reported zero is displayed as

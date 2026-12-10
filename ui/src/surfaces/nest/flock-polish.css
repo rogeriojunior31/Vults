@@ -175,49 +175,11 @@
   font-size: 11px;
 }
 
-.nest-flock-tab .session-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.nest-flock-tab .session-metric {
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--panel);
-}
-
-.nest-flock-tab .session-metric dt {
-  font-size: var(--text-s);
-  color: var(--fg-dim);
-}
-
-.nest-flock-tab .session-metric dd {
-  margin: 6px 0 0;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--fg-bright);
-}
-
-/* Tokens add up the session: one line of totals, not three more tiles. */
-.nest-flock-tab .session-metrics.session-consumption { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 0; }
-.nest-flock-tab .session-consumption .session-metric { display: flex; align-items: baseline; gap: 8px; padding: 0; border: 0; background: none; }
-.nest-flock-tab .session-consumption .session-metric dd { margin: 0; font-size: var(--text-m); font-weight: 500; letter-spacing: 0; color: var(--fg); }
-
-@media (max-width: 640px) {
-  .nest-flock-tab .session-metrics {
-    grid-template-columns: 1fr;
-  }
-}
-
 .nest-flock-tab .habitat-summary,
 .nest-flock-tab .attention-count,
 .nest-flock-tab .roost-agent,
 .nest-flock-tab .card-verb,
-.nest-flock-tab .session-metric dd,
+.nest-flock-tab .session-fact dd,
 .nest-flock-tab .context-dl dd,
 .nest-flock-tab .detail-count,
 .nest-flock-tab .compact-detail,
@@ -404,19 +366,56 @@ body.still .nest-flock-tab .step-chevron {
 
 /* Overview: four numbers, each with its own line over the session (one scale per chart). */
 .nest-flock-tab .session-head { margin-bottom: 20px; }
-.nest-flock-tab .session-metrics.session-numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 8px; }
-.nest-flock-tab .session-numbers .session-metric { display: flex; flex-direction: column; }
-.nest-flock-tab .session-numbers:has(.metric-spark) .session-metric { min-height: 112px; }
-.nest-flock-tab .session-numbers .session-metric dd { font-size: 22px; font-variant-numeric: tabular-nums; }
-.nest-flock-tab .session-numbers .session-context-meter { margin-top: 8px; }
-.nest-flock-tab .metric-spark { display: block; width: 100%; height: 40px; margin-top: auto; padding-top: 10px; overflow: visible; }
-.nest-flock-tab .spark-line { fill: none; stroke: var(--bird-color, var(--mark)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.nest-flock-tab .spark-hit { fill: transparent; }
-.nest-flock-tab .spark-hit:hover { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
-@media (max-width: 1100px) { .nest-flock-tab .session-metrics.session-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The facts: no cards, a hairline between them; each value says what it means under it. */
+.nest-flock-tab .session-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 0; }
+.nest-flock-tab .session-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 20px; border-left: 1px solid var(--border); }
+.nest-flock-tab .session-fact:first-child { padding-left: 0; border-left: 0; }
+.nest-flock-tab .session-fact dt { color: var(--fg-dim); font-size: var(--text-s); }
+.nest-flock-tab .session-fact dd { margin: 2px 0 0; color: var(--fg); font-size: 24px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-fact dd.unknown { font-size: var(--text-m); font-weight: 400; letter-spacing: 0; color: var(--fg-dim); }
+.nest-flock-tab .session-fact-sub { margin: 0; color: var(--fg-dim); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-fact .session-context-meter { margin: 6px 0 2px; }
+@media (max-width: 1100px) {
+  .nest-flock-tab .session-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .nest-flock-tab .session-fact:nth-child(3) { padding-left: 0; border-left: 0; }
+}
+/* Over the session: one measure, its own scale, a time axis and a readout under the pointer. */
+.nest-flock-tab .session-chart, .nest-flock-tab .session-split { margin-top: 24px; }
+.nest-flock-tab .session-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.nest-flock-tab .session-chart h4, .nest-flock-tab .session-split h4 { margin: 0; font-size: var(--text-m); font-weight: 600; }
+.nest-flock-tab .session-split h4 { margin-bottom: 10px; }
+.nest-flock-tab .session-chart-picks { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); }
+.nest-flock-tab .session-chart-picks .nest-sub { min-height: 26px; padding: 0 10px; }
+.nest-flock-tab .session-chart-picks .nest-sub[aria-checked="true"] { background: var(--panel); color: var(--fg); }
+.nest-flock-tab .session-chart-body { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 6px; }
+.nest-flock-tab .session-chart-scale { display: flex; flex-direction: column; justify-content: space-between; height: 150px; color: var(--fg-dim); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-chart-scale span { line-height: 1; }
+.nest-flock-tab .session-chart-plot-box { position: relative; height: 150px; border-bottom: 1px solid var(--border); outline: none; cursor: crosshair; }
+.nest-flock-tab .session-chart-plot-box:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
+.nest-flock-tab .session-chart-plot { display: block; width: 100%; height: 100%; overflow: visible; }
+.nest-flock-tab .session-chart-guide { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nest-flock-tab .session-chart-line { fill: none; stroke: var(--bird-color, var(--mark)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nest-flock-tab .session-chart-area { fill: color-mix(in srgb, var(--bird-color, var(--mark)) 10%, transparent); }
+.nest-flock-tab .session-chart-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--fg-dim); pointer-events: none; }
+.nest-flock-tab .session-chart-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--bird-color, var(--mark)); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+.nest-flock-tab .session-chart-readout { position: absolute; top: 4px; margin: 0 8px; padding: 3px 8px; border-radius: 6px; background: var(--float); border: 1px solid var(--border); color: var(--fg); font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.nest-flock-tab .session-chart-axis { display: flex; justify-content: space-between; color: var(--fg-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-chart-note { margin: 2px 0 0; color: var(--fg-dim); font-size: var(--text-s); }
+.nest-flock-tab .session-chart-empty { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+/* Where the tokens went: one bar, one hue in steps, a 2px gap between parts, named beside it. */
+.nest-flock-tab .session-split-bar { display: flex; gap: 2px; height: 10px; border-radius: 4px; overflow: hidden; }
+.nest-flock-tab .session-split-seg { min-width: 2px; flex-basis: 0; }
+.nest-flock-tab .seg-0 { background: var(--bird-color, var(--mark)); }
+.nest-flock-tab .seg-1 { background: color-mix(in srgb, var(--bird-color, var(--mark)) 55%, var(--raised)); }
+.nest-flock-tab .seg-2 { background: color-mix(in srgb, var(--bird-color, var(--mark)) 28%, var(--raised)); }
+.nest-flock-tab .seg-3 { background: var(--fg-dim); }
+.nest-flock-tab .session-split-legend { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 10px 0 0; }
+.nest-flock-tab .session-split-legend > div { display: flex; align-items: baseline; gap: 8px; }
+.nest-flock-tab .session-split-legend dt { display: flex; align-items: center; gap: 6px; color: var(--fg-dim); font-size: var(--text-s); }
+.nest-flock-tab .session-split-legend dd { margin: 0; color: var(--fg); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-split-swatch { width: 8px; height: 8px; border-radius: 2px; }
 /* Every other fact, folded: open on purpose, never in the way of the numbers. */
 .nest-flock-tab .session-details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 12px; }
 .nest-flock-tab .session-details > summary { cursor: pointer; color: var(--fg-dim); font-size: var(--text-s); width: fit-content; }
 .nest-flock-tab .session-details > summary:hover { color: var(--fg); }
 .nest-flock-tab .session-details[open] > summary { margin-bottom: 12px; }
-.nest-flock-tab .session-numbers .session-metric dd.unknown { font-size: var(--text-m); font-weight: 400; letter-spacing: 0; color: var(--fg-dim); }

@@ -14,7 +14,8 @@ const EVERY: Duration = Duration::from_secs(60);
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Sample {
-    /// Seconds since Vults first saw the session: the core reads no wall clock.
+    /// Seconds since Vults first saw the session (the core reads no wall clock), or, in a
+    /// history read back, since the session's first reply.
     #[cfg_attr(test, ts(as = "f64"))]
     pub secs: u64,
     #[cfg_attr(test, ts(optional = nullable))]
@@ -29,6 +30,13 @@ pub struct Sample {
 
 /// Samples the session after a metrics report; within a minute of the last, it replaces it.
 pub(crate) fn record(s: &mut Session, now: Instant) {
+    if let Some(mut history) = s.metric_info.history.take() {
+        while history.len() > CAP {
+            halve(&mut history);
+        }
+        s.trace = history;
+        return;
+    }
     let tokens = match (s.metric_info.input_tokens, s.metric_info.output_tokens) {
         (None, None) => None,
         (i, o) => Some(i.unwrap_or(0) + o.unwrap_or(0)),
@@ -54,13 +62,17 @@ pub(crate) fn record(s: &mut Session, now: Instant) {
     }
     s.trace.push(sample);
     if s.trace.len() > CAP {
-        // Keep the first and every other one after it: the span stays, the detail halves.
-        let mut i = 0;
-        s.trace.retain(|_| {
-            i += 1;
-            i % 2 == 1
-        });
+        halve(&mut s.trace);
     }
+}
+
+/// Keeps the first point and every other one after it: the span stays, the detail halves.
+fn halve(trace: &mut Vec<Sample>) {
+    let mut i = 0;
+    trace.retain(|_| {
+        i += 1;
+        i % 2 == 1
+    });
 }
 
 #[cfg(test)]
@@ -95,6 +107,24 @@ mod tests {
         assert!(s.trace.len() <= CAP);
         assert_eq!(s.trace[0].secs, 0, "the start stays");
         assert!(s.trace.last().unwrap().secs >= 60 * 390, "and so does the latest");
+    }
+
+    #[test]
+    fn a_history_read_back_replaces_the_live_trace_whole() {
+        let t = Instant::now();
+        let mut s = session(t);
+        record(&mut s, t);
+        let point = |secs| Sample {
+            secs,
+            cost_usd: Some(secs as f64),
+            context_percent: None,
+            tokens: None,
+            steps: 0,
+        };
+        s.metric_info.history = Some((0..300).map(point).collect());
+        record(&mut s, t + Duration::from_secs(5));
+        assert!(s.trace.len() <= CAP && s.metric_info.history.is_none());
+        assert_eq!(s.trace[0].secs, 0, "it starts where the session did");
     }
 
     #[test]

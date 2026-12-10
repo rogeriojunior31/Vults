@@ -96,7 +96,11 @@ export type TimeKind = "execution" | "model-response";
 
 export type CostSource = "agent" | "agent-estimate" | "catalog";
 
-export type MetricInfo = { model: string | null, provider: string | null, price_provider: string | null, time_kind: TimeKind | null, cost_source: CostSource | null, input_tokens: number | null, output_tokens: number | null, cached_tokens: number | null, cache_write_tokens: number | null, premium_requests: number | null, service_credits: number | null, };
+export type MetricInfo = { model: string | null, provider: string | null, price_provider: string | null, time_kind: TimeKind | null, cost_source: CostSource | null, input_tokens: number | null, output_tokens: number | null, cached_tokens: number | null, cache_write_tokens: number | null, premium_requests: number | null, service_credits: number | null,
+/**
+ * Prompts the user sent in the session, from its transcript.
+ */
+turns: number | null, };
 
 export type SessionView = { id: string,
 /**
@@ -272,7 +276,8 @@ since: number | null, };
 
 export type Sample = {
 /**
- * Seconds since Vults first saw the session: the core reads no wall clock.
+ * Seconds since Vults first saw the session (the core reads no wall clock), or, in a
+ * history read back, since the session's first reply.
  */
 secs: number, cost_usd?: number | null, context_percent?: number | null,
 /**

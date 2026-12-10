@@ -307,7 +307,7 @@ const unknown = { ...reported, id: 'unknown', agent: 'codex', project: 'Beta', e
 const summaryView = { ...normal, front: { agent: 'claude', id: 'one' }, sessions: [reported, unknown] };
 summaryUI.update(summaryView); await tick();
 assert.equal(selectedDetail(summaryUI), 'Overview');
-let metrics = summaryUI.element.querySelector('.session-metrics');
+let metrics = summaryUI.element.querySelector('.session-facts');
 assert.ok(metrics.textContent.includes('14 min') && metrics.textContent.includes('≈$0.37') && metrics.textContent.includes('43%'));
 assert.equal(metrics.querySelector('.session-context-meter').attributes.value, '42.5');
 assert.ok(summaryUI.element.querySelector('.session-recent').textContent.includes('Second edit'));
@@ -322,31 +322,31 @@ button(summaryUI, 'Overview').listeners.click();
 assert.equal(summaryUI.element.querySelector('.roost-cards').scrollTop, 100);
 assert.equal(summaryUI.element.querySelector('.flock-selected').scrollTop, 80);
 summaryUI.update({ ...summaryView, front: { agent: 'codex', id: 'unknown' } });
-metrics = summaryUI.element.querySelector('.session-metrics');
+metrics = summaryUI.element.querySelector('.session-facts');
 assert.ok(!metrics, 'Three unreported metrics leave only the line that says so, not three empty cells');
 assert.equal(summaryUI.element.querySelector('.flock-selected').querySelector('.session-context-meter'), undefined, 'Unknown context has no invented bar');
 summaryUI.update({ ...summaryView, sessions: [{ ...reported, elapsed_ms: 0, context_percent: 0, cost_usd: 0 }, unknown] });
-metrics = summaryUI.element.querySelector('.session-metrics');
+metrics = summaryUI.element.querySelector('.session-facts');
 assert.ok(metrics.textContent.includes('0 s') && metrics.textContent.includes('≈$0.00') && metrics.textContent.includes('0%'));
 assert.equal(metrics.querySelector('.session-context-meter').attributes.value, '0');
 const codexReport = { ...unknown, context_percent: 19.077684, context_tokens: 90619 };
 summaryUI.update({ ...summaryView, front: { agent: 'codex', id: 'unknown' }, sessions: [reported, codexReport] });
-assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('19%'));
+assert.ok(summaryUI.element.querySelector('.session-facts').textContent.includes('19%'));
 assert.ok(summaryUI.element.querySelector('.context-dl').textContent.includes('90,619'));
 const opencodeReport = { ...unknown, agent: 'opencode', context_tokens: 11948, cost_usd: 0.125 };
 summaryUI.update({ ...summaryView, front: { agent: 'opencode', id: 'unknown' }, sessions: [reported, opencodeReport] });
 button(summaryUI, 'Overview').listeners.click();
-metrics = summaryUI.element.querySelector('.session-metrics');
+metrics = summaryUI.element.querySelector('.session-facts');
 assert.ok(metrics.textContent.includes('11,948 tokens') && metrics.textContent.includes('≈$0.13'));
 assert.equal(metrics.querySelector('.session-context-meter'), undefined, 'Tokens alone do not invent a model limit');
 const healthy = { ...opencodeReport, metrics_age_secs: 2, metrics_checked_age_secs: 0, event_age_secs: 60, elapsed_ms: 2500 };
 const withHealth = session => ({ ...summaryView, front: { agent: session.agent, id: session.id }, sessions: [session] });
 summaryUI.update(withHealth(healthy));
 assert.ok(summaryUI.element.textContent.includes('Metrics read just now.'));
-assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('Model response time'));
+assert.ok(summaryUI.element.querySelector('.session-facts').textContent.includes('Model response time'));
 summaryUI.update(withHealth({ ...healthy, metrics_failed: true }));
 assert.ok(summaryUI.element.textContent.includes('Local session metrics could not be read.'));
-assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('≈$0.13'), 'Failed reads retain the last value, visibly marked');
+assert.ok(summaryUI.element.querySelector('.session-facts').textContent.includes('≈$0.13'), 'Failed reads retain the last value, visibly marked');
 summaryUI.update(withHealth({ ...healthy, metrics_checked_age_secs: 16 }));
 assert.ok(summaryUI.element.textContent.includes('Metrics checks are delayed.'));
 // Its transcript is read every few seconds; only the status line's cost going stale warns.
@@ -427,7 +427,7 @@ const hermesSession = { ...reported, agent: 'other', agent_name: 'hermes', id: '
   status: 'working', card: false, cost_usd: 0.0042, elapsed_ms: 1250, context_tokens: 420, context_percent: 42,
   metrics_age_secs: 1, metrics_checked_age_secs: 100 };
 hermesUI.update(repoView(hermesSession)); await tick();
-const hermesMetrics = hermesUI.element.querySelector('.session-metrics');
+const hermesMetrics = hermesUI.element.querySelector('.session-facts');
 assert.ok(hermesMetrics.textContent.includes('Model response time'));
 assert.ok(hermesMetrics.textContent.includes('≈$0.0042'), 'A nonzero sub-cent cost must not look like zero');
 assert.ok(hermesMetrics.textContent.includes('42%'));
@@ -449,7 +449,7 @@ assert.ok(!nativeMetricsUI.element.textContent.includes('models.dev'), 'A native
 const tokenOnly = createFlock({ ...backend, loadPlace: async () => null });
 tokenOnly.update(repoView({ ...nativeMetrics, id: 'droid/native', agent_name:'droid', elapsed_ms:null,
   context_tokens:null, context_percent:null, cost_usd:null, metric_info:{input_tokens:35, output_tokens:3, cached_tokens:20} })); await tick();
-assert.ok(tokenOnly.element.querySelector('.session-metrics').textContent.includes('Tokens'), 'Native consumption is visible even without cost/time/context');
+assert.ok(tokenOnly.element.querySelector('.session-facts').textContent.includes('Tokens'), 'Native consumption is visible even without cost/time/context');
 assert.ok(!tokenOnly.element.textContent.includes('Metrics are not available for this agent yet.'));
 console.log('check-flock-place: metric provenance, separate read ages and cumulative consumption without invented context');
 {

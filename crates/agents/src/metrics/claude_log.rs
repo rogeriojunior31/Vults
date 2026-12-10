@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use vults_core::metrics::{CostSource, MetricInfo, TimeKind};
+use vults_core::trace::Sample;
 
 use crate::prices::{Catalog, Usage as Priced};
 
@@ -42,6 +43,10 @@ pub(crate) struct Log {
     turns: Vec<(i64, i64)>,
     /// The main thread's latest prompt size, cache included: its context now.
     context: Option<u64>,
+    /// When each message first appeared (Unix ms), and the main thread's context at each reply:
+    /// the session's history, for its chart.
+    at: HashMap<String, i64>,
+    contexts: Vec<(i64, u64)>,
 }
 
 /// `<CLAUDE_CONFIG_DIR or ~/.claude>/projects/<folder>/<session>.jsonl`, the folder unknown.
@@ -95,10 +100,10 @@ impl Log {
             self.entrypoint = Some(entry.to_owned());
         }
         let main = record["isSidechain"] != true;
-        if let Some(at) = record["timestamp"]
+        let at = record["timestamp"]
             .as_str()
-            .and_then(crate::antigravity_local::parse_timestamp_ms)
-        {
+            .and_then(crate::antigravity_local::parse_timestamp_ms);
+        if let Some(at) = at {
             // A subagent works inside its turn: only the main thread's prompts start one. Only the
             // model's replies and what comes back to it extend a turn: the app's own bookkeeping, and
             // the reply it makes up when a conversation resumes (`<synthetic>`), come at any hour.
@@ -127,8 +132,15 @@ impl Log {
                 .unwrap_or(0),
             output: n("output_tokens"),
         };
+        let context = now.fresh.saturating_add(now.read).saturating_add(now.written);
         if main {
-            self.context = Some(now.fresh.saturating_add(now.read).saturating_add(now.written));
+            self.context = Some(context);
+        }
+        if let Some(at) = at {
+            self.at.entry(id.to_owned()).or_insert(at);
+            if main {
+                self.contexts.push((at, context));
+            }
         }
         let model = message["model"].as_str().filter(|m| !m.starts_with('<'));
         // The last block of a message carries its final output count; never count one twice.
@@ -166,22 +178,63 @@ impl Log {
         // Each message at its own model's price; one unpriced message leaves the sum unknown.
         out.estimated_cost_usd = prices.and_then(|p| {
             self.usage.values().try_fold(0.0, |sum, (u, model)| {
-                let usage = Priced {
-                    input: u.fresh,
-                    cache_read: u.read,
-                    cache_write_5m: u.written - u.written_1h,
-                    cache_write_1h: u.written_1h,
-                    output: u.output,
-                };
-                let split = p.split_for(
-                    Some("anthropic"),
-                    model.as_deref().or(self.model.as_deref())?,
-                    usage,
-                    None,
-                );
-                (split.source != crate::prices::Source::Unpriced).then(|| sum + split.total())
+                Some(sum + self.price(p, u, model.as_deref())?)
             })
         });
+        out.info.history = Some(self.history(prices, window));
+    }
+
+    /// One message at its own model's price; `None` when the catalog does not price it.
+    fn price(&self, p: &Catalog, u: &Usage, model: Option<&str>) -> Option<f64> {
+        let usage = Priced {
+            input: u.fresh,
+            cache_read: u.read,
+            cache_write_5m: u.written - u.written_1h,
+            cache_write_1h: u.written_1h,
+            output: u.output,
+        };
+        let split = p.split_for(Some("anthropic"), model.or(self.model.as_deref())?, usage, None);
+        (split.source != crate::prices::Source::Unpriced).then(|| split.total())
+    }
+
+    /// The session from its first reply, a point a minute: cost and tokens so far, and the
+    /// context then (a compaction shows as a drop).
+    fn history(&self, prices: Option<&Catalog>, window: Option<u64>) -> Vec<Sample> {
+        let mut replies: Vec<_> = self
+            .usage
+            .iter()
+            .filter_map(|(id, (u, model))| Some((*self.at.get(id)?, u, model.as_deref())))
+            .collect();
+        replies.sort_by_key(|r| r.0);
+        let Some(start) = replies.first().map(|r| r.0) else {
+            return Vec::new();
+        };
+        let (mut tokens, mut cost, mut seen) = (0u64, Some(0.0), 0);
+        let mut out: Vec<Sample> = Vec::new();
+        for (at, u, model) in replies {
+            tokens = tokens.saturating_add(u.fresh + u.read + u.written + u.output);
+            cost = cost
+                .zip(prices)
+                .and_then(|(c, p)| Some(c + self.price(p, u, model)?));
+            while seen < self.contexts.len() && self.contexts[seen].0 <= at {
+                seen += 1;
+            }
+            let context = seen.checked_sub(1).map(|i| self.contexts[i].1);
+            let point = Sample {
+                secs: u64::try_from(at - start).unwrap_or(0) / 1000,
+                cost_usd: cost,
+                context_percent: context
+                    .zip(window)
+                    .map(|(n, w)| (n as f64 * 100.0 / w as f64).min(100.0)),
+                tokens: Some(tokens),
+                steps: 0,
+            };
+            match out.last_mut() {
+                Some(last) if last.secs / 60 == point.secs / 60 => *last = point,
+                _ => out.push(point),
+            }
+        }
+        out
     }
 
     fn snapshot(&self, prices: Option<&Catalog>) -> Snapshot {
@@ -212,6 +265,7 @@ impl Log {
             },
             ..Snapshot::default()
         };
+        out.info.turns = u32::try_from(self.turns.len()).ok().filter(|n| *n > 0);
         if self.entrypoint.as_deref().is_some_and(|e| e != "cli") {
             self.own_numbers(&mut out, prices);
         }
@@ -380,12 +434,25 @@ mod tests {
         // Three messages: 1000 fresh at $5, 200000 read at $0.5, 1000 out at $25, per million.
         let cost = desk.estimated_cost_usd.unwrap();
         assert!((cost - 3.0 * (0.005 + 0.1 + 0.025)).abs() < 1e-9, "{cost}");
+        assert_eq!(desk.info.turns, Some(2), "two prompts; the interruption is none");
+        // A point a minute from the first reply: the subagent's reply shares the first minute.
+        let history = desk.info.history.clone().unwrap();
+        let points: Vec<_> = history
+            .iter()
+            .map(|p| (p.secs, p.tokens, p.context_percent))
+            .collect();
+        assert_eq!(
+            points,
+            [(30, Some(404_000), Some(20.1)), (3590, Some(606_000), Some(20.1))]
+        );
+        assert!((history[1].cost_usd.unwrap() - cost).abs() < 1e-9);
         let cli = read(&mut logs, &root, "cli-1", Some(&prices));
         assert!(
             cli.elapsed_ms.is_none()
                 && cli.context_tokens.is_none()
                 && cli.estimated_cost_usd.is_none()
-                && !cli.cost_estimated,
+                && !cli.cost_estimated
+                && cli.info.history.is_none(),
             "a terminal session's status line keeps its own numbers"
         );
         std::fs::remove_dir_all(&root).unwrap();

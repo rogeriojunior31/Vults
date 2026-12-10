@@ -1,5 +1,5 @@
 // Nest -> Flock, the Overview's head: the numbers people look for first (time, cost, context,
-// tokens), each with its own line over the session, and every other fact folded under it.
+// tokens) with what each means, the session over time, where its tokens went, the rest folded.
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t, locale } from "../../i18n";
@@ -7,7 +7,7 @@ import { AGENTS } from "../../agents.gen";
 import { agentName } from "../../island/views";
 import { machineSentence } from "../../session-key";
 import { tokens } from "../../cost";
-import { spark } from "../../spark";
+import { minutes, sessionChart, type Measure } from "../../session-chart";
 import { ageLabel, contextUsed, integrationLimits, isHermes, metricSource, metricsHealth, responseTime, runningTime, sessionCost } from "./flock-steps";
 
 const NOT = () => t("Not reported");
@@ -22,32 +22,109 @@ export function contextMeter(s: SessionView): HTMLElement | null {
   return meter;
 }
 
-/** The four numbers, each with its line once the session has two points of it. */
+/** A long run in hours: 250 min reads as 4 h 10 min. */
+const duration = (s: SessionView): string => {
+  if (s.elapsed_ms == null || s.elapsed_ms < 3_600_000) return runningTime(s);
+  const m = Math.floor(s.elapsed_ms / 60_000);
+  return t("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 });
+};
+
+const money = (v: number) => `≈$${v < 10 ? v.toFixed(2) : v.toFixed(v < 1000 ? 1 : 0)}`;
+
+let chartPick: "cost" | "tokens" | "context" = "cost";
+
+/** The session's numbers, each with what it means, its line over time, and where its tokens went. */
 export function overviewNumbers(s: SessionView): HTMLElement {
   const trace = s.trace ?? [];
   const info = s.metric_info;
-  const total = info && (info.input_tokens != null || info.output_tokens != null) ? (info.input_tokens ?? 0) + (info.output_tokens ?? 0) : null;
-  const money = (v: number) => `≈$${v.toFixed(2)}`;
-  const tile = (label: string, value: string, chart: Element | null, extra: HTMLElement | null = null) =>
-    el("div", { class: "session-metric" }, el("dt", { text: label }),
-      el("dd", { class: value === NOT() || value === t("Price unavailable") ? "unknown" : "", text: value }), extra, ...(chart ? [chart as HTMLElement] : []));
-  const meter = contextMeter(s);
-  const numbers = el("dl", { class: "session-metrics session-numbers" },
-    tile(responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s), null),
-    tile(t("Cost so far"), sessionCost(s), spark(trace, (p) => p.cost_usd, null, money)),
-    tile(t("Context used"), contextUsed(s), null, meter), // its bar says it: no second line
-    tile(t("Tokens"), total == null ? NOT() : tokens(total), spark(trace, (p) => p.tokens, null, tokens)));
-  numbers.title = isHermes(s)
+  const input = info?.input_tokens, output = info?.output_tokens;
+  const total = input != null || output != null ? (input ?? 0) + (output ?? 0) : null;
+  const turns = info?.turns;
+  const hours = (s.elapsed_ms ?? 0) / 3_600_000;
+  const pct = s.context_percent;
+  const fact = (label: string, value: string, sub: string[], extra: HTMLElement | null = null) =>
+    el("div", { class: "session-fact" }, el("dt", { text: label }),
+      el("dd", { class: value === NOT() || value === t("Price unavailable") ? "unknown" : "", text: value }),
+      extra, sub.length ? el("p", { class: "session-fact-sub", text: sub.join(" · ") }) : null);
+  const facts = el("dl", { class: "session-facts" },
+    fact(responseTime(s) ? t("Model response time") : t("Running time"), duration(s),
+      turns ? [turns === 1 ? t("1 turn") : t("{n} turns", { n: turns })] : []),
+    fact(t("Cost so far"), sessionCost(s), s.cost_usd == null ? [] : [
+      ...(hours >= 1 / 6 ? [t("{rate} an hour", { rate: money(s.cost_usd / hours) })] : []),
+      ...(turns ? [t("{value} a turn", { value: money(s.cost_usd / turns) })] : []),
+    ]),
+    fact(t("Context used"), contextUsed(s), pct && s.context_tokens
+      ? [t("{used} of {window}", { used: tokens(s.context_tokens), window: tokens(Math.round(s.context_tokens * 100 / pct / 1000) * 1000) })]
+      : [], contextMeter(s)),
+    fact(t("Tokens"), total == null ? NOT() : tokens(total),
+      input && info?.cached_tokens != null ? [t("{percent}% from cache", { percent: Math.round((info.cached_tokens / input) * 100) })] : []));
+  facts.title = isHermes(s)
     ? t("Hermes time counts completed API calls observed since its plugin loaded. Context is its latest report; cost comes from the local session database.")
     : s.agent === "codex"
     ? t("Codex time adds reported turn durations and the active turn. Cost is an estimate at current standard API prices, not a subscription charge.")
     : s.cost_estimated
     ? t("Cost is an estimate from reported tokens and current API prices. Missing model or provider prices remain unavailable.")
     : t("The CLI's last reported metrics. Cost is estimated at API prices; a subscription is not charged this.");
-  if (s.price_checked_at != null) numbers.title += ` ${t("Prices checked: {time}", { time: new Date(s.price_checked_at * 1000).toLocaleString(locale()) })}`;
-  // Four "Not reported" tiles say nothing the line under them does not: show only the line.
+  if (s.price_checked_at != null) facts.title += ` ${t("Prices checked: {time}", { time: new Date(s.price_checked_at * 1000).toLocaleString(locale()) })}`;
+  // Four "Not reported" facts say nothing the line under them does not: show only the line.
   const known = [runningTime(s), sessionCost(s), contextUsed(s)].some((v) => v !== NOT()) || total != null;
-  return el("section", { class: "session-head" }, ...(known ? [numbers] : []), el("p", { class: "detail-footnote", text: metricsHealth(s) }));
+  return el("section", { class: "session-head" }, ...(known ? [facts, overTime(trace), tokenSplit(s)] : []),
+    el("p", { class: "detail-footnote", text: metricsHealth(s) }));
+}
+
+/** Cost, tokens or context over the session, one at a time: one scale per chart. */
+function overTime(trace: SessionView["trace"]): HTMLElement | null {
+  const measures: Record<typeof chartPick, Measure> = {
+    cost: { name: t("Cost"), value: (p) => p.cost_usd, max: null, say: money },
+    tokens: { name: t("Tokens"), value: (p) => p.tokens, max: null, say: tokens },
+    context: { name: t("Context"), value: (p) => p.context_percent, max: 100, say: (v) => `${Math.round(v)}%` },
+  };
+  const has = (Object.keys(measures) as (typeof chartPick)[]).filter((k) => trace.some((p) => measures[k].value(p) != null));
+  if (!has.length) return null;
+  if (!has.includes(chartPick)) chartPick = has[0];
+  const box = el("section", { class: "session-chart" });
+  const picks = el("div", { class: "session-chart-picks" });
+  picks.setAttribute("role", "radiogroup");
+  picks.setAttribute("aria-label", t("Over the session"));
+  const paint = () => {
+    for (const b of picks.children) b.setAttribute("aria-checked", String((b as HTMLElement).dataset.pick === chartPick));
+    box.querySelector(".session-chart-body, .session-chart-empty")?.replaceWith(sessionChart(trace, measures[chartPick]));
+  };
+  for (const k of has) {
+    const b = el("button", { class: "nest-sub", text: measures[k].name, onclick: () => { chartPick = k; paint(); } });
+    b.type = "button"; b.dataset.pick = k; b.setAttribute("role", "radio");
+    picks.append(b);
+  }
+  const span = trace.length > 1 ? trace[trace.length - 1].secs : 0; // the axis ends there too
+  box.append(el("div", { class: "session-chart-head" },
+    el("div", {}, el("h4", { text: t("Over the session") }),
+      span ? el("p", { class: "session-chart-note", text: t("{time} since its first reply, pauses included", { time: minutes(span) }) }) : null),
+    has.length > 1 ? picks : null), el("span"));
+  box.lastElementChild!.replaceWith(sessionChart(trace, measures[chartPick]));
+  paint();
+  return box;
+}
+
+/** Where the session's tokens went: new input, cache read and written, and output, in one bar. */
+function tokenSplit(s: SessionView): HTMLElement | null {
+  const info = s.metric_info;
+  if (info?.input_tokens == null) return null;
+  const read = info.cached_tokens ?? 0, wrote = info.cache_write_tokens ?? 0, out = info.output_tokens ?? 0;
+  const parts: [string, number][] = [[t("New input"), Math.max(0, info.input_tokens - read - wrote)], [t("Cache read"), read], [t("Cache write"), wrote], [t("Output"), out]];
+  const sum = parts.reduce((a, [, n]) => a + n, 0);
+  if (!sum) return null;
+  const share = (n: number) => (n / sum) * 100;
+  const label = (n: number) => { const v = share(n); return v > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`; };
+  const bar = el("div", { class: "session-split-bar" }, ...parts.map(([, n], i) => {
+    const seg = el("span", { class: `session-split-seg seg-${i}` });
+    seg.style.flexGrow = String(n);
+    return n ? seg : null;
+  }));
+  bar.setAttribute("aria-hidden", "true");
+  return el("section", { class: "session-split" }, el("h4", { text: t("Where the tokens went") }), bar,
+    el("dl", { class: "session-split-legend" }, ...parts.map(([name, n], i) => el("div", {},
+      el("dt", {}, el("span", { class: `session-split-swatch seg-${i}` }), document.createTextNode(name)),
+      el("dd", { text: `${tokens(n)} · ${label(n)}` })))));
 }
 
 let detailsOpen = false;
