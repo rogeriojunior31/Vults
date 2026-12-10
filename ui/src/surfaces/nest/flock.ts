@@ -758,7 +758,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
    *  +N −M when it is a finished edit. */
   const tickerOf = (s: SessionView): HTMLElement | null => {
     const steps = tickerSteps(s);
-    if (!steps.length || s.status !== "working") return null;
+    if (!steps.length || (s.status !== "working" && s.status !== "thinking")) return null;
     const row = (step: (typeof steps)[number], now: boolean) => {
       const p = el("p", { class: `card-tick${now ? " now" : ""}` }, icon(now ? "chevron" : "check", 12, 2), el("span", { text: step.text }));
       const d = step.diff;
@@ -926,8 +926,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const ask = v.approval && askedBy(v.approval, s) ? v.approval : null;
     // A finished or failed turn says how it ended (its last reply, its error), as the island does.
     const ended = s.status === "finished" || s.status === "failed";
-    const ticker = ask || detail === "session" ? null : tickerOf(s);
-    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : stateText(s));
+    const ticker = ask ? null : tickerOf(s); // The same on every tab: a card that grew on one moved the tabs under the pointer.
+    const words = s.skipped || (!ask && !ended) ? null : ask?.description ?? (ended ? s.note : null);
     const question = ask && ask.questions.length ? ask : null;
     const permission = ask && !question ? ask : null;
     // With two or more waiting, the line answers the one in front; on a narrow window, where the
@@ -992,7 +992,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         el("p", { class: "rule-scope", text: t("Skipped for now. The request still waits for your answer.") }),
         fid(el("button", { class: "outline", text: t("Show the card"), onclick: () => on.focus(s) }), "act:unskip"))
         : waits(s) && !ask ? el("p", { class: "rule-scope", text: t("Needs you: it asks in its terminal.") }) : null,
-      waits(s) || detail === "session" ? null : changedOf(s),
+      waits(s) ? null : changedOf(s),
     );
   };
 

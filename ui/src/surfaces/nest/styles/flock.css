@@ -124,6 +124,7 @@ body.still .detail-content.detail-enter { animation: none; }
 }
 .touched-row {
   display: flex;
+  box-sizing: border-box;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
