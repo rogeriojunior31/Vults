@@ -1794,12 +1794,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         crate::open::folder(&app, &path);
                     });
                 }
+                Effect::OpenDesktop(link) => crate::open::desktop(&app, &link),
                 Effect::OpenFile { path, line } => {
                     let app = app.clone();
                     tauri::async_runtime::spawn_blocking(move || crate::open::file(&app, &path, line));
                 }
-                // A distro's folder or file: its bridge says how this computer names it, and the
-                // editor opens it its own way for WSL (docs/dev/wsl.md, B18, D12).
+                // A distro's folder or file: its bridge names it here, its editor opens it (wsl.md, B18, D12).
                 Effect::OpenFolderOn { machine, path } => {
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move {

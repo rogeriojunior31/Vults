@@ -1054,6 +1054,7 @@ export default {
   "No news for 5 min": "Sem novidades há 5 min",
   "Open in VS Code": "Abrir no VS Code",
   "Open in Cursor": "Abrir no Cursor",
+  "Open in Claude Desktop": "Abrir no Claude Desktop",
   "Open terminal": "Abrir terminal",
   "Couldn't find this session's terminal.": "Não achei o terminal desta sessão.",
   "Back (Esc)": "Voltar (Esc)",

@@ -141,7 +141,7 @@ pub fn decided(session: &mut Session, outcome: Outcome) {
 /// Desktop runs Claude Code for each conversation, yet to the user it is an app of its own.
 pub(crate) fn session_agent_name(session: &Session) -> Option<String> {
     if session.key.agent == AgentKind::Claude
-        && crate::view::editor(&session.terminal) == Some(crate::view::DESKTOP)
+        && crate::view::editor(&session.terminal) == Some(crate::DESKTOP)
     {
         return Some(crate::view::DESKTOP_AGENT.to_string());
     }

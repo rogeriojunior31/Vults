@@ -119,9 +119,11 @@ const WASH: Partial<Record<SessionView["status"], Wash>> = {
 export const notInDistro = (): string => t("Vults cannot bring the terminal of a session in a WSL distro forward: find its window yourself. Its folder opens from here.");
 
 /** The jump button names the editor when the session runs in one: that is the window it raises. */
-const OPEN_IN: Record<string, string> = { "VS Code": tk("Open in VS Code"), Cursor: tk("Open in Cursor") };
+const OPEN_IN: Record<string, string> = {
+  "VS Code": tk("Open in VS Code"), Cursor: tk("Open in Cursor"), "Claude Desktop": tk("Open in Claude Desktop"),
+};
 /** The jump button's words, in the user's language. */
-const openIn = (s: SessionView): string => (s.editor && OPEN_IN[s.editor] ? t(OPEN_IN[s.editor]) : t("Open terminal"));
+export const openIn = (s: SessionView): string => (s.editor && OPEN_IN[s.editor] ? t(OPEN_IN[s.editor]) : t("Open terminal"));
 
 function button(
   text: string,

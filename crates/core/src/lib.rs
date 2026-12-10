@@ -47,7 +47,7 @@ pub use safe_url::SafeUrl;
 use serde::{Deserialize, Serialize};
 pub use view::{
     AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, SpecialistView,
-    TouchedView, ViewModel,
+    TouchedView, ViewModel, editor::DESKTOP,
 };
 pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
@@ -915,16 +915,16 @@ pub enum Effect {
         head: String,
     },
     JumpToTerminal(Terminal),
-    /// A folder the agent works in, by its absolute path. The app checks it exists before it opens
-    /// anything, and opens it without a shell.
+    /// A Claude Desktop conversation, by the claude:// link that opens it there: it has no terminal.
+    OpenDesktop(String),
+    /// A folder the agent works in, by its absolute path, checked to exist and opened without a shell.
     OpenFolder(String),
     /// A file an agent changed, by its absolute path, at a line when the diff says one.
     OpenFile {
         path: String,
         line: Option<u32>,
     },
-    /// [`Effect::OpenFolder`] for a session of another machine: the path is that machine's. The
-    /// app asks the machine how this computer names it before it opens anything.
+    /// [`Effect::OpenFolder`] on another machine: it says how this computer names its path first.
     OpenFolderOn {
         machine: MachineId,
         path: String,
@@ -1915,7 +1915,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             // A distro's terminal holds a Linux pid: on this computer it would name an unrelated
             // process, so nothing is brought forward for it (docs/dev/wsl.md, B16).
             .filter(|s| s.key.machine.is_local() && s.specialist.is_none())
-            .map(|s| vec![Effect::JumpToTerminal(s.terminal.clone())])
+            .map(|s| vec![crate::view::editor::jump(&s.terminal)])
             .unwrap_or_default(),
         Input::User(Intent::Focus { session }) => {
             if session.as_ref().is_none_or(|k| state.sessions.contains_key(k)) {

@@ -1054,6 +1054,7 @@ export default {
   "No news for 5 min": "5 分钟无动静",
   "Open in VS Code": "在 VS Code 中打开",
   "Open in Cursor": "在 Cursor 中打开",
+  "Open in Claude Desktop": "在 Claude Desktop 中打开",
   "Open terminal": "打开终端",
   "Couldn't find this session's terminal.": "找不到这个会话的终端。",
   "Back (Esc)": "返回（Esc）",

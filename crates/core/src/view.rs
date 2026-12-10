@@ -658,13 +658,13 @@ impl State {
 }
 
 #[path = "editor.rs"]
-mod editor;
-pub(crate) use editor::{DESKTOP, DESKTOP_AGENT, editor, project};
+pub(crate) mod editor;
+pub(crate) use editor::{DESKTOP_AGENT, desktop_link, editor, project};
 
 /// What `platform::jump` can act on: a multiplexer's pane (herdr, tmux, kitty/wezterm with their
 /// sockets), or, with the agent's process known, a window on KDE or in an X11 session. Elsewhere
 /// on Wayland `jump` still tries an XWayland window, but that is not promised (ADR 0006). Keep in
-/// step with `platform::jump::methods`.
+/// step with `platform::jump::methods`. A Desktop conversation opens by its link instead.
 fn raises(t: &Terminal) -> bool {
     let has = |k: &str| t.env.get(k).is_some_and(|v| !v.trim().is_empty());
     let env = |k: &str| t.env.get(k).map_or("", String::as_str);
@@ -679,7 +679,7 @@ fn raises(t: &Terminal) -> bool {
         .any(|d| d.eq_ignore_ascii_case("kde"));
     let x11 = env("XDG_SESSION_TYPE").eq_ignore_ascii_case("x11")
         || (!has("XDG_SESSION_TYPE") && !has("WAYLAND_DISPLAY") && has("DISPLAY"));
-    pane || (t.pid.is_some() && (kde || x11))
+    desktop_link(t).is_some() || pane || (t.pid.is_some() && (kde || x11))
 }
 
 /// The session's kept steps as text, oldest first; those a rule allowed say so.

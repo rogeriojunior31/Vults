@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: cd62683848bd -->
+<!-- source: cd5c21b02e2e -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -453,7 +453,8 @@ leva uma etiqueta **VS Code** ou **Cursor**, e o botão dela traz esse editor, n
 em sessões X11. O Claude Desktop roda um Claude Code próprio para cada conversa, então cada conversa
 é uma sessão no bando, com nome próprio: **Claude Desktop**, com a marca do Claude e uma cor só
 dele, no bando, nos cards, na Atividade e nos turnos da semana. Permissões, perguntas e planos
-funcionam como no Claude Code. Uma aberta sem pasta se chama *Claude Desktop*, e não pelo nome da
+funcionam como no Claude Code, e o botão dela, **Abrir no Claude Desktop**, abre essa mesma
+conversa no app. Uma aberta sem pasta se chama *Claude Desktop*, e não pelo nome da
 pasta de rascunho do app.
 
 Os atalhos globais funcionam de qualquer janela:

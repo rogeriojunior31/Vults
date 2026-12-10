@@ -4,13 +4,35 @@
 use crate::Terminal;
 
 /// Where a Claude Desktop conversation runs, in the island's words (a product name).
-pub(crate) const DESKTOP: &str = "Claude Desktop";
+pub const DESKTOP: &str = "Claude Desktop";
 /// Its sessions' agent name (`SessionView::agent_name`, a turn's): the engine underneath stays Claude.
 pub(crate) const DESKTOP_AGENT: &str = "claude-desktop";
 
 /// Claude Desktop starts a Claude Code of its own for each conversation and says so in
 /// `CLAUDE_CODE_ENTRYPOINT`: with Anthropic, with a third-party provider, or in Cowork.
 const DESKTOP_ENTRYPOINTS: [&str; 3] = ["claude-desktop", "claude-desktop-3p", "local-agent"];
+
+/// The link that opens a Claude Desktop conversation in the app, from the id the app gave it.
+/// Only Code conversations (Cowork has no such link), and only an id of the shape the app
+/// itself accepts: anything else would go into a URL the system hands to a program.
+pub(crate) fn desktop_link(t: &Terminal) -> Option<String> {
+    let env = |k: &str| t.env.get(k).map(String::as_str);
+    let id = env("CLAUDE_CODE_HOST_SESSION_ID")?.strip_prefix("local_")?;
+    let code = matches!(
+        env("CLAUDE_CODE_ENTRYPOINT"),
+        Some("claude-desktop" | "claude-desktop-3p")
+    );
+    let fits = (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    (code && fits).then(|| format!("claude://code/continue?session=local_{id}"))
+}
+
+/// What a jump does: a Desktop conversation opens in the app, any other session goes to its terminal.
+pub(crate) fn jump(t: &Terminal) -> crate::Effect {
+    desktop_link(t).map_or_else(
+        || crate::Effect::JumpToTerminal(t.clone()),
+        crate::Effect::OpenDesktop,
+    )
+}
 
 /// VS Code and its forks all set `TERM_PROGRAM=vscode`; the binary behind git's askpass names the fork.
 pub(crate) fn editor(t: &Terminal) -> Option<&'static str> {
@@ -78,6 +100,42 @@ mod tests {
             "scratch-1",
             "only Desktop's scratch"
         );
+    }
+
+    #[test]
+    fn a_desktop_conversation_opens_in_the_app_by_its_own_link() {
+        let id = "local_38275a3c-0604-4c15-ab45-1781a105cab4";
+        let desk = term(&[
+            ("CLAUDE_CODE_ENTRYPOINT", "claude-desktop"),
+            ("CLAUDE_CODE_HOST_SESSION_ID", id),
+        ]);
+        assert_eq!(
+            jump(&desk),
+            crate::Effect::OpenDesktop(format!("claude://code/continue?session={id}"))
+        );
+        // Cowork has no such link, a terminal's Claude Code has a terminal, and an id of another
+        // shape never goes into the URL.
+        for t in [
+            term(&[
+                ("CLAUDE_CODE_ENTRYPOINT", "local-agent"),
+                ("CLAUDE_CODE_HOST_SESSION_ID", id),
+            ]),
+            term(&[
+                ("CLAUDE_CODE_ENTRYPOINT", "cli"),
+                ("CLAUDE_CODE_HOST_SESSION_ID", id),
+            ]),
+            term(&[
+                ("CLAUDE_CODE_ENTRYPOINT", "claude-desktop"),
+                ("CLAUDE_CODE_HOST_SESSION_ID", "local_a&x=1"),
+            ]),
+            term(&[
+                ("CLAUDE_CODE_ENTRYPOINT", "claude-desktop"),
+                ("CLAUDE_CODE_HOST_SESSION_ID", "38275a3c"),
+            ]),
+            term(&[("CLAUDE_CODE_ENTRYPOINT", "claude-desktop")]),
+        ] {
+            assert!(matches!(jump(&t), crate::Effect::JumpToTerminal(_)), "{t:?}");
+        }
     }
 
     #[test]

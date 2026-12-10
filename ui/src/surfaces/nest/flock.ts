@@ -12,7 +12,7 @@ import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
-import { agentName, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { agentName, openIn, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { isArmed, renderNestDecision, shortPath } from "../../cards/decision-card";
 import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
@@ -399,7 +399,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("div", { class: "nest-menu-head", text: sessionName(s) }),
       ...[
         on.rename ? Object.assign(el("button", { class: "menu-item", text: t("Rename"), onclick: () => renameIn(s) }), { role: "menuitem" }) : null,
-        s.raise === true ? item(t("Open terminal"), () => on.jump(s)) : null,
+        s.raise === true ? item(openIn(s), () => on.jump(s)) : null,
         // A distro's folder opens too: its bridge says how this computer names it.
         s.cwd ? item(t("Open folder"), () => on.openFolder(s)) : null,
         s.steps.length && canFront
@@ -982,7 +982,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el(
         "div",
         { class: "app-card-actions" },
-        s.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(s) }), "act:jump") : null,
+        s.raise === true ? fid(el("button", { class: "outline", text: openIn(s), onclick: () => on.jump(s) }), "act:jump") : null,
         zeca && !permission && !question ? askZeca(s, "act:ask") : null, // while a decision waits: by the tabs
         s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
@@ -1363,7 +1363,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       return el("div", { class: "expired-note" },
         icon("warning", 13, 2),
         el("span", { text: t("No answer in time: {project} asks in its terminal now.", { project: sessionName(session) }) }),
-        session.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(session) }), `expired:open:${key(session)}`) : null,
+        session.raise === true ? fid(el("button", { class: "outline", text: openIn(session), onclick: () => on.jump(session) }), `expired:open:${key(session)}`) : null,
         fid(el("button", { class: "ghost expired-dismiss", onclick: () => { dismissed.add(k); draw(); } }, icon("close", 12, 2)), `expired:close:${key(session)}`));
     }));
     expiredBox.setAttribute("role", "status");
