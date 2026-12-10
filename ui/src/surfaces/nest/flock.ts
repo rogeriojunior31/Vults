@@ -35,8 +35,8 @@ export interface FlockActions {
   openSpecialist?: (s: SessionView) => void;
   /** The Specialists tab, on the profile this run belongs to. */
   openProfile?: (s: SessionView) => void;
-  /** Its terminal, where `raise` says it can be brought forward. */
-  jump: (s: SessionView) => void;
+  /** Its terminal, where `raise` says it can be brought forward; a file it changed, in the editor. */
+  jump: (s: SessionView) => void; openTouched?: (s: SessionView, path: string) => void;
   /** The Flock, on the card this session waits on. */
   review: (s: SessionView) => void;
   /** Allow or Deny on a permission card: only a click (or its key) calls these (ADR 0002). */
@@ -827,12 +827,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
             el("span", { class: "removed", text: `−${f.removed}` }),
           );
       const path = el("span", { class: "touched-path", text: f.path });
-      const step = f.step;
-      const row = step == null
-        ? el("div", { class: "touched-row" }, path, counts)
-        : fid(el("button", { class: "touched-row", onclick: () => showChange(s, step) }, path, counts), `act:touched:${f.path}`);
+      const step = f.step, open = on.openTouched; // with no kept diff (a command wrote it), the editor
+      const row = step != null ? fid(el("button", { class: "touched-row", onclick: () => showChange(s, step) }, path, counts), `act:touched:${f.path}`)
+        : open ? fid(el("button", { class: "touched-row", onclick: () => open(s, f.path) }, path, counts), `act:touched:${f.path}`)
+        : el("div", { class: "touched-row" }, path, counts);
       row.title = f.outside
-        ? t("Changed in its folder during a turn, not in an edit the agent reported")
+        ? open ? t("Changed in its folder during a turn, not in an edit the agent reported. Opens it in the editor.") : t("Changed in its folder during a turn, not in an edit the agent reported")
         : f.edits === 1 ? t("1 edit") : t("{n} edits", { n: f.edits });
       if (step != null && shownDiff?.owner === key(s) && shownDiff.step === step) row.setAttribute("aria-current", "true");
       return row;

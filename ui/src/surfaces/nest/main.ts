@@ -186,6 +186,7 @@ const nest = createNest(
       savePlace: Bridge.flockPlaceSet,
       focus: (s) => void Bridge.sessionFocus(s),
       jump: (s) => void Bridge.sessionJump(s),
+      openTouched: (s, path) => void Bridge.sessionOpenTouched(s, path),
       // The card waits on the Flock, its session in front (ADR 0006).
       review: (s) => {
         void Bridge.sessionFocus(s);

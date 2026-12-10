@@ -423,6 +423,7 @@ pub fn run() {
                     widget::set_widget,
                     runtime::flock::set_flock,
                     runtime::flock::set_cast,
+                    runtime::flock::session_open_touched,
                     runtime::set_zeca_look,
                     media::media_control,
                     media::media_now,

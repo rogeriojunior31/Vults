@@ -189,6 +189,15 @@ assert.equal(expanded(again), true);
 assert.ok(again.element.textContent.includes("app.rs"));
 assert.ok(again.element.textContent.includes("Files changed in this session (2)"), "Changes lists every file the session changed");
 assert.ok(again.element.textContent.includes("by a command"), "A file only a command wrote says so");
+// With no kept diff, a command's file opens in the editor by the path the session recorded.
+const opened = [];
+const withEditor = createFlock({ ...diffBackend, openTouched: (s, path) => opened.push([s.id, path]) });
+withEditor.update(normal); await tick();
+const commandRow = nodes(withEditor.element).find(node => node.tag === "button" && node.className === "touched-row" && node.textContent.includes("gen.rs"));
+assert.ok(commandRow, "A file only a command wrote is a button once the Nest can open it");
+commandRow.listeners.click();
+assert.deepEqual(opened, [["one", "gen.rs"]]);
+assert.ok(nodes(again.element).some(node => node.tag === "div" && node.className === "touched-row"), "Without an editor it stays a plain row");
 assert.ok(diffReads.some(([owner, step]) => owner === "one" && step === 1));
 const trimmed = { ...edits, steps: ["Second edit"], diffs: [edits.diffs[1]], changes: [edits.changes[1]] };
 again.update({ ...normal, sessions: [trimmed] });

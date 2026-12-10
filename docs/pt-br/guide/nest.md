@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: c3afb84925de -->
+<!-- source: 40810b1a468f -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -152,7 +152,7 @@ going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do
 - **Changes** guarda os últimos 32 diffs de edição, um seletor de alteração e **Focus diff**, além
   de todos os arquivos alterados acompanhados. Um arquivo com edição guardada abre aquele diff.
   Um arquivo detectado no repositório durante um turno sem edição informada diz *by a command*,
-  sem inventar contagens de linhas.
+  sem inventar contagens de linhas, e abre no seu editor, já que o Vults não tem o diff dele.
 - **Activity** mostra os passos recentes guardados e seus horários de início.
 
 Com o Zeca ligado, **Ask Zeca** no card abre o Chat com uma pergunta sobre aquela sessão pronta para

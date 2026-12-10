@@ -728,13 +728,13 @@ export const Bridge = {
   policyAccept: (text: string, shown: string, replaces: number | null, machine: string | null = null) => invoke<void>("policy_accept", { text, shown, replaces, machine }),
   policyRevoke: (consent: number) => invoke<void>("policy_revoke", { consent }),
   ruleRemove: (index: number) => invoke<void>("rule_remove", { index }),
-  // Every command that names a session sends its machine too: an id alone may be another machine's.
-  sessionJump: (s: SessionId) => invoke<void>("session_jump", sessionRef(s)),
+  sessionJump: (s: SessionId) => invoke<void>("session_jump", sessionRef(s)), // with its machine: an id alone may be another's
   /** Puts a session in front; null gives the choice back to core's rule. */
   sessionFocus: (s: SessionId | null) => invoke<void>("session_focus", s ? sessionRef(s) : { agent: null, id: null, machine: null }),
-  /** Quick actions: the session's folder, or a file of a step's diff, in VS Code or the file manager. */
+  /** Quick actions: the session's folder, a file of a step's diff, or one it changed, in the editor. */
   sessionOpenFolder: (s: SessionId) => invoke<void>("session_open_folder", sessionRef(s)),
   sessionOpenFile: (s: SessionId, step: number, file: number) => invoke<void>("session_open_file", { ...sessionRef(s), step, file }),
+  sessionOpenTouched: (s: SessionId, path: string) => invoke<void>("session_open_touched", { ...sessionRef(s), path }),
   /** A quick action: mute, pin or hide the session's project (its folder), or undo it. */
   /** The user's own name for a session; empty gives the name back to the agent. */
   sessionRename: (s: SessionId, name: string) => invoke<void>("session_rename", { ...sessionRef(s), name }),

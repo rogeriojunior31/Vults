@@ -2779,6 +2779,7 @@ export default {
   "Files changed in this session ({n})": "本次会话更改的文件（{n}）",
   "by a command": "由命令更改",
   "Changed in its folder during a turn, not in an edit the agent reported": "在一轮中于其文件夹内被更改，而非代理报告的编辑",
+  "Changed in its folder during a turn, not in an edit the agent reported. Opens it in the editor.": "在某一轮中于其文件夹内更改，而非智能体报告的编辑。在编辑器中打开。",
   "1 edit": "1 处修改",
   "{n} edits": "{n} 处修改",
   "1 session needs you": "1 个会话需要你",

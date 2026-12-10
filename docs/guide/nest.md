@@ -272,7 +272,8 @@ actions. A finished or failed turn shows its last reply or error. **Snooze**, **
   zero; a missing metric says **Not reported** and has no meter or line.
 - **Changes** keeps the last 32 edit diffs, a change picker and **Focus diff**, plus every tracked
   changed file. A file with a kept edit opens that diff. A file detected in the repository during
-  a turn without a reported edit says *by a command*, without invented line counts.
+  a turn without a reported edit says *by a command*, without invented line counts, and opens in
+  your editor, since Vults has no diff of it.
 - **Activity** shows the kept recent steps and their start times.
 
 With Zeca on, **Ask Zeca** on the card opens Chat with a question about that session ready to send;

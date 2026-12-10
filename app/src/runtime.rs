@@ -462,8 +462,7 @@ pub fn start(app: AppHandle) {
             }
         }
     });
-    // Once a minute, check closed processes and expire stale cards. Silence is not closure. One message a minute is
-    // all it costs when nothing is going on.
+    // Once a minute, check closed processes and expire stale cards (silence is not closure): cheap when idle.
     let ticker = tx.clone();
     let memory_app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -2035,6 +2034,7 @@ fn intent_label(intent: &Intent) -> &'static str {
         Intent::FocusPrevious => "focus_previous",
         Intent::OpenFolder { .. } => "open_folder",
         Intent::OpenFile { .. } => "open_file",
+        Intent::OpenTouched { .. } => "open_touched",
         Intent::Hush { .. } => "hush",
         Intent::DismissDigest => "dismiss_digest",
         Intent::DismissRecap => "dismiss_recap",

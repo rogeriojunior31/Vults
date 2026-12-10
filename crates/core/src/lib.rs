@@ -22,6 +22,7 @@ pub mod ledger;
 pub mod looks;
 pub mod metrics;
 pub mod notify;
+mod open;
 pub mod policies;
 pub mod policy;
 pub mod questions;
@@ -621,6 +622,11 @@ pub enum Intent {
         step: u32,
         file: usize,
     },
+    /// A quick action: a file the session changed (a command's too), by the path it recorded.
+    OpenTouched {
+        session: SessionKey,
+        path: String,
+    },
     /// The user's answer to a quiet bird: snooze its flag, keep going, or dismiss it for the run.
     /// It only changes the flag; nothing reaches the agent.
     Hush {
@@ -691,6 +697,7 @@ impl Intent {
             | Self::OpenRow { .. }
             | Self::MergeRow { .. }
             | Self::OpenFile { .. }
+            | Self::OpenTouched { .. }
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
@@ -1956,32 +1963,8 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             })
             .into_iter()
             .collect(),
-        Input::User(Intent::OpenFile { session, step, file }) => {
-            let cwd = state.sessions.get(&session).and_then(|s| s.cwd.as_deref());
-            let Some(f) = state.diff(&session, step).and_then(|d| d.files.get(file)) else {
-                return Vec::new();
-            };
-            // Some agents name the file from the project's folder.
-            let path = match cwd {
-                _ if is_absolute(&f.path) => f.path.clone(),
-                Some(cwd) if is_absolute(cwd) => fspath::join(cwd, &f.path),
-                _ => return Vec::new(),
-            };
-            // The hunk starts with context: the first changed line is past it.
-            let line = f.hunks.first().and_then(|h| {
-                let context = h.lines.iter().take_while(|l| l.starts_with(' ')).count() as u32;
-                h.new_start.filter(|n| *n > 0).map(|n| n + context)
-            });
-            if session.machine.is_local() {
-                vec![Effect::OpenFile { path, line }]
-            } else {
-                vec![Effect::OpenFileOn {
-                    machine: session.machine.clone(),
-                    path,
-                    line,
-                }]
-            }
-        }
+        Input::User(Intent::OpenFile { session, step, file }) => open::diff_file(state, &session, step, file),
+        Input::User(Intent::OpenTouched { session, path }) => open::touched(state, &session, &path),
         Input::User(Intent::FocusNext) => {
             step_focus(state, true);
             Vec::new()

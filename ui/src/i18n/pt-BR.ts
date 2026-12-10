@@ -2779,6 +2779,7 @@ export default {
   "Files changed in this session ({n})": "Arquivos alterados nesta sessão ({n})",
   "by a command": "por um comando",
   "Changed in its folder during a turn, not in an edit the agent reported": "Alterado na pasta durante um turno, não numa edição que o agente informou",
+  "Changed in its folder during a turn, not in an edit the agent reported. Opens it in the editor.": "Alterado na pasta durante um turno, não numa edição que o agente informou. Abre no editor.",
   "1 edit": "1 edição",
   "{n} edits": "{n} edições",
   "1 session needs you": "1 sessão precisa de você",
