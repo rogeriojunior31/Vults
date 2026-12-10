@@ -382,7 +382,9 @@
 .nest-flock-tab.no-sessions .habitat-sky { display: none; }
 .nest-flock-tab.no-sessions .flock-stage { padding-bottom: 12px; }
 .flock-welcome { display: flex; align-items: flex-start; gap: 20px; max-width: 640px; padding: 24px; }
-.flock-welcome-perch { position: relative; flex: none; width: 112px; height: 108px; }
+/* The portrait draws 42px over its box (render.ts, headroom: a warrior's head, a raised arm); the
+   section's 24px of padding leave 18px short, and the pane cuts what is above it. */
+.flock-welcome-perch { position: relative; flex: none; width: 112px; height: 108px; margin-top: 18px; }
 .flock-welcome-perch:empty { display: none; }
 .flock-welcome-text { min-width: 0; }
 @media (max-width: 600px) { .flock-welcome-perch { display: none; } }
