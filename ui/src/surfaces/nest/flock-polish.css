@@ -401,3 +401,23 @@ body.still .nest-flock-tab .step-chevron {
 .nest-flock-tab .roost-sub.tone-fail::before { width: 6px; height: 6px; border-radius: 1px; transform: rotate(45deg); }
 /* The selected card's tint costs its quiet text contrast (4.0:1): lift it back over 4.5:1. */
 .nest-flock-tab .roost-card[aria-pressed="true"] :is(.roost-agent, .roost-sub:not([class*="tone-"])) { color: color-mix(in srgb, var(--fg) 62%, var(--fg-dim)); }
+
+/* Overview: four numbers, each with its own line over the session (one scale per chart). */
+.nest-flock-tab .session-head { margin-bottom: 20px; }
+.nest-flock-tab .session-metrics.session-numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 8px; }
+.nest-flock-tab .session-numbers .session-metric { display: flex; flex-direction: column; }
+.nest-flock-tab .session-numbers:has(.metric-spark) .session-metric { min-height: 112px; }
+.nest-flock-tab .session-numbers .session-metric dd { font-size: 22px; font-variant-numeric: tabular-nums; }
+.nest-flock-tab .session-numbers .session-context-meter { margin-top: 8px; }
+.nest-flock-tab .metric-spark { display: block; width: 100%; height: 40px; margin-top: auto; padding-top: 10px; overflow: visible; }
+.nest-flock-tab .spark-line { fill: none; stroke: var(--bird-color, var(--mark)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nest-flock-tab .spark-area { fill: color-mix(in srgb, var(--bird-color, var(--mark)) 12%, transparent); stroke: none; }
+.nest-flock-tab .spark-hit { fill: transparent; }
+.nest-flock-tab .spark-hit:hover { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
+@media (max-width: 1100px) { .nest-flock-tab .session-metrics.session-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Every other fact, folded: open on purpose, never in the way of the numbers. */
+.nest-flock-tab .session-details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 12px; }
+.nest-flock-tab .session-details > summary { cursor: pointer; color: var(--fg-dim); font-size: var(--text-s); width: fit-content; }
+.nest-flock-tab .session-details > summary:hover { color: var(--fg); }
+.nest-flock-tab .session-details[open] > summary { margin-bottom: 12px; }
+.nest-flock-tab .session-numbers .session-metric dd.unknown { font-size: var(--text-m); font-weight: 400; letter-spacing: 0; color: var(--fg-dim); }

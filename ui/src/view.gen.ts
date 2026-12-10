@@ -38,8 +38,7 @@ inbox?: Array<AttentionItem>,
  */
 attention?: Attention,
 /**
- * The cards that left the line most recently and how, newest first: a surface tells the user
- * what became of the card it showed.
+ * The cards that left the line lately and how, newest first: what became of a shown card.
  */
 ended?: Array<EndedView>,
 /**
@@ -134,8 +133,7 @@ rested?: boolean | null,
  */
 attention: Attention,
 /**
- * The card first in line is this session's, and its status still waits on it: the island
- * shows that card, with this session in front.
+ * The first card in line is this session's and its status waits on it: the island shows it.
  */
 card: boolean,
 /**
@@ -177,8 +175,7 @@ silent?: Silence | null, activity: Activity | null, step: string | null,
  */
 steps: Array<string>,
 /**
- * What each of `steps` changed, when it is a finished edit; the full diff comes from
- * [`State::diff`] by its step number.
+ * What each finished edit of `steps` changed; its full diff is [`State::diff`] by number.
  */
 diffs?: Array<DiffSummary | null>,
 /**
@@ -222,6 +219,10 @@ context_percent?: number | null,
  */
 context_tokens?: number | null,
 /**
+ * Its numbers over its life (`trace`), for the Flock's chart.
+ */
+trace: Array<Sample>,
+/**
  * The question, the last reply or the error that goes with the status.
  */
 note: string | null,
@@ -230,8 +231,7 @@ note: string | null,
  */
 editor: string | null,
 /**
- * Its bird's species, by the renderer's id (`crate::flock`, `ui/src/character/flock/species.ts`).
- * Zeca keeps his own.
+ * Its bird's species by the renderer's id (`crate::flock`, `species.ts`); Zeca keeps his own.
  */
 species: string,
 /**
@@ -269,6 +269,16 @@ doing: string | null, steps: number, background?: boolean,
  * When it started, in Unix seconds; none before the app said the time.
  */
 since: number | null, };
+
+export type Sample = {
+/**
+ * Seconds since Vults first saw the session: the core reads no wall clock.
+ */
+secs: number, cost_usd?: number | null, context_percent?: number | null,
+/**
+ * Input and output tokens so far (input counts its cached part).
+ */
+tokens?: number | null, steps: number, };
 
 export type ChildState = "spawning" | "running" | "waiting" | "done" | "failed" | "stopped";
 

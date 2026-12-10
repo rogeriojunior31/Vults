@@ -34,6 +34,7 @@ pub mod shell;
 pub mod silence;
 pub mod specialist;
 pub mod speech;
+pub mod trace;
 pub mod turns;
 mod view;
 
@@ -974,8 +975,7 @@ pub const SERVERS_SHOWN: usize = 3;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub key: SessionKey,
-    /// Where its agent runs: the machine of the event that first reported it. Its rules, policies
-    /// and project are that machine's.
+    /// Where its agent runs, from its first event: its rules, policies and project are that machine's.
     pub machine: MachineId,
     pub project: String,
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
@@ -1025,11 +1025,9 @@ pub struct Session {
     /// The folder its session started in: what the user's policies hold in and reach (`cwd` follows
     /// the agent's `cd`). None for a session Vults first saw later: policies allow it nothing.
     pub root: Option<String>,
-    /// Edit steps whose diff has not come yet, by number: a call may finish after its step left
-    /// the ticker.
+    /// Edit steps whose diff has not come, by number: a call may end after its step left the ticker.
     pub open_edits: VecDeque<OpenEdit>,
-    /// The latest finished edits with their diff, oldest first, by step number (counted like
-    /// `step_count`).
+    /// The latest finished edits with their diff, oldest first, numbered like `step_count`.
     pub diffs: VecDeque<Change>,
     /// Every file the session changed, the latest last: its counts outlive the diffs.
     pub touched: Vec<Touched>,
@@ -1044,14 +1042,15 @@ pub struct Session {
     pub price_checked_at: Option<i64>,
     /// The CLI's reported running time; never inferred from steps or app uptime.
     pub elapsed_ms: Option<u64>,
+    /// Its numbers over its life, for the chart (`trace`).
+    pub trace: Vec<trace::Sample>,
     /// The current context occupancy; absent until the CLI reports it.
     pub context_percent: Option<f64>,
     /// Tokens in the last reported context, including cached tokens; never cumulative usage.
     pub context_tokens: Option<u64>,
     /// The repository its folder is in (`Input::Repo`).
     pub repo: Option<Repo>,
-    /// Its project when that is not its own machine's folder, with the folder it was read for
-    /// (`Input::Project`).
+    /// Its project when not its own machine's folder, with the folder read (`Input::Project`).
     pub project_at: Option<(String, ProjectKey)>,
     /// Local servers its tool output named, the latest first (`Input::Servers`).
     pub servers: Vec<String>,
@@ -1114,6 +1113,7 @@ impl Session {
             elapsed_ms: None,
             context_percent: None,
             context_tokens: None,
+            trace: Vec::new(),
             repo: None,
             project_at: None,
             servers: Vec::new(),
@@ -1388,8 +1388,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
     match input {
         Input::Agent(update) => on_agent(state, update, now, false),
         Input::RunEnded(update) => on_agent(state, update, now, true),
-        // What the chat read is told by its own stream, whole (`chat`), not by these events,
-        // whose details are cut.
+        // What the chat read is told whole by its own stream (`chat`), not by these cut events.
         Input::Chat(_) => Vec::new(),
         Input::Specialist { run, event } => {
             specialist::apply(state, run, event, now);
@@ -1531,6 +1530,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 if cost.is_some() {
                     s.cost_failed = false;
                 }
+                trace::record(s, now);
             }
             effects
         }

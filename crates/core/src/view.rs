@@ -27,8 +27,7 @@ pub struct ViewModel {
     /// The most any session wants the user.
     #[cfg_attr(test, ts(as = "Option<Attention>", optional))]
     pub attention: Attention,
-    /// The cards that left the line most recently and how, newest first: a surface tells the user
-    /// what became of the card it showed.
+    /// The cards that left the line lately and how, newest first: what became of a shown card.
     #[cfg_attr(test, ts(as = "Option<Vec<EndedView>>", optional))]
     pub ended: Vec<EndedView>,
     /// Each switched-on connector's card, once it has polled.
@@ -145,8 +144,7 @@ pub struct SessionView {
     pub rested: Option<bool>,
     /// What the status asks of the user.
     pub attention: Attention,
-    /// The card first in line is this session's, and its status still waits on it: the island
-    /// shows that card, with this session in front.
+    /// The first card in line is this session's and its status waits on it: the island shows it.
     pub card: bool,
     /// A card of this session waits, first in line or behind another.
     #[cfg_attr(test, ts(as = "Option<bool>", optional))]
@@ -178,8 +176,7 @@ pub struct SessionView {
     pub step: Option<String>,
     /// The latest steps, oldest first, for the island's step ticker.
     pub steps: Vec<String>,
-    /// What each of `steps` changed, when it is a finished edit; the full diff comes from
-    /// [`State::diff`] by its step number.
+    /// What each finished edit of `steps` changed; its full diff is [`State::diff`] by number.
     #[cfg_attr(test, ts(as = "Option<Vec<Option<DiffSummary>>>", optional))]
     pub diffs: Vec<Option<DiffSummary>>,
     /// The finished edits the session keeps, oldest first, past the ticker's steps (the Nest's Changes).
@@ -233,12 +230,13 @@ pub struct SessionView {
     /// Tokens in the CLI's last context report, including cache; not cumulative usage.
     #[cfg_attr(test, ts(as = "Option<f64>", optional = nullable))]
     pub context_tokens: Option<u64>,
+    /// Its numbers over its life (`trace`), for the Flock's chart.
+    pub trace: Vec<crate::trace::Sample>,
     /// The question, the last reply or the error that goes with the status.
     pub note: Option<String>,
     /// The editor whose terminal the session runs in ("Cursor", "VS Code").
     pub editor: Option<&'static str>,
-    /// Its bird's species, by the renderer's id (`crate::flock`, `ui/src/character/flock/species.ts`).
-    /// Zeca keeps his own.
+    /// Its bird's species by the renderer's id (`crate::flock`, `species.ts`); Zeca keeps his own.
     pub species: &'static str,
     /// The user chose its project's species (it is not the pool's draw).
     pub bird_chosen: bool,
@@ -578,6 +576,7 @@ impl State {
                     elapsed_ms: s.elapsed_ms,
                     context_percent: s.context_percent,
                     context_tokens: s.context_tokens,
+                    trace: s.trace.clone(),
                     note: s.note.clone(),
                     editor: editor(&s.terminal),
                     species: s
@@ -852,6 +851,7 @@ pub(crate) mod ts {
             crate::metrics::MetricInfo::decl(&cfg),
             SessionView::decl(&cfg),
             crate::ChildView::decl(&cfg),
+            crate::trace::Sample::decl(&cfg),
             crate::ChildState::decl(&cfg),
             SpecialistView::decl(&cfg),
             DiffSummary::decl(&cfg),

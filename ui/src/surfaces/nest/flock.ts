@@ -20,7 +20,8 @@ import { brandTile } from "../../brands";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
 import { createSessionStatusHolds } from "../../chat/status-hold";
-import { ageLabel, contextUsed, fetchStepDiff, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
+import { contextUsed, fetchStepDiff, renderActivitySteps, runningTime, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
+import { contextMeter, overviewNumbers, sessionDetails } from "./flock-overview";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -1108,76 +1109,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
       },
     });
 
-  const context = (s: SessionView): HTMLElement[] => {
-    const entry = AGENTS.find(a => a.id === (s.agent === "other" ? s.agent_name : s.agent));
-    const rows: [string, string | null | undefined][] = [
-      [t("Project"), s.project],
-      [t("Repository"), s.roost],
-      [t("Branch"), s.branch],
-      [t("Folder"), s.cwd],
-      [t("Agent"), agentName(s)],
-      [t("Model"), s.metric_info?.model],
-      [t("Provider"), s.metric_info?.provider],
-      [t("Pricing provider"), s.metric_info?.price_provider],
-      [t("Editor"), s.editor],
-      [t("Machine"), machineSentence(s)],
-      [t("Status"), stateText(s)],
-      [t("Cost so far"), sessionCost(s)],
-      [responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s)],
-      [t("Cost source"), s.metric_info?.cost_source === "catalog" ? t("API price estimate") : s.metric_info?.cost_source === "agent-estimate" ? t("Estimated by agent") : s.metric_info?.cost_source === "agent" ? t("Reported by agent") : null],
-      [t("Price catalog"), s.cost_estimated ? "models.dev" : null],
-      [t("Prices checked"), s.price_checked_at == null ? null : new Date(s.price_checked_at * 1000).toLocaleString(locale())],
-      [t("Context used"), contextUsed(s)],
-      [t("Context tokens"), s.context_tokens == null ? null : s.context_tokens.toLocaleString(locale())],
-      [t("Session input tokens"), s.metric_info?.input_tokens == null ? null : s.metric_info.input_tokens.toLocaleString(locale())],
-      [t("Session output tokens"), s.metric_info?.output_tokens == null ? null : s.metric_info.output_tokens.toLocaleString(locale())],
-      [t("Session cached tokens"), s.metric_info?.cached_tokens == null ? null : s.metric_info.cached_tokens.toLocaleString(locale())],
-      [t("Session cache write tokens"), s.metric_info?.cache_write_tokens == null ? null : s.metric_info.cache_write_tokens.toLocaleString(locale())],
-      [t("Premium requests"), s.metric_info?.premium_requests == null ? null : s.metric_info.premium_requests.toLocaleString(locale())],
-      [t("Service credits"), s.metric_info?.service_credits == null ? null : s.metric_info.service_credits.toLocaleString(locale())],
-      [t("Cost last read"), ageLabel(s.cost_age_secs)],
-      [t("Time last read"), ageLabel(s.elapsed_age_secs)],
-      [t("Context last read"), ageLabel(s.context_age_secs)],
-      [t("Integration status"), metricsHealth(s)],
-      [t("Last agent event"), ageLabel(s.event_age_secs)],
-      [t("Last metrics read"), ageLabel(s.metrics_age_secs)],
-      [t("Last metrics check"), ageLabel(s.metrics_checked_age_secs)],
-      [t("Metrics source"), metricSource(s)],
-      [t("Watch sessions"), entry ? (entry.watch ? t("Yes") : t("Not supported here")) : t("External integration")],
-      [t("Answer permissions"), entry?.answer ? t("A card on the island") : t("Its own terminal")],
-      [t("Start from Vults"), entry?.drive === "available" ? t("Yes") : entry?.drive === "planned" ? t("Planned; not enabled here") : t("Not supported here")],
-    ];
-    return [el("dl", { class: "context-dl" }, ...rows.flatMap(([k, v]) => (v ? [el("dt", { text: k }), el("dd", { class: [t("Project"), t("Repository"), t("Branch"), t("Folder"), t("Model")].includes(k) ? "ctx-code" : "", text: v })] : []))), // names and paths in mono, prose in sans
-      ...integrationLimits(s).map(text => el("p", { class: "detail-footnote", text }))];
-  };
-
-  function contextMeter(s: SessionView): HTMLElement | null {
-    if (s.context_percent == null) return null;
-    const pct = s.context_percent;
-    const level = pct >= 90 ? " critical" : pct >= 70 ? " warn" : "";
-    const meter = el("meter", { class: `session-context-meter${level}` });
-    meter.setAttribute("min", "0"); meter.setAttribute("max", "100");
-    meter.setAttribute("value", String(pct));
-    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(pct) }));
-    return meter;
-  }
-
   const overview = (s: SessionView): HTMLElement[] => {
     const go = (id: Detail) => { detail = id; remember(); draw(); };
-    const metric = (label: string, value: string, extra: HTMLElement | null = null) =>
-      el("div", { class: "session-metric" }, el("dt", { text: label }), el("dd", { class: value === t("Not reported") || value === t("Price unavailable") ? "unknown" : "", text: value }), extra);
-    const metrics = el("dl", { class: "session-metrics" },
-      metric(responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s)),
-      metric(t("Cost so far"), sessionCost(s)),
-      metric(t("Context used"), contextUsed(s), contextMeter(s)));
-    metrics.title = isHermes(s)
-      ? t("Hermes time counts completed API calls observed since its plugin loaded. Context is its latest report; cost comes from the local session database.")
-      : s.agent === "codex"
-      ? t("Codex time adds reported turn durations and the active turn. Cost is an estimate at current standard API prices, not a subscription charge.")
-      : s.cost_estimated
-      ? t("Cost is an estimate from reported tokens and current API prices. Missing model or provider prices remain unavailable.")
-      : t("The CLI's last reported metrics. Cost is estimated at API prices; a subscription is not charged this.");
-    if (s.price_checked_at != null) metrics.title += ` ${t("Prices checked: {time}", { time: new Date(s.price_checked_at * 1000).toLocaleString(locale()) })}`;
     const allSteps = fid(el("button", { class: "outline", text: t("All steps"), onclick: () => go("activity") }), "act:all-steps");
     const recent = el("section", { class: "session-recent" },
       el("header", { class: "session-section-head" }, el("h3", { text: t("Recent steps") }), allSteps), ...activity(s).slice(0, 4));
@@ -1187,27 +1120,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("header", { class: "session-section-head" }, el("h3", { text: files.length ? t("Files changed in this session ({n})", { n: files.length }) : t("Changed files") }),
         fid(el("button", { class: "outline", text: t("See the changes"), onclick: () => go("diff") }), "act:overview-changes")),
       files.length ? touchedList(s, files, 4, false) : el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }));
-    const health = el("p", { class: "detail-footnote", text: metricsHealth(s) });
-    const consumption: HTMLElement[] = [];
-    const info = s.metric_info;
-    if (info && [info.input_tokens, info.output_tokens, info.cached_tokens].some(n => n != null)) {
-      const amount = (n: number | null | undefined) => n == null ? t("Not reported") : n.toLocaleString(locale());
-      const totals = el("dl", { class: "session-metrics session-consumption" },
-        metric(t("Session input tokens"), amount(info.input_tokens)),
-        metric(t("Session output tokens"), amount(info.output_tokens)),
-        metric(t("Session cached tokens"), amount(info.cached_tokens)));
-      if (info.premium_requests != null) totals.append(metric(t("Premium requests"), amount(info.premium_requests)));
-      if (info.service_credits != null) totals.append(metric(t("Service credits"), amount(info.service_credits)));
-      totals.title = t("Session input includes cached tokens; this is cumulative consumption, separate from current context.");
-      consumption.push(el("section", {}, el("header", { class: "session-section-head" }, el("h3", { text: t("Session consumption") })), totals));
-    }
-    // Three "Not reported" cells say nothing the line under them does not: show only the line.
-    const known = [runningTime(s), sessionCost(s), contextUsed(s)].some(value => value !== t("Not reported"));
     // Nothing done yet: one line instead of two empty sections.
     const blank = !tickerSteps(s).length && !files.length
       ? el("p", { class: "detail-footnote", text: t("No steps or changes yet.") })
       : null;
-    return [...(blank ? [blank] : [recent, changes]), ...(known ? [metrics] : []), health, ...consumption]; // progress first, then its cost
+    // The numbers first, as at a glance; then what it did; every other fact folded last.
+    return [overviewNumbers(s), ...(blank ? [blank] : [recent, changes]), sessionDetails(s, stateText(s))];
   };
 
   /** Ask Zeca, said once: on the card, or by the tabs while the card holds only its answers. */
@@ -1279,12 +1197,11 @@ export function createFlock(on: FlockActions & FlockAsk): {
     }
     if (front) {
       patch(focusBlock, waits(front) || !!v.approval, card(v, front));
-      if (detail === "zeca") detail = "session"; // a tab saved before it left
+      if (detail === "zeca" || detail === "context") detail = "session"; // tabs saved before they left
       const tabs: [Detail, string][] = [
-        ["session", t("Session")],
+        ["session", t("Overview")],
         ["diff", t("Changes")],
         ["activity", t("Activity")],
-        ["context", t("Context")],
       ];
       // The tab sums every file the session changed, as its card does, not just the ticker's edits.
       const counts = front.touched ?? []; // the card's sum: the repository's has its own heading inside
@@ -1315,7 +1232,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         }),
       );
       patch(tabAsk, false, ...(zeca && v.approval && askedBy(v.approval, front) ? [askZeca(front, "act:ask-tabs")] : []));
-      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : context(front)));
+      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : activity(front)));
       detailBody.setAttribute("aria-labelledby", `nest-detail-${detail}`);
     }
     body.classList.toggle("details-focus", focusDiff && detail === "diff" && hasEdits);

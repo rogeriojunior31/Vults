@@ -1,0 +1,35 @@
+// A small line chart of one measure over time: data, not an icon (scripts/check-icons.mjs).
+import type { Sample } from "./view.gen";
+import { t } from "./i18n";
+
+const NS = "http://www.w3.org/2000/svg";
+const W = 240, H = 40;
+
+/** One measure over the session, on its own scale (never two y-scales in one chart). */
+export function spark(trace: Sample[], value: (p: Sample) => number | null | undefined, max: number | null, say: (v: number) => string): Element | null {
+  const points = trace.flatMap((p) => { const v = value(p); return v == null ? [] : [[p.secs, v] as const]; });
+  if (points.length < 2) return null;
+  const x0 = points[0][0], span = Math.max(1, points[points.length - 1][0] - x0);
+  const top = max ?? Math.max(...points.map(([, v]) => v), 1e-9);
+  const xy = points.map(([s, v]) => [((s - x0) / span) * W, H - 2 - Math.min(1, v / top) * (H - 6)] as const);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("class", "metric-spark");
+  const path = (d: string, cls: string) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("class", cls); return p; };
+  svg.append(path(`${line}L${W},${H}L0,${H}Z`, "spark-area"), path(line, "spark-line"));
+  // Hover: each point's own band says its value and when, wider than the line itself.
+  points.forEach(([s, v], i) => {
+    const from = i ? (xy[i - 1][0] + xy[i][0]) / 2 : 0, to = i < xy.length - 1 ? (xy[i][0] + xy[i + 1][0]) / 2 : W;
+    const hit = document.createElementNS(NS, "rect");
+    hit.setAttribute("x", from.toFixed(1)); hit.setAttribute("width", Math.max(1, to - from).toFixed(1));
+    hit.setAttribute("y", "0"); hit.setAttribute("height", String(H)); hit.setAttribute("class", "spark-hit");
+    const tip = document.createElementNS(NS, "title");
+    tip.textContent = t("{value} after {n} min", { value: say(v), n: Math.round(s / 60) });
+    hit.append(tip); svg.append(hit);
+  });
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", t("{value} after {n} min", { value: say(points[points.length - 1][1]), n: Math.round(points[points.length - 1][0] / 60) }));
+  return svg;
+}

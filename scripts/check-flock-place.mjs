@@ -39,7 +39,7 @@ const chunk = bundles[0].output.find(part => part.type === "chunk");
 const { createFlock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const actions = [];
-let kept = { query: "Alpha", onlyNeeds: true, detail: "context" }, fail = false;
+let kept = { query: "Alpha", onlyNeeds: true, detail: "activity" }, fail = false;
 const writes = [];
 const backend = {
   ...Object.fromEntries(["focus", "jump", "review", "decide", "decideAlways", "answer", "release", "hush", "openFolder", "projectPref", "ask"].map(name => [name, () => actions.push(name)])),
@@ -58,7 +58,7 @@ const first = mount();
 await tick();
 assert.equal(search(first).value, "Alpha");
 assert.equal(first.element.querySelector(".attention-filter").attributes["aria-pressed"], "true");
-assert.equal(selectedDetail(first), "Context");
+assert.equal(selectedDetail(first), "Activity");
 search(first).value = "Beta"; search(first).listeners.input();
 search(first).value = "No match"; search(first).listeners.input();
 button(first, "Activity").listeners.click();
@@ -80,10 +80,10 @@ let release;
 const late = createFlock({ ...backend, loadPlace: () => new Promise(resolve => { release = resolve; }) });
 late.update(view);
 search(late).value = "My new query"; search(late).listeners.input();
-release({ query: "Old query", onlyNeeds: true, detail: "context" });
+release({ query: "Old query", onlyNeeds: true, detail: "activity" });
 await late.flush();
 assert.equal(search(late).value, "My new query");
-assert.equal(selectedDetail(late), "Session");
+assert.equal(selectedDetail(late), "Overview");
 fail = true;
 await assert.rejects(late.flush());
 assert.equal(search(late).value, "My new query");
@@ -93,7 +93,7 @@ assert.equal(kept.query, "My new query");
 kept = { query: "", onlyNeeds: false, detail: "zeca" };
 const off = mount(); off.setZeca(false);
 await off.flush();
-assert.equal(selectedDetail(off), "Session");
+assert.equal(selectedDetail(off), "Overview");
 assert.equal(kept.detail, "session");
 assert.deepEqual(actions, [], "Restoration and saving must never select a session, answer a permission or start a run");
 const folderCard = createFlock({ ...backend, loadPlace: async () => null });
@@ -124,7 +124,6 @@ assert.equal(folderCard.element.querySelector('.decision-policy'), undefined, 'D
 folderCard.update({ ...view, approval: { ...view.approval, cwd: '../relative' } });
 assert.ok(!button(folderCard, 'Always allow'), 'An unresolved folder cannot create a persistent rule');
 folderCard.update({ ...view, approval: null, sessions: [{ ...session, status: 'working', attention: 'info', card: false, agent: 'opencode' }], front: { agent: 'opencode', id: 'one' } });
-button(folderCard, 'Context').listeners.click();
 assert.ok(folderCard.element.textContent.includes('Watch sessions'));
 assert.ok(folderCard.element.textContent.includes('Answer permissions'));
 assert.ok(folderCard.element.textContent.includes('Planned; not enabled here'), 'ACP metadata must not advertise a finished drive feature');
@@ -271,7 +270,7 @@ content.listeners.animationend();
 polished.update({ ...flockView, front: { agent: "claude", id: "run-11" } });
 assert.equal(content.classList.contains("detail-enter"), false, "Live updates never replay tab entrance motion");
 reduced = true;
-button(polished, "Context").listeners.click();
+button(polished, "Overview").listeners.click();
 assert.equal(content.classList.contains("detail-enter"), false, "Reduced motion skips the entrance");
 reduced = false; document.body.classList.add("still");
 button(polished, "Activity").listeners.click();
@@ -307,7 +306,7 @@ const reported = { ...edits, elapsed_ms: 840_000, context_percent: 42.5, cost_us
 const unknown = { ...reported, id: 'unknown', agent: 'codex', project: 'Beta', elapsed_ms: null, context_percent: null, cost_usd: null };
 const summaryView = { ...normal, front: { agent: 'claude', id: 'one' }, sessions: [reported, unknown] };
 summaryUI.update(summaryView); await tick();
-assert.equal(selectedDetail(summaryUI), 'Session');
+assert.equal(selectedDetail(summaryUI), 'Overview');
 let metrics = summaryUI.element.querySelector('.session-metrics');
 assert.ok(metrics.textContent.includes('14 min') && metrics.textContent.includes('≈$0.37') && metrics.textContent.includes('43%'));
 assert.equal(metrics.querySelector('.session-context-meter').attributes.value, '42.5');
@@ -319,7 +318,7 @@ summaryUI.element.querySelector('.roost-cards').scrollTop = 100;
 summaryUI.element.querySelector('.flock-selected').scrollTop = 80;
 button(summaryUI, 'All steps').listeners.click();
 assert.equal(selectedDetail(summaryUI), 'Activity');
-button(summaryUI, 'Session').listeners.click();
+button(summaryUI, 'Overview').listeners.click();
 assert.equal(summaryUI.element.querySelector('.roost-cards').scrollTop, 100);
 assert.equal(summaryUI.element.querySelector('.flock-selected').scrollTop, 80);
 summaryUI.update({ ...summaryView, front: { agent: 'codex', id: 'unknown' } });
@@ -333,11 +332,10 @@ assert.equal(metrics.querySelector('.session-context-meter').attributes.value, '
 const codexReport = { ...unknown, context_percent: 19.077684, context_tokens: 90619 };
 summaryUI.update({ ...summaryView, front: { agent: 'codex', id: 'unknown' }, sessions: [reported, codexReport] });
 assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('19%'));
-button(summaryUI, 'Context').listeners.click();
 assert.ok(summaryUI.element.querySelector('.context-dl').textContent.includes('90,619'));
 const opencodeReport = { ...unknown, agent: 'opencode', context_tokens: 11948, cost_usd: 0.125 };
 summaryUI.update({ ...summaryView, front: { agent: 'opencode', id: 'unknown' }, sessions: [reported, opencodeReport] });
-button(summaryUI, 'Session').listeners.click();
+button(summaryUI, 'Overview').listeners.click();
 metrics = summaryUI.element.querySelector('.session-metrics');
 assert.ok(metrics.textContent.includes('11,948 tokens') && metrics.textContent.includes('≈$0.13'));
 assert.equal(metrics.querySelector('.session-context-meter'), undefined, 'Tokens alone do not invent a model limit');
@@ -359,10 +357,9 @@ assert.ok(!summaryUI.element.textContent.includes('No recent metrics.'), 'A quie
 summaryUI.update(withHealth({ ...healthy, metrics_age_secs: null }));
 assert.ok(summaryUI.element.textContent.includes('Waiting for the first metrics report.'));
 summaryUI.update(withHealth(healthy));
-button(summaryUI, 'Context').listeners.click();
 assert.ok(summaryUI.element.querySelector('.context-dl').textContent.includes('Local OpenCode database'));
 assert.ok(summaryUI.element.textContent.includes('In OpenCode 2, answer questions in its terminal.'));
-button(summaryUI, 'Session').listeners.click();
+button(summaryUI, 'Overview').listeners.click();
 summaryUI.update(summaryView);
 summaryUI.element.querySelector('[data-fid="filter:failed"]').listeners.click();
 assert.equal(summaryUI.element.querySelectorAll('.roost-card').length, 0);
@@ -375,9 +372,9 @@ assert.equal(restoredStatus.element.querySelector('[data-fid="filter:failed"]').
 assert.equal(restoredStatus.element.querySelectorAll('.roost-card').length, 0);
 const detailEvents = summaryUI.element.querySelector('.detail-tabs').listeners;
 detailEvents.keydown({ key: 'End', preventDefault() {} });
-assert.equal(selectedDetail(summaryUI), 'Context');
+assert.equal(selectedDetail(summaryUI), 'Activity');
 detailEvents.keydown({ key: 'Home', preventDefault() {} });
-assert.equal(selectedDetail(summaryUI), 'Session');
+assert.equal(selectedDetail(summaryUI), 'Overview');
 summaryUI.element.querySelector('.flock-back').listeners.click();
 assert.equal(summaryUI.element.classList.contains('choosing-session'), true);
 summaryUI.element.querySelector('.flock-selected').scrollTop = 150;
@@ -436,7 +433,6 @@ assert.ok(hermesMetrics.textContent.includes('≈$0.0042'), 'A nonzero sub-cent 
 assert.ok(hermesMetrics.textContent.includes('42%'));
 assert.ok(hermesUI.element.textContent.includes('Hermes Agent'));
 assert.ok(!hermesUI.element.textContent.includes('Metrics checks are delayed.'), 'Hermes emits metrics on completed calls, not periodic status-line ticks');
-button(hermesUI, 'Context').listeners.click();
 assert.ok(hermesUI.element.textContent.includes('Hermes plugin and local cost database'));
 
 const nativeMetricsUI = createFlock({ ...backend, loadPlace: async () => null });
@@ -444,9 +440,7 @@ const nativeMetrics = { ...hermesSession, metric_info: { model: 'unit', provider
   time_kind: 'model-response', cost_source: 'agent-estimate', input_tokens: 12000, output_tokens: 40,
   cached_tokens: 8000, cache_write_tokens: 10 }, cost_age_secs: 1, elapsed_age_secs: 30, context_age_secs: 50 };
 nativeMetricsUI.update(repoView(nativeMetrics)); await tick();
-assert.ok(nativeMetricsUI.element.textContent.includes('Session consumption'));
 assert.ok(nativeMetricsUI.element.textContent.includes('Session input tokens'));
-button(nativeMetricsUI, 'Context').listeners.click();
 assert.ok(nativeMetricsUI.element.textContent.includes('Estimated by agent'));
 assert.ok(nativeMetricsUI.element.textContent.includes('unit'));
 assert.ok(nativeMetricsUI.element.textContent.includes('Cost last readjust now'));
@@ -455,7 +449,7 @@ assert.ok(!nativeMetricsUI.element.textContent.includes('models.dev'), 'A native
 const tokenOnly = createFlock({ ...backend, loadPlace: async () => null });
 tokenOnly.update(repoView({ ...nativeMetrics, id: 'droid/native', agent_name:'droid', elapsed_ms:null,
   context_tokens:null, context_percent:null, cost_usd:null, metric_info:{input_tokens:35, output_tokens:3, cached_tokens:20} })); await tick();
-assert.ok(tokenOnly.element.textContent.includes('Session consumption'), 'Native consumption is visible even without cost/time/context');
+assert.ok(tokenOnly.element.querySelector('.session-metrics').textContent.includes('Tokens'), 'Native consumption is visible even without cost/time/context');
 assert.ok(!tokenOnly.element.textContent.includes('Metrics are not available for this agent yet.'));
 console.log('check-flock-place: metric provenance, separate read ages and cumulative consumption without invented context');
 {

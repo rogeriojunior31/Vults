@@ -18,7 +18,7 @@ const GLYPH = /[✓✔✕✖×▾▸▴◂↗↻⟳⎇●○★☆⌃]/gu;
 /** Hand-drawn vector work: an SVG element made in code, or path data. */
 const DRAWN = /createElementNS\(|"d":|setAttribute\("d"|<svg\b|<path\b/g;
 /** Where icons are allowed to be drawn, and what is not an icon at all. */
-const SKIP = /\/i18n\/|view\.gen\.ts$|search-index\.gen\.ts$|\/island\/icons\.ts$|\/brands\.ts$|\/character\/|\/usage-bands\.ts$|\/perch-art\.ts$/;
+const SKIP = /\/i18n\/|view\.gen\.ts$|search-index\.gen\.ts$|\/island\/icons\.ts$|\/brands\.ts$|\/character\/|\/usage-bands\.ts$|\/spark\.ts$|\/perch-art\.ts$/;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
