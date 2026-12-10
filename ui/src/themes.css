@@ -25,6 +25,7 @@
   --info: #22d3ee;
 
   --agent-claude: #d97757;
+  --agent-claude-desktop: #c9a27e;
   --agent-codex: #19b48a;
   --agent-opencode: #f472b6;
   --agent-qwen: #615ced;
@@ -103,7 +104,7 @@
   --accent: #1b2028; --on-accent: #ffffff; --mark: #262e38; --soft: #4c5562; --chrome-icon: #4c5562;
   --input: #ffffff; --control-border: #b6bec8; --border-hover: #8b95a3;
   --ok: #137333; --warn: #885400; --error: #ba2537; --error-text: #af2034; --info: #006b82;
-  --agent-claude: #a5482d; --agent-codex: #087d60; --agent-opencode: #a53072;
+  --agent-claude: #a5482d; --agent-claude-desktop: #7a5a3a; --agent-codex: #087d60; --agent-opencode: #a53072;
   --agent-qwen: #5044c1; --agent-copilot: #2268a9; --agent-other: #7750b0;
   --agent-antigravity: #8a6a00; --agent-cursor: #5b6472; --agent-droid: #4d7c0f; --agent-kimi: #0e7490; --agent-grok: #292524; --agent-hermes: #b91c1c; --zeca: #137333; --wire: #858b94;
   --selection: #c9d3e0;

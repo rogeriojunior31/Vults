@@ -4077,6 +4077,7 @@ export default {
   "Export .md": "Exportar .md",
   "Runtime defaults": "Valores predeterminados de ejecución",
   "Overview": "Resumen",
+  "Local Claude Desktop transcript": "Transcripción local de Claude Desktop",
   "{value} after {n} min": "{value} tras {n} min",
   "Access & engine": "Acceso y motor",
   "Tone": "Tono",

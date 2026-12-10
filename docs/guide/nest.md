@@ -258,9 +258,10 @@ The selected session's card shows its state and the command or question it asks,
 actions. A finished or failed turn shows its last reply or error. **Snooze**, **Keep going** and
 **Dismiss** remain on a session flagged for silence. Below the card:
 
-- **Overview** opens by default. Running time, cost, context use and tokens come first, each with
-  a line of how it grew over the session (hover a point for its value and minute); the line
-  appears once the session has two readings a minute apart. Then four recent steps and up to four
+- **Overview** opens by default. Running time, cost, context use (with its bar) and tokens come
+  first. Cost and tokens carry a line of how they grew over the session (hover a point for its
+  value and minute), once Vults has three readings of them over five minutes that moved; the
+  history lives in memory, so it starts again when Vults restarts. Then four recent steps and up to four
   changed files: **All steps** and **See the changes** open the full kept Activity and Changes.
   **Session details** folds the rest: project, repository, branch, folder, agent, model, editor,
   state, each token counter and when each number was last read. Reported zero is displayed as
@@ -278,6 +279,7 @@ Metrics distinguish current context, cumulative session consumption and the time
 | Agent | Numeric source and limits |
 | --- | --- |
 | Claude Code | Native status line: reported execution time, API-equivalent cost and latest context. Installing/updating keeps an existing refresh interval, otherwise uses two seconds. The status line's context totals are not cumulative session consumption: the session's tokens (input, output and cache tokens, each message counted once) and the model come from the session's own transcript in Claude Code's `projects` folder, read where the session runs, a WSL distro included. A session with no transcript there (an IDE's, another config folder) shows only the status line's numbers. |
+| Claude Desktop | No status line: the session's own transcript gives execution time (its turns, idle time between them excluded), the latest prompt's size as context (a percentage when [models.dev](https://models.dev) lists the model's window) and an API-price estimate per message, besides its tokens. The same holds for any Claude Code session whose transcript says it did not start in a terminal (an IDE's). |
 | Codex | Known session's local index and incremental rollout: native turn durations, latest context, reported cumulative tokens and current standard API-price estimate. Idle time between turns is excluded. |
 | OpenCode | Read-only local database: native cost, completed model-response duration, latest context tokens and cumulative completed-response usage. |
 | Hermes CLI/Desktop | Observer API hooks for latest prompt tokens and response time observed since plugin load; local database for reported/estimated cost and cumulative usage. Tool/idle time is excluded; CLI sessions need the enabled plugin. |

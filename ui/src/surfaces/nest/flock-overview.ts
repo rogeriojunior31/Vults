@@ -33,9 +33,9 @@ export function overviewNumbers(s: SessionView): HTMLElement {
       el("dd", { class: value === NOT() || value === t("Price unavailable") ? "unknown" : "", text: value }), extra, ...(chart ? [chart as HTMLElement] : []));
   const meter = contextMeter(s);
   const numbers = el("dl", { class: "session-metrics session-numbers" },
-    tile(responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s), s.elapsed_ms == null ? null : spark(trace, (p) => p.steps, null, (v) => t("{n} steps", { n: v }))),
+    tile(responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s), null),
     tile(t("Cost so far"), sessionCost(s), spark(trace, (p) => p.cost_usd, null, money)),
-    tile(t("Context used"), contextUsed(s), spark(trace, (p) => p.context_percent, 100, (v) => `${Math.round(v)}%`), meter),
+    tile(t("Context used"), contextUsed(s), null, meter), // its bar says it: no second line
     tile(t("Tokens"), total == null ? NOT() : tokens(total), spark(trace, (p) => p.tokens, null, tokens)));
   numbers.title = isHermes(s)
     ? t("Hermes time counts completed API calls observed since its plugin loaded. Context is its latest report; cost comes from the local session database.")
@@ -60,7 +60,7 @@ export function sessionDetails(s: SessionView, status: string): HTMLElement {
   const rows: [string, string | null | undefined, boolean?][] = [
     [t("Project"), s.project, true], [t("Repository"), s.roost, true], [t("Branch"), s.branch, true], [t("Folder"), s.cwd, true],
     [t("Agent"), agentName(s)], [t("Model"), info?.model, true], [t("Provider"), info?.provider], [t("Pricing provider"), info?.price_provider],
-    [t("Editor"), s.editor], [t("Machine"), machineSentence(s)], [t("Status"), status],
+    [t("Editor"), s.editor === agentName(s) ? null : s.editor], [t("Machine"), machineSentence(s)], [t("Status"), status],
     [t("Cost source"), info?.cost_source === "catalog" ? t("API price estimate") : info?.cost_source === "agent-estimate" ? t("Estimated by agent") : info?.cost_source === "agent" ? t("Reported by agent") : null],
     [t("Price catalog"), s.cost_estimated ? "models.dev" : null],
     [t("Prices checked"), s.price_checked_at == null ? null : new Date(s.price_checked_at * 1000).toLocaleString(locale())],

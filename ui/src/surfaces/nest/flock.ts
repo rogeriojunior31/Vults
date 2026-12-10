@@ -945,7 +945,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         "div",
         { class: "app-card-head" },
         tag,
-        s.editor ? el("span", { class: "ed-chip", text: s.editor }) : null,
+        s.editor && s.editor !== agentName(s) ? el("span", { class: "ed-chip", text: s.editor }) : null,
         machineChip(s),
         el("span", { class: "card-verb card-state", text: stateText(s) }),
         // Working: its subagents, steps so far and cost at API prices, as the prototype's head says.

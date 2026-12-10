@@ -5,6 +5,8 @@ use crate::Terminal;
 
 /// Where a Claude Desktop conversation runs, in the island's words (a product name).
 pub(crate) const DESKTOP: &str = "Claude Desktop";
+/// Its sessions' agent name (`SessionView::agent_name`, a turn's): the engine underneath stays Claude.
+pub(crate) const DESKTOP_AGENT: &str = "claude-desktop";
 
 /// Claude Desktop starts a Claude Code of its own for each conversation and says so in
 /// `CLAUDE_CODE_ENTRYPOINT`: with Anthropic, with a third-party provider, or in Cowork.
@@ -75,6 +77,33 @@ mod tests {
             project("scratch-1".into(), &cli),
             "scratch-1",
             "only Desktop's scratch"
+        );
+    }
+
+    #[test]
+    fn a_desktop_conversation_is_its_own_agent_with_claude_underneath() {
+        let t = std::time::Instant::now();
+        let machine = crate::MachineId::local();
+        let key = crate::SessionKey {
+            agent: crate::AgentKind::Claude,
+            session_id: "d".into(),
+            machine: machine.clone(),
+        };
+        let mut s = crate::Session::new(key, machine, None, t, t);
+        assert_eq!(
+            crate::turns::session_agent_name(&s),
+            None,
+            "a terminal's Claude Code"
+        );
+        s.terminal = term(&[("CLAUDE_CODE_ENTRYPOINT", "claude-desktop")]);
+        assert_eq!(
+            crate::turns::session_agent_name(&s).as_deref(),
+            Some(DESKTOP_AGENT)
+        );
+        assert_eq!(
+            s.key.agent,
+            crate::AgentKind::Claude,
+            "permissions still go to Claude"
         );
     }
 }

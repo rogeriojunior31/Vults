@@ -534,3 +534,8 @@
 .dot.other {
   background: var(--agent-other);
 }
+/* Claude Desktop: Claude's rules, in its own color (`agentClass`). */
+.dot.claude.claude-desktop { background: var(--agent-claude-desktop); }
+.perch.working.claude.claude-desktop, .perch.thinking.claude.claude-desktop { --glow: var(--agent-claude-desktop); }
+.session-dot.claude.claude-desktop { --session-dot: var(--agent-claude-desktop); }
+.overview .card.focus .who .agent.claude.claude-desktop { color: var(--agent-claude-desktop); }

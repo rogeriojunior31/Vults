@@ -4077,6 +4077,7 @@ export default {
   "Export .md": "导出 .md",
   "Runtime defaults": "运行默认设置",
   "Overview": "概览",
+  "Local Claude Desktop transcript": "本地 Claude Desktop 对话记录",
   "{value} after {n} min": "{n} 分钟时 {value}",
   "Access & engine": "权限与引擎",
   "Tone": "语气",

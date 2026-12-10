@@ -108,7 +108,13 @@ async fn refresh(app: &AppHandle) -> Result<(), String> {
     }
     let previous = book(app);
     let at = Instant::now();
-    let result = vults_chat::model_prices::fetch(previous.as_ref().and_then(|p| p.etag.as_deref())).await;
+    // A catalog cached before the context windows were read is fetched whole once: its ETag would
+    // only say "not modified" and keep it without them.
+    let etag = previous
+        .as_ref()
+        .filter(|p| p.knows_windows())
+        .and_then(|p| p.etag.as_deref());
+    let result = vults_chat::model_prices::fetch(etag).await;
     gate.done(crate::gate::MODEL_PRICES, result.is_ok(), at.elapsed());
     let updated = result?;
     // The switch may have changed while the request was running.

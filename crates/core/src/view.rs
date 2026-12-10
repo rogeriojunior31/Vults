@@ -659,7 +659,7 @@ impl State {
 
 #[path = "editor.rs"]
 mod editor;
-pub(crate) use editor::{editor, project};
+pub(crate) use editor::{DESKTOP, DESKTOP_AGENT, editor, project};
 
 /// What `platform::jump` can act on: a multiplexer's pane (herdr, tmux, kitty/wezterm with their
 /// sockets), or, with the agent's process known, a window on KDE or in an X11 session. Elsewhere

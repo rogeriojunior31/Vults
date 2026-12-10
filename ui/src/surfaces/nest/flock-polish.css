@@ -411,7 +411,6 @@ body.still .nest-flock-tab .step-chevron {
 .nest-flock-tab .session-numbers .session-context-meter { margin-top: 8px; }
 .nest-flock-tab .metric-spark { display: block; width: 100%; height: 40px; margin-top: auto; padding-top: 10px; overflow: visible; }
 .nest-flock-tab .spark-line { fill: none; stroke: var(--bird-color, var(--mark)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.nest-flock-tab .spark-area { fill: color-mix(in srgb, var(--bird-color, var(--mark)) 12%, transparent); stroke: none; }
 .nest-flock-tab .spark-hit { fill: transparent; }
 .nest-flock-tab .spark-hit:hover { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
 @media (max-width: 1100px) { .nest-flock-tab .session-metrics.session-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

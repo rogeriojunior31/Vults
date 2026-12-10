@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 7a639e83698e -->
+<!-- source: d96dc06f2d31 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -136,9 +136,10 @@ O card da sessão selecionada mostra seu estado e o comando ou pergunta que ela 
 existentes. Um turno concluído ou com falha mostra a última resposta ou erro. **Snooze**, **Keep
 going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do card:
 
-- **Overview** abre por padrão. Tempo em execução, custo, uso de contexto e tokens vêm primeiro,
-  cada um com uma linha de como cresceu durante a sessão (passe o mouse num ponto para ver o valor
-  e o minuto); a linha aparece quando a sessão tem duas leituras com um minuto de intervalo.
+- **Overview** abre por padrão. Tempo em execução, custo, uso de contexto (com a barra) e tokens
+  vêm primeiro. Custo e tokens ganham uma linha de como cresceram durante a sessão (passe o mouse
+  num ponto para ver o valor e o minuto), quando o Vults tem três leituras deles em cinco minutos
+  e o valor mudou; o histórico fica em memória e recomeça quando o Vults reinicia.
   Depois, quatro passos recentes e até quatro arquivos alterados: **All steps** e
   **See the changes** abrem Activity e Changes completas que foram guardadas.
   **Session details** recolhe o resto: projeto, repositório, branch, pasta, agente, modelo,
@@ -158,6 +159,7 @@ As métricas separam contexto atual, consumo acumulado e o tempo que cada agente
 | Agente | Fonte numérica e limites |
 | --- | --- |
 | Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado: os tokens da sessão ( de entrada, saída e cache, cada mensagem contada uma vez) e o modelo vêm do próprio transcript da sessão, na pasta `projects` do Claude Code, lido onde a sessão roda, inclusive numa distro WSL. Uma sessão sem transcript ali (a de uma IDE, outra pasta de configuração) mostra só os números da linha de status. |
+| Claude Desktop | Sem linha de status: o próprio transcript da sessão dá o tempo de execução (os turnos, sem o tempo parado entre eles), o tamanho do último prompt como contexto (em porcentagem quando o [models.dev](https://models.dev) lista a janela do modelo) e uma estimativa pelo preço de API de cada mensagem, além dos tokens. Vale também para qualquer sessão do Claude Code cujo transcript diz que ela não começou num terminal (a de uma IDE). |
 | Codex | Índice e rollout incremental da sessão conhecida: duração dos turnos, contexto recente, tokens acumulados informados e estimativa pelos preços atuais de API. Exclui intervalos entre turnos. |
 | OpenCode | Banco local somente leitura: custo nativo, tempo de respostas concluídas, contexto recente e consumo acumulado dessas respostas. |
 | Hermes CLI/Desktop | Hooks de API fornecem tokens da entrada mais recente e tempo de respostas observadas desde o carregamento do plugin. O banco local fornece custo informado/estimado e consumo acumulado. Exclui ferramentas e intervalos ociosos. |

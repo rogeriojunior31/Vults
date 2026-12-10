@@ -20,7 +20,7 @@ import { ago, CHECKS, GROUPS, question, staleNote, tag } from "../../island/boar
 import { isSeen, markSeen, onSeen } from "../../island/seen";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
-import { AGENT_NAME } from "../../island/views";
+import { agentName } from "../../island/views";
 import type { CheckState, RowView, Said, ViewModel } from "../../view.gen";
 
 export interface ConnectionsActions {
@@ -343,7 +343,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         workIn(repository, draft, here?.cwd ?? null);
       } }), "act:send-session");
       send.title = here
-        ? t("{agent} is working in this repository: the Chat opens in its folder, {folder}, with the failure in the draft. Nothing is sent.", { agent: here.agent_name ?? AGENT_NAME[here.agent], folder: here.cwd! })
+        ? t("{agent} is working in this repository: the Chat opens in its folder, {folder}, with the failure in the draft. Nothing is sent.", { agent: agentName(here), folder: here.cwd! })
         : t("The Chat opens with the failure in the draft, in a clone of this repository when one is known. Nothing is sent.");
       acts.push(send);
     }
@@ -803,7 +803,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           const birds = perched(x);
           return el("div", { class: "conn-repo-item" }, pick,
             ...birds.slice(0, 2).map((b) => el("span", { class: "conn-perch" }, icon("flock", 13, 1.6),
-              el("span", { text: t("{agent} working here", { agent: b.agent_name ?? AGENT_NAME[b.agent] }) }))),
+              el("span", { text: t("{agent} working here", { agent: agentName(b) }) }))),
             birds.length > 2 ? el("span", { class: "conn-perch more", text: t("{n} more", { n: birds.length - 2 }) }) : null);
         })) : null;
       const header = el(
@@ -865,7 +865,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
               tag ? el("span", { class: "conn-repo-fact" }, icon("tag", 13, 1.6), el("span", { text: tag })) : null,
               updated ? el("span", { class: "conn-repo-fact muted", text: ago(updated, now) }) : null),
             ...birds.slice(0, 2).map((b) => el("span", { class: "conn-perch" }, icon("flock", 13, 1.6),
-              el("span", { text: t("{agent} working here", { agent: b.agent_name ?? AGENT_NAME[b.agent] }) }))),
+              el("span", { text: t("{agent} working here", { agent: agentName(b) }) }))),
           ), `repo-card:${x}`);
           card.setAttribute("aria-label", [x, ciWords, prs.length === 1 ? t("1 open pull request") : t("{n} open pull requests", { n: prs.length }), tag, waiting ? t("{n} new", { n: waiting }) : null].filter(Boolean).join(", "));
           return card;

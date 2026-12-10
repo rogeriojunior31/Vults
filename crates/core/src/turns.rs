@@ -137,8 +137,14 @@ pub fn decided(session: &mut Session, outcome: Outcome) {
     }
 }
 
-/// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
+/// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`. Claude
+/// Desktop runs Claude Code for each conversation, yet to the user it is an app of its own.
 pub(crate) fn session_agent_name(session: &Session) -> Option<String> {
+    if session.key.agent == AgentKind::Claude
+        && crate::view::editor(&session.terminal) == Some(crate::view::DESKTOP)
+    {
+        return Some(crate::view::DESKTOP_AGENT.to_string());
+    }
     (session.key.agent == AgentKind::Other && session.specialist.is_none())
         .then(|| {
             session

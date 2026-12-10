@@ -788,7 +788,7 @@ impl Reader {
         sessions.iter().filter_map(|key| {
             if key.agent==AgentKind::Qwen && let Some(report)=self.qwen_ledger(dirs,key) { return Some((key.clone(),report)); }
             let mut snapshot = match key.agent {
-                AgentKind::Claude => claude_log::read(&mut self.claude, &dirs.agent("CLAUDE_CONFIG_DIR", ".claude").join("projects"), &key.session_id),
+                AgentKind::Claude => claude_log::read(&mut self.claude, &dirs.agent("CLAUDE_CONFIG_DIR", ".claude").join("projects"), &key.session_id, self.prices.as_deref()),
                 AgentKind::Other if key.session_id.starts_with("antigravity/") => crate::antigravity_local::read_metrics(dirs, &key.session_id, self.prices.as_deref())?,
                 AgentKind::Copilot | AgentKind::Other if !is_hermes(key) => {
                     let path = other::file(dirs,key)?;
