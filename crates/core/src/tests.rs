@@ -728,10 +728,11 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::SpecialistShown { .. } => Some(19),
         Intent::SpecialistSeen { .. } => Some(20),
         Intent::DismissDebrief => Some(21),
+        Intent::OpenTouched { .. } => Some(22),
     }
 }
 
-const QUIET_INTENTS: usize = 22;
+const QUIET_INTENTS: usize = 23;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -742,20 +743,20 @@ fn quiet_intents() -> Vec<Intent> {
         intents.push(Intent::Review { request: rid(id) });
     }
     for session in ["a", "b", "gone"] {
-        intents.push(Intent::Jump {
-            session: key(session),
-        });
-        intents.push(Intent::Focus {
-            session: Some(key(session)),
-        });
-        intents.push(Intent::OpenFolder {
-            session: key(session),
-        });
-        intents.push(Intent::OpenFile {
-            session: key(session),
-            step: 1,
-            file: 0,
-        });
+        let (k, path) = (key(session), "src/a.rs".to_string());
+        intents.extend([
+            Intent::Jump { session: k.clone() },
+            Intent::Focus {
+                session: Some(k.clone()),
+            },
+            Intent::OpenFolder { session: k.clone() },
+            Intent::OpenFile {
+                session: k.clone(),
+                step: 1,
+                file: 0,
+            },
+            Intent::OpenTouched { session: k, path },
+        ]);
         for hush in [
             silence::Hush::Snooze,
             silence::Hush::KeepGoing,
@@ -829,8 +830,7 @@ fn quiet_intents() -> Vec<Intent> {
 /// (W2). Rules and policies answer a new request, never a card already waiting.
 #[test]
 fn only_decide_can_respond() {
-    // Every other input, two at a time, with a permission and a question waiting: none answers
-    // either card.
+    // Every other input, two at a time, with a permission and a question waiting: none answers either.
     let events = [
         AgentEvent::SessionStarted,
         AgentEvent::PromptSubmitted,

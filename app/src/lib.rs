@@ -423,6 +423,7 @@ pub fn run() {
                     widget::set_widget,
                     runtime::flock::set_flock,
                     runtime::flock::set_cast,
+                    runtime::flock::session_open_touched,
                     runtime::set_zeca_look,
                     media::media_control,
                     media::media_now,
@@ -1547,10 +1548,8 @@ fn nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, full:
         tauri::async_runtime::spawn_blocking(move || {
             // Concurrent opening requests must not build the same window twice.
             static OPEN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-            let Ok(_opening) = OPEN.lock() else {
-                tracing::warn!("the Nest's window opening lock is poisoned");
-                return;
-            };
+            // A panic while opening (e.g. asked before setup) must not lock the Nest out for good.
+            let _opening = OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             show_nest_window(&app, nest.as_deref(), section.as_deref(), full);
         });
     }

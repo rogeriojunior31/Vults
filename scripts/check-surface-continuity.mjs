@@ -161,7 +161,7 @@ for (const width of [480, 760, 900, 1180]) {
       boards: [{ connector: "github", rows: [row] }] };
     const originalView = structuredClone(view), actions = [], voiceCalls = [], preparations = [];
     let draft = { text: "Unsent", files: ["/inbox/note.txt"], folder: "/work/alpha", provider: "codex" };
-    let place = "audit", flockPlace = { query: "Alpha", onlyNeeds: true, status: null, detail: "context", change: null };
+    let place = "audit", flockPlace = { query: "Alpha", onlyNeeds: true, status: null, detail: "activity", change: null };
     let connectionPlace = { chosen: "github", picked: row.item, repo: "org/alpha", tab: "prs", detailOpen: width < 900 };
     const queries = { history: "History query", audit: "Audit query", projects: "Project query" };
     const current = { provider: "codex", label: "Codex", folder: "/work/alpha", started: true, model: "gpt", effort: "high", lines: [], busy: true, partial: "", waiting: [] };
@@ -470,9 +470,9 @@ for (const width of [480, 760, 900, 1180]) {
     const questionDraft = nest.chat.element.querySelector("textarea").value;
     assert.equal(page.querySelector('[data-fid="act:ask"]'), null, "While a decision waits, the card offers only its answers");
     const detailBefore = page.querySelector('.detail-tab[aria-selected="true"]')?.id;
-    page.querySelector("#nest-detail-zeca").click(); await tick();
-    const ask = page.querySelector('[data-fid="act:ask-pane"]');
-    assert.ok(ask, "The selected session retains its Ask Zeca action in the Zeca tab");
+    assert.equal(page.querySelector("#nest-detail-zeca"), null, "No tab only to hold a button");
+    const ask = page.querySelector('[data-fid="act:ask-tabs"]');
+    assert.ok(ask, "While its card holds only answers, Ask Zeca sits by the detail tabs");
     ask.click(); await tick(); await tick();
     assert.equal(nest.current(), "chat");
     assert.deepEqual(preparations.at(-1), ["nest", undefined]);
@@ -638,7 +638,7 @@ for (const width of [480, 760, 900, 1180]) {
     assert.deepEqual(draft, expectedDraft); assert.equal(place, "audit");
     await mount(true); hiddenIsland();
     assert.equal(nest.current(), "audit");
-    assert.deepEqual(flockPlace, { query: "Alpha", onlyNeeds: true, status: null, detail: "context", change: null });
+    assert.deepEqual(flockPlace, { query: "Alpha", onlyNeeds: true, status: null, detail: "activity", change: null });
     assert.deepEqual(queries, { history: "History query", audit: "Audit query", projects: "Project query" });
     // Minimize, deliver a pending card to the island, then restore without answering it.
     visibility(true); fsm.setNestHolds(false); fsm.setNestOpen(false); machine.openPinned();

@@ -1,6 +1,7 @@
 // What the open island shows of the flock: the focus card (Zeca on his piece of wire, with a glow
 // in the color of the state, and the session's card beside him); the habitat over it is render.ts's. Each state has its own wash, wording and actions; working sessions show the step
 // ticker.
+import { agentClass } from "../agent-tint";
 import type { ApprovalView, Hush, ProjectPref, Diff, SessionView, UsageWindow } from "../bridge";
 import { isLocal, machineSentence, sessionKey } from "../session-key";
 import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
@@ -118,9 +119,11 @@ const WASH: Partial<Record<SessionView["status"], Wash>> = {
 export const notInDistro = (): string => t("Vults cannot bring the terminal of a session in a WSL distro forward: find its window yourself. Its folder opens from here.");
 
 /** The jump button names the editor when the session runs in one: that is the window it raises. */
-const OPEN_IN: Record<string, string> = { "VS Code": tk("Open in VS Code"), Cursor: tk("Open in Cursor") };
+const OPEN_IN: Record<string, string> = {
+  "VS Code": tk("Open in VS Code"), Cursor: tk("Open in Cursor"), "Claude Desktop": tk("Open in Claude Desktop"),
+};
 /** The jump button's words, in the user's language. */
-const openIn = (s: SessionView): string => (s.editor && OPEN_IN[s.editor] ? t(OPEN_IN[s.editor]) : t("Open terminal"));
+export const openIn = (s: SessionView): string => (s.editor && OPEN_IN[s.editor] ? t(OPEN_IN[s.editor]) : t("Open terminal"));
 
 function button(
   text: string,
@@ -165,7 +168,7 @@ export function focusCard(
   jumpFailed: boolean,
 ): HTMLElement {
   const state = s ? s.status : "empty";
-  perch.className = `perch ${state}${s ? ` ${s.agent}` : ""}`;
+  perch.className = `perch ${state}${s ? ` ${agentClass(s)}` : ""}`;
   // A loud quiet bird is worth a look: the amber of something waiting on you.
   const wash = s ? (WASH[s.status] ?? (s.silent === "loud" ? "amber" : null)) : null;
   const body = el(
@@ -193,7 +196,7 @@ export function focusCard(
  * undefined while it loads and null once the step is gone.
  */
 export function diffCard(s: SessionView, step: string, diff: Diff | null | undefined, perch: HTMLElement, close: () => void): HTMLElement {
-  perch.className = `perch ${s.status} ${s.agent}`;
+  perch.className = `perch ${s.status} ${agentClass(s)}`;
   const back = el("button", { class: "icon-btn", onclick: close }, icon("close", 12));
   back.title = t("Back (Esc)");
   const totals = diff
@@ -482,7 +485,7 @@ export function settledCard(s: SessionView, how: Settled, target: string, perch:
         how === "allow" || how === "answered" ? icon("check", 13, 2.6) : how === "deny" ? icon("close", 13, 2.6) : null,
         el("span", { text: t(look.label) }),
       ),
-      el("div", { class: "who" }, el("span", { class: `dot ${s.agent}` }), el("span", { class: "name", text: sessionName(s) })),
+      el("div", { class: "who" }, el("span", { class: `dot ${agentClass(s)}` }), el("span", { class: "name", text: sessionName(s) })),
       el("pre", { class: "code dim", text: target }),
     ),
   );
@@ -584,7 +587,7 @@ export function menuCard(
   opts: { editor: boolean; focused: boolean },
   actions: MenuActions,
 ): HTMLElement {
-  perch.className = `perch ${s.status} ${s.agent}`;
+  perch.className = `perch ${s.status} ${agentClass(s)}`;
   const item = (glyph: IconName, text: string, go: (() => void) | null, why?: string) => {
     const b = el("button", { class: "menu-item", onclick: go ?? undefined }, icon(glyph, 13), el("span", { text }));
     if (!go) b.setAttribute("disabled", "");
@@ -663,7 +666,7 @@ export function menuCard(
 
 /** Every step the session keeps, oldest first; a finished edit's +N −M opens its diff. */
 export function activityCard(s: SessionView, perch: HTMLElement, openDiff: (step: number) => void, close: () => void): HTMLElement {
-  perch.className = `perch ${s.status} ${s.agent}`;
+  perch.className = `perch ${s.status} ${agentClass(s)}`;
   const back = el("button", { class: "icon-btn", onclick: close }, icon("close", 12));
   back.title = t("Back (Esc)");
   const count = el("span", { class: "count", text: s.step_count === 1 ? t("1 step") : t("{n} steps", { n: s.step_count }) });

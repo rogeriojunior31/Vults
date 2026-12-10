@@ -1,5 +1,5 @@
 //! The flock's choices in Settings: its pool and what its birds are drawn as. Each reaches the core
-//! and the settings file together, or neither does.
+//! and the settings file together, or neither does. And a file a session changed, opened from the Nest.
 use tauri::{AppHandle, Emitter};
 use vults_core as core;
 
@@ -44,4 +44,23 @@ pub async fn set_cast(
     sent.map_err(|_| "the app is busy".to_string())?;
     let _ = app.emit("settings", serde_json::json!({ "cast": cast }));
     Ok(())
+}
+
+/// A file the session changed, a command's too, in the editor: the core opens only a path that
+/// session recorded.
+#[tauri::command]
+pub async fn session_open_touched(
+    agent: vults_protocol::AgentKind,
+    id: String,
+    machine: Option<core::MachineId>,
+    path: String,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
+        agent,
+        session_id: id,
+    };
+    let open = core::Intent::OpenTouched { session, path };
+    inbox.0.send(Msg::User(open)).await.map_err(|_| ())
 }

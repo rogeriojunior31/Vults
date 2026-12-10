@@ -1,7 +1,7 @@
 // Interactive Recent steps & Activity list for Nest -> Flock, with expandable detail and diff disclosure.
 import type { Diff, SessionView } from "../../bridge";
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { t, locale } from "../../i18n";
 import { icon } from "../../island/icons";
 import type { TickerStep } from "../../island/ticker";
 import { sessionKey } from "../../session-key";
@@ -17,7 +17,7 @@ export function runningTime(s: SessionView): string {
 
 export function contextUsed(s: SessionView): string {
   if (s.context_percent != null) return `${Math.round(s.context_percent)}%`;
-  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens });
+  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens.toLocaleString(locale()) });
 }
 
 export function sessionCost(s: SessionView): string {
@@ -28,7 +28,9 @@ export function sessionCost(s: SessionView): string {
 
 export function ageLabel(seconds: number | null | undefined): string {
   if (seconds == null) return t("Not received yet");
-  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds) }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
+  // In steps of 15 s: a count of every second redrew the session's details every second.
+  if (seconds < 15) return t("just now");
+  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds / 15) * 15 }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
 }
 
 export function metricsHealth(s: SessionView): string {
@@ -37,7 +39,7 @@ export function metricsHealth(s: SessionView): string {
   if (s.metrics_failed) return t("Local session metrics could not be read. Check Settings → Agents.");
   const busy = !s.returned && (s.status === "working" || s.status === "thinking");
   // The transcript is read locally every few seconds: only the status line's own cost says it still reports.
-  if (s.agent === "claude" && busy && (s.cost_age_secs ?? s.event_age_secs ?? 0) > 30)
+  if (s.agent === "claude" && s.agent_name !== "claude-desktop" && busy && (s.cost_age_secs ?? s.event_age_secs ?? 0) > 30)
     return t("No recent metrics. Check the Claude status line in Settings → Agents.");
   if (!["hermes","cursor","antigravity"].includes(s.agent_name ?? "") && s.agent !== "claude" && (s.metrics_checked_age_secs ?? 0) > 15)
     return t("Metrics checks are delayed. The last readings are shown.");
@@ -51,6 +53,7 @@ export function metricSource(s: SessionView): string {
   if (s.agent_name === "droid") return t("Local Droid session summary");
   if (s.agent_name === "cursor") return t("Cursor context before compaction");
   if (s.agent_name === "antigravity") return t("Antigravity CLI status line");
+  if (s.agent_name === "claude-desktop") return t("Local Claude Desktop transcript");
   switch (s.agent) {
     case "copilot": return t("Local Copilot shutdown ledger");
     case "claude": return t("Claude status line");

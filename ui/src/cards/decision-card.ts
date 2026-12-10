@@ -1,6 +1,7 @@
 // One shared Decision Card owner across Quick Island, Nest Flock, and Chat:
 // destructive posture, scope/risk lines, pre-approval diff preview, ExitPlanMode
 // revision flow, question cards, and 1-9 option hotkeys.
+import { agentClass } from "../agent-tint";
 import type { Answer } from "../bridge";
 import type { AgentKind, ApprovalView, SessionView } from "../view.gen";
 import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
@@ -145,11 +146,11 @@ export function sessionWho(s: SessionView, label: string | null, ...extra: (Node
   return el(
     "div",
     { class: "who" },
-    el("span", { class: `dot ${s.agent}` }),
+    el("span", { class: `dot ${agentClass(s)}` }),
     el("span", { class: "name", text: sessionName(s) }),
     s.title ? Object.assign(el("span", { class: "title", text: s.title }), { title: s.title }) : null,
-    el("span", { class: `agent ${s.agent}`, text: agentName(s) }),
-    s.editor ? el("span", { class: "editor", text: s.editor }) : null,
+    el("span", { class: `agent ${agentClass(s)}`, text: agentName(s) }),
+    s.editor && s.editor !== agentName(s) ? el("span", { class: "editor", text: s.editor }) : null, // Claude Desktop is its name already
     machineChip(s),
     label ? el("span", { class: "label", text: label }) : null,
     ...extra,

@@ -2,7 +2,7 @@
 import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
-import { el } from "../../dom";
+import { el } from "../../dom"; import { patch } from "./patch"; import { sidePanel } from "./panels";
 import { askKey, askedBy, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
 import { distroFailure } from "../../machine-errors";
 import { copyTextButton } from "../../clipboard";
@@ -12,7 +12,7 @@ import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
-import { agentName, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { agentName, openIn, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { isArmed, renderNestDecision, shortPath } from "../../cards/decision-card";
 import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
@@ -20,7 +20,8 @@ import { brandTile } from "../../brands";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
 import { createSessionStatusHolds } from "../../chat/status-hold";
-import { ageLabel, contextUsed, fetchStepDiff, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
+import { contextUsed, fetchStepDiff, renderActivitySteps, runningTime, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
+import { contextMeter, overviewNumbers, sessionDetails } from "./flock-overview";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -34,8 +35,8 @@ export interface FlockActions {
   openSpecialist?: (s: SessionView) => void;
   /** The Specialists tab, on the profile this run belongs to. */
   openProfile?: (s: SessionView) => void;
-  /** Its terminal, where `raise` says it can be brought forward. */
-  jump: (s: SessionView) => void;
+  /** Its terminal, where `raise` says it can be brought forward; a file it changed, in the editor. */
+  jump: (s: SessionView) => void; openTouched?: (s: SessionView, path: string) => void;
   /** The Flock, on the card this session waits on. */
   review: (s: SessionView) => void;
   /** Allow or Deny on a permission card: only a click (or its key) calls these (ADR 0002). */
@@ -300,14 +301,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
   const stateText = (s: SessionView): string => statusHolds.get(key(s)) ?? statusText(s);
   const expiredBox = el("section", { class: "expired-notes" });
   expiredBox.hidden = true;
-  const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts);
+  const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts); const listPanel = sidePanel(list, "flock", "Sessions", 360, "left", 260, 600); let labelled = "";
   const focusBlock = el("section", { class: "focus-block" });
-  const detailTabs = el("nav", { class: "detail-tabs" });
+  const detailTabs = el("nav", { class: "detail-tabs" }), tabAsk = el("div", { class: "detail-ask" }); // tabAsk: outside the tablist
   detailTabs.setAttribute("role", "tablist");
   const detailBody = el("div", { class: "detail-content" });
-  detailBody.id = "nest-detail-panel";
-  detailBody.setAttribute("role", "tabpanel");
-  const details = el("section", { class: "details-pane" }, detailTabs, detailBody);
+  detailBody.id = "nest-detail-panel"; detailBody.setAttribute("role", "tabpanel");
+  const details = el("section", { class: "details-pane" }, el("div", { class: "detail-bar" }, detailTabs, tabAsk), detailBody);
   const body = el("div", { class: "app-body" }, focusBlock, details);
   const usage = el("div", { class: "usage-card" });
   usage.hidden = true;
@@ -399,7 +399,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("div", { class: "nest-menu-head", text: sessionName(s) }),
       ...[
         on.rename ? Object.assign(el("button", { class: "menu-item", text: t("Rename"), onclick: () => renameIn(s) }), { role: "menuitem" }) : null,
-        s.raise === true ? item(t("Open terminal"), () => on.jump(s)) : null,
+        s.raise === true ? item(openIn(s), () => on.jump(s)) : null,
         // A distro's folder opens too: its bridge says how this computer names it.
         s.cwd ? item(t("Open folder"), () => on.openFolder(s)) : null,
         s.steps.length && canFront
@@ -509,7 +509,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let restoredChange: FlockPlace["change"] = null;
   let workspaceRead: { owner: string; cwd: string | null; data: Diff | null; loaded: boolean; pending: boolean; failed: boolean; why: string | null; file: string | null } | null = null;
   let workspaceTimer: number | undefined;
-  let workspaceAbout = false;
+  let workspaceAbout = false, agentEditsOpen = false;
 
   function armWorkspace(): void {
     if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view)) {
@@ -559,14 +559,14 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("p", { class: "detail-footnote", text: t("Current local files compared with HEAD, including command edits and pre-existing changes. This is not an attribution to one agent. Refreshes while this tab is open.") }));
     about.open = workspaceAbout;
     about.addEventListener("toggle", () => { workspaceAbout = about.open; });
-    const out = [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), refresh, focus),
-      el("p", { class: "detail-footnote", text: t("Local changes against HEAD, including command edits.") }), about];
+    const data = current.data, empty = !current.failed && !data?.files.length;
+    // Nothing to show is one quiet row: its explanations only make sense beside a diff.
+    if (empty) return [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), el("span", { class: "detail-footnote", text: data ? t("No local text changes found.") : "" }), refresh)];
+    const out = [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), refresh, focus)];
     // A distro that could not be asked says so itself; anything else is the folder's.
     if (current.failed) out.push(el("p", { class: "detail-footnote", text: current.why ?? t("Could not read repository changes. Check the session folder and try again.") }));
-    const data = current.data;
     if (!data) return out;
-    if (!data.files.length) out.push(el("p", { class: "detail-footnote", text: t("No local text changes found.") }));
-    else {
+    if (data.files.length) {
       const pick = fid(el("select", { class: "form-select" }), "act:workspace-file");
       pick.setAttribute("aria-label", t("Changed file"));
       for (const file of data.files) {
@@ -575,11 +575,11 @@ export function createFlock(on: FlockActions & FlockAsk): {
       }
       pick.addEventListener("change", () => { current.file = pick.value; draw(); });
       const file = data.files.find(f => f.path === current.file) ?? data.files[0];
-      out.push(pick, el("div", { class: "diff-caption", text: file.path }),
+      out.push(pick, // the picker names the file: no caption under it
         el("div", { class: "diff-block" }, ...diffRows({ files: [file], cut: data.cut })));
     }
     if (data.cut) out.push(el("p", { class: "detail-footnote", text: t("This preview skips binary or large files and may be truncated.") }));
-    return out;
+    return [...out, about]; // what these changes are, under them
   }
 
   /** Whose card is shown: Focus diff ends when another session comes in front. */
@@ -758,7 +758,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
    *  +N −M when it is a finished edit. */
   const tickerOf = (s: SessionView): HTMLElement | null => {
     const steps = tickerSteps(s);
-    if (!steps.length || s.status !== "working") return null;
+    if (!steps.length || (s.status !== "working" && s.status !== "thinking")) return null;
     const row = (step: (typeof steps)[number], now: boolean) => {
       const p = el("p", { class: `card-tick${now ? " now" : ""}` }, icon(now ? "chevron" : "check", 12, 2), el("span", { text: step.text }));
       const d = step.diff;
@@ -827,12 +827,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
             el("span", { class: "removed", text: `−${f.removed}` }),
           );
       const path = el("span", { class: "touched-path", text: f.path });
-      const step = f.step;
-      const row = step == null
-        ? el("div", { class: "touched-row" }, path, counts)
-        : fid(el("button", { class: "touched-row", onclick: () => showChange(s, step) }, path, counts), `act:touched:${f.path}`);
+      const step = f.step, open = on.openTouched; // with no kept diff (a command wrote it), the editor
+      const row = step != null ? fid(el("button", { class: "touched-row", onclick: () => showChange(s, step) }, path, counts), `act:touched:${f.path}`)
+        : open ? fid(el("button", { class: "touched-row", onclick: () => open(s, f.path) }, path, counts), `act:touched:${f.path}`)
+        : el("div", { class: "touched-row" }, path, counts);
       row.title = f.outside
-        ? t("Changed in its folder during a turn, not in an edit the agent reported")
+        ? open ? t("Changed in its folder during a turn, not in an edit the agent reported. Opens it in the editor.") : t("Changed in its folder during a turn, not in an edit the agent reported")
         : f.edits === 1 ? t("1 edit") : t("{n} edits", { n: f.edits });
       if (step != null && shownDiff?.owner === key(s) && shownDiff.step === step) row.setAttribute("aria-current", "true");
       return row;
@@ -926,8 +926,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const ask = v.approval && askedBy(v.approval, s) ? v.approval : null;
     // A finished or failed turn says how it ended (its last reply, its error), as the island does.
     const ended = s.status === "finished" || s.status === "failed";
-    const ticker = ask || detail === "session" ? null : tickerOf(s);
-    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : stateText(s));
+    const ticker = ask ? null : tickerOf(s); // The same on every tab: a card that grew on one moved the tabs under the pointer.
+    const words = s.skipped || (!ask && !ended) ? null : ask?.description ?? (ended ? s.note : null);
     const question = ask && ask.questions.length ? ask : null;
     const permission = ask && !question ? ask : null;
     // With two or more waiting, the line answers the one in front; on a narrow window, where the
@@ -945,7 +945,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         "div",
         { class: "app-card-head" },
         tag,
-        s.editor ? el("span", { class: "ed-chip", text: s.editor }) : null,
+        s.editor && s.editor !== agentName(s) ? el("span", { class: "ed-chip", text: s.editor }) : null,
         machineChip(s),
         el("span", { class: "card-verb card-state", text: stateText(s) }),
         // Working: its subagents, steps so far and cost at API prices, as the prototype's head says.
@@ -982,9 +982,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el(
         "div",
         { class: "app-card-actions" },
-        s.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(s) }), "act:jump") : null,
-        // While a decision waits the card offers only its answers; asking Zeca stays in the Zeca tab.
-        zeca && !permission && !question ? fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), "act:ask") : null,
+        s.raise === true ? fid(el("button", { class: "outline", text: openIn(s), onclick: () => on.jump(s) }), "act:jump") : null,
+        zeca && !permission && !question ? askZeca(s, "act:ask") : null, // while a decision waits: by the tabs
         s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
       // No card for it: it asks in its terminal (its card expired or went there, or it has none).
@@ -992,7 +991,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         el("p", { class: "rule-scope", text: t("Skipped for now. The request still waits for your answer.") }),
         fid(el("button", { class: "outline", text: t("Show the card"), onclick: () => on.focus(s) }), "act:unskip"))
         : waits(s) && !ask ? el("p", { class: "rule-scope", text: t("Needs you: it asks in its terminal.") }) : null,
-      waits(s) || detail === "session" ? null : changedOf(s),
+      waits(s) ? null : changedOf(s),
     );
   };
 
@@ -1069,13 +1068,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
     );
     focusButton.setAttribute("aria-pressed", String(focusDiff));
     focusButton.disabled = waits(s) || !!view?.approval || now.diff === null;
-    const sum = edits.find((e) => e.diff.step === now.step)!.diff;
-    const d = now.diff;
+    const sum = edits.find((e) => e.diff.step === now.step)!.diff, d = now.diff;
     const where = d && d.files.length === 1 ? d.files[0].path : t("{n} files", { n: sum.files });
-    const out: HTMLElement[] = [
-      ...local,
-      ...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []),
-      el("div", { class: "diff-toolbar" }, pick, focusButton),
+    const agent: HTMLElement[] = [
+      el("div", { class: "diff-toolbar" }, pick, localEdits ? null : focusButton), // one Focus diff: the repository's, when it has files
       el("div", { class: "diff-caption" }, el("span", { text: t("Modified · +{added} −{removed}", { added: sum.added, removed: sum.removed }) }), el("span", { text: where })),
       d === undefined
         ? el("p", { class: "detail-footnote", text: t("Loading the changes…") })
@@ -1083,7 +1079,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
           ? el("p", { class: "detail-footnote", text: t("This change is no longer kept: the session has moved on.") })
           : el("div", { class: "diff-block" }, ...diffRows(d)),
     ];
-    if (d?.cut) out.push(el("p", { class: "detail-footnote", text: t("Only the start of this change: the rest was too long to keep.") }));
+    if (d?.cut) agent.push(el("p", { class: "detail-footnote", text: t("Only the start of this change: the rest was too long to keep.") }));
+    const fold = localEdits ? el("details", { class: "agent-edits" }, el("summary", { text: t("Agent-reported edits") }), ...agent) : null; // beside the repository's diff it says it again: folded
+    if (fold) { fold.open = agentEditsOpen; fold.addEventListener("toggle", () => { agentEditsOpen = fold.open; }); }
+    const out: HTMLElement[] = [...local, ...(fold ? [fold] : [...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []), ...agent])];
     if (files.length) out.push(touchedList(s, files));
     return out;
   };
@@ -1110,76 +1109,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
       },
     });
 
-  const context = (s: SessionView): HTMLElement[] => {
-    const entry = AGENTS.find(a => a.id === (s.agent === "other" ? s.agent_name : s.agent));
-    const rows: [string, string | null | undefined][] = [
-      [t("Project"), s.project],
-      [t("Repository"), s.roost],
-      [t("Branch"), s.branch],
-      [t("Folder"), s.cwd],
-      [t("Agent"), agentName(s)],
-      [t("Model"), s.metric_info?.model],
-      [t("Provider"), s.metric_info?.provider],
-      [t("Pricing provider"), s.metric_info?.price_provider],
-      [t("Editor"), s.editor],
-      [t("Machine"), machineSentence(s)],
-      [t("Status"), stateText(s)],
-      [t("Cost so far"), sessionCost(s)],
-      [responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s)],
-      [t("Cost source"), s.metric_info?.cost_source === "catalog" ? t("API price estimate") : s.metric_info?.cost_source === "agent-estimate" ? t("Estimated by agent") : s.metric_info?.cost_source === "agent" ? t("Reported by agent") : null],
-      [t("Price catalog"), s.cost_estimated ? "models.dev" : null],
-      [t("Prices checked"), s.price_checked_at == null ? null : new Date(s.price_checked_at * 1000).toLocaleString(locale())],
-      [t("Context used"), contextUsed(s)],
-      [t("Context tokens"), s.context_tokens == null ? null : String(s.context_tokens)],
-      [t("Session input tokens"), s.metric_info?.input_tokens == null ? null : s.metric_info.input_tokens.toLocaleString(locale())],
-      [t("Session output tokens"), s.metric_info?.output_tokens == null ? null : s.metric_info.output_tokens.toLocaleString(locale())],
-      [t("Session cached tokens"), s.metric_info?.cached_tokens == null ? null : s.metric_info.cached_tokens.toLocaleString(locale())],
-      [t("Session cache write tokens"), s.metric_info?.cache_write_tokens == null ? null : s.metric_info.cache_write_tokens.toLocaleString(locale())],
-      [t("Premium requests"), s.metric_info?.premium_requests == null ? null : s.metric_info.premium_requests.toLocaleString(locale())],
-      [t("Service credits"), s.metric_info?.service_credits == null ? null : s.metric_info.service_credits.toLocaleString(locale())],
-      [t("Cost last read"), ageLabel(s.cost_age_secs)],
-      [t("Time last read"), ageLabel(s.elapsed_age_secs)],
-      [t("Context last read"), ageLabel(s.context_age_secs)],
-      [t("Integration status"), metricsHealth(s)],
-      [t("Last agent event"), ageLabel(s.event_age_secs)],
-      [t("Last metrics read"), ageLabel(s.metrics_age_secs)],
-      [t("Last metrics check"), ageLabel(s.metrics_checked_age_secs)],
-      [t("Metrics source"), metricSource(s)],
-      [t("Watch sessions"), entry ? (entry.watch ? t("Yes") : t("Not supported here")) : t("External integration")],
-      [t("Answer permissions"), entry?.answer ? t("A card on the island") : t("Its own terminal")],
-      [t("Start from Vults"), entry?.drive === "available" ? t("Yes") : entry?.drive === "planned" ? t("Planned; not enabled here") : t("Not supported here")],
-    ];
-    return [el("dl", { class: "context-dl" }, ...rows.flatMap(([k, v]) => (v ? [el("dt", { text: k }), el("dd", { text: v })] : []))),
-      ...integrationLimits(s).map(text => el("p", { class: "detail-footnote", text }))];
-  };
-
-  function contextMeter(s: SessionView): HTMLElement | null {
-    if (s.context_percent == null) return null;
-    const pct = s.context_percent;
-    const level = pct >= 90 ? " critical" : pct >= 70 ? " warn" : "";
-    const meter = el("meter", { class: `session-context-meter${level}` });
-    meter.setAttribute("min", "0"); meter.setAttribute("max", "100");
-    meter.setAttribute("value", String(pct));
-    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(pct) }));
-    return meter;
-  }
-
   const overview = (s: SessionView): HTMLElement[] => {
     const go = (id: Detail) => { detail = id; remember(); draw(); };
-    const metric = (label: string, value: string, extra: HTMLElement | null = null) =>
-      el("div", { class: "session-metric" }, el("dt", { text: label }), el("dd", { class: value === t("Not reported") || value === t("Price unavailable") ? "unknown" : "", text: value }), extra);
-    const metrics = el("dl", { class: "session-metrics" },
-      metric(responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s)),
-      metric(t("Cost so far"), sessionCost(s)),
-      metric(t("Context used"), contextUsed(s), contextMeter(s)));
-    metrics.title = isHermes(s)
-      ? t("Hermes time counts completed API calls observed since its plugin loaded. Context is its latest report; cost comes from the local session database.")
-      : s.agent === "codex"
-      ? t("Codex time adds reported turn durations and the active turn. Cost is an estimate at current standard API prices, not a subscription charge.")
-      : s.cost_estimated
-      ? t("Cost is an estimate from reported tokens and current API prices. Missing model or provider prices remain unavailable.")
-      : t("The CLI's last reported metrics. Cost is estimated at API prices; a subscription is not charged this.");
-    if (s.price_checked_at != null) metrics.title += ` ${t("Prices checked: {time}", { time: new Date(s.price_checked_at * 1000).toLocaleString(locale()) })}`;
     const allSteps = fid(el("button", { class: "outline", text: t("All steps"), onclick: () => go("activity") }), "act:all-steps");
     const recent = el("section", { class: "session-recent" },
       el("header", { class: "session-section-head" }, el("h3", { text: t("Recent steps") }), allSteps), ...activity(s).slice(0, 4));
@@ -1189,33 +1120,20 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("header", { class: "session-section-head" }, el("h3", { text: files.length ? t("Files changed in this session ({n})", { n: files.length }) : t("Changed files") }),
         fid(el("button", { class: "outline", text: t("See the changes"), onclick: () => go("diff") }), "act:overview-changes")),
       files.length ? touchedList(s, files, 4, false) : el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }));
-    const health = el("p", { class: "detail-footnote", text: metricsHealth(s) });
-    const consumption: HTMLElement[] = [];
-    const info = s.metric_info;
-    if (info && [info.input_tokens, info.output_tokens, info.cached_tokens].some(n => n != null)) {
-      const amount = (n: number | null | undefined) => n == null ? t("Not reported") : n.toLocaleString(locale());
-      const totals = el("dl", { class: "session-metrics session-consumption" },
-        metric(t("Session input tokens"), amount(info.input_tokens)),
-        metric(t("Session output tokens"), amount(info.output_tokens)),
-        metric(t("Session cached tokens"), amount(info.cached_tokens)));
-      if (info.premium_requests != null) totals.append(metric(t("Premium requests"), amount(info.premium_requests)));
-      if (info.service_credits != null) totals.append(metric(t("Service credits"), amount(info.service_credits)));
-      totals.title = t("Session input includes cached tokens; this is cumulative consumption, separate from current context.");
-      consumption.push(el("section", {}, el("header", { class: "session-section-head" }, el("h3", { text: t("Session consumption") })), totals));
-    }
-    // Three "Not reported" cells say nothing the line under them does not: show only the line.
-    const known = [runningTime(s), sessionCost(s), contextUsed(s)].some(value => value !== t("Not reported"));
     // Nothing done yet: one line instead of two empty sections.
     const blank = !tickerSteps(s).length && !files.length
       ? el("p", { class: "detail-footnote", text: t("No steps or changes yet.") })
       : null;
-    return [...(known ? [metrics] : []), health, ...consumption, ...(blank ? [blank] : [recent, changes])];
+    // The numbers first, as at a glance; then what it did; every other fact folded last.
+    return [overviewNumbers(s), ...(blank ? [blank] : [recent, changes]), sessionDetails(s, stateText(s))];
   };
 
-  const zecaPane = (s: SessionView): HTMLElement[] => [
-    el("p", { class: "detail-footnote", text: t("Zeca reads this session's steps and changes, and answers in the Chat. He never answers a card.") }),
-    fid(el("button", { class: "primary", text: t("Ask Zeca about this session"), onclick: () => on.ask(s) }), "act:ask-pane"),
-  ];
+  /** Ask Zeca, said once: on the card, or by the tabs while the card holds only its answers. */
+  const askZeca = (s: SessionView, id: string): HTMLElement => {
+    const b = fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), id);
+    b.title = t("Zeca reads this session's steps and changes, and answers in the Chat. He never answers a card."); b.dataset.session = key(s);
+    return b;
+  };
 
   const draw = () => {
     if (!view) return;
@@ -1243,7 +1161,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // The queue above already lists the sessions it holds: the list below does not repeat them
     // (unless you asked for "Needs you", which is that list on purpose).
     const listed = onlyNeeds ? shown : shown.filter(s => !queued.has(key(s)));
-    roosts.replaceChildren(
+    patch(roosts, false,
       ...(listed.length
         ? listed.map((s) => roost(s, !!front && key(front) === key(s)))
         : shown.length
@@ -1259,7 +1177,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     roosts.classList.toggle("empty", !shown.length);
     // The scene shows who flies; the count says it plainly.
     // One asking in its terminal is waiting on you, not working.
-    const working = v.sessions.filter((s) => s.status === "working" && !s.returned).length;
+    const working = v.sessions.filter((s) => inStatus(s, "working")).length; // the Working filter's own count
     summary.textContent = !v.sessions.length ? "" : v.sessions.length === 1
       ? t("1 session · {working} working", { working })
       : t("{n} sessions · {working} working", { n: v.sessions.length, working });
@@ -1278,19 +1196,17 @@ export function createFlock(on: FlockActions & FlockAsk): {
       focusDiff = false;
     }
     if (front) {
-      focusBlock.replaceChildren(card(v, front));
-      if (detail === "zeca" && !zeca) detail = "session";
+      patch(focusBlock, waits(front) || !!v.approval, card(v, front));
+      if (detail === "zeca" || detail === "context") detail = "session"; // tabs saved before they left
       const tabs: [Detail, string][] = [
-        ["session", t("Session")],
+        ["session", t("Overview")],
         ["diff", t("Changes")],
         ["activity", t("Activity")],
-        ["context", t("Context")],
       ];
-      if (zeca) tabs.push(["zeca", t("Zeca")]);
       // The tab sums every file the session changed, as its card does, not just the ticker's edits.
-      const counts = workspaceRead?.owner === key(front) && workspaceRead.data ? workspaceRead.data.files : (front.touched ?? []);
+      const counts = front.touched ?? []; // the card's sum: the repository's has its own heading inside
       const sums = counts.reduce((n, f) => ({ added: n.added + f.added, removed: n.removed + f.removed }), { added: 0, removed: 0 });
-      detailTabs.replaceChildren(
+      patch(detailTabs, false,
         ...tabs.map(([id, word]) => {
           const b = fid(
             el("button", {
@@ -1315,7 +1231,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
           return b;
         }),
       );
-      detailBody.replaceChildren(...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : detail === "context" ? context(front) : zecaPane(front)));
+      patch(tabAsk, false, ...(zeca && v.approval && askedBy(v.approval, front) ? [askZeca(front, "act:ask-tabs")] : []));
+      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : activity(front)));
       detailBody.setAttribute("aria-labelledby", `nest-detail-${detail}`);
     }
     body.classList.toggle("details-focus", focusDiff && detail === "diff" && hasEdits);
@@ -1446,7 +1363,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       return el("div", { class: "expired-note" },
         icon("warning", 13, 2),
         el("span", { text: t("No answer in time: {project} asks in its terminal now.", { project: sessionName(session) }) }),
-        session.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(session) }), `expired:open:${key(session)}`) : null,
+        session.raise === true ? fid(el("button", { class: "outline", text: openIn(session), onclick: () => on.jump(session) }), `expired:open:${key(session)}`) : null,
         fid(el("button", { class: "ghost expired-dismiss", onclick: () => { dismissed.add(k); draw(); } }, icon("close", 12, 2)), `expired:close:${key(session)}`));
     }));
     expiredBox.setAttribute("role", "status");
@@ -1461,7 +1378,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       b.setAttribute("aria-pressed", String(!onlyNeeds && status === value));
       return b;
     };
-    filters.replaceChildren(pick(t("All sessions"), null, sessions.length), needs,
+    patch(filters, false, pick(t("All sessions"), null, sessions.length), needs,
       pick(t("Working"), "working", sessions.filter(s => inStatus(s, "working")).length),
       pick(t("Failed"), "failed", sessions.filter(s => inStatus(s, "failed")).length),
       pick(t("Quiet sessions"), "quiet", sessions.filter(s => inStatus(s, "quiet")).length));
@@ -1469,7 +1386,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   const relabel = () => {
     heading.textContent = t("The flock, together");
-    title.textContent = t("Sessions");
+    title.textContent = t("Sessions"); listPanel.relabel(); labelled = locale();
     back.textContent = t("Back to sessions");
     welcomeTitle.textContent = t("No agent session yet");
     welcomeText.textContent = t("Start Claude Code, Codex or another agent in a terminal and its bird lands on the wire. When it needs a permission, the card appears here.");
@@ -1534,7 +1451,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       search.value = place.query;
       onlyNeeds = place.onlyNeeds;
       status = place.status ?? null;
-      detail = place.detail === "zeca" && !zeca ? "session" : place.detail;
+      detail = place.detail === "zeca" ? "session" : place.detail;
       shownDiff = null;
       restoredChange = place.change ?? null;
       focusDiff = false;
@@ -1569,7 +1486,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       }
       view = v;
       statusHolds.sync(v.sessions.map((s) => ({ key: key(s), phrase: statusText(s), busy: (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting, hold: !!(s.step || s.silent) })));
-      relabel();
+      if (labelled !== locale()) relabel();
       draw();
     },
     destroy: () => {

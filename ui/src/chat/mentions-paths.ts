@@ -1,5 +1,5 @@
 import type { ChatMention, ChatProvider, SessionView } from "../bridge";
-import { NAME_BY_KIND } from "../agents";
+import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
 import { icon } from "../island/icons";
@@ -28,7 +28,7 @@ export type MentionRow = {
 
 /** Builds a session `@` mention entry and disambiguates duplicate session titles. */
 export function sessionMention(s: SessionView, all: readonly SessionView[]): { label: string; mention: ChatMention } {
-  const agent = s.agent_name ?? (s.agent === "other" ? t("Agent") : NAME_BY_KIND[s.agent]);
+  const agent = s.agent_name ? (NAME_BY_ID[s.agent_name] ?? s.agent_name) : s.agent === "other" ? t("Agent") : NAME_BY_KIND[s.agent];
   const duplicates = all.filter(other => other.agent === s.agent && other.project === s.project).length > 1;
   // Two sessions in one project: the agent's own title tells which.
   const name = duplicates && s.title ? `${s.project} · ${s.title}` : s.project;
@@ -183,8 +183,8 @@ export class ChatMentionsController {
       rows.push({ label, detail: cwd, mark: () => icon("folder", 14), mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "project", cwd } } });
     }
     for (const s of sessions) {
-      const agent = s.agent_name ?? NAME_BY_KIND[s.agent as keyof typeof NAME_BY_KIND] ?? t("Agent");
-      rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · "), mark: () => brandMark(s.agent, agent, 14) });
+      const agent = (s.agent_name && NAME_BY_ID[s.agent_name]) ?? s.agent_name ?? NAME_BY_KIND[s.agent as keyof typeof NAME_BY_KIND] ?? t("Agent");
+      rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · "), mark: () => brandMark(s.agent_name ?? s.agent, agent, 14) });
     }
     this.start = end - (typed.length + 1);
     const pathRows: MentionRow[] = [];

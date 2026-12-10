@@ -48,7 +48,8 @@ const MARKS: Record<string, Mark> = {
 function brandOf(id: string): string {
   const key = id.replace(/^acp:/, "").replace(/\s+/g, "").toLowerCase();
   // A provider named by its label: Google Gemini is Gemini's mark. RustRover has none of its own.
-  return key === "googlegemini" ? "gemini" : key === "rustrover" ? "jetbrains" : key;
+  // Claude Desktop is Claude's own app: the same mark.
+  return key === "googlegemini" ? "gemini" : key === "rustrover" ? "jetbrains" : key === "claude-desktop" ? "claude" : key;
 }
 
 /** A provider's or agent's mark at `size` px, or its initials when there is none; never focusable,

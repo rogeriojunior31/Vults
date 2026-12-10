@@ -22,6 +22,7 @@ pub mod ledger;
 pub mod looks;
 pub mod metrics;
 pub mod notify;
+mod open;
 pub mod policies;
 pub mod policy;
 pub mod questions;
@@ -34,6 +35,7 @@ pub mod shell;
 pub mod silence;
 pub mod specialist;
 pub mod speech;
+pub mod trace;
 pub mod turns;
 mod view;
 
@@ -46,7 +48,7 @@ pub use safe_url::SafeUrl;
 use serde::{Deserialize, Serialize};
 pub use view::{
     AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, SpecialistView,
-    TouchedView, ViewModel,
+    TouchedView, ViewModel, editor::DESKTOP,
 };
 pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
@@ -620,6 +622,11 @@ pub enum Intent {
         step: u32,
         file: usize,
     },
+    /// A quick action: a file the session changed (a command's too), by the path it recorded.
+    OpenTouched {
+        session: SessionKey,
+        path: String,
+    },
     /// The user's answer to a quiet bird: snooze its flag, keep going, or dismiss it for the run.
     /// It only changes the flag; nothing reaches the agent.
     Hush {
@@ -690,6 +697,7 @@ impl Intent {
             | Self::OpenRow { .. }
             | Self::MergeRow { .. }
             | Self::OpenFile { .. }
+            | Self::OpenTouched { .. }
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
@@ -914,16 +922,16 @@ pub enum Effect {
         head: String,
     },
     JumpToTerminal(Terminal),
-    /// A folder the agent works in, by its absolute path. The app checks it exists before it opens
-    /// anything, and opens it without a shell.
+    /// A Claude Desktop conversation, by the claude:// link that opens it there: it has no terminal.
+    OpenDesktop(String),
+    /// A folder the agent works in, by its absolute path, checked to exist and opened without a shell.
     OpenFolder(String),
     /// A file an agent changed, by its absolute path, at a line when the diff says one.
     OpenFile {
         path: String,
         line: Option<u32>,
     },
-    /// [`Effect::OpenFolder`] for a session of another machine: the path is that machine's. The
-    /// app asks the machine how this computer names it before it opens anything.
+    /// [`Effect::OpenFolder`] on another machine: it says how this computer names its path first.
     OpenFolderOn {
         machine: MachineId,
         path: String,
@@ -974,8 +982,7 @@ pub const SERVERS_SHOWN: usize = 3;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub key: SessionKey,
-    /// Where its agent runs: the machine of the event that first reported it. Its rules, policies
-    /// and project are that machine's.
+    /// Where its agent runs, from its first event: its rules, policies and project are that machine's.
     pub machine: MachineId,
     pub project: String,
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
@@ -1025,11 +1032,9 @@ pub struct Session {
     /// The folder its session started in: what the user's policies hold in and reach (`cwd` follows
     /// the agent's `cd`). None for a session Vults first saw later: policies allow it nothing.
     pub root: Option<String>,
-    /// Edit steps whose diff has not come yet, by number: a call may finish after its step left
-    /// the ticker.
+    /// Edit steps whose diff has not come, by number: a call may end after its step left the ticker.
     pub open_edits: VecDeque<OpenEdit>,
-    /// The latest finished edits with their diff, oldest first, by step number (counted like
-    /// `step_count`).
+    /// The latest finished edits with their diff, oldest first, numbered like `step_count`.
     pub diffs: VecDeque<Change>,
     /// Every file the session changed, the latest last: its counts outlive the diffs.
     pub touched: Vec<Touched>,
@@ -1044,14 +1049,15 @@ pub struct Session {
     pub price_checked_at: Option<i64>,
     /// The CLI's reported running time; never inferred from steps or app uptime.
     pub elapsed_ms: Option<u64>,
+    /// Its numbers over its life, for the chart (`trace`).
+    pub trace: Vec<trace::Sample>,
     /// The current context occupancy; absent until the CLI reports it.
     pub context_percent: Option<f64>,
     /// Tokens in the last reported context, including cached tokens; never cumulative usage.
     pub context_tokens: Option<u64>,
     /// The repository its folder is in (`Input::Repo`).
     pub repo: Option<Repo>,
-    /// Its project when that is not its own machine's folder, with the folder it was read for
-    /// (`Input::Project`).
+    /// Its project when not its own machine's folder, with the folder read (`Input::Project`).
     pub project_at: Option<(String, ProjectKey)>,
     /// Local servers its tool output named, the latest first (`Input::Servers`).
     pub servers: Vec<String>,
@@ -1114,6 +1120,7 @@ impl Session {
             elapsed_ms: None,
             context_percent: None,
             context_tokens: None,
+            trace: Vec::new(),
             repo: None,
             project_at: None,
             servers: Vec::new(),
@@ -1388,8 +1395,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
     match input {
         Input::Agent(update) => on_agent(state, update, now, false),
         Input::RunEnded(update) => on_agent(state, update, now, true),
-        // What the chat read is told by its own stream, whole (`chat`), not by these events,
-        // whose details are cut.
+        // What the chat read is told whole by its own stream (`chat`), not by these cut events.
         Input::Chat(_) => Vec::new(),
         Input::Specialist { run, event } => {
             specialist::apply(state, run, event, now);
@@ -1531,6 +1537,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 if cost.is_some() {
                     s.cost_failed = false;
                 }
+                trace::record(s, now);
             }
             effects
         }
@@ -1915,7 +1922,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             // A distro's terminal holds a Linux pid: on this computer it would name an unrelated
             // process, so nothing is brought forward for it (docs/dev/wsl.md, B16).
             .filter(|s| s.key.machine.is_local() && s.specialist.is_none())
-            .map(|s| vec![Effect::JumpToTerminal(s.terminal.clone())])
+            .map(|s| vec![crate::view::editor::jump(&s.terminal)])
             .unwrap_or_default(),
         Input::User(Intent::Focus { session }) => {
             if session.as_ref().is_none_or(|k| state.sessions.contains_key(k)) {
@@ -1956,32 +1963,8 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             })
             .into_iter()
             .collect(),
-        Input::User(Intent::OpenFile { session, step, file }) => {
-            let cwd = state.sessions.get(&session).and_then(|s| s.cwd.as_deref());
-            let Some(f) = state.diff(&session, step).and_then(|d| d.files.get(file)) else {
-                return Vec::new();
-            };
-            // Some agents name the file from the project's folder.
-            let path = match cwd {
-                _ if is_absolute(&f.path) => f.path.clone(),
-                Some(cwd) if is_absolute(cwd) => fspath::join(cwd, &f.path),
-                _ => return Vec::new(),
-            };
-            // The hunk starts with context: the first changed line is past it.
-            let line = f.hunks.first().and_then(|h| {
-                let context = h.lines.iter().take_while(|l| l.starts_with(' ')).count() as u32;
-                h.new_start.filter(|n| *n > 0).map(|n| n + context)
-            });
-            if session.machine.is_local() {
-                vec![Effect::OpenFile { path, line }]
-            } else {
-                vec![Effect::OpenFileOn {
-                    machine: session.machine.clone(),
-                    path,
-                    line,
-                }]
-            }
-        }
+        Input::User(Intent::OpenFile { session, step, file }) => open::diff_file(state, &session, step, file),
+        Input::User(Intent::OpenTouched { session, path }) => open::touched(state, &session, &path),
         Input::User(Intent::FocusNext) => {
             step_focus(state, true);
             Vec::new()

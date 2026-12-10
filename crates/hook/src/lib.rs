@@ -37,6 +37,8 @@ pub const TERMINAL_VARS: &[&str] = &[
     // How Claude Code was started: `claude-vscode` is the only sign of its VS Code extension,
     // which runs no terminal of its own (and over Remote-SSH sets no TERM_PROGRAM either).
     "CLAUDE_CODE_ENTRYPOINT",
+    // Claude Desktop's id for the conversation: its claude:// link opens that conversation.
+    "CLAUDE_CODE_HOST_SESSION_ID",
     "KITTY_WINDOW_ID",
     // kitty's remote control socket: `kitty @` from outside kitty needs it.
     "KITTY_LISTEN_ON",

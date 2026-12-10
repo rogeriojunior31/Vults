@@ -8,7 +8,7 @@
 // focus card (the session in front, or Zeca), and connector news; a connector's tab swaps the
 // overview for its card (what is open on GitHub).
 // The two layers cross-fade; the black shape springs when it grows and eases when it shrinks.
-import { birdTouch } from "./bird-touch";
+import { agentClass } from "../agent-tint"; import { birdTouch } from "./bird-touch";
 import { zecaPointerAt } from "../character/reactions";
 import { foldsOnDoubleClick } from "./fold-gesture";
 import { Clock } from "../clock";
@@ -1873,7 +1873,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       "div",
       { class: "session-dots" },
       ...sessions.map((s) => {
-        const d = el("button", { class: `session-dot ${s.agent}${open && key(open) === key(s) ? " on" : ""}`, onclick: () => pick(s) });
+        const d = el("button", { class: `session-dot ${agentClass(s)}${open && key(open) === key(s) ? " on" : ""}`, onclick: () => pick(s) });
         const said = [sessionName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         d.title = said;
         d.setAttribute("aria-label", said);

@@ -82,7 +82,7 @@ pub fn context_window_for_model(model: &str) -> Option<u64> {
         .then_some(200_000)
 }
 
-fn parse_timestamp_ms(raw: &str) -> Option<i64> {
+pub(crate) fn parse_timestamp_ms(raw: &str) -> Option<i64> {
     let value: toml::value::Datetime = raw.trim().parse().ok()?;
     let (date, time) = (value.date?, value.time?);
     let day = vults_core::looks::Date::new(i32::from(date.year), date.month, date.day);

@@ -1,6 +1,7 @@
 // A project's bird, picked on the island: a session's quick action opens this in place of its card.
 // Every species but the king's (a role, not a breed), and Automatic for the pool's draw; a click
 // picks it for every session of the project, now and later. No Tauri here: `on` says what to do.
+import { agentClass } from "../agent-tint";
 import type { SessionView } from "../bridge";
 import { speciesSet } from "../character/flock";
 import { SPECIES } from "../character/flock/species";
@@ -31,7 +32,7 @@ const GROUPS = [
 /** The picker for `s`'s project, its current bird marked when the user chose it. `perch` is the
  *  session's canvas, moved here while it is open: it shows the pick at once. */
 export function birdCard(s: SessionView, perch: HTMLElement, on: BirdActions): HTMLElement {
-  perch.className = `perch ${s.status} ${s.agent}`;
+  perch.className = `perch ${s.status} ${agentClass(s)}`;
   const tile = (id: string, name: string): HTMLElement => {
     const canvas = document.createElement("canvas");
     canvas.width = W * SCALE;

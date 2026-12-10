@@ -72,6 +72,16 @@ pub(crate) fn folder_if(app: &AppHandle, path: &str, allowed: &dyn Fn() -> bool)
         .is_ok()
 }
 
+/// A Claude Desktop conversation, by the link core built from its id; a locked screen opens nothing.
+pub fn desktop(app: &AppHandle, link: &str) {
+    use tauri_plugin_opener::OpenerExt;
+    if !crate::lock::locked(app)
+        && let Err(e) = app.opener().open_url(link, None::<&str>)
+    {
+        tracing::info!(error = %e, "Claude Desktop did not open its conversation");
+    }
+}
+
 /// A changed file, at its line, in the editor; without one, shown in its folder. Never opened
 /// with whatever handles its type: that could run it.
 pub fn file(app: &AppHandle, path: &str, line: Option<u32>) {

@@ -432,6 +432,7 @@ pub fn risk(lang: Lang, risk: crate::risk::Risk) -> String {
         Lang::En => match risk {
             R::Destructive => "It can't be undone: it deletes or overwrites for good.",
             R::External => "It acts beyond this computer: a push, a message or a deploy.",
+            R::Opaque => "It runs code these rules can't read: it may do anything, the network included.",
             R::Network => "It reaches the network, and what comes back can't be trusted.",
             R::Spend => "It costs money or quota.",
             R::Writes => "It changes files on this computer.",
@@ -442,6 +443,7 @@ pub fn risk(lang: Lang, risk: crate::risk::Risk) -> String {
         Lang::PtBr => match risk {
             R::Destructive => "Não tem volta: apaga ou sobrescreve para sempre.",
             R::External => "Age fora deste computador: um push, uma mensagem ou um deploy.",
+            R::Opaque => "Roda código que estas regras não leem: pode fazer qualquer coisa, inclusive acessar a rede.",
             R::Network => "Acessa a rede, e o que volta não é confiável.",
             R::Spend => "Custa dinheiro ou cota.",
             R::Writes => "Altera arquivos neste computador.",
@@ -452,6 +454,7 @@ pub fn risk(lang: Lang, risk: crate::risk::Risk) -> String {
         Lang::Es => match risk {
             R::Destructive => "No se puede deshacer: borra o sobrescribe para siempre.",
             R::External => "Actúa fuera de este equipo: un push, un mensaje o un despliegue.",
+            R::Opaque => "Ejecuta código que estas reglas no leen: puede hacer cualquier cosa, incluso acceder a la red.",
             R::Network => "Accede a la red, y lo que vuelve no es de fiar.",
             R::Spend => "Cuesta dinero o cuota.",
             R::Writes => "Cambia archivos en este equipo.",
@@ -462,6 +465,7 @@ pub fn risk(lang: Lang, risk: crate::risk::Risk) -> String {
         Lang::Zh => match risk {
             R::Destructive => "无法撤销：会永久删除或覆盖。",
             R::External => "会作用于这台电脑之外：推送、发消息或部署。",
+            R::Opaque => "运行这些规则读不懂的代码：可能做任何事，包括访问网络。",
             R::Network => "会访问网络，返回的内容不可信。",
             R::Spend => "会花费金钱或额度。",
             R::Writes => "会修改这台电脑上的文件。",

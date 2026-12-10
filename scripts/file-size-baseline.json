@@ -5,7 +5,7 @@
   "app/src/issue_acts.rs": 886,
   "app/src/lib.rs": 2195,
   "app/src/machines.rs": 948,
-  "app/src/machines/chat.rs": 1074,
+  "app/src/machines/chat.rs": 1073,
   "app/src/machines/page.rs": 888,
   "app/src/machines/workspace.rs": 869,
   "app/src/mcp.rs": 878,
@@ -59,8 +59,8 @@
   "ui/src/island/render.ts": 2579,
   "ui/src/island/scene.ts": 813,
   "ui/src/surfaces/nest/connections.ts": 1075,
-  "ui/src/surfaces/nest/flock.ts": 1601,
-  "ui/src/surfaces/nest/render.ts": 1218,
+  "ui/src/surfaces/nest/flock.ts": 1518,
+  "ui/src/surfaces/nest/render.ts": 1216,
   "ui/src/surfaces/settings/main.ts": 1191,
   "ui/src/surfaces/settings/pages.css": 1012
 }

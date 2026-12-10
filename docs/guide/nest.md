@@ -250,7 +250,7 @@ A new request returns to its card, including while the narrow list is open.
 
 The search, status filter, detail tab and chosen diff survive closing and reopening the Nest or
 returning to the island until Vults exits. **Clear filters** clears search and status, keeping
-the selected detail. With Zeca off, his saved detail opens **Session**. Restoring navigation
+the selected detail. Restoring navigation
 only reads local state. Live updates preserve scroll and keyboard focus; tab changes respect
 reduced motion and manual pause. Left/Right and Home/End move between detail tabs.
 
@@ -258,21 +258,33 @@ The selected session's card shows its state and the command or question it asks,
 actions. A finished or failed turn shows its last reply or error. **Snooze**, **Keep going** and
 **Dismiss** remain on a session flagged for silence. Below the card:
 
-- **Session** opens by default: running time, cost, context use, four recent steps and up to four
-  changed files. **All steps** and **See the changes** open the full kept Activity and Changes.
-  Reported zero is displayed as zero; a missing metric says **Not reported** and has no meter.
+- **Overview** opens by default. Running time (and its turns), cost (an hour and a turn), context
+  use (its bar, and how much of the window) and tokens (the share read from cache) come first.
+  **Over the session** charts cost, tokens or context against the time since the first reply,
+  pauses included, one at a time; hover it or use the arrow keys for a point's value. A
+  compaction shows as a drop in context. A Claude Desktop session reads it back from its
+  transcript, so it spans the whole conversation, after a restart too; others build it as their
+  numbers arrive. **Where the tokens went** splits them into new input, cache read, cache write
+  and output. Then four recent steps and up to four
+  changed files: **All steps** and **See the changes** open the full kept Activity and Changes.
+  **Session details** folds the rest: project, repository, branch, folder, agent, model, editor,
+  state, each token counter and when each number was last read. Reported zero is displayed as
+  zero; a missing metric says **Not reported** and has no meter or line.
 - **Changes** keeps the last 32 edit diffs, a change picker and **Focus diff**, plus every tracked
   changed file. A file with a kept edit opens that diff. A file detected in the repository during
-  a turn without a reported edit says *by a command*, without invented line counts.
+  a turn without a reported edit says *by a command*, without invented line counts, and opens in
+  your editor, since Vults has no diff of it.
 - **Activity** shows the kept recent steps and their start times.
-- **Context** lists the project, repository, branch, folder, agent, editor, state and reported metrics.
-- With Zeca on, **Zeca** opens Chat with a question about that session ready to send.
 
-Metrics distinguish current context, cumulative session consumption and the time each agent actually reports. **Context** shows model/provider metadata, native versus catalog cost provenance, and independent reading ages for cost, time and context. Partial reports preserve other channels; an explicit Claude context reset clears its old gauge.
+With Zeca on, **Ask Zeca** on the card opens Chat with a question about that session ready to send;
+while the card waits for an answer it holds only its answers, and **Ask Zeca** sits beside the tabs.
+
+Metrics distinguish current context, cumulative session consumption and the time each agent actually reports. **Session details** shows model/provider metadata, native versus catalog cost provenance, and independent reading ages for cost, time and context. Partial reports preserve other channels; an explicit Claude context reset clears its old gauge.
 
 | Agent | Numeric source and limits |
 | --- | --- |
-| Claude Code | Native status line: reported execution time, API-equivalent cost and latest context. Installing/updating keeps an existing refresh interval, otherwise uses two seconds. The status line's context totals are not cumulative session consumption: **Session consumption** (input, output and cache tokens, each message counted once) and the model come from the session's own transcript in Claude Code's `projects` folder, read where the session runs, a WSL distro included. A session with no transcript there (an IDE's, another config folder) shows only the status line's numbers. |
+| Claude Code | Native status line: reported execution time, API-equivalent cost and latest context. Installing/updating keeps an existing refresh interval, otherwise uses two seconds. The status line's context totals are not cumulative session consumption: the session's tokens (input, output and cache tokens, each message counted once) and the model come from the session's own transcript in Claude Code's `projects` folder, read where the session runs, a WSL distro included. A session with no transcript there (an IDE's, another config folder) shows only the status line's numbers. |
+| Claude Desktop | No status line: the session's own transcript gives execution time (its turns, idle time between them excluded), the latest prompt's size as context (a percentage when [models.dev](https://models.dev) lists the model's window) and an API-price estimate per message, besides its tokens. The same holds for any Claude Code session whose transcript says it did not start in a terminal (an IDE's). |
 | Codex | Known session's local index and incremental rollout: native turn durations, latest context, reported cumulative tokens and current standard API-price estimate. Idle time between turns is excluded. |
 | OpenCode | Read-only local database: native cost, completed model-response duration, latest context tokens and cumulative completed-response usage. |
 | Hermes CLI/Desktop | Observer API hooks for latest prompt tokens and response time observed since plugin load; local database for reported/estimated cost and cumulative usage. Tool/idle time is excluded; CLI sessions need the enabled plugin. |
@@ -283,7 +295,7 @@ Metrics distinguish current context, cumulative session consumption and the time
 | Cursor | Native `preCompact` hook reports context before compaction. The documented hooks do not expose the complete session cost/time metrics. |
 | Antigravity | CLI numeric status line, installed alongside the shared hooks with separate backups and previous-command chaining. The native CLI supplies context and estimated USD; desktop/IDE hooks alone do not supply these numbers. |
 
-Local readers run every two seconds for sessions already in the flock, off the UI thread. **Session consumption** keeps cumulative input/output/cache counters separate from current context. Unknown remains **Not reported**, never zero. Source/version coverage differs: installed Codex and numeric databases were inspected locally; additional adapters have isolated contract checks and still require live CLI acceptance where the CLI is not installed.
+Local readers run every two seconds for sessions already in the flock, off the UI thread. The session's token counters keep cumulative input/output/cache counters separate from current context. Unknown remains **Not reported**, never zero. Source/version coverage differs: installed Codex and numeric databases were inspected locally; additional adapters have isolated contract checks and still require live CLI acceptance where the CLI is not installed.
 
 Catalog estimates use [models.dev](https://models.dev) every 15 minutes when **Automatic model prices** is enabled, or on manual refresh. No session data is sent. After 24 hours without successful verification, cached estimates become unavailable, including unchanged Copilot/Kimi logs. Unknown/ambiguous models, missing cache tariffs and aggregate usage with unknown context tiers are not assigned guessed prices. Native cost reports retain their own provenance.
 

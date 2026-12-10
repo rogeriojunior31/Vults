@@ -18,6 +18,9 @@ pub enum Risk {
     Destructive,
     /// Acts beyond this computer: a push, a message, a deploy.
     External,
+    /// Runs code the rules can't read (`go test`, a script, an unread subcommand): it may do anything,
+    /// the network included. Said apart from `External`: a guess is not a push.
+    Opaque,
     /// Reaches the network; what comes back is untrusted.
     Network,
     /// Costs money or quota.
@@ -62,6 +65,7 @@ pub fn of(tool: &str, target: &str, ask: &Ask) -> Risk {
     let c = policy::classify(tool, &whole);
     match c.class {
         Class::Write { destructive: true } => Risk::Destructive,
+        Class::External if c.confidence == Confidence::Guessed => Risk::Opaque,
         Class::External => Risk::External,
         Class::ReadExternal => Risk::Network,
         Class::Spend => Risk::Spend,
@@ -160,7 +164,9 @@ mod tests {
             ("Read", "Read · /w/src/main.rs", Risk::Reads),
             ("Bash", "Bash · ls -la", Risk::Runs),
             ("run_shell_command", "run_shell_command · ls src", Risk::Runs),
-            ("Bash", "Bash · make", Risk::External),
+            // Code the rules can't read is a guess: said apart from a push.
+            ("Bash", "Bash · make", Risk::Opaque),
+            ("Bash", "Bash · go test ./internal/...", Risk::Opaque),
             ("Grep", "Grep · /w", Risk::Reads),
             (
                 "mcp__github__create_issue",

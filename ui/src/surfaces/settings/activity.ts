@@ -42,10 +42,10 @@ export interface ActivityActions {
 
 export const AGENT: Record<AgentKind, string> = { ...NAME_BY_KIND, other: tk("Another tool") };
 
-/** Display name for an agent in weekly stats, preferring the tool's real name when `kind === "other"`. */
+/** Display name for an agent in weekly stats: another tool, or Claude Desktop, by its own name. */
 export function agentDisplayName(kind: AgentKind, agentName?: string | null): string {
   const raw = agentName?.trim();
-  if (kind === "other" && raw) {
+  if (raw && (kind === "other" || Object.hasOwn(NAME_BY_ID, raw))) {
     if (Object.hasOwn(NAME_BY_ID, raw)) return NAME_BY_ID[raw];
     return raw.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   }

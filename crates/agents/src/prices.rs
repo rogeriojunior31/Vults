@@ -17,6 +17,9 @@ pub struct Catalog {
 pub struct Price {
     base: Rate,
     tiers: Vec<(u64, Rate)>,
+    /// The model's context window in tokens (`limit.context`), when the catalog says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -123,7 +126,8 @@ impl Catalog {
                     continue;
                 }
                 tiers.sort_by_key(|(size, _)| *size);
-                prices.insert(model.clone(), Price { base, tiers });
+                let context = row["limit"]["context"].as_u64().filter(|n| *n > 0);
+                prices.insert(model.clone(), Price { base, tiers, context });
             }
             if !prices.is_empty() {
                 models.insert(provider.clone(), prices);
@@ -318,6 +322,7 @@ impl Catalog {
                             cache_write: o.cache_write,
                         },
                         tiers: Vec::new(),
+                        context: None,
                     },
                 ),
             };
@@ -350,6 +355,23 @@ impl Catalog {
     /// The catalog lists a vendor's model under many resellers: the agent's own `vendor`
     /// (`anthropic` for Claude Code, `openai` for Codex) prices it when it lists the model; the
     /// user's own rates come first, and without either a single listing is still found.
+    /// Whether it holds the models' context windows: one an older Vults cached has none.
+    pub fn knows_windows(&self) -> bool {
+        self.models
+            .values()
+            .flat_map(|m| m.values())
+            .any(|p| p.context.is_some())
+    }
+
+    /// A model's context window, found as [`Self::split_for`] finds its price.
+    pub fn context_window(&self, vendor: Option<&str>, model: &str) -> Option<u64> {
+        let listed = |p: &str| self.models.get(p).is_some_and(|m| m.contains_key(model));
+        let provider = vendor
+            .filter(|v| listed(v))
+            .or_else(|| self.provider_for(model))?;
+        self.models.get(provider)?.get(model)?.context
+    }
+
     pub fn split_for(&self, vendor: Option<&str>, model: &str, usage: Usage, reported: Option<f64>) -> Split {
         let listed = |p: &str| self.models.get(p).is_some_and(|m| m.contains_key(model));
         let provider = if listed(CUSTOM) {

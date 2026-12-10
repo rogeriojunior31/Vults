@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 9a0c74a593ad -->
+<!-- source: 40810b1a468f -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -128,7 +128,7 @@ conteúdo selecionado. Uma nova solicitação volta ao seu card, inclusive com a
 
 Busca, filtro de estado, aba de detalhes e diff escolhido sobrevivem ao fechar e reabrir o Nest
 ou voltar para a ilha, até sair do Vults. **Clear filters** limpa busca e estado, mantendo o
-detalhe selecionado. Com o Zeca desligado, a aba dele salva abre **Session**. Restaurar a navegação
+detalhe selecionado. Restaurar a navegação
 só lê o estado local. Atualizações ao vivo preservam rolagem e foco do teclado; trocas de aba
 respeitam movimento reduzido e pausa manual. Esquerda/direita e Home/End percorrem as abas de detalhes.
 
@@ -136,23 +136,34 @@ O card da sessão selecionada mostra seu estado e o comando ou pergunta que ela 
 existentes. Um turno concluído ou com falha mostra a última resposta ou erro. **Snooze**, **Keep
 going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do card:
 
-- **Session** abre por padrão: tempo em execução, custo, uso de contexto, quatro passos recentes e
-  até quatro arquivos alterados. **All steps** e **See the changes** abrem Activity e Changes
-  completas que foram guardadas. Zero informado aparece como zero; uma métrica ausente diz
-  **Not reported** e não tem medidor.
+- **Overview** abre por padrão. Tempo em execução (e seus turnos), custo (por hora e por turno),
+  uso de contexto (a barra e quanto da janela) e tokens (a parte lida do cache) vêm primeiro.
+  **Over the session** mostra custo, tokens ou contexto ao longo do tempo desde a primeira
+  resposta, pausas incluídas, um de cada vez; passe o mouse ou use as setas para ver o valor de um
+  ponto. Uma compactação aparece como uma queda no contexto. Uma sessão do Claude Desktop o lê de
+  volta do transcript, então cobre a conversa inteira, também depois de reiniciar; as outras o
+  montam conforme os números chegam. **Where the tokens went** divide os tokens em entrada nova,
+  leitura do cache, escrita no cache e saída.
+  Depois, quatro passos recentes e até quatro arquivos alterados: **All steps** e
+  **See the changes** abrem Activity e Changes completas que foram guardadas.
+  **Session details** recolhe o resto: projeto, repositório, branch, pasta, agente, modelo,
+  editor, estado, cada contador de tokens e quando cada número foi lido. Zero informado aparece
+  como zero; uma métrica ausente diz **Not reported** e não tem medidor nem linha.
 - **Changes** guarda os últimos 32 diffs de edição, um seletor de alteração e **Focus diff**, além
   de todos os arquivos alterados acompanhados. Um arquivo com edição guardada abre aquele diff.
   Um arquivo detectado no repositório durante um turno sem edição informada diz *by a command*,
-  sem inventar contagens de linhas.
+  sem inventar contagens de linhas, e abre no seu editor, já que o Vults não tem o diff dele.
 - **Activity** mostra os passos recentes guardados e seus horários de início.
-- **Context** lista projeto, repositório, branch, pasta, agente, editor, estado e métricas informadas.
-- Com o Zeca ligado, **Zeca** abre o Chat com uma pergunta sobre aquela sessão pronta para enviar.
 
-As métricas separam contexto atual, consumo acumulado e o tempo que cada agente informa. **Context** mostra modelo/provedor, origem do custo e a idade de leitura independente de custo, tempo e contexto. Relatórios parciais preservam os outros canais; um reset explícito do contexto do Claude limpa o medidor antigo.
+Com o Zeca ligado, **Ask Zeca** no card abre o Chat com uma pergunta sobre aquela sessão pronta para
+enviar; enquanto o card espera uma resposta ele mostra só as respostas, e **Ask Zeca** fica ao lado das abas.
+
+As métricas separam contexto atual, consumo acumulado e o tempo que cada agente informa. **Session details** mostra modelo/provedor, origem do custo e a idade de leitura independente de custo, tempo e contexto. Relatórios parciais preservam os outros canais; um reset explícito do contexto do Claude limpa o medidor antigo.
 
 | Agente | Fonte numérica e limites |
 | --- | --- |
-| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado: o **Consumo da sessão** (tokens de entrada, saída e cache, cada mensagem contada uma vez) e o modelo vêm do próprio transcript da sessão, na pasta `projects` do Claude Code, lido onde a sessão roda, inclusive numa distro WSL. Uma sessão sem transcript ali (a de uma IDE, outra pasta de configuração) mostra só os números da linha de status. |
+| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado: os tokens da sessão ( de entrada, saída e cache, cada mensagem contada uma vez) e o modelo vêm do próprio transcript da sessão, na pasta `projects` do Claude Code, lido onde a sessão roda, inclusive numa distro WSL. Uma sessão sem transcript ali (a de uma IDE, outra pasta de configuração) mostra só os números da linha de status. |
+| Claude Desktop | Sem linha de status: o próprio transcript da sessão dá o tempo de execução (os turnos, sem o tempo parado entre eles), o tamanho do último prompt como contexto (em porcentagem quando o [models.dev](https://models.dev) lista a janela do modelo) e uma estimativa pelo preço de API de cada mensagem, além dos tokens. Vale também para qualquer sessão do Claude Code cujo transcript diz que ela não começou num terminal (a de uma IDE). |
 | Codex | Índice e rollout incremental da sessão conhecida: duração dos turnos, contexto recente, tokens acumulados informados e estimativa pelos preços atuais de API. Exclui intervalos entre turnos. |
 | OpenCode | Banco local somente leitura: custo nativo, tempo de respostas concluídas, contexto recente e consumo acumulado dessas respostas. |
 | Hermes CLI/Desktop | Hooks de API fornecem tokens da entrada mais recente e tempo de respostas observadas desde o carregamento do plugin. O banco local fornece custo informado/estimado e consumo acumulado. Exclui ferramentas e intervalos ociosos. |
@@ -163,7 +174,7 @@ As métricas separam contexto atual, consumo acumulado e o tempo que cada agente
 | Cursor | Hook nativo `preCompact`: contexto antes da compactação. Os hooks documentados não fornecem o conjunto completo de custo/tempo da sessão. |
 | Antigravity | Linha de status do CLI, instalada junto dos hooks compartilhados, com backups e encadeamento separado do comando anterior. O CLI informa contexto e custo estimado; hooks do desktop/IDE sozinhos não fornecem esses números. |
 
-As leituras locais ocorrem a cada dois segundos para sessões já conhecidas, fora da interface. **Consumo da sessão** separa entrada/saída/cache acumulados do contexto atual. Dados ausentes continuam **Não informado**, nunca zero. A cobertura depende da versão: Codex instalado e bancos numéricos foram inspecionados localmente; os outros leitores têm testes isolados e ainda exigem validação real quando o CLI não está instalado.
+As leituras locais ocorrem a cada dois segundos para sessões já conhecidas, fora da interface. Os contadores de tokens da sessão separam entrada/saída/cache acumulados do contexto atual. Dados ausentes continuam **Não informado**, nunca zero. A cobertura depende da versão: Codex instalado e bancos numéricos foram inspecionados localmente; os outros leitores têm testes isolados e ainda exigem validação real quando o CLI não está instalado.
 
 As estimativas consultam o [models.dev](https://models.dev) a cada 15 minutos quando **Preços dos modelos atualizados automaticamente** está ativo, ou por atualização manual. Nenhum dado de sessão é enviado. O cache expira após 24 horas sem verificação, inclusive para logs inalterados do Copilot/Kimi. Modelos ambíguos, tarifas ausentes e totais sem a faixa de contexto por chamada não recebem preços inventados. Custos nativos mantêm a própria origem.
 

@@ -406,8 +406,11 @@ on the clipboard.
 When there is nothing to bring forward, the card says so. A session started in VS Code's or Cursor's
 terminal carries a **VS Code** or **Cursor** tag, and its button raises that editor instead, on KDE
 and in X11 sessions. Claude Desktop runs a Claude Code of its own for each conversation, so each
-conversation is a session in the flock: it carries a **Claude Desktop** tag, and one opened with no
-folder is named *Claude Desktop* rather than after the app's scratch folder.
+conversation is a session in the flock, under its own name: **Claude Desktop**, with Claude's mark
+and a color of its own, in the flock, the cards, Activity and the week's turns. Its permissions,
+questions and plans work as Claude Code's do, and its button, **Open in Claude Desktop**, opens
+that very conversation in the app. One opened with no folder is named *Claude Desktop*
+rather than after the app's scratch folder.
 
 Global shortcuts work from any window:
 

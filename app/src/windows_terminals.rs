@@ -96,14 +96,16 @@ impl Routes {
     }
     pub fn decorate(&self, view: &mut ViewModel) {
         for row in &mut view.sessions {
-            row.raise = self
-                .0
-                .get(&SessionKey {
-                    machine: row.machine.clone(),
-                    agent: row.agent,
-                    session_id: row.id.clone(),
-                })
-                .is_some_and(|entry| entry.available);
+            // A Desktop conversation opens by its link, with no window to find.
+            row.raise = (row.raise && row.editor == Some(vults_core::DESKTOP))
+                || self
+                    .0
+                    .get(&SessionKey {
+                        machine: row.machine.clone(),
+                        agent: row.agent,
+                        session_id: row.id.clone(),
+                    })
+                    .is_some_and(|entry| entry.available);
         }
     }
 }
