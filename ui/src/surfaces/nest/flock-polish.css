@@ -160,12 +160,13 @@
   gap: 5px;
 }
 
+/* Needs you is one of the filters: the same size and shape as the others, not a pill beside them. */
 .nest-flock-tab .attention-filter {
-  min-height: 26px;
-  padding: 3px 8px;
-  gap: 5px;
-  font-size: 11.5px;
-  border-radius: 999px;
+  min-height: 32px;
+  padding: 4px 6px;
+  gap: 6px;
+  font-size: var(--text-s);
+  border-radius: var(--radius-control);
 }
 
 .nest-flock-tab .attention-count {
@@ -186,15 +187,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--panel);
-  transition: border-color var(--motion-fast) var(--ease-out);
-}
-
-.nest-flock-tab .session-metric:hover {
-  border-color: var(--border-hover);
 }
 
 .nest-flock-tab .session-metric dt {
-  font-size: 11.5px;
+  font-size: var(--text-s);
   color: var(--fg-dim);
 }
 
@@ -205,6 +201,11 @@
   letter-spacing: -0.02em;
   color: var(--fg-bright);
 }
+
+/* Tokens add up the session: one line of totals, not three more tiles. */
+.nest-flock-tab .session-metrics.session-consumption { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 0; }
+.nest-flock-tab .session-consumption .session-metric { display: flex; align-items: baseline; gap: 8px; padding: 0; border: 0; background: none; }
+.nest-flock-tab .session-consumption .session-metric dd { margin: 0; font-size: var(--text-m); font-weight: 500; letter-spacing: 0; color: var(--fg); }
 
 @media (max-width: 640px) {
   .nest-flock-tab .session-metrics {
@@ -390,3 +391,13 @@ body.still .nest-flock-tab .step-chevron {
   animation: none !important;
   transition: none !important;
 }
+
+/* Each state its own shape, not only its colour (DESIGN.md: state text + shape + colour): working
+   a solid dot in the bird's colour, quiet a ring, needs you a triangle, failed a diamond. */
+.nest-flock-tab .roost-sub::before { width: 7px; height: 7px; }
+.nest-flock-tab .roost-sub.running::before { background: var(--bird-color, var(--mark)); }
+.nest-flock-tab .roost-sub:not(.running):not(.tone-warn):not(.tone-ask):not(.tone-fail):not(.tone-ok)::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.nest-flock-tab .roost-sub:is(.tone-warn, .tone-ask)::before { width: 8px; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.nest-flock-tab .roost-sub.tone-fail::before { width: 6px; height: 6px; border-radius: 1px; transform: rotate(45deg); }
+/* The selected card's tint costs its quiet text contrast (4.0:1): lift it back over 4.5:1. */
+.nest-flock-tab .roost-card[aria-pressed="true"] :is(.roost-agent, .roost-sub:not([class*="tone-"])) { color: color-mix(in srgb, var(--fg) 62%, var(--fg-dim)); }

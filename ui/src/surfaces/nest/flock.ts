@@ -1128,7 +1128,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       [t("Price catalog"), s.cost_estimated ? "models.dev" : null],
       [t("Prices checked"), s.price_checked_at == null ? null : new Date(s.price_checked_at * 1000).toLocaleString(locale())],
       [t("Context used"), contextUsed(s)],
-      [t("Context tokens"), s.context_tokens == null ? null : String(s.context_tokens)],
+      [t("Context tokens"), s.context_tokens == null ? null : s.context_tokens.toLocaleString(locale())],
       [t("Session input tokens"), s.metric_info?.input_tokens == null ? null : s.metric_info.input_tokens.toLocaleString(locale())],
       [t("Session output tokens"), s.metric_info?.output_tokens == null ? null : s.metric_info.output_tokens.toLocaleString(locale())],
       [t("Session cached tokens"), s.metric_info?.cached_tokens == null ? null : s.metric_info.cached_tokens.toLocaleString(locale())],
@@ -1147,7 +1147,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       [t("Answer permissions"), entry?.answer ? t("A card on the island") : t("Its own terminal")],
       [t("Start from Vults"), entry?.drive === "available" ? t("Yes") : entry?.drive === "planned" ? t("Planned; not enabled here") : t("Not supported here")],
     ];
-    return [el("dl", { class: "context-dl" }, ...rows.flatMap(([k, v]) => (v ? [el("dt", { text: k }), el("dd", { text: v })] : []))),
+    return [el("dl", { class: "context-dl" }, ...rows.flatMap(([k, v]) => (v ? [el("dt", { text: k }), el("dd", { class: [t("Project"), t("Repository"), t("Branch"), t("Folder"), t("Model")].includes(k) ? "ctx-code" : "", text: v })] : []))), // names and paths in mono, prose in sans
       ...integrationLimits(s).map(text => el("p", { class: "detail-footnote", text }))];
   };
 
@@ -1207,7 +1207,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const blank = !tickerSteps(s).length && !files.length
       ? el("p", { class: "detail-footnote", text: t("No steps or changes yet.") })
       : null;
-    return [...(known ? [metrics] : []), health, ...consumption, ...(blank ? [blank] : [recent, changes])];
+    return [...(blank ? [blank] : [recent, changes]), ...(known ? [metrics] : []), health, ...consumption]; // progress first, then its cost
   };
 
   /** Ask Zeca, said once: on the card, or by the tabs while the card holds only its answers. */
@@ -1259,7 +1259,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     roosts.classList.toggle("empty", !shown.length);
     // The scene shows who flies; the count says it plainly.
     // One asking in its terminal is waiting on you, not working.
-    const working = v.sessions.filter((s) => s.status === "working" && !s.returned).length;
+    const working = v.sessions.filter((s) => inStatus(s, "working")).length; // the Working filter's own count
     summary.textContent = !v.sessions.length ? "" : v.sessions.length === 1
       ? t("1 session · {working} working", { working })
       : t("{n} sessions · {working} working", { n: v.sessions.length, working });
@@ -1287,7 +1287,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         ["context", t("Context")],
       ];
       // The tab sums every file the session changed, as its card does, not just the ticker's edits.
-      const counts = workspaceRead?.owner === key(front) && workspaceRead.data ? workspaceRead.data.files : (front.touched ?? []);
+      const counts = front.touched ?? []; // the card's sum: the repository's has its own heading inside
       const sums = counts.reduce((n, f) => ({ added: n.added + f.added, removed: n.removed + f.removed }), { added: 0, removed: 0 });
       patch(detailTabs, false,
         ...tabs.map(([id, word]) => {

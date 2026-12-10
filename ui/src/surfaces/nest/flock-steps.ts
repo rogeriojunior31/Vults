@@ -1,7 +1,7 @@
 // Interactive Recent steps & Activity list for Nest -> Flock, with expandable detail and diff disclosure.
 import type { Diff, SessionView } from "../../bridge";
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { t, locale } from "../../i18n";
 import { icon } from "../../island/icons";
 import type { TickerStep } from "../../island/ticker";
 import { sessionKey } from "../../session-key";
@@ -17,7 +17,7 @@ export function runningTime(s: SessionView): string {
 
 export function contextUsed(s: SessionView): string {
   if (s.context_percent != null) return `${Math.round(s.context_percent)}%`;
-  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens });
+  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens.toLocaleString(locale()) });
 }
 
 export function sessionCost(s: SessionView): string {

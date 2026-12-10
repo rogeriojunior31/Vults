@@ -380,7 +380,7 @@ export type Silence = "quiet" | "loud";
 
 export type AskWhy = "destructive" | "policy";
 
-export type Risk = "destructive" | "external" | "network" | "spend" | "writes" | "runs" | "unknown" | "reads";
+export type Risk = "destructive" | "external" | "opaque" | "network" | "spend" | "writes" | "runs" | "unknown" | "reads";
 
 export type DigestView = { seq: number,
 /**

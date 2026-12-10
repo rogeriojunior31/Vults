@@ -334,12 +334,12 @@ const codexReport = { ...unknown, context_percent: 19.077684, context_tokens: 90
 summaryUI.update({ ...summaryView, front: { agent: 'codex', id: 'unknown' }, sessions: [reported, codexReport] });
 assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('19%'));
 button(summaryUI, 'Context').listeners.click();
-assert.ok(summaryUI.element.querySelector('.context-dl').textContent.includes('90619'));
+assert.ok(summaryUI.element.querySelector('.context-dl').textContent.includes('90,619'));
 const opencodeReport = { ...unknown, agent: 'opencode', context_tokens: 11948, cost_usd: 0.125 };
 summaryUI.update({ ...summaryView, front: { agent: 'opencode', id: 'unknown' }, sessions: [reported, opencodeReport] });
 button(summaryUI, 'Session').listeners.click();
 metrics = summaryUI.element.querySelector('.session-metrics');
-assert.ok(metrics.textContent.includes('11948 tokens') && metrics.textContent.includes('≈$0.13'));
+assert.ok(metrics.textContent.includes('11,948 tokens') && metrics.textContent.includes('≈$0.13'));
 assert.equal(metrics.querySelector('.session-context-meter'), undefined, 'Tokens alone do not invent a model limit');
 const healthy = { ...opencodeReport, metrics_age_secs: 2, metrics_checked_age_secs: 0, event_age_secs: 60, elapsed_ms: 2500 };
 const withHealth = session => ({ ...summaryView, front: { agent: session.agent, id: session.id }, sessions: [session] });
