@@ -4,6 +4,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+## 0.1.10 (2026-12-10)
+
 ### Added
 
 - **Flock**: the Vults Warriors are back, redrawn: twenty-three figures, one per species, in five eras (Era II's brutes stand taller). Planning, a subagent and a web step each get their own scene from a warrior; the birds keep theirs. **Settings → Flock → Type** draws the whole flock as vultures or as the Warriors, picked from a list where each Type shows its own face. Each one plays every clip the birds do, on the island, in Quick and in the Nest, and after a long rest turns into its own bird to fly and lands back as itself.
@@ -17,8 +19,6 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Flock**: species that differed only in color now differ in shape too: the Himalayan and cinereous vultures are the bulky giants they are, the slender-billed and white-rumped vultures are slimmer, and the lappet-faced vulture carries its massive bill.
 - **Flock**: no species' outline is darker than Zeca's any more, so the bearded, lappet-faced, king, turkey, Egyptian, palm-nut and hooded vultures, among others, keep their silhouette on the island's black instead of melting into it.
 - **Specialists**: the portrait on a specialist's page and the faces in the list are sharp again: they were drawn larger and shrunk by the page, which blurred them; each is now drawn at the size it is shown, a whole number of screen pixels a sprite pixel, and a face too wide for its box shows the side the head faces.
-
-## 0.1.10 (2026-12-06)
 
 ### Fixed
 
