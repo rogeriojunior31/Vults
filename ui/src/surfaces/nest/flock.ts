@@ -1075,7 +1075,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const out: HTMLElement[] = [
       ...local,
       ...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []),
-      el("div", { class: "diff-toolbar" }, pick, focusButton),
+      el("div", { class: "diff-toolbar" }, pick, localEdits ? null : focusButton), // one Focus diff: the repository's, when it has files
       el("div", { class: "diff-caption" }, el("span", { text: t("Modified · +{added} −{removed}", { added: sum.added, removed: sum.removed }) }), el("span", { text: where })),
       d === undefined
         ? el("p", { class: "detail-footnote", text: t("Loading the changes…") })

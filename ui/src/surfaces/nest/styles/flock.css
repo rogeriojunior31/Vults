@@ -519,7 +519,7 @@ button.touched-row:hover,
   color: var(--fg-muted);
 }
 .app-card .card-tick.now {
-  font-size: 15px;
+  font-size: var(--text-m);
   color: var(--fg);
 }
 .app-card .card-tick > span {
