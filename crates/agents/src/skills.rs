@@ -7,8 +7,6 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-
 /// Most skills listed.
 pub const MAX_SKILLS: usize = 200;
 /// Most characters of a description kept.
