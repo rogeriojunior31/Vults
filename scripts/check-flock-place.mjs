@@ -13,6 +13,7 @@ class Element {
   set textContent(text) { this.text = text; this.children = []; }
   get textContent() { return (this.text ?? "") + this.children.map(node => node.textContent).join(""); }
   append(...nodes) { this.children.push(...nodes); }
+  prepend(...nodes) { this.children.unshift(...nodes); }
   replaceChildren(...nodes) { this.text = ""; this.children = nodes; }
   addEventListener(event, fn) { this.listeners[event] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
@@ -343,7 +344,7 @@ assert.equal(metrics.querySelector('.session-context-meter'), undefined, 'Tokens
 const healthy = { ...opencodeReport, metrics_age_secs: 2, metrics_checked_age_secs: 0, event_age_secs: 60, elapsed_ms: 2500 };
 const withHealth = session => ({ ...summaryView, front: { agent: session.agent, id: session.id }, sessions: [session] });
 summaryUI.update(withHealth(healthy));
-assert.ok(summaryUI.element.textContent.includes('Metrics read 2 s ago.'));
+assert.ok(summaryUI.element.textContent.includes('Metrics read just now.'));
 assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('Model response time'));
 summaryUI.update(withHealth({ ...healthy, metrics_failed: true }));
 assert.ok(summaryUI.element.textContent.includes('Local session metrics could not be read.'));
@@ -448,8 +449,8 @@ assert.ok(nativeMetricsUI.element.textContent.includes('Session input tokens'));
 button(nativeMetricsUI, 'Context').listeners.click();
 assert.ok(nativeMetricsUI.element.textContent.includes('Estimated by agent'));
 assert.ok(nativeMetricsUI.element.textContent.includes('unit'));
-assert.ok(nativeMetricsUI.element.textContent.includes('Cost last read1 s ago'));
-assert.ok(nativeMetricsUI.element.textContent.includes('Context last read50 s ago'));
+assert.ok(nativeMetricsUI.element.textContent.includes('Cost last readjust now'));
+assert.ok(nativeMetricsUI.element.textContent.includes('Context last read45 s ago'));
 assert.ok(!nativeMetricsUI.element.textContent.includes('models.dev'), 'A native estimate must not be attributed to our catalog');
 const tokenOnly = createFlock({ ...backend, loadPlace: async () => null });
 tokenOnly.update(repoView({ ...nativeMetrics, id: 'droid/native', agent_name:'droid', elapsed_ms:null,

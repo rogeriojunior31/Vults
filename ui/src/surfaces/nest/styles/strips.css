@@ -283,6 +283,16 @@
   grid-template-columns: minmax(230px, 28%) minmax(0, 1fr);
 }
 .flock-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+/* From 900px the list is a side panel (panels.ts): dragged, folded, its width kept. Its own bar
+   names it, so the toolbar's heading would say Sessions twice. */
+@media (min-width: 900px) {
+  .nest-flock-tab:not(.no-sessions) .flock-workspace { display: flex; }
+  .flock-workspace > .flock-selected { flex: 1; }
+  .flock-list.flexible > .panel-tools { margin: 0; padding: 12px 8px 0 12px; }
+  .flock-list.flexible > .panel-tools strong { color: var(--fg); font: 600 var(--text-l)/1.4 var(--font); }
+  .flock-list.flexible .flock-toolbar { padding-top: 8px; }
+  .flock-list.flexible .flock-toolbar h2 { display: none; }
+}
 .flock-toolbar { flex: none; align-items: stretch; padding: 12px; gap: 10px; }
 .flock-toolbar h2 { width: 100%; }
 .flock-toolbar .app-search { width: 100%; }

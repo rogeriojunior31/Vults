@@ -28,7 +28,9 @@ export function sessionCost(s: SessionView): string {
 
 export function ageLabel(seconds: number | null | undefined): string {
   if (seconds == null) return t("Not received yet");
-  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds) }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
+  // In steps of 15 s: a count of every second redrew the session's details every second.
+  if (seconds < 15) return t("just now");
+  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds / 15) * 15 }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
 }
 
 export function metricsHealth(s: SessionView): string {

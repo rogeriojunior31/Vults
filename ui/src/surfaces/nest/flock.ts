@@ -2,7 +2,7 @@
 import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
-import { el } from "../../dom";
+import { el } from "../../dom"; import { patch } from "./patch"; import { sidePanel } from "./panels";
 import { askKey, askedBy, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
 import { distroFailure } from "../../machine-errors";
 import { copyTextButton } from "../../clipboard";
@@ -300,7 +300,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   const stateText = (s: SessionView): string => statusHolds.get(key(s)) ?? statusText(s);
   const expiredBox = el("section", { class: "expired-notes" });
   expiredBox.hidden = true;
-  const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts);
+  const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts); const listPanel = sidePanel(list, "flock", "Sessions", 360, "left", 260, 600); let labelled = "";
   const focusBlock = el("section", { class: "focus-block" });
   const detailTabs = el("nav", { class: "detail-tabs" });
   detailTabs.setAttribute("role", "tablist");
@@ -1243,7 +1243,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // The queue above already lists the sessions it holds: the list below does not repeat them
     // (unless you asked for "Needs you", which is that list on purpose).
     const listed = onlyNeeds ? shown : shown.filter(s => !queued.has(key(s)));
-    roosts.replaceChildren(
+    patch(roosts, false,
       ...(listed.length
         ? listed.map((s) => roost(s, !!front && key(front) === key(s)))
         : shown.length
@@ -1278,7 +1278,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       focusDiff = false;
     }
     if (front) {
-      focusBlock.replaceChildren(card(v, front));
+      patch(focusBlock, waits(front) || !!v.approval, card(v, front));
       if (detail === "zeca" && !zeca) detail = "session";
       const tabs: [Detail, string][] = [
         ["session", t("Session")],
@@ -1290,7 +1290,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       // The tab sums every file the session changed, as its card does, not just the ticker's edits.
       const counts = workspaceRead?.owner === key(front) && workspaceRead.data ? workspaceRead.data.files : (front.touched ?? []);
       const sums = counts.reduce((n, f) => ({ added: n.added + f.added, removed: n.removed + f.removed }), { added: 0, removed: 0 });
-      detailTabs.replaceChildren(
+      patch(detailTabs, false,
         ...tabs.map(([id, word]) => {
           const b = fid(
             el("button", {
@@ -1315,7 +1315,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
           return b;
         }),
       );
-      detailBody.replaceChildren(...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : detail === "context" ? context(front) : zecaPane(front)));
+      patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : detail === "activity" ? activity(front) : detail === "context" ? context(front) : zecaPane(front)));
       detailBody.setAttribute("aria-labelledby", `nest-detail-${detail}`);
     }
     body.classList.toggle("details-focus", focusDiff && detail === "diff" && hasEdits);
@@ -1461,7 +1461,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       b.setAttribute("aria-pressed", String(!onlyNeeds && status === value));
       return b;
     };
-    filters.replaceChildren(pick(t("All sessions"), null, sessions.length), needs,
+    patch(filters, false, pick(t("All sessions"), null, sessions.length), needs,
       pick(t("Working"), "working", sessions.filter(s => inStatus(s, "working")).length),
       pick(t("Failed"), "failed", sessions.filter(s => inStatus(s, "failed")).length),
       pick(t("Quiet sessions"), "quiet", sessions.filter(s => inStatus(s, "quiet")).length));
@@ -1469,7 +1469,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   const relabel = () => {
     heading.textContent = t("The flock, together");
-    title.textContent = t("Sessions");
+    title.textContent = t("Sessions"); listPanel.relabel(); labelled = locale();
     back.textContent = t("Back to sessions");
     welcomeTitle.textContent = t("No agent session yet");
     welcomeText.textContent = t("Start Claude Code, Codex or another agent in a terminal and its bird lands on the wire. When it needs a permission, the card appears here.");
@@ -1569,7 +1569,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       }
       view = v;
       statusHolds.sync(v.sessions.map((s) => ({ key: key(s), phrase: statusText(s), busy: (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting, hold: !!(s.step || s.silent) })));
-      relabel();
+      if (labelled !== locale()) relabel();
       draw();
     },
     destroy: () => {
