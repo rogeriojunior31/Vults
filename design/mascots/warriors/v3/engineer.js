@@ -344,3 +344,98 @@
   const war = WARRIORS.find((w) => w.name === NAME);
   UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
+// The Gear Engineer's wings. Under the coverall he is still the white-rumped vulture: folded wings that
+// hang to his knees. Here they open, drawn under him (under: a picture beneath the body), so his mask,
+// beak and shoulders stay in front: shaken out at rest, flared with the swing of the spanner, one lifted
+// to wave, both spread wide in the sun at lunch as the real bird sunbathes, mantled in a threat, jerked
+// open in a fright, thrown up with the mask when the checks pass, stretched in the yawn, beating in the
+// take-off. Seen from the front the underside shows: black flight feathers and the bird's white band of
+// underwing coverts along the leading edge.
+{
+  const NAME = "Gear Engineer";
+  const SPARK = TK.SPARK;
+  // The same feathers as the folded wings (blackD body, the lighter scallops), and the white band.
+  const WINGC = { W: "#2b2a33", Y: "#3b3a46", v: "#55545f", y: "#6a6976", S: "#ecebf0", s: "#b2b0be" };
+  // A wing as rows: the leading edge rises from the root (w-1, root) to the wrist (0, 0); under it the white
+  // covert band, then scalloped coverts, then the flight feathers in rows of quills; the primaries hang
+  // under the outer wing and end in separate fingers.
+  const wingRows = (w, h, root) => Array.from({ length: h }, (_, y) => {
+    const r = y <= root ? Math.round((y / root) * (w - 1)) : Math.max(1, w - 1 - Math.round(((y - root) * (w - 1)) / (h - root)));
+    return Array.from({ length: w }, (_, x) => {
+      if (x > r) return ".";
+      if (y >= h - 4 && x % 2) return ".";
+      if (y >= h - 2 && x % 4 === 2) return ".";
+      const d = r - x;
+      if (y <= root && d === 0) return "y";
+      if (y <= root + 1 && d === 1) return "S";
+      if (y <= root + 1 && d === 2) return "s";
+      if (y <= root + 2 && d >= 3 && d <= 4) return (x + y) % 2 ? "v" : "Y";
+      return x % 2 ? "Y" : "W";
+    }).join("");
+  });
+  const flip = (rows) => rows.map((r) => [...r].reverse().join(""));
+  // The shoulders the wings grow from: (7, 10) and (19, 10).
+  const SHAPE = { 2: [10, 26, 11], 1: [8, 19, 6], 3: [10, 22, 5] }; // 2 raised and spread, 1 half open (mantled), 3 spread level
+  const wingL = (open) => { const [w, h, root] = SHAPE[open]; return pix(7 - (w - 1), 10 - root, wingRows(w, h, root), WINGC); };
+  const wingR = (open) => { const [w, h, root] = SHAPE[open]; return pix(19, 10 - root, flip(wingRows(w, h, root)), WINGC); };
+  const WF = (open) => [...wingL(open), ...wingR(open)];
+  // The folded wings leave the drawing while the open ones show (the near one, the far one, or both).
+  const FL = { chars: "Yvw", rows: [9, 28], cols: [0, 5], dy: 40 }, FR = { chars: "Yvw", rows: [9, 28], cols: [19, 26], dy: 40 };
+  // A shrug: the folded wings lift a pixel, the tips first.
+  const SHRUG = [{ chars: "Yvw", rows: [9, 28], cols: [0, 5], dy: -1 }, { chars: "Yvw", rows: [9, 28], cols: [19, 26], dy: -1 }];
+  const open = (f, under, hide = [FL, FR]) => ({ ...f, moves: [...(f.moves ?? []), ...hide], under: [...(f.under ?? []), ...under] });
+  // Feathers shaken loose, and the dust off them.
+  const down = (s) => ["dots", "#d8d6e0", ...[[2, 14], [26, 9], [0, 20], [29, 17], [4, 6]].map(([x, y], k) => [x + ((s + k) % 3) - 1, y + s]).flat()];
+  const dust = (s) => ["dots", "#8a8494", -1 + s, 30 - s, 28 - s, 31 - s, 3, 26 + s, 25, 25 + s];
+
+  // Idle: now and then he rouses, as the bird does: a shrug, the wings shaken half open, a feather
+  // drifting off, and they fold again.
+  const I = IDLE[NAME];
+  IDLE[NAME] = [...I.slice(0, -2),
+    { moves: SHRUG, band: -1, ms: 180 },
+    open({ band: -1, vfx: [dust(0)] }, WF(1)), { ...open({ vfx: [down(0)] }, WF(3)), ms: 140 },
+    { ...open({ band: -1, vfx: [down(2)] }, WF(1)), ms: 120 },
+    { moves: SHRUG, vfx: [down(4)], ms: 160 }, { vfx: [["dots", "#d8d6e0", 1, 27]], ms: 300 },
+    ...I.slice(-2)].map((f) => ({ ms: 140, ...f }));
+
+  // Attack: the wings flare half open as the spanner goes up behind his head, spread with the blow
+  // (the dust jumps off the ground), and fold back while the bolt flies off.
+  ACTIONS[NAME] = ACTIONS[NAME].map((f, i) => (i < 2 ? open(f, WF(1))
+    : i === 2 ? open({ ...f, vfx: [...(f.vfx ?? []), dust(1)] }, WF(3))
+    : i === 3 ? open(f, WF(1)) : f));
+
+  // Hello: the mask lifted with one glove, and he waves with the other wing.
+  HELLO[NAME] = HELLO[NAME].map((f, i) => (i >= 2 && i <= 5 ? open(f, wingL(i % 2 ? 1 : 2), [FL]) : f));
+
+  // Done: as the thumb goes up, the wings shrug open a little, pleased.
+  DONE[NAME] = DONE[NAME].map((f, i) => (i === 4 ? open(f, WF(1)) : i === 5 ? { ...f, moves: [...(f.moves ?? []), ...SHRUG] } : f));
+
+  const U = UNIQUE[NAME];
+  Object.assign(U, {
+    // Lunch in the sun: he spreads both wings wide and holds them up to it, as a vulture warms itself,
+    // and eats his sandwich like that.
+    sun: { ...U.sun, frames: U.sun.frames.map((f, k) => open(f, WF(k === 1 ? 3 : 2))) },
+    // Threatening: the wings mantled half open behind the spanner slapping into his palm.
+    threat: { ...U.threat, frames: U.threat.frames.map((f, k) => open(f, WF(k % 2 ? 3 : 1))) },
+    // Startled: the wings jerk open with the jump and fall shut as the mask drops.
+    startle: { ...U.startle, frames: U.startle.frames.map((f, i) => (i === 0 ? open(f, WF(3)) : i === 1 ? open(f, WF(1)) : f)) },
+    // The checks passed: the wings go up wide as he throws the mask.
+    celebrate: { ...U.celebrate, frames: U.celebrate.frames.map((f, i) => (i >= 2 && i <= 4 ? open(f, WF(i === 3 ? 2 : 3)) : i === 5 ? open(f, WF(1)) : f)) },
+    // The yawn is a bird's stretch too: both wings out with the arms, then folded with them.
+    yawn: { ...U.yawn, frames: U.yawn.frames.map((f, i) => (i === 2 ? open(f, WF(2)) : i === 3 ? open(f, WF(3)) : i === 4 ? open(f, WF(1)) : f)) },
+    // Preening: the lens wiped clean, he rouses and shakes his feathers into place.
+    preen: { ...U.preen, frames: [...U.preen.frames.slice(0, 5),
+      open({ ...U.preen.frames[5], vfx: [down(0)] }, WF(1)), open({ side: "bare", vfx: [down(2)], ms: 140 }, WF(3)),
+      { side: "bare", moves: SHRUG, vfx: [down(4)], ms: 200 }, ...U.preen.frames.slice(6)] },
+    // Dancing: a wing flicks out on each step, left, then right.
+    dance: { ...U.dance, frames: U.dance.frames.map((f, k) => (k === 0 ? open(f, wingL(1), [FL]) : k === 2 ? open(f, wingR(1), [FR]) : f)) },
+    // An answer running out of time: he flaps at the bell, impatient.
+    hurry: { ...U.hurry, frames: U.hurry.frames.map((f, k) => open(f, WF(k % 2 ? 3 : 1))) },
+  });
+
+  // Taking off: the wings beat as the boot thrusters lift him, until he turns into the bird.
+  const fly = U.fly;
+  let beat = 0;
+  const firstChange = fly.frames.findIndex((f) => f.recolor || f.dissolve);
+  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? open(f, WF([1, 3, 2, 3][beat++ % 4])) : f)) };
+}

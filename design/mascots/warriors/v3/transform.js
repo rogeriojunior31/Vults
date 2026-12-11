@@ -113,12 +113,12 @@ const BIRDS = {
     id: "gyps-fulvus", edge: ["#8ef0e0", "#2a6a5c"], essence: ["#8ef0e0", "#c8a65a"], trail: ["#8ef0e0", "#4a8a74", "#c8a65a"],
     // The griffon's wings with the fingers lit by grave-light.
     colours: (f) => ({ j: f % 2 ? "#8ef0e0" : "#4a8a74", z: "#2a6a5c" }),
-    // Bronze bell-studs along the wings.
+    // Small souls riding along the wings, flickering in turn.
     marks: (P, nx, ny, bottom, f) => {
-      for (const [dx, dy, k] of [[-15, 3, 0], [-9, 4, 1], [9, 4, 0], [15, 3, 1]]) P(nx + dx, ny + dy, (k + f) % 2 ? "#c8a65a" : "#9a7a3a");
+      for (const [dx, dy, k] of [[-15, 3, 0], [-9, 4, 1], [9, 4, 0], [15, 3, 1]]) P(nx + dx, ny + dy, (k + f) % 2 ? "#e8fffa" : "#8ef0e0");
     },
-    // The dead he keeps follow him: pale wisps and bronze motes.
-    aura: (nx, ny, w, f) => [["dots", "#8ef0e0", ...scatter(nx, ny + 2, w / 2 + 2, 9, 6, f % 4)], ["dots", "#c8a65a", ...scatter(nx, ny + 4, w / 2 + 3, 9, 4, 29 + (f % 4))]],
+    // His flock follows him: pale wisps and the lantern's motes.
+    aura: (nx, ny, w, f) => [["dots", "#8ef0e0", ...scatter(nx, ny + 2, w / 2 + 2, 9, 6, f % 4)], ["dots", "#e8fffa", ...scatter(nx, ny + 4, w / 2 + 3, 9, 4, 29 + (f % 4))]],
   },
   "Caldera Forgemaster": {
     id: "vultur", edge: ["#ff6a1a", "#8a2a10"], essence: ["#ffb03a", "#ff6a1a"], trail: ["#ffb03a", "#ff6a1a", "#4a4450"],
@@ -176,14 +176,14 @@ const HEADS = {
   "Avalanche Juggernaut": { rows: [
     "..SSS....", "..hhhh...", ".hHwwEPpp", "..HwwwPp.", "..uuHuu..", "...uHu...",
   ], pal: { S: "#f4f6fa", h: "#faf8f2", H: "#efe6c8", w: "#a8c0e0", E: "#2a1a10", P: "#8a7a60", p: "#cfc2a2", u: "#cdb58e" } },
-  // The executioner's pointed wine hood, the lappet-faced red head showing through, the eye red.
+  // The lappet-faced vulture's bare red head and its folds, the great pale beak hooked dark, the brown ruff.
   "Gallows Headsman": { rows: [
-    "...O.....", "..OOO....", "..OhhO...", ".OhHEOPpp", ".OHHHOPp.", "..OwHwO..",
-  ], pal: { O: "#5a1a22", h: "#f2a8a0", H: "#e88a8a", E: "#ff4a3a", P: "#8a7a60", p: "#5a4e3e", w: "#c25a5a" } },
-  // The bell helm in bronze and verdigris, the slit lit cyan, the white ruff under it.
+    "...hhh...", "..hHHHh..", ".nHHHEPpp", ".nhHHHPPd", ".nnhnn...", "..OoOoO..",
+  ], pal: { h: "#ea7a60", H: "#c8463a", n: "#9a2a28", E: "#1a0a08", P: "#c4b08a", p: "#e2d0aa", d: "#3a2e26", O: "#5a4a40", o: "#7a6a5e" } },
+  // The griffon's pale face in a grey wool hood, the eye lit cyan, the hooked beak, the fleece collar.
   "Gravebell Warden": { rows: [
-    "...yy....", "..yzzy...", "..zvzzz..", "..sseszPp", "..zzzzzPp", ".WWwHwWW.",
-  ], pal: { y: "#c8a65a", z: "#9a7a3a", v: "#4a8a74", s: "#0e0c10", e: "#8ef0e0", P: "#d9cbb0", p: "#c8b896", W: "#e8e2d6", w: "#c8bfb0", H: "#e8e2d6" } },
+    "...zzz...", "..zYzzz..", ".zzhehpp.", ".zzhhhPpK", ".zzWWWz..", ".JWWWWWJ.",
+  ], pal: { z: "#434a5a", Y: "#636b7e", h: "#d8d0ba", e: "#8ef0e0", p: "#a8966e", P: "#7a6c52", K: "#1a1714", W: "#dcd4be", J: "#2a2e3a" } },
   // The condor's dark head and comb, the eye lit like an ember, the white ash ruff under it.
   "Caldera Forgemaster": { rows: [
     "..cc.....", ".cCcc....", ".HHHHH...", ".HHHEePpp", ".HHHHHPp.", ".WwWHWw..",
