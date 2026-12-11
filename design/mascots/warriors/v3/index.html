@@ -1533,6 +1533,18 @@ function frameAt(clip, t) {
   }
   return [clip.frames[clip.frames.length - 1], clip.frames.length - 1];
 }
+
+// Every clip of a warrior, in one place for the page, act.html and the exporter (they drifted when
+// each assembled its own): his attack in its wide tile, the generic poses, then his own over them.
+function clipSetOf(war) {
+  const n = war.name;
+  return {
+    signature: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[n] }, run: { loop: true, frames: runFrames(RUN[n]) },
+    done: { loop: false, frames: DONE[n] }, ...clips(ANIM[n]), idle: { loop: true, frames: IDLE[n] }, sleep: { loop: true, frames: SLEEP[n] },
+    approval: { loop: true, frames: APPROVAL[n] }, search: { loop: true, frames: SEARCH[n] }, fail: { loop: true, frames: FAIL[n] },
+    hello: { loop: true, frames: HELLO[n] }, ...(UNIQUE[n] ?? {}),
+  };
+}
 // One weapon per warrior, taken from its drawn sprite: the cells of its own chars, shaded as in the
 // resting pose. A pose never redraws it; it places that same sprite at a hand, turned to an angle
 // (nearest-pixel at each output pixel's centre, so it keeps its length, width, guard and colours).
@@ -1792,9 +1804,51 @@ const held = (shoulder, ramp, hx, hy, ang, fist) => [
 // One action per warrior, frame by frame. Coordinates are the figure's cells; the tile is AW wide.
 const ACTIONS = {
 };
+// A frame made of parts, as every warrior builds his: a later part wins a field, but the listed
+// fields (drop, draw, vfx...) add up, and with `deep` the recolors merge too.
+function mergeOf(lists, deep) {
+  return (...ps) => ps.reduce((a, p) => {
+    const o = { ...a, ...p };
+    for (const k of lists) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
+    if (deep && (a.recolor || p.recolor)) o.recolor = { ...a.recolor, ...p.recolor };
+    return o;
+  }, {});
+}
+
 // run: a stride in place, each warrior carrying its gear its own way. done: one signature each.
 const RUN = {
 };
+
+// A body drawn as text rows ("." empty) into the run-length rows core.js reads: "3a b" is "aaab". A row
+// wider than the 30 x 36 grid throws, so a stray cell never shifts a row silently.
+function rowsOf(lines) {
+  return lines.map((s) => {
+    if (s.length > 30) throw new Error("width " + s.length + " " + s);
+    return (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" ");
+  });
+}
+
+// Half way between two key poses: a hand's [x, y, sprite] (or one number) eased by t, its sprite the
+// nearer key's; a side with no key uses `rest`.
+function mixPose(a, b, t, rest) {
+  if (!a && !b) return undefined;
+  const p = a ?? rest, q = b ?? rest;
+  if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
+  return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
+}
+
+// A clip from key poses, each drawn by F: a key with `in` gets the frames `between(prev, key)` makes
+// before it (a loop's first key comes from its last).
+function keyFrames(loop, ks, F, between) {
+  const out = [];
+  ks.forEach((k, i) => {
+    const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
+    if (prev && k.in) out.push(...between(prev, k));
+    const { in: _n, inMs: _m, ...pose } = k;
+    out.push(F(pose));
+  });
+  return { loop, frames: out };
+}
 
 function runFrames(s) {
   if (s.k) return runFrames({ ...s, k: 0 }).map((f) => scaleFrame(f, s.k));
@@ -1895,11 +1949,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   const NAME = "Pale Sun Cleric";
   const SUN = "#ffd25a", AMBER = "#ffb347", EMBER = "#6b5a3a", RAGE = "#ff3a2a", INK = "#3a2a20";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", SWEAT = "#8ab4ff", SMOKE = "#c8c4d4", WOOD = "#6e4a30";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His arms: a sleeve a step lighter than the robe, 3 px, and a leather hand; `up` shows the palm. The
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
@@ -2293,11 +2343,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   const STEEL = "#dfe6ee", STEEL2 = "#bcc6d2", SPARK = "#ffd25a", EMBER = "#ffb347", HOT = "#ffe7a0", WHITE = "#ffffff";
   const DIM = "#a8742a", OUT = "#3a2418", RAGE = "#ff3a2a", AMBER = "#ffb040", RED = "#c8402a", GREEN = "#7ad86a";
   const COP = "#3a6aff", SIREN = "#ff4a5a", CROW = "#2a2630", CROW2 = "#6a6478", BONE = "#e8e0c8", DIRT = "#8a7a5a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   const EYES = (c) => ({ recolor: { y: c } });
 
   // His arms: a plate arm (3 px, a step lighter than his iron) and a gauntlet; `up` shows the palm. A
@@ -2316,22 +2362,9 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
 
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }, and clips eased between them.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, head: a.head, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Props.
   const MAP = { r: "#6b4a2a", p: "#e8dcb8", l: "#a08a60", x: "#c8402a" };
@@ -2677,11 +2710,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
 {
   const NAME = "Ash Pyromancer";
   const HOT = "#fff1a8", WHITE = "#ffffff", SOOT = "#6a6070", COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His fire, drawn free so it can move, grow and change colour: a candle (1), the flame he carries (2)
   // or a roar (3), its base centred on (cx, by); k sways its tip.
@@ -3050,11 +3079,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const MOON = "#e8eeff", MOON2 = "#9aaad0", MOOND = "#2e3654", EYE = "#ff9a2a", HOTEYE = "#ffe08a", RAGE = "#ff3a2a";
   const FUR = "#22263a", FUR2 = "#3c4662", WINE = "#963038", MEAT = "#8a2a20", MEAT2 = "#c8563a", BONE = "#e8dcc0";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", DIRT = "#5a4a3a", SWEAT = "#8ab4ff";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His arms: a sleeve a step lighter than the coat, 3 px, and a leather hand; `up` shows the palm. The
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
@@ -3410,11 +3435,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const SOUL = "#9fe8d0", SOULD = "#5aa890", SOULW = "#e8fff6", BONEW = "#f2ecdc", BONEM = "#d4ccb2", BONED = "#a39a80";
   const GLARE = "#ff8a6a", BLOOD = "#e8463c", INK = "#1a1418", AMBER = "#ffb347", EMBER = "#6b4a2a";
   const COP = "#3a6aff", SIREN = "#ff4a5a", SWEAT = "#8ab4ff", GREEN = "#7ad86a", WOOD = "#5a3a22";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His far arm: a sleeve a step lighter than the robe, 3 px, and a leather hand. It drops the arm it
   // replaces (on the spear in profile, hanging in "bare", at your left in "front").
@@ -3806,12 +3827,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const STAR = "#cfe4ff", BLUE = "#7cc4ff", DEEPB = "#3a6ad0", NAVY = "#1c2554", WHITE_ = "#ffffff";
   const AMBER = "#ffb347", RAGE = "#ff5a4a", GOLD = "#d0a64a", BRASS = "#b8862e", INK = "#0c0e1c";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", SWEAT = "#8ab4ff";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // The staff leaves the drawing and is drawn at a hand; the hand at rest covers the wood under it.
   // Its columns only: the astrolabe on his belt is the same silver and blue.
@@ -4504,11 +4520,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
     const RF2 = (fx, fy, hot, sy = 15) => ({ drop: [{ chars: "gcGa", rows: [18, 34], cols: [31, 39] }], draw: [["limb", 35, sy, fx + 5, fy + 4, 5, "vamb", "vamb"]], vfx: fist(fx, fy, hot) });
     const LF2 = (fx, fy, hot, sy = 15) => ({ drop: [{ chars: "gcGa", rows: [18, 34], cols: [0, 8] }], draw: [["limb", 3, sy, fx + 5, fy + 4, 5, "vamb", "vamb"]], vfx: fist(fx, fy, hot) });
     // Parts of a pose put together: their lists add up, the rest is the last one's.
-    const P = (...ps) => ps.reduce((a, p) => {
-      const o = { ...a, ...p };
-      for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-      return o;
-    }, {});
+    const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
     const RED = { H: "#d8302a", h: "#e8584a", n: "#9a1a18" };
     const MOUTH = ["dots", "#2a0a0a", 19, 8, 20, 8, 19, 9, 20, 9];
     const cloud = (x, y, dark) => pix(x, y, ["..cc...", ".cCCcc.", "cCCCCCc", ".ccccc."], { c: dark ? "#3a3a44" : "#55545f", C: dark ? "#55545f" : "#7c7b86" });
@@ -5158,11 +5170,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
     // The free hand out of the drawing, on a drawn arm from his left shoulder; snow in it if asked.
     const LD = (hx, hy, full) => ({ drop: [{ chars: "fFbrnN", rows: [16, 34], cols: [0, 6] }], draw: [["limb", 3, 17, hx, hy, 5, "yak", "leather"]], vfx: mitt(hx - 1, hy - 1, full ? SNOW : null) });
     const SW = (hx, hy, ang) => ({ drop: { chars: "xmqZMn", cols: [25, 39] }, draw: [["limb", 29, 16, hx, hy, 5, "yak", "leather"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
-    const P = (...ps) => ps.reduce((a, p) => {
-      const o = { ...a, ...p };
-      for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-      return o;
-    }, {});
+    const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
     // Frost off the beak's tip (16, 12), drifting up and away.
     const fog = (k) => [["dots", BREATH, 17 + k, 13 - k, 18 + k, 12 - k, 19 + k, 13 - k], ...(k > 1 ? [["dots", SNOWD, 20 + k, 11 - k]] : [])];
     const fall = (seed, n = 7, y0 = -7, y1 = 30) => ["dots", SNOW, ...Array.from({ length: n }, (_, k) => [Math.round(h01(k, seed) * 42) - 1, Math.round(y0 + h01(seed, k + 3) * (y1 - y0))]).flat()];
@@ -5650,11 +5658,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xmMqgG", cols: [29, 39] }, { chars: "fFcC", rows: [18, 27], cols: [26, 30] }], draw: armed(27, 19, hx, hy, ang, 4, "chain") });
   // The axe arm as wide as the drawn one, the axe at the grip, the fist over the haft.
   function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "iron", "steel"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "iron"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   const SINK = (by) => ({ sink: { by, keep: "xmMqgG", carry: 0, above: 32 } });
   // His profile (war.side, facing right), for the clips that take him across the ground: the near leg,
   // the far leg, the near arm, the near arm drawn out to a hand, the axe in the far hand.
@@ -6046,11 +6050,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const RL = (dx, dy) => ({ rows: [38, 47], cols: [19, 27], chars: "IikYlK", dx, dy });
   // The crook in a drawn hand: the drawn arm and the crook leave the drawing.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xqQjnNVc", cols: [30, 39] }, { chars: "fDYz", rows: [18, 27], cols: [27, 31] }], draw: [["limb", 28, 18, hx, hy, 4, "griffon", "wool"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx", "under"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx", "under"]);
   // Kneeling: the body drops, the crook and the planted cross stay where they stand.
   const SINK = (by) => ({ sink: { by, keep: "xqQjnNVcygGwFMum", carry: 0, above: 32 } });
   // Where the lantern hangs when the crook is drawn at (hx, hy) turned to ang.
@@ -6485,11 +6485,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   // The hammer in a drawn hand: the drawn arm and the hammer leave the drawing, the arm comes from the shoulder.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: WCH, cols: [26, 39] }, { chars: ARM, rows: [13, 31], cols: [29, 39] }], draw: armed(34, 14, hx, hy, ang, 6, "obsid") });
   function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "black", lower], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "obsid"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   // Sinks from the chest: the hand on the haft stays where it holds it.
   const SINK = (by) => ({ sink: { by, keep: WCH, carry: 0, above: 26 } });
   // His profile (war.side, facing right): the near leg, the far leg; the hammer is in the near hand, so
@@ -6898,11 +6894,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   // The club in a drawn hand: the drawn arm and the club leave the drawing, the arm comes from the shoulder.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: WCH, cols: [30, 39] }, { chars: ARM, rows: [13, 29], cols: [29, 39] }], draw: armed(34, 14, hx, hy, ang, 6, "legsG") });
   function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "black", lower], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   // Sinks from the chest: the hand on the haft stays where it holds it.
   const SINK = (by) => ({ sink: { by, keep: WCH, carry: 0, above: 26 } });
   // His profile (war.side, facing right): the near leg, the far leg; the club is in the near hand, so a
@@ -7678,7 +7670,7 @@ for (const war of WARRIORS) {
     wan:    ["#7a6a3a", "#a8954e", "#cfbe72", "#ece0a2"],
   });
   // Plain rows (one char per cell) to the run-length rows the core reads.
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Gravecaller Necromancer: a hood over a pink, bare face; a staff crowned with a skull. ──
   {
@@ -8547,11 +8539,7 @@ for (const war of WARRIORS) {
   const LH = (hx, hy) => ({ drop: { chars: "aAhNO", rows: [13, 20], cols: [2, 5] }, draw: [["sleeve", 4, 14, hx, hy, "necroR", null, 1], ["hand", hx, hy, "bone"]] });
   // Turned to you ("front", crypt.js).
   const FR = { side: "front" };
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"]);
   // The skull's eyes and jaw: lit, bright, dark.
   const LIT = { E: GF2, J: GFD }, DARK = { E: GFX, J: INK };
   const wisp = (x, y, c = GF) => [["dots", c, x, y, x + 1, y, x, y - 1], ["dots", GF2, x, y]];
@@ -8963,11 +8951,7 @@ for (const war of WARRIORS) {
   const BONE = "#d4ccb4", BONED = "#8e8268", ASH = "#6e6a74", ASHD = "#46424c", INK = "#0c080e", SNOW = "#a8b4b6";
   const GOLD = "#a8904a", GOLDD = "#7e6630", PLUM = "#55285e", PLUMD = "#3a1c42", STONE = "#6e6a74", STONED = "#4a4650";
 
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"]);
   // His right hand, all bone: the drawn one leaves and a claw is drawn at (x, y) on a sleeved arm.
   const CLAW_UP = ["b.b.b", "bbbbb", ".bbb."], CLAW_FWD = ["bbb.", "bbbb", "bbb.", "b.b."];
   const RH = (x, y, rows = CLAW_UP) => ({
@@ -9376,11 +9360,7 @@ for (const war of WARRIORS) {
   const BONE = "#d8d0b8", BONED = "#8e8268", RUST = "#8a4a2a", DIRT = "#3e3426", DIRTD = "#2a2218", INK = "#0c0a10";
   const WINE = "#6a1c24", BRASS = "#8e7a40", BRASSL = "#c8b068", PAPER = "#c8bc9a", PAPERD = "#8a7c5a";
 
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   // Down on one knee, coffin and all, the chain arm bent at the elbow down to the dirt.
   const KNEEL = (hx, hy) => ({ sink: { above: 27, by: 4 }, drop: { chars: "AZTM", rows: [16, 28], cols: [12, 21] }, draw: [["arm", 13, 21, 15, 28, "revB"], ["arm", 15, 28, hx, hy, "revB"], ["hand", hx, hy, "revB"]] });
   // Turned to you ("front", crypt.js).
@@ -9832,12 +9812,7 @@ for (const war of WARRIORS) {
   const HAIR = "#e2e0e6", HAIRD = "#b8b6c2", SILVER = "#cfd6e4", SILVERD = "#6c7488";
   const STONE = "#5a5866", STONED = "#3e3c48", STONEL = "#7a7886", WAX = "#ece4cc", FLAME = "#fbb43a", PLUM = "#55285e";
   const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"], true);
   const war = WARRIORS.find((w) => w.name === NAME);
 
   // She thins toward the dark: every flat colour of hers mixed toward it, all but the fire in her eyes,
@@ -10247,12 +10222,7 @@ for (const war of WARRIORS) {
   const BONEW = "#fff8e8", BONE = "#ece2c8", BONEM = "#c4b896", BONED = "#a8966e", BONEX = "#6e5e42";
   const INK = "#141016", AMBER = "#ffb347", EMBER = "#6b4a2a", BLOOD = "#e8463c", DIRT = "#4a3a2a", DIRTL = "#6a5440";
   const COP = "#3a6aff", SIREN = "#ff4a5a", SWEAT = "#8ab4ff", GREEN = "#7ad86a", HIDE = "#b8a07a", HIDED = "#7a6448";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // Grin, the jawbone axe, leaves the drawing and is drawn at a hand. The hand at rest covers the
   // femur haft: `fill` puts back the bone it hides.
@@ -10648,12 +10618,7 @@ for (const war of WARRIORS) {
   const MOSD = "#243c2a", MOS = "#3e6040", MOSL = "#6a9050", CAP = "#d8c8a0", PETAL = "#e8f0f4";
   const INK = "#0c0a10", AMBER = "#ffb347", EMBER = "#6b4a2a", BLOOD = "#e8463c", WATER = "#8ab4ff";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", IRON = "#a8a8b6";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // The headstone hammer leaves the drawing and is drawn at a hand. The hand at rest covers the
   // haft: `fill` puts back the wood it hides.
@@ -11036,7 +11001,7 @@ for (const war of WARRIORS) {
     pinkB:  ["#8a2a3a", "#c04a5a", "#e07a84", "#f4a8b0"],
     cereB:  ["#2e4a7a", "#4a6aa0", "#7090c4", "#9ab4e0"],
   });
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Velvet Mobster: fedora, pinstripes, a red tie, a cigar in the beak and a drum-fed gun at the hip. ──
   {
@@ -11833,11 +11798,7 @@ for (const war of WARRIORS) {
 const GK = (() => {
   const BRASS = "#e8b84a", BRASS2 = "#fff1a8", FLASH = "#ffd25a", WHITE = "#fff6c8", SMOKE = "#9a9aa4", SMOKE2 = "#6e6e78", EMBER = "#ff7a2a";
   const RED = "#dc4a3a", CASH = "#5a9a50", CASH2 = "#8ac878", GOLD = "#f2cc5a", INK = "#141218";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   // A muzzle flash at (x, y), pointing right; big for a shotgun or a launcher.
   const flash = (x, y, big) => big
     ? [["dots", FLASH, x, y - 1, x, y + 1, x + 1, y - 2, x + 1, y + 2, x + 2, y, x + 3, y, x + 1, y], ["dots", WHITE, x, y, x + 1, y - 1, x + 1, y + 1, x + 2, y - 1, x + 2, y + 1]]
@@ -11904,12 +11865,7 @@ const GK = (() => {
   const F = ({ view, lh, rh, hat, cigar, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {},
     hat ? HAT(hat) : {}, cigar ? CIGAR(cigar) : {}, rest);
   const RESTL = [4, 19], RESTR = [23, 19];
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const ease = (t) => t * t * (3 - 2 * t);
   const go = (a, b, n, ms = 70) => Array.from({ length: n }, (_, i) => {
     const t = ease((i + 1) / (n + 1));
@@ -11920,16 +11876,7 @@ const GK = (() => {
   });
   // A clip from key poses: each key's `in` is how many in-betweens lead to it (from the one before;
   // the first key's from the last, when it loops).
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
   const strip = (ks) => ks.map(({ in: _n, inMs: _m, ...p }) => p);
 
   // Attack: a drum-gun burst from the hip. The gun bucks, the muzzle flashes, a line of shots runs out
@@ -12405,12 +12352,7 @@ const GK = (() => {
     const h = [hide, s.hide].filter(Boolean).join("");
     return P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, hat ? HAT(hat) : {}, s.vfx ? { vfx: s.vfx } : {}, rest, h ? { hide: h } : {});
   };
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const ease = (t) => t * t * (3 - 2 * t);
   const go = (a, b, n, ms = 80) => Array.from({ length: n }, (_, i) => {
     const t = ease((i + 1) / (n + 1));
@@ -12420,16 +12362,7 @@ const GK = (() => {
   });
   // A clip from key poses: each key's `in` is how many in-betweens lead to it (from the one before;
   // the first key's from the last, when it loops).
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: the quick draw. He fans the hammer with the flat of his other hand: three shots in a breath,
   // three flashes; then he blows the smoke off the barrel and the straw stands up.
@@ -12861,27 +12794,14 @@ const GK = (() => {
   // A key pose: { view, lh, rh: [x, y, up], shut: 1 (eyes shut), ...any frame field }; `go` makes the
   // in-betweens. His are smooth: two in-betweens where another hand would snap.
   const F = ({ view, lh, rh, shut, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, shut ? SHUT : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 70) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: mix(a.lh, b.lh, t, RESTL), rh: mix(a.rh, b.rh, t, RESTR), head: mix(a.head, b.head, t, [0, 0]),
       band: mix(a.band, b.band, t, 0) || undefined, shut: t < 0.5 ? a.shut : b.shut, vfx: a.keep && b.keep ? a.vfx : undefined, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, keep: _k, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  // `keep` is read by go from the key before; the pose drawn leaves it out.
+  const keys = (loop, ks) => keyFrames(loop, ks, ({ keep: _k, ...pose }) => F(pose), (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: a card flicked high off the fan, the derringer out of his sleeve, one shot, and the card
   // bursts in the air; the pieces flutter down and he puts the derringer away.
@@ -13222,27 +13142,13 @@ const GK = (() => {
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }; `go` makes the in-betweens. His are
   // quick: two or three in-betweens at most, then a hard hold.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 50) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, t, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, t, RESTR) : undefined,
       head: mix(a.head, b.head, t, [0, 0]), vfx: a.vfx && b.vfx ? a.vfx : undefined, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: the launcher bucks and lobs a grenade in a high arc; it lands far off and goes up.
   const arc = [[34, 13], [39, 9], [44, 7], [49, 9], [53, 14], [56, 21], [58, 28]];
@@ -13605,27 +13511,13 @@ const GK = (() => {
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }; `go` makes the in-betweens. His are
   // slow and smooth: three or four in-betweens into a pose, then the hold.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 60) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, t, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, t, RESTR) : undefined,
       head: mix(a.head, b.head, t, [0, 0]), ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: both gold pistols, one after the other, the brass flying; then a glint runs down each.
   ACTIONS[NAME] = [
@@ -13982,27 +13874,13 @@ const GK = (() => {
   const flakes = (f, n = 6) => ["dots", SNOW, ...Array.from({ length: n }, (_, i) => [(i * 7 + 3) % 32, ((i * 11 + f * 3) % 40) - 7]).flat()];
 
   const F = ({ view, lh, rh, shut, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, shut ? SHUT : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 80) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: mix(a.lh, b.lh, t, RESTL), rh: mix(a.rh, b.rh, t, RESTR), head: mix(a.head, b.head, t, [0, 0]),
       band: mix(a.band, b.band, t, 0) || undefined, shut: t < 0.5 ? a.shut : b.shut, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: down on one knee, the rifle to his eye; the scope glints, he breathes out, and one shot goes
   // the length of the tile and strikes far off. He works the bolt (the case spins out) and stands.
@@ -14322,7 +14200,7 @@ const GK = (() => {
     whiteT:  ["#a8a8b4", "#cacad2", "#e6e6ec", "#fafafc"],
     yHeadT:  ["#9a6a10", "#d09a28", "#f0c450", "#fae08a"],
   });
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Chrome Cyborg: half his skull is a chrome plate with a cyan optic, a reactor glows in his chest,
   //    his front arm is a chrome limb with an energy claw and his shins are pistons. ──
@@ -14837,24 +14715,10 @@ const TK = (() => {
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }. He has no in-betweens: a pose snaps
   // to the next with at most one step, so he reads as a machine.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined,
     head: mix(a.head, b.head, 0.5, [0, 0]), ms: 70 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Attack: the vents charge one by one, the cannon fires a beam clean across, and the arm vents steam.
   ACTIONS[NAME] = [
@@ -15226,7 +15090,7 @@ const TK = (() => {
 }
 // Era V. The Silicon Wing, a cinereous vulture, in the Neon Hacker's place: his body, his data dagger, his views and his clips.
 {
-  const G = (lines) => lines.map((s) => { if (s.length > 30) throw new Error("width " + s.length + " " + s); s = s.padEnd(30, "."); return (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "); });
+  const G = rowsOf;
   const GRN = "#7aff5a", GRN2 = "#d6ffc8", GRND = "#2a8a3a", RED = "#ff4a4a";
   Object.assign(RAMPS, {
     cinH: ["#1e1820", "#33283a", "#4c3e54", "#6a5a74"],
@@ -15369,22 +15233,9 @@ const TK = (() => {
   const MOOD = (c) => ({ recolor: { g: c, G: c, e: c } });
   // dev: a device drawn over the hands (a notebook, a tablet held from below); under: one the hand closes over.
   const F = ({ view, lh, rh, dev, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, dev ? { vfx: dev } : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // ── His devices, drawn as little pictures. "." is a screen's dark.
   const PAL = { c: CASE, b: BEZ, l: LIT, s: SCR, g: GRN, w: GRN2, d: GRND, r: RED, a: AMBER, W: WHITE, B: BSOD, k: INK, y: CY, m: MAG };
@@ -15759,22 +15610,9 @@ const TK = (() => {
 
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Attack: the spanner goes up over his shoulder and comes down on the ground; sparks, and a bolt
   // flies off and pings somewhere far away.
@@ -16199,22 +16037,9 @@ const TK = (() => {
 
   // A key pose: { view, lh, rh: [x, y, up], at: [x, y, k, light], ...any frame field }.
   const F = ({ view, lh, rh, at, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, at ? AT(...at) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, at: a.at, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Attack: the drone goes out, drops its payload far off and comes home.
   ACTIONS[NAME] = [
@@ -16575,7 +16400,7 @@ const TK = (() => {
 }
 // Era V. The Plasma Ronin, a bearded vulture: his body, his plasma katana and his views.
 {
-  const G = (lines) => lines.map((s) => { if (s.length > 30) throw new Error("width " + s.length + " " + s); s = s.padEnd(30, "."); return (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "); });
+  const G = rowsOf;
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8";
   Object.assign(RAMPS, {
     rustF: ["#6a2410", "#a8441a", "#d4702a", "#f0a24e"],
@@ -16748,22 +16573,9 @@ const TK = (() => {
   const HILT = [8, 18]; // his right hand resting on the hilt at the left hip
 
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
   const petals = (k) => ["dots", PETAL, 4 + ((k * 5) % 22), -4 + ((k * 3) % 9), 12 + ((k * 7) % 18), 2 + ((k * 4) % 11), 26 - ((k * 3) % 14), -2 + ((k * 5) % 13)];
 
   RUN[NAME] = { back: { rows: [26, 35], cols: [5, 12] }, front: { rows: [26, 35], cols: [13, 21] }, top: 20, dust: [7, 17] };
@@ -17005,7 +16817,7 @@ const TK = (() => {
 }
 // Era V. The Arc Savant, an Egyptian vulture: his body, his tesla fork and his views.
 {
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8", VIO = "#b48aff";
   Object.assign(RAMPS, {
     labCoat: ["#7e8496", "#aab0c0", "#d2d6e0", "#eef0f6"],
@@ -17172,22 +16984,9 @@ const TK = (() => {
   const frizz = (k, c = CY2) => ["dots", c, ...[[6, 0], [9, -1], [12, 0], [7, 2], [14, -1], [10, 1]].filter((_, i) => (i + k) % 2 === 0).flat()];
 
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
   const ARC = (c = CY) => zig([24, 1, 25, 0, 26, 2, 27, 0, 28, 1, 29, 1], c); // the arc between the prongs
 
   RUN[NAME] = { back: { rows: [25, 35], cols: [7, 12] }, front: { rows: [25, 35], cols: [13, 20] }, top: 24, dust: [8, 17], extra: { side: "bare", ...RH(21, 15) } };
@@ -17455,12 +17254,10 @@ for (const war of WARRIORS.filter((w) => (w.era ?? 1) <= 2 || ACTIONS[w.name])) 
   sec.innerHTML = `<h2>${war.name} <span>· ${war.species}</span><em class="${CLASS[war.name]}">${{ magic: "Magic", melee: "Melee", brute: "Brute", undead: "Undead", gun: "Gunslinger", tech: "Techno" }[CLASS[war.name]]}</em></h2>`;
   const row = document.createElement("div"); row.className = "grid";
   const scenes = document.createElement("div"); scenes.className = "scenes";
-  const set = { ...clips(ANIM[war.name]), action: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[war.name] },
-    run: { loop: true, frames: runFrames(RUN[war.name]) }, done: { loop: false, frames: DONE[war.name] },
-    idle: { loop: true, frames: IDLE[war.name] }, sleep: { loop: true, frames: SLEEP[war.name] },
-    approval: { loop: true, frames: APPROVAL[war.name] }, search: { loop: true, frames: SEARCH[war.name] }, fail: { loop: true, frames: FAIL[war.name] },
-    hello: { loop: true, frames: [...HELLO[war.name], { ms: 1200 }] }, ...(UNIQUE[war.name] ?? {}) };
-  set.done = { loop: true, frames: [...set.done.frames, { ms: 1400 }] }; // replays here; the island plays it once
+  const { signature, ...own } = clipSetOf(war), set = { action: signature, ...own };
+  // Replayed here after a rest; the island plays them once.
+  set.done = { loop: true, frames: [...set.done.frames, { ms: 1400 }] };
+  set.hello = { ...set.hello, frames: [...set.hello.frames, { ms: 1200 }] };
   const wl = weaponLine(war, set);
   if (wl) sec.insertAdjacentHTML("beforeend", `<p class="check${wl.includes(" change ") ? " bad" : ""}">${wl}</p>`);
   useSize(war);

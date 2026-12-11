@@ -1,6 +1,6 @@
 // Era V. The Arc Savant, an Egyptian vulture: his body, his tesla fork and his views.
 {
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8", VIO = "#b48aff";
   Object.assign(RAMPS, {
     labCoat: ["#7e8496", "#aab0c0", "#d2d6e0", "#eef0f6"],
@@ -167,22 +167,9 @@
   const frizz = (k, c = CY2) => ["dots", c, ...[[6, 0], [9, -1], [12, 0], [7, 2], [14, -1], [10, 1]].filter((_, i) => (i + k) % 2 === 0).flat()];
 
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
   const ARC = (c = CY) => zig([24, 1, 25, 0, 26, 2, 27, 0, 28, 1, 29, 1], c); // the arc between the prongs
 
   RUN[NAME] = { back: { rows: [25, 35], cols: [7, 12] }, front: { rows: [25, 35], cols: [13, 20] }, top: 24, dust: [8, 17], extra: { side: "bare", ...RH(21, 15) } };

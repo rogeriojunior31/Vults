@@ -340,3 +340,15 @@ function frameAt(clip, t) {
   }
   return [clip.frames[clip.frames.length - 1], clip.frames.length - 1];
 }
+
+// Every clip of a warrior, in one place for the page, act.html and the exporter (they drifted when
+// each assembled its own): his attack in its wide tile, the generic poses, then his own over them.
+function clipSetOf(war) {
+  const n = war.name;
+  return {
+    signature: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[n] }, run: { loop: true, frames: runFrames(RUN[n]) },
+    done: { loop: false, frames: DONE[n] }, ...clips(ANIM[n]), idle: { loop: true, frames: IDLE[n] }, sleep: { loop: true, frames: SLEEP[n] },
+    approval: { loop: true, frames: APPROVAL[n] }, search: { loop: true, frames: SEARCH[n] }, fail: { loop: true, frames: FAIL[n] },
+    hello: { loop: true, frames: HELLO[n] }, ...(UNIQUE[n] ?? {}),
+  };
+}

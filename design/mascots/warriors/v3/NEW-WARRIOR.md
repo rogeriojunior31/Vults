@@ -8,7 +8,7 @@ copy it, never load it as it is (it is not in `build.sh`).
 
 | What | Where | Example |
 |---|---|---|
-| Shared engine (never edit for one warrior) | `core.js` (RAMPS, `G`, `flat`, WARRIORS), `anim.js` (pose, render), `weapons.js`, `actions.js` (drawn arms, limbs, fists), `moves.js`, `idles.js`, `flock.js`, `transform.js` | |
+| Shared engine (never edit for one warrior) | `core.js` (RAMPS, `G`, `flat`, WARRIORS), `anim.js` (pose, render, `clipSetOf`: every clip of a warrior, for the page and the exporter), `weapons.js`, `actions.js` (drawn arms, limbs, fists), `moves.js` (`mergeOf` for a frame from parts, `keyFrames` and `mixPose` for a clip from key poses, `rowsOf` for a body drawn as text), `idles.js`, `flock.js`, `transform.js` | |
 | His body | the era's file: Era I/II in `core.js`, Era III `crypt.js`, Era IV `guns.js`, Era V `techno.js` | `crypt.js`, "Barrow Revenant" |
 | His clips | `<name>.js`, one block `{ const NAME = "..."; ... }` | `revenant.js`, `headsman.js` |
 | Build order | `build.sh`: his `.js` goes after the era's body file | `crypt.js necro.js lich.js revenant.js ...` |

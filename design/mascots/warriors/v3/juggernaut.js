@@ -274,11 +274,7 @@
     // The free hand out of the drawing, on a drawn arm from his left shoulder; snow in it if asked.
     const LD = (hx, hy, full) => ({ drop: [{ chars: "fFbrnN", rows: [16, 34], cols: [0, 6] }], draw: [["limb", 3, 17, hx, hy, 5, "yak", "leather"]], vfx: mitt(hx - 1, hy - 1, full ? SNOW : null) });
     const SW = (hx, hy, ang) => ({ drop: { chars: "xmqZMn", cols: [25, 39] }, draw: [["limb", 29, 16, hx, hy, 5, "yak", "leather"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
-    const P = (...ps) => ps.reduce((a, p) => {
-      const o = { ...a, ...p };
-      for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-      return o;
-    }, {});
+    const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
     // Frost off the beak's tip (16, 12), drifting up and away.
     const fog = (k) => [["dots", BREATH, 17 + k, 13 - k, 18 + k, 12 - k, 19 + k, 13 - k], ...(k > 1 ? [["dots", SNOWD, 20 + k, 11 - k]] : [])];
     const fall = (seed, n = 7, y0 = -7, y1 = 30) => ["dots", SNOW, ...Array.from({ length: n }, (_, k) => [Math.round(h01(k, seed) * 42) - 1, Math.round(y0 + h01(seed, k + 3) * (y1 - y0))]).flat()];

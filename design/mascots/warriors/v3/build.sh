@@ -8,14 +8,14 @@ const S = +(new URLSearchParams(location.search).get("s") ?? 4), root = document
 const CLIP = new URLSearchParams(location.search).get("c") ?? "action";
 const war = WARRIORS[+(new URLSearchParams(location.search).get("w") ?? 0)];
 const r = document.createElement("div"); r.className = "r";
-(UNIQUE[war.name]?.[CLIP] ? UNIQUE[war.name][CLIP].frames : CLIP === "run" ? runFrames(RUN[war.name]) : CLIP === "idle" ? IDLE[war.name] : CLIP === "sleep" ? SLEEP[war.name] : CLIP === "approval" ? APPROVAL[war.name] : CLIP === "search" ? SEARCH[war.name] : CLIP === "fail" ? FAIL[war.name] : CLIP === "hello" ? HELLO[war.name] : CLIP === "done" ? DONE[war.name] : clips(ANIM[war.name])[CLIP] ? clips(ANIM[war.name])[CLIP].frames : ACTIONS[war.name]).filter((_, i) => !FR || FR.split(",").includes(String(i))).forEach((f, i) => {
-  useSize(war); const c = document.createElement("canvas"); const cw = (UNIQUE[war.name]?.[CLIP]?.cw) ?? Math.round(AW * (war.k ?? 1)); c.width = cw * S; c.height = CH * S;
+const { signature, ...own } = clipSetOf(war), set = { action: signature, ...own }, shown = Object.hasOwn(set, CLIP) ? set[CLIP] : set.action;
+shown.frames.filter((_, i) => !FR || FR.split(",").includes(String(i))).forEach((f, i) => {
+  useSize(war); const c = document.createElement("canvas"); const cw = shown.cw ?? Math.round(AW * (war.k ?? 1)); c.width = cw * S; c.height = CH * S;
   const ctx = c.getContext("2d"), px = render(war, f, i % 2, cw);
   for (let p = 0; p < px.length; p++) if (px[p]) { ctx.fillStyle = px[p]; ctx.fillRect((p % cw) * S, Math.floor(p / cw) * S, S, S); }
   r.appendChild(c);
 });
 root.appendChild(r);
-const set = { action: { frames: ACTIONS[war.name] }, run: { frames: runFrames(RUN[war.name]) }, done: { frames: DONE[war.name] }, ...clips(ANIM[war.name]), idle: { frames: IDLE[war.name] }, sleep: { frames: SLEEP[war.name] }, approval: { frames: APPROVAL[war.name] }, search: { frames: SEARCH[war.name] }, fail: { frames: FAIL[war.name] }, hello: { frames: HELLO[war.name] }, ...(UNIQUE[war.name] ?? {}) };
 root.insertAdjacentHTML("beforeend", `<pre id="check" style="white-space:pre-wrap;color:#fff">${weaponLine(war, set) || "no weapon"}</pre>`);
 JS
   echo '</script></body></html>'; } > act.html

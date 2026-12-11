@@ -44,27 +44,14 @@
   // A key pose: { view, lh, rh: [x, y, up], shut: 1 (eyes shut), ...any frame field }; `go` makes the
   // in-betweens. His are smooth: two in-betweens where another hand would snap.
   const F = ({ view, lh, rh, shut, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, shut ? SHUT : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 70) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: mix(a.lh, b.lh, t, RESTL), rh: mix(a.rh, b.rh, t, RESTR), head: mix(a.head, b.head, t, [0, 0]),
       band: mix(a.band, b.band, t, 0) || undefined, shut: t < 0.5 ? a.shut : b.shut, vfx: a.keep && b.keep ? a.vfx : undefined, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, keep: _k, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  // `keep` is read by go from the key before; the pose drawn leaves it out.
+  const keys = (loop, ks) => keyFrames(loop, ks, ({ keep: _k, ...pose }) => F(pose), (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: a card flicked high off the fan, the derringer out of his sleeve, one shot, and the card
   // bursts in the air; the pieces flutter down and he puts the derringer away.

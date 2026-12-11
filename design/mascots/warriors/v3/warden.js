@@ -21,11 +21,7 @@
   const RL = (dx, dy) => ({ rows: [38, 47], cols: [19, 27], chars: "IikYlK", dx, dy });
   // The crook in a drawn hand: the drawn arm and the crook leave the drawing.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xqQjnNVc", cols: [30, 39] }, { chars: "fDYz", rows: [18, 27], cols: [27, 31] }], draw: [["limb", 28, 18, hx, hy, 4, "griffon", "wool"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx", "under"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx", "under"]);
   // Kneeling: the body drops, the crook and the planted cross stay where they stand.
   const SINK = (by) => ({ sink: { by, keep: "xqQjnNVcygGwFMum", carry: 0, above: 32 } });
   // Where the lantern hangs when the crook is drawn at (hx, hy) turned to ang.

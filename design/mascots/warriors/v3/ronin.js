@@ -1,6 +1,6 @@
 // Era V. The Plasma Ronin, a bearded vulture: his body, his plasma katana and his views.
 {
-  const G = (lines) => lines.map((s) => { if (s.length > 30) throw new Error("width " + s.length + " " + s); s = s.padEnd(30, "."); return (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "); });
+  const G = rowsOf;
   const CY = "#3ae0ff", CY2 = "#d2fbff", CYD = "#1a8aa8";
   Object.assign(RAMPS, {
     rustF: ["#6a2410", "#a8441a", "#d4702a", "#f0a24e"],
@@ -173,22 +173,9 @@
   const HILT = [8, 18]; // his right hand resting on the hilt at the left hip
 
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
   const petals = (k) => ["dots", PETAL, 4 + ((k * 5) % 22), -4 + ((k * 3) % 9), 12 + ((k * 7) % 18), 2 + ((k * 4) % 11), 26 - ((k * 3) % 14), -2 + ((k * 5) % 13)];
 
   RUN[NAME] = { back: { rows: [26, 35], cols: [5, 12] }, front: { rows: [26, 35], cols: [13, 21] }, top: 20, dust: [7, 17] };

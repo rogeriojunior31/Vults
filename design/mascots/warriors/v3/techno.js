@@ -24,7 +24,7 @@
     whiteT:  ["#a8a8b4", "#cacad2", "#e6e6ec", "#fafafc"],
     yHeadT:  ["#9a6a10", "#d09a28", "#f0c450", "#fae08a"],
   });
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Chrome Cyborg: half his skull is a chrome plate with a cyan optic, a reactor glows in his chest,
   //    his front arm is a chrome limb with an energy claw and his shins are pistons. ──

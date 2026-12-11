@@ -32,27 +32,13 @@
   const flakes = (f, n = 6) => ["dots", SNOW, ...Array.from({ length: n }, (_, i) => [(i * 7 + 3) % 32, ((i * 11 + f * 3) % 40) - 7]).flat()];
 
   const F = ({ view, lh, rh, shut, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, shut ? SHUT : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 80) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: mix(a.lh, b.lh, t, RESTL), rh: mix(a.rh, b.rh, t, RESTR), head: mix(a.head, b.head, t, [0, 0]),
       band: mix(a.band, b.band, t, 0) || undefined, shut: t < 0.5 ? a.shut : b.shut, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: down on one knee, the rifle to his eye; the scope glints, he breathes out, and one shot goes
   // the length of the tile and strikes far off. He works the bolt (the case spins out) and stands.

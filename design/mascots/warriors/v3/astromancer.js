@@ -13,12 +13,7 @@
   const STAR = "#cfe4ff", BLUE = "#7cc4ff", DEEPB = "#3a6ad0", NAVY = "#1c2554", WHITE_ = "#ffffff";
   const AMBER = "#ffb347", RAGE = "#ff5a4a", GOLD = "#d0a64a", BRASS = "#b8862e", INK = "#0c0e1c";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", SWEAT = "#8ab4ff";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // The staff leaves the drawing and is drawn at a hand; the hand at rest covers the wood under it.
   // Its columns only: the astrolabe on his belt is the same silver and blue.

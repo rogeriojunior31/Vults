@@ -11,11 +11,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
 {
   const NAME = "Ash Pyromancer";
   const HOT = "#fff1a8", WHITE = "#ffffff", SOOT = "#6a6070", COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His fire, drawn free so it can move, grow and change colour: a candle (1), the flame he carries (2)
   // or a roar (3), its base centred on (cx, by); k sways its tip.

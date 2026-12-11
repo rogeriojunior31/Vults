@@ -23,7 +23,7 @@
     wan:    ["#7a6a3a", "#a8954e", "#cfbe72", "#ece0a2"],
   });
   // Plain rows (one char per cell) to the run-length rows the core reads.
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Gravecaller Necromancer: a hood over a pink, bare face; a staff crowned with a skull. ──
   {

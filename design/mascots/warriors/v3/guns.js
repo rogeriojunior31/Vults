@@ -29,7 +29,7 @@
     pinkB:  ["#8a2a3a", "#c04a5a", "#e07a84", "#f4a8b0"],
     cereB:  ["#2e4a7a", "#4a6aa0", "#7090c4", "#9ab4e0"],
   });
-  const G = (lines) => lines.map((s) => (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "));
+  const G = rowsOf;
 
   // ── The Velvet Mobster: fedora, pinstripes, a red tie, a cigar in the beak and a drum-fed gun at the hip. ──
   {

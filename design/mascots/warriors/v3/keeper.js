@@ -16,12 +16,7 @@
   const MOSD = "#243c2a", MOS = "#3e6040", MOSL = "#6a9050", CAP = "#d8c8a0", PETAL = "#e8f0f4";
   const INK = "#0c0a10", AMBER = "#ffb347", EMBER = "#6b4a2a", BLOOD = "#e8463c", WATER = "#8ab4ff";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", IRON = "#a8a8b6";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // The headstone hammer leaves the drawing and is drawn at a hand. The hand at rest covers the
   // haft: `fill` puts back the wood it hides.

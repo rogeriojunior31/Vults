@@ -1,6 +1,6 @@
 // Era V. The Silicon Wing, a cinereous vulture, in the Neon Hacker's place: his body, his data dagger, his views and his clips.
 {
-  const G = (lines) => lines.map((s) => { if (s.length > 30) throw new Error("width " + s.length + " " + s); s = s.padEnd(30, "."); return (s.replace(/\.+$/, "").match(/(.)\1*/g) ?? []).map((m) => (m.length > 1 ? m.length : "") + m[0]).join(" "); });
+  const G = rowsOf;
   const GRN = "#7aff5a", GRN2 = "#d6ffc8", GRND = "#2a8a3a", RED = "#ff4a4a";
   Object.assign(RAMPS, {
     cinH: ["#1e1820", "#33283a", "#4c3e54", "#6a5a74"],
@@ -143,22 +143,9 @@
   const MOOD = (c) => ({ recolor: { g: c, G: c, e: c } });
   // dev: a device drawn over the hands (a notebook, a tablet held from below); under: one the hand closes over.
   const F = ({ view, lh, rh, dev, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, dev ? { vfx: dev } : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // ── His devices, drawn as little pictures. "." is a screen's dark.
   const PAL = { c: CASE, b: BEZ, l: LIT, s: SCR, g: GRN, w: GRN2, d: GRND, r: RED, a: AMBER, W: WHITE, B: BSOD, k: INK, y: CY, m: MAG };

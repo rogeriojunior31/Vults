@@ -9,11 +9,7 @@
   const BONE = "#d4ccb4", BONED = "#8e8268", ASH = "#6e6a74", ASHD = "#46424c", INK = "#0c080e", SNOW = "#a8b4b6";
   const GOLD = "#a8904a", GOLDD = "#7e6630", PLUM = "#55285e", PLUMD = "#3a1c42", STONE = "#6e6a74", STONED = "#4a4650";
 
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"]);
   // His right hand, all bone: the drawn one leaves and a claw is drawn at (x, y) on a sleeved arm.
   const CLAW_UP = ["b.b.b", "bbbbb", ".bbb."], CLAW_FWD = ["bbb.", "bbbb", "bbb.", "b.b."];
   const RH = (x, y, rows = CLAW_UP) => ({

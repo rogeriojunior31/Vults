@@ -26,11 +26,7 @@
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xmMqgG", cols: [29, 39] }, { chars: "fFcC", rows: [18, 27], cols: [26, 30] }], draw: armed(27, 19, hx, hy, ang, 4, "chain") });
   // The axe arm as wide as the drawn one, the axe at the grip, the fist over the haft.
   function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "iron", "steel"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "iron"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   const SINK = (by) => ({ sink: { by, keep: "xmMqgG", carry: 0, above: 32 } });
   // His profile (war.side, facing right), for the clips that take him across the ground: the near leg,
   // the far leg, the near arm, the near arm drawn out to a hand, the axe in the far hand.

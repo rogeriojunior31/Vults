@@ -11,11 +11,7 @@
   const BONE = "#d8d0b8", BONED = "#8e8268", RUST = "#8a4a2a", DIRT = "#3e3426", DIRTD = "#2a2218", INK = "#0c0a10";
   const WINE = "#6a1c24", BRASS = "#8e7a40", BRASSL = "#c8b068", PAPER = "#c8bc9a", PAPERD = "#8a7c5a";
 
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   // Down on one knee, coffin and all, the chain arm bent at the elbow down to the dirt.
   const KNEEL = (hx, hy) => ({ sink: { above: 27, by: 4 }, drop: { chars: "AZTM", rows: [16, 28], cols: [12, 21] }, draw: [["arm", 13, 21, 15, 28, "revB"], ["arm", 15, 28, hx, hy, "revB"], ["hand", hx, hy, "revB"]] });
   // Turned to you ("front", crypt.js).

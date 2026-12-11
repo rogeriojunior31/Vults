@@ -196,6 +196,13 @@ after and comparing the JSON byte for byte).
 2. **De-duplicate the engine.** One kit module with `P`, easing `F`, arm factories, `G` (with width
    check), wings, crew; the clip-set assembly in one function; `bigger()` scales `moves`, `under` and
    `hide`; `transformFly` applied by the loader, not by file order; ids explicit instead of last word.
+
+   **Started (2026-12-11):** the clip set is assembled once (`clipSetOf` in `anim.js`) for the page,
+   act.html and the exporter; `moves.js` holds the frame merge (`mergeOf`, was 20 copies in 6
+   variants that differed only in which lists add up), the key-pose clip (`keyFrames`, `mixPose`, 13
+   and 13 copies) and the body-row encoder (`rowsOf`, 6 copies, now every one checks the width). Every
+   sheet stayed byte-identical. Left: the arm factories, the wings and crew helpers, `bigger()`
+   scaling `moves`/`under`/`hide`, `transformFly` by the loader, explicit ids.
 3. **Data format for bodies, then clips.** Move bodies to `body.json` first (they are already near
    data), generate `cast.json`, CLASS and i18n keys from them; then move clips one warrior at a time,
    with `gen` calls for procedural parts. Move `replaces` out of `looks.rs`.

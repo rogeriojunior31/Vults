@@ -13,11 +13,7 @@
   const MOON = "#e8eeff", MOON2 = "#9aaad0", MOOND = "#2e3654", EYE = "#ff9a2a", HOTEYE = "#ffe08a", RAGE = "#ff3a2a";
   const FUR = "#22263a", FUR2 = "#3c4662", WINE = "#963038", MEAT = "#8a2a20", MEAT2 = "#c8563a", BONE = "#e8dcc0";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", DIRT = "#5a4a3a", SWEAT = "#8ab4ff";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His arms: a sleeve a step lighter than the coat, 3 px, and a leather hand; `up` shows the palm. The
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own

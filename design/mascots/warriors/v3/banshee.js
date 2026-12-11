@@ -15,12 +15,7 @@
   const HAIR = "#e2e0e6", HAIRD = "#b8b6c2", SILVER = "#cfd6e4", SILVERD = "#6c7488";
   const STONE = "#5a5866", STONED = "#3e3c48", STONEL = "#7a7886", WAX = "#ece4cc", FLAME = "#fbb43a", PLUM = "#55285e";
   const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"], true);
   const war = WARRIORS.find((w) => w.name === NAME);
 
   // She thins toward the dark: every flat colour of hers mixed toward it, all but the fire in her eyes,

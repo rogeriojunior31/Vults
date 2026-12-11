@@ -16,11 +16,7 @@
   const LH = (hx, hy) => ({ drop: { chars: "aAhNO", rows: [13, 20], cols: [2, 5] }, draw: [["sleeve", 4, 14, hx, hy, "necroR", null, 1], ["hand", hx, hy, "bone"]] });
   // Turned to you ("front", crypt.js).
   const FR = { side: "front" };
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"]);
   // The skull's eyes and jaw: lit, bright, dark.
   const LIT = { E: GF2, J: GFD }, DARK = { E: GFX, J: INK };
   const wisp = (x, y, c = GF) => [["dots", c, x, y, x + 1, y, x, y - 1], ["dots", GF2, x, y]];

@@ -103,12 +103,10 @@ for (const war of WARRIORS.filter((w) => (w.era ?? 1) <= 2 || ACTIONS[w.name])) 
   sec.innerHTML = `<h2>${war.name} <span>· ${war.species}</span><em class="${CLASS[war.name]}">${{ magic: "Magic", melee: "Melee", brute: "Brute", undead: "Undead", gun: "Gunslinger", tech: "Techno" }[CLASS[war.name]]}</em></h2>`;
   const row = document.createElement("div"); row.className = "grid";
   const scenes = document.createElement("div"); scenes.className = "scenes";
-  const set = { ...clips(ANIM[war.name]), action: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[war.name] },
-    run: { loop: true, frames: runFrames(RUN[war.name]) }, done: { loop: false, frames: DONE[war.name] },
-    idle: { loop: true, frames: IDLE[war.name] }, sleep: { loop: true, frames: SLEEP[war.name] },
-    approval: { loop: true, frames: APPROVAL[war.name] }, search: { loop: true, frames: SEARCH[war.name] }, fail: { loop: true, frames: FAIL[war.name] },
-    hello: { loop: true, frames: [...HELLO[war.name], { ms: 1200 }] }, ...(UNIQUE[war.name] ?? {}) };
-  set.done = { loop: true, frames: [...set.done.frames, { ms: 1400 }] }; // replays here; the island plays it once
+  const { signature, ...own } = clipSetOf(war), set = { action: signature, ...own };
+  // Replayed here after a rest; the island plays them once.
+  set.done = { loop: true, frames: [...set.done.frames, { ms: 1400 }] };
+  set.hello = { ...set.hello, frames: [...set.hello.frames, { ms: 1200 }] };
   const wl = weaponLine(war, set);
   if (wl) sec.insertAdjacentHTML("beforeend", `<p class="check${wl.includes(" change ") ? " bad" : ""}">${wl}</p>`);
   useSize(war);

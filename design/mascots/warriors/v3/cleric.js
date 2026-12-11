@@ -31,11 +31,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   const NAME = "Pale Sun Cleric";
   const SUN = "#ffd25a", AMBER = "#ffb347", EMBER = "#6b5a3a", RAGE = "#ff3a2a", INK = "#3a2a20";
   const COP = "#3a6aff", SIREN = "#ff4a5a", GREEN = "#7ad86a", SWEAT = "#8ab4ff", SMOKE = "#c8c4d4", WOOD = "#6e4a30";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His arms: a sleeve a step lighter than the robe, 3 px, and a leather hand; `up` shows the palm. The
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own

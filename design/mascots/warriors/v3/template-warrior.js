@@ -40,11 +40,7 @@
   const NAME = "Grave Example";
   const GF = "#6af0c8", GF2 = "#d2fff2", INK = "#0c0a10";
   // Merges frames; drop, draw, vfx, fx and moves add up instead of replacing each other.
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   const FR = { side: "front" };
   // His arm lifted off the body and drawn from the shoulder to a hand at (hx, hy).
   const ARM = (hx, hy) => ({ drop: { chars: "AZ", rows: [16, 23], cols: [12, 21] }, draw: [["arm", 13, 17, hx, hy, "bone"], ["hand", hx, hy, "bone"]] });

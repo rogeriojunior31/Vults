@@ -32,12 +32,7 @@
   const F = ({ view, lh, rh, hat, cigar, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {},
     hat ? HAT(hat) : {}, cigar ? CIGAR(cigar) : {}, rest);
   const RESTL = [4, 19], RESTR = [23, 19];
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const ease = (t) => t * t * (3 - 2 * t);
   const go = (a, b, n, ms = 70) => Array.from({ length: n }, (_, i) => {
     const t = ease((i + 1) / (n + 1));
@@ -48,16 +43,7 @@
   });
   // A clip from key poses: each key's `in` is how many in-betweens lead to it (from the one before;
   // the first key's from the last, when it loops).
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
   const strip = (ks) => ks.map(({ in: _n, inMs: _m, ...p }) => p);
 
   // Attack: a drum-gun burst from the hip. The gun bucks, the muzzle flashes, a line of shots runs out

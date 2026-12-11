@@ -32,27 +32,13 @@
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }; `go` makes the in-betweens. His are
   // quick: two or three in-betweens at most, then a hard hold.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 50) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, t, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, t, RESTR) : undefined,
       head: mix(a.head, b.head, t, [0, 0]), vfx: a.vfx && b.vfx ? a.vfx : undefined, ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: the launcher bucks and lobs a grenade in a high arc; it lands far off and goes up.
   const arc = [[34, 13], [39, 9], [44, 7], [49, 9], [53, 14], [56, 21], [58, 28]];

@@ -28,11 +28,7 @@
   // The hammer in a drawn hand: the drawn arm and the hammer leave the drawing, the arm comes from the shoulder.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: WCH, cols: [26, 39] }, { chars: ARM, rows: [13, 31], cols: [29, 39] }], draw: armed(34, 14, hx, hy, ang, 6, "obsid") });
   function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "black", lower], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "obsid"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   // Sinks from the chest: the hand on the haft stays where it holds it.
   const SINK = (by) => ({ sink: { by, keep: WCH, carry: 0, above: 26 } });
   // His profile (war.side, facing right): the near leg, the far leg; the hammer is in the near hand, so
