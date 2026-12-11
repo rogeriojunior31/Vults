@@ -156,3 +156,13 @@ fn a_retired_warrior_keeps_its_bird_bare() {
         );
     }
 }
+
+#[test]
+fn a_replaced_warrior_becomes_the_one_in_his_place() {
+    // A profile saved with the Brass Mercenary wears the Riverboat Cardsharp, who took his place.
+    assert_eq!(
+        serde_json::from_value::<Outfit>(serde_json::json!("warrior-mercenary")).ok(),
+        Outfit::parse("warrior-cardsharp")
+    );
+    assert!(Outfit::parse("warrior-cardsharp").is_some());
+}
