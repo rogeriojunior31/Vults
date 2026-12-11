@@ -27,7 +27,7 @@ export const FILES = readFileSync(join(HERE, "build.sh"), "utf8").match(/core\.j
 export function load(patch = (_, text) => text, extra = {}) {
   const src = FILES.map((f) => patch(f, readFileSync(join(HERE, `${f}.js`), "utf8"))).join("\n");
   const ctx = vm.createContext({ Math, JSON, console, performance: { now: () => 0 }, ...extra });
-  vm.runInContext(`${src}\nglobalThis.__v = { WARRIORS, ACTIONS, RUN, DONE, IDLE, SLEEP, APPROVAL, SEARCH, FAIL, HELLO, UNIQUE, ANIM, BIRDS, FLOCK, WEAPONS, GLYPHS, bird, FLY_DX, clips, runFrames, render, useSize, weaponCheck, get CH() { return CH; }, get M() { return M; }, PADX };`, ctx);
+  vm.runInContext(`${src}\nglobalThis.__v = { AW, WARRIORS, ACTIONS, RUN, DONE, IDLE, SLEEP, APPROVAL, SEARCH, FAIL, HELLO, UNIQUE, ANIM, BIRDS, FLOCK, WEAPONS, GLYPHS, bird, FLY_DX, clips, runFrames, render, useSize, weaponCheck, get CH() { return CH; }, get M() { return M; }, PADX };`, ctx);
   return ctx.__v;
 }
 
@@ -38,7 +38,8 @@ export const idOf = (name) => name.split(" ").at(-1).toLowerCase();
 export function clipSet(V, war) {
   const n = war.name;
   return {
-    signature: { frames: V.ACTIONS[n] }, run: { frames: V.runFrames(V.RUN[n]) }, done: { frames: V.DONE[n] },
+    // The attack reaches past the figure: the wide tile the page shows it in.
+    signature: { cw: Math.round(V.AW * (war.k ?? 1)), frames: V.ACTIONS[n] }, run: { frames: V.runFrames(V.RUN[n]) }, done: { frames: V.DONE[n] },
     ...V.clips(V.ANIM[n]), idle: { frames: V.IDLE[n] }, sleep: { frames: V.SLEEP[n] }, approval: { frames: V.APPROVAL[n] },
     search: { frames: V.SEARCH[n] }, fail: { frames: V.FAIL[n] }, hello: { frames: V.HELLO[n] }, ...(V.UNIQUE[n] ?? {}),
   };

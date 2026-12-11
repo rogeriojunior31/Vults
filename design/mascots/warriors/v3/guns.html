@@ -1247,9 +1247,10 @@ const ANIM = {
   "Dusk Hunter": {
     head: { chars: "bcdefgyYnvJRrstkwBpq", rows: [0, 13] }, eyes: { chars: "wk", to: "r" }, glow: { y: "#ffe08a", Y: "#ffffff" }, top: [12, -7],
     gear: { chars: "xXSZWijCDF", rows: [0, 35], cols: [20, 29] },
-    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top.
+    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top. One
+    // row at most: its tip is the grid's top row, and a higher lift cuts it off.
     work: [
-      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -2], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
+      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -1], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
       { gear: [0, -1], ms: 100 }, { fx: [["dot", 23, 35]], ms: 140 }, { ms: 420 },
     ],
   },
@@ -1424,7 +1425,21 @@ function render(war, f, flick, cw) {
   const regions = { ...war.regions };
   for (const [ch, c] of Object.entries(recolor)) regions[ch] = flat(c);
   const lamp = "lamp" in f ? f.lamp : war.lamp;
-  const px = shade({ ...war, regions, lamp }, flick, pose(war, a, f)).slice();
+  // The floor holds the feet: a body dropped past the tile's bottom (a dip, a stomp) presses down onto
+  // its feet, the legs a step shorter, instead of losing its lowest rows.
+  // Measured on the shaded body: its outline is a row below the feet.
+  let g = pose(war, a, f), bodyDy = f.dy ?? 0;
+  let px = shade({ ...war, regions, lamp }, flick, g).slice();
+  let low = -1;
+  for (let i = px.length - 1; i >= 0; i--) if (px[i]) { low = Math.floor(i / W); break; }
+  const over = Math.min(bodyDy, low + bodyDy - (H - 1));
+  if (over > 0) {
+    // The feet's lowest rows stay; everything above them comes down.
+    const p = g.map((r) => r.split("")), feet = g.reduce((b, r, y) => (/[^.]/.test(r) ? y : b), -1);
+    for (let y = feet - over; y >= 0; y--) for (let x = 0; x < W; x++) if (g[y][x] !== ".") { p[y + over][x] = g[y][x]; if (y < over || g[y - over][x] === ".") p[y][x] = "."; }
+    g = p.map((r) => r.join("")); bodyDy -= over;
+    px = shade({ ...war, regions, lamp }, flick, g).slice();
+  }
   // dissolve [k, edge]: the cells under k burn away, the next ones glow in the edge colour (fly's transformation).
   if (f.dissolve) { const [k, edge] = f.dissolve; for (let i = 0; i < px.length; i++) if (px[i]) { const h = hash01(i % W, Math.floor(i / W)); if (h < k) px[i] = null; else if (edge && h < k + 0.12) px[i] = edge; } }
   const out = new Array(CW * CH).fill(null);
@@ -1434,7 +1449,7 @@ function render(war, f, flick, cw) {
   if (f.behind) drawGear(out, CW, f.draw ?? [], (f.dx ?? 0), (f.dy ?? 0), war);
   for (let i = 0; i < px.length; i++) {
     if (!px[i]) continue;
-    const x = (i % W) + PADX + (f.dx ?? 0), y = Math.floor(i / W) + M + (f.dy ?? 0);
+    const x = (i % W) + PADX + (f.dx ?? 0), y = Math.floor(i / W) + M + bodyDy;
     if (x >= 0 && x < CW && y >= 0 && y < CH) out[y * CW + x] = px[i];
   }
   // Weapons and limbs drawn in a pose, outlined like the body; then light and magic, unoutlined.

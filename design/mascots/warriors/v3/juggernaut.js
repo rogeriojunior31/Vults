@@ -122,17 +122,18 @@
   // lands on his back end, and the snow on the slope above lands on him.
   const STUCK = { gear: [0, 1] };
   const SAT = { ...STUCK, sink: { by: 5, keep: "xmqZMn", carry: 0 } };
+  // dx -1.5 scales to -2 at his size: at -2 (-3 scaled) his left column falls out of the tile.
   FAIL[NAME] = [
     { ...swing(22.5, 10, -120), ms: 200 },
     { dy: 1, ...STUCK, vfx: [...snow(25, 33, 2), ["dots", ROCKD, 20, 34, 30, 34]], ms: 120 },
     { ...STUCK, lean: -1, dx: -1, ms: 220 },
-    { ...STUCK, lean: -1, dx: -2, fx: [["vein", 16, -4]], ms: 200 },
+    { ...STUCK, lean: -1, dx: -1.5, fx: [["vein", 16, -4]], ms: 200 },
     { ...STUCK, lean: -1, dx: -1, ms: 160 },
-    { ...SAT, dx: -2, vfx: [["puff", 6, 34, 1], ["puff", 16, 34, 1]], ms: 160 },
-    { ...SAT, dx: -2, vfx: snow(10, -6, 4), ms: 110 },
-    { ...SAT, dx: -2, vfx: [...snow(10, 2, 5, 1)], ms: 110 },
-    { ...SAT, dx: -2, blink: 1, vfx: [...CAP(3), ...snow(10, 6, 3)], ms: 200 },
-    ...DOWN(9, 2, { ...SAT, dx: -2, vfx: CAP(3) }),
+    { ...SAT, dx: -1.5, vfx: [["puff", 6, 34, 1], ["puff", 16, 34, 1]], ms: 160 },
+    { ...SAT, dx: -1.5, vfx: snow(10, -6, 4), ms: 110 },
+    { ...SAT, dx: -1.5, vfx: [...snow(10, 2, 5, 1)], ms: 110 },
+    { ...SAT, dx: -1.5, blink: 1, vfx: [...CAP(3), ...snow(10, 6, 3)], ms: 200 },
+    ...DOWN(9, 2, { ...SAT, dx: -1.5, vfx: CAP(3) }),
   ];
 
   // Hello: the maul raised high in one hand, snow sliding off it, and a slow nod.
