@@ -6,14 +6,16 @@
 {
   const NAME = "Gravecaller Necromancer";
   const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
-  const BONE = "#e2d8bf", BONED = "#a89c82", DUST = "#7a7468", INK = "#120e14", MOON = "#e8f4ee", MIST = "#8aa69c";
+  const BONE = "#cfc6ae", BONED = "#8e8470", DUST = "#7a7468", INK = "#120e14", MOON = "#e8f4ee", MIST = "#8aa69c";
 
   // The staff (and the hand on it) leaves the drawing and is drawn at a hand, turned.
-  WEAPONS[NAME] = { name: "skull staff", chars: "sSEJqW", cols: [22, 28], pivot: [25.5, 15], angle: -90 };
-  const STAFF = { chars: "sSEJqhW", cols: [22, 28] };
-  const ST = (hx, hy, ang) => ({ drop: STAFF, draw: held([21, 13], "grave", hx, hy, ang, "bone") });
+  WEAPONS[NAME] = { name: "skull staff", chars: "sSTEJqWw", cols: [22, 28], pivot: [25.5, 15], angle: -90 };
+  const STAFF = { chars: "sSTEJqhWw", cols: [22, 28] };
+  const ST = (hx, hy, ang) => ({ drop: STAFF, draw: held([21, 13], "necroR", hx, hy, ang, "bone") });
   // His free hand, out of the left sleeve on a drawn arm.
-  const LH = (hx, hy) => ({ drop: { chars: "ahO", rows: [13, 20], cols: [2, 5] }, draw: [["arm", 4, 14, hx, hy, "grave"], ["hand", hx, hy, "bone"]] });
+  const LH = (hx, hy) => ({ drop: { chars: "aAhNO", rows: [13, 20], cols: [2, 5] }, draw: [["sleeve", 4, 14, hx, hy, "necroR", null, 1], ["hand", hx, hy, "bone"]] });
+  // Turned to you ("front", crypt.js).
+  const FR = { side: "front" };
   const P = (...ps) => ps.reduce((a, p) => {
     const o = { ...a, ...p };
     for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
@@ -83,11 +85,11 @@
   const bangAt = (y, c) => [["dots", c, 25, y, 26, y, 25, y + 1, 26, y + 1, 25, y + 2, 26, y + 2, 25, y + 3, 26, y + 3, 25, y + 5, 26, y + 5, 25, y + 6, 26, y + 6]];
   const callLamp = { x: 25, y: -4, r: 8, c: GF };
   APPROVAL[NAME] = [
-    { dy: -1, recolor: { E: GF2, J: GF }, vfx: bangAt(-5, GFD), ms: 110 },
-    { gear: [1, 0], recolor: { E: GF2, J: GF }, glow: 1, vfx: bangAt(-8, GF), lamp: callLamp, ms: 260 },
-    { head: [1, 0], recolor: { E: GF2, J: GF }, glow: 1, vfx: bangAt(-8, GF2), lamp: callLamp, ms: 260 },
-    { head: [1, 0], gear: [1, 0], recolor: { E: GF2, J: GF }, glow: 1, vfx: bangAt(-8, GF), lamp: callLamp, ms: 260 },
-    { head: [1, 0], blink: 1, recolor: LIT, vfx: bangAt(-8, GFD), ms: 140 },
+    { ...FR, dy: -1, recolor: { E: GF2, J: GF }, vfx: bangAt(-5, GFD), ms: 110 },
+    { ...FR, gear: [1, 0], recolor: { E: GF2, J: GF, e: GF2 }, glow: 1, vfx: bangAt(-8, GF), lamp: callLamp, ms: 260 },
+    { ...FR, head: [1, 0], recolor: { E: GF2, J: GF }, glow: 1, vfx: bangAt(-8, GF2), lamp: callLamp, ms: 260 },
+    { ...FR, head: [1, 0], gear: [1, 0], recolor: { E: GF2, J: GF }, glow: 1, vfx: bangAt(-8, GF), lamp: callLamp, ms: 260 },
+    { ...FR, head: [1, 0], blink: 1, recolor: LIT, vfx: bangAt(-8, GFD), ms: 140 },
   ];
 
   // Search: he lowers the staff like a dowsing rod; the skull's eyes throw a beam over the ground until
@@ -114,14 +116,14 @@
   ];
 
   // Hello: the skull clacks its jaw at you and a small ghost pops out of it and waves.
-  const waver = (x, y, up) => pix(x, y, up ? ["g..g", ".gg.", "gkkg", "gggg", "g.gg"] : [".gg.", "gkkg", "gggg", "gggg", "g.g."], { g: GF, k: GFX });
+  const waver = (x, y, up) => [...ghost(x, y, GF), ["dots", BONE, x + 5, y + (up ? 0 : 1), x + 6, y + (up ? -1 : 0), x + 6, y + (up ? 1 : 2)], ["dots", GFD, x + 2, y + 4, x + 1, y + 5]];
   HELLO[NAME] = [
-    { head: [1, 0], recolor: { J: GF }, ms: 140 }, { head: [1, 0], recolor: { J: INK }, ms: 140 },
-    { head: [1, 0], recolor: { J: GF }, vfx: waver(27, -4, false), ms: 160 },
-    { head: [1, 0], recolor: LIT, glow: 1, vfx: waver(28, -7, true), ms: 200 },
-    { head: [1, 0], recolor: LIT, glow: 1, vfx: waver(28, -7, false), ms: 200 },
-    { head: [1, 0], recolor: LIT, glow: 1, vfx: waver(28, -7, true), ms: 200 },
-    { blink: 1, vfx: [embers(28, -8, 31, -6, 29, -4)], ms: 160 }, { ms: 400 },
+    { ...FR, recolor: { J: GF }, ms: 140 }, { ...FR, recolor: { J: INK }, ms: 140 },
+    { ...FR, recolor: { J: GF }, vfx: waver(22, -3, false), ms: 160 },
+    { ...FR, recolor: LIT, glow: 1, vfx: waver(22, -7, true), ms: 220 },
+    { ...FR, recolor: LIT, glow: 1, vfx: waver(22, -7, false), ms: 220 },
+    { ...FR, recolor: LIT, glow: 1, vfx: waver(22, -7, true), ms: 220 },
+    { ...FR, blink: 1, vfx: [embers(23, -8, 26, -6, 24, -4)], ms: 160 }, { ...FR, ms: 400 },
   ];
 
   // Thinking: he tips his head to the skull and it whispers: its jaw works and the thought rises
@@ -152,21 +154,21 @@
     ] },
     // Asking: a "?" of ghost-fire rises from the skull; he and the skull tilt their heads together.
     question: { loop: true, frames: [
-      { head: [1, 0], recolor: OPEN, vfx: [["dots", GF, 27, -6]], ms: 140 },
-      { head: [1, 0], recolor: SHUT, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6]], ms: 140 },
-      { head: [1, 0], gear: [1, 0], recolor: OPEN, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5]], ms: 140 },
-      { head: [1, 1], gear: [1, 0], recolor: SHUT, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4]], ms: 160 },
-      { head: [1, 1], gear: [1, 0], recolor: LIT, glow: 1, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4], ["dots", GF2, 28, -2]], ms: 520 },
-      { head: [1, 1], gear: [1, 0], blink: 1, vfx: [["dots", GFD, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4, 28, -2]], ms: 140 },
+      { ...FR, head: [1, 0], recolor: OPEN, vfx: [["dots", GF, 27, -6]], ms: 140 },
+      { ...FR, head: [1, 0], recolor: SHUT, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6]], ms: 140 },
+      { ...FR, head: [1, 0], gear: [1, 0], recolor: OPEN, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5]], ms: 140 },
+      { ...FR, head: [1, 1], gear: [1, 0], recolor: SHUT, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4]], ms: 160 },
+      { ...FR, head: [-1, 1], gear: [1, 0], recolor: LIT, glow: 1, vfx: [["dots", GF, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4], ["dots", GF2, 28, -2]], ms: 520 },
+      { ...FR, head: [-1, 1], gear: [1, 0], blink: 1, vfx: [["dots", GFD, 27, -6, 28, -6, 29, -6, 29, -5, 28, -4, 28, -2]], ms: 140 },
     ] },
     // Speaking: he talks and the skull talks with him, a beat behind, its jaw clacking.
     speak: { loop: true, frames: [
-      { band: 1, recolor: SHUT, fx: [["talk", 17, -6, GF2]], ms: 160 },
-      { recolor: SHUT, fx: [["talk", 17, -6, GFD]], ms: 140 },
-      { head: [1, 0], recolor: OPEN, fx: [["talk", 28, -6, GF]], ms: 130 },
-      { head: [1, 0], recolor: SHUT, fx: [["talk", 28, -6, GF]], ms: 110 },
-      { head: [1, 0], recolor: OPEN, fx: [["talk", 28, -6, GFD]], ms: 130 },
-      { head: [1, 0], blink: 1, recolor: SHUT, ms: 300 },
+      { ...FR, band: 1, recolor: SHUT, fx: [["talk", 9, -6, GF2]], ms: 160 },
+      { ...FR, recolor: SHUT, fx: [["talk", 9, -6, GFD]], ms: 140 },
+      { ...FR, head: [1, 0], recolor: OPEN, fx: [["talk", 26, -7, GF]], ms: 130 },
+      { ...FR, head: [1, 0], recolor: SHUT, fx: [["talk", 26, -7, GF]], ms: 110 },
+      { ...FR, head: [1, 0], recolor: OPEN, fx: [["talk", 26, -7, GFD]], ms: 130 },
+      { ...FR, head: [1, 0], blink: 1, recolor: SHUT, ms: 300 },
     ] },
     // Swallowing: he draws a wisp of ghost-fire out of the skull's jaw and swallows it; his eye flares and
     // the cold comes back out as a breath of mist.
@@ -261,14 +263,14 @@
       { head: [1, -1], recolor: DARK, vfx: [...ghost(31, -7, GFD)], ms: 140 },
       { head: [1, -1], recolor: DARK, vfx: [["trail", 21, -2, 33, -6, GFD], ["dots", GF2, 33, -6, 32, -7]], ms: 260 },
       { head: [1, -1], recolor: DARK, blink: 1, vfx: [["trail", 21, -2, 33, -6, GFX]], ms: 120 },
-      { head: [1, -1], recolor: DARK, vfx: [["trail", 21, -2, 33, -4, GFD], ["dots", GF2, 33, -4]], fx: [["star", 30, -8, GF2]], ms: 280 },
+      { head: [1, -1], recolor: DARK, vfx: [["trail", 21, -2, 33, -4, GFD], ["dots", GF2, 33, -4]], fx: [["spark", 30, -8, GF2]], ms: 280 },
       { head: [1, 0], recolor: DARK, vfx: ghost(28, -5), ms: 140 },
       { head: [1, 0], recolor: LIT, glow: 1, vfx: [["ring", 25, 2, 3, 3, GF, true]], ms: 200 },
     ] },
   };
 
   // The clips the island gained last, his own as well.
-  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a", TOMB = "#7e8088", TOMBD = "#55575f";
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", TOMB = "#7e8088", TOMBD = "#55575f";
   // His crew, the crypt's small dead: a bone cat with fire for eyes, a hand that walks on its fingers,
   // and a spider that lives in the skull and lets itself down from its jaw.
   const cat = (x, f) => pix(x, 26, [
@@ -282,7 +284,7 @@
     vfx: [...cat(32, f), ...(f === 6 ? wisp(34, 24) : []),
       ...(n >= 2 ? crawler(46 + [0, 1, 2, 1][f % 4], f) : []),
       ...(n === 3 ? spider(f) : [])],
-    fx: n >= 2 && f === 6 ? [["note", 49, 27, GF]] : [], ms: 260 })) });
+    ms: 260 })) });
   // A tombstone tall enough to hide behind, a cross carved in it.
   const tomb = (cross) => pix(4, 17, Array.from({ length: 19 }, (_, y) => Array.from({ length: 15 }, (_, x) => {
     if ((y === 0 && (x < 3 || x > 11)) || (y === 1 && (x < 1 || x > 13))) return ".";
@@ -312,7 +314,7 @@
       return { ...ST(side > 0 ? 26.5 : 24.5, up ? 13 : 14, side > 0 ? -80 : -100), dx: side, dy: up ? -1 : 0, head: [side > 0 ? 1 : 0, up ? -1 : 0], band: up ? 0 : 1,
         recolor: up ? { E: GF2, J: GF } : LIT, glow: up ? 1 : 0,
         vfx: [...[0, 1, 2].flatMap((n) => wisp(...at(n), n ? GFD : GF)), ...boneHand(-1, side > 0 ? (up ? 4 : 2) : 0), ...boneHand(26, side < 0 ? (up ? 4 : 2) : 0)],
-        fx: k % 4 === 0 ? [["note", 6, -6, GF]] : [], ms: 180 };
+        ms: 180 };
     }) },
     // Basking: he has no sun; he lifts his face to the moon, eyes shut, the skull's fire low. A bat
     // crosses the moon, wheels and lands on the skull, and he opens an eye to it.
@@ -327,7 +329,7 @@
     ] },
     // Context nearly full: the dead all want a word with him at once. Bone hands come up and take
     // hold of his hem, more each beat, small ghosts pile onto his hood, and he bows under them.
-    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ head: [0, n > 1 ? 1 : 0], dy: n > 2 ? 1 : 0, band: n > 1 ? 1 : 0, recolor: n > 1 ? { E: GFD, J: GF } : LIT,
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ ...FR, head: [0, n > 1 ? 1 : 0], dy: n > 2 ? 1 : 0, band: n > 1 ? 1 : 0, recolor: n > 1 ? { E: GFD, J: GF } : LIT,
       vfx: [...[[2, 4], [8, 3], [16, 4], [21, 3]].slice(0, n + 1).flatMap(([x, h]) => boneHand(x, h)),
         ...[[9, -5], [15, -7], [3, -3], [19, -6]].slice(0, n + 1).flatMap(([x, y], i) => ghost(x, y + (n > 2 ? 1 : 0), i % 2 ? GFD : GF))],
       fx: n === 3 ? [["drop", 22, 3, GF]] : [], ms: n === 3 ? 520 : 380 })) },
@@ -352,11 +354,12 @@
     // The user stopped him: he drives the staff down, the skull's fire is snuffed out in smoke, and he
     // raises his bare hand, palm out: the dead stay where they are.
     stopped: { loop: false, frames: [
-      { ...ST(25.5, 12, -90), recolor: LIT, glow: 1, ms: 160 },
-      { ...ST(25.5, 15, -90), dy: 1, recolor: { E: GFD, J: INK }, vfx: [["burst", 25, 35, 2, GFD], smoke(24, -2)], ms: 200 },
-      { ...LH(2, 9), recolor: DARK, vfx: [smoke(26, -4)], ms: 700 },
-      { ...LH(2, 9), recolor: DARK, blink: 1, ms: 160 },
-      { head: [0, 1], recolor: DARK, ms: 700 },
+      { ...FR, recolor: LIT, glow: 1, ms: 160 },
+      { ...FR, gear: [0, 2], dy: 1, recolor: { E: GFD, J: INK }, vfx: [["burst", 25, 35, 2, GFD], smoke(24, -2)], ms: 200 },
+      { ...FR, ...LH(3, 8), gear: [0, 2], recolor: DARK, vfx: [smoke(26, -4), ...boneHand(9, 2), ...boneHand(17, 2)], ms: 300 },
+      { ...FR, ...LH(3, 8), gear: [0, 2], recolor: DARK, vfx: [...boneHand(9, 1), ...boneHand(17, 1)], ms: 400 },
+      { ...FR, ...LH(3, 8), gear: [0, 2], recolor: DARK, blink: 1, ms: 160 },
+      { ...FR, gear: [0, 2], head: [0, 1], recolor: DARK, ms: 700 },
     ] },
     // Out of turns until the plan resets: he sets a bone hourglass on the ground and watches the
     // ghost-fire run down; the skull dozes with one eye open.
@@ -364,10 +367,10 @@
       vfx: [...hourglass(k), ...(k === 5 ? [["dots", GFX, 31, 27]] : [])], fx: k === 2 ? [["zs", 27, -5, GFD]] : [], ms: 440 })) },
     // The checks passed: he raises the staff high and waves it; ghost-fire skulls burst over him like
     // fireworks, and the dead clap from the ground.
-    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => ({ ...ST(k % 2 ? 27.5 : 24.5, 9, k % 2 ? -70 : -105), dy: k % 2 ? -1 : 0, head: [1, -1],
-      recolor: { E: "#ffffff", J: GF }, glow: 1,
-      vfx: [["burst", k % 2 ? 31 : 17, -2 - (k % 3), 2 + (k % 3), k % 2 ? GF : GF2], ...ghost(k % 2 ? 6 : 26, -6, GFD), ...boneHand(1, k % 2 ? 4 : 2), ...boneHand(19, k % 2 ? 2 : 4)],
-      fx: k === 2 ? [["star", 12, -10, GREEN], ["note", 22, -8, GF]] : [], ms: 210 })).concat([{ ms: 400 }]) },
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => ({ ...FR, ...ST(k % 2 ? 27.5 : 24.5, 9, k % 2 ? -70 : -105), dy: k % 2 ? -1 : 0, head: [1, -1],
+      recolor: { E: "#ffffff", J: GF, e: GF2 }, glow: 1,
+      vfx: [...ghost(k % 2 ? 4 : 16, -6 - k, GF), ...ghost(k % 2 ? 18 : 6, -3 - k, GFD), ...boneHand(1, k % 2 ? 4 : 2), ...boneHand(9, k % 2 ? 2 : 4), ...boneHand(18, k % 2 ? 4 : 2), embers(12, -8 - k, 22, -6)],
+      fx: k === 2 ? [["bang", 13, -10, GF]] : [], ms: 210 })).concat([{ ...FR, ms: 400 }]) },
     // The checks failed: sirens. He pulls the hood shut, the skull goes dark, and a tombstone comes up
     // in front of him: one more grave in the yard, nothing to see.
     cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [0, 2], blink: 1, band: 1, recolor: k === 3 ? { E: GFD, J: INK } : DARK,
@@ -413,8 +416,8 @@
     aura: (nx, ny, w, f) => [["dots", GF, ...scatter(nx, ny + 2, w / 2, 6, 6, f % 5)], ["dots", GFX, ...scatter(nx, ny + 4, w / 2 + 2, 7, 5, 30 + (f % 5))]],
   };
   HEADS[NAME] = { rows: [
-    "..ccccc..", ".ccccccc.", ".cccffff.", ".ccfkefPp", ".cccfffPp", "...wHw...",
-  ], pal: { c: "#2e413a", f: "#cc7c84", k: INK, e: GF, P: "#bba982", p: "#958260", w: "#1d2a27", H: "#2e413a" } };
+    "..YKcc...", ".YKcccx..", ".KcCddd..", ".cCfkefbb", ".cCfofbbB", "...xcx...",
+  ], pal: { Y: "#4e6a5e", K: "#36504a", c: "#263a34", x: "#1a2824", C: "#070b0a", d: "#d6d0c4", f: "#946468", o: "#6a4448", k: INK, e: GF, b: "#b4a47e", B: "#6e6450" } };
   const war = WARRIORS.find((w) => w.name === NAME);
   UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
