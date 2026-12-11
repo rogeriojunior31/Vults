@@ -3,7 +3,7 @@
 // its effects), cropped to its ink and kept once however many frames repeat it. The island draws
 // its own marks over a head, so the page's marks (fx) are left out.
 //   node design/mascots/warriors/v3/export.mjs   -> ui/src/character/casts/warriors/<id>.json (cast.json, beside them, lists the members)
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, idOf, load, clipSet } from "./load.mjs";
@@ -237,11 +237,12 @@ export function sheets(sources = load(), seen = () => {}) {
     const json = JSON.stringify({ ...full, small: small(full), bird: own }) + "\n";
     out.set(id, json);
     index.push({ id, name: n, species, frames: partOf.size, kb: Math.round(json.length / 1024) });
-}
-return { out, index, stillCut };
+  }
+  return { out, index, stillCut };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run, not imported (the checks import it): the real path, so a symlink or a drive letter's case agree.
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const { out, index, stillCut } = sheets();
   mkdirSync(OUT, { recursive: true });
   for (const [id, json] of out) writeFileSync(join(OUT, `${id}.json`), json);
