@@ -229,12 +229,33 @@ after and comparing the JSON byte for byte).
    It is the owner's decision (question 2 below), and nothing in phases 4 to 6 depends on it.
 4. **Pack manifest and runtime casts.** `crates/packs`, interned looks in core, app-side discovery and
    sheet serving, the Packs page; skill packs migrate onto the same manifest and store table.
+
+   **Done in part (2026-12-11):** `crates/packs` (Core layer, no IO): `parse` reads a `pack.json` with
+   `deny_unknown_fields` and refuses a schema other than 1, a bad id or version, an empty title or
+   author, a license off the permissive list, a path that could leave the pack (`..`, absolute, hidden,
+   backslash, a trailing dot, a Windows device name such as `nul.json`, anything but plain characters),
+   two paths that are one file on a case-insensitive disk, a file listed twice, a file type its kind
+   does not take (a character pack: `.json` and `.png`; skills: `.md` and `.txt`; never `pack.json`,
+   a script or a binary), a hash that is not a SHA-256, more than 256 files, any permission on a data
+   kind, a title or author with control or direction marks, a manifest over 64 KiB, and a character
+   pack without `cast.json`; `verify` asks the caller's `read` for at most the bytes the caps leave
+   (4 MiB a file, 32 MiB a pack), checks each against its pin and returns them, so what the app
+   serves is what was checked, the same on install and every load. Refusing a built-in pack's id is
+   the app's job (it knows them). A test describes the shipped Warriors folder as a
+   pack and verifies it. Kinds today: `character` and `skills`; `connector` joins in phase 5 with its
+   permissions. **Waits for the app run (it changes what the running app does):** casts as data in the
+   core (`Input::SetCasts`, owned looks), discovery and sheet serving in the app, the Packs page, and
+   skill packs moved onto the manifest. Nothing reads a user's pack yet, so nothing new reaches the app.
 5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
    registry, consent and audit; port Gitea as the proof (GitHub and GitLab stay CLI-backed).
 6. **Size.** Run-length encode sheets and drop the `small` copy if it can be derived at load; ship big
    casts as downloadable packs on a click instead of bundling all 14 MB.
 
 ## 5. Open questions for the owner
+
+Until they are answered, the work keeps every door open: only a curated catalog pinned per release
+(no sideloading, no user-made packs), no editor page (the sources stay hand-written, checked by
+`check-warriors`), and Zeca stays on `zeca.py`. Each of these can still change without undoing a phase.
 
 - Should user packs be allowed at all at first, or only a curated catalog per release?
 - Is a design-time authoring tool (an editor page that writes `body.json`/`clips.json`) wanted, or is

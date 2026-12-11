@@ -62,6 +62,7 @@ vults/
 │   ├── agent-config/     # safe edits of agent configs: strict read, diff, fingerprint, dated backup, atomic write
 │   ├── workspace/        # git and files of a folder, where it is: looks, diffs, commit, push, worktrees, the @ search; the app runs it here, the WSL bridge in a distro
 │   ├── store/            # the local database: one vults.sqlite, numbered migrations, the history of turns, the audit log, consents, traces
+│   ├── packs/            # Vults packs: the pack.json manifest and its checks (ids, licenses, paths, hashes, caps); data only, no IO
 │   ├── connectors/       # Vults Connect: Connector trait + polling runtime (snapshot diffs) + GitHub via gh
 │   ├── platform/         # Linux surface placement (layer-shell + input region), tray, global shortcuts, jump-to-terminal; no Tauri
 │   ├── zeca/             # Zeca's brain: a read-only view of the flock, his memory in git; no vults-core

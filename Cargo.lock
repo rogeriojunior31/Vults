@@ -7522,6 +7522,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vults-packs"
+version = "0.1.10"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "vults-peer"
 version = "0.1.10"
 dependencies = [

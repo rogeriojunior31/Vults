@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 layer() {
   case "$1" in
     brand | secrets) echo 0 ;;
-    protocol | peer | ipc | core | hook | wsl | agents | agent-config | workspace | store) echo 1 ;;
+    protocol | peer | ipc | core | hook | wsl | agents | agent-config | workspace | store | packs) echo 1 ;;
     connectors | chat | audio | voice | dictation | media | zeca | link | relay | evals | spike) echo 2 ;;
     platform | app) echo 3 ;;
     *) echo "check-layers: crate '$1' has no layer: add it here and in docs/contributing/architecture.md" >&2; exit 1 ;;

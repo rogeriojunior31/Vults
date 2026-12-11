@@ -1,5 +1,5 @@
 # Arquitetura
-<!-- source: d76f0955b8f6 -->
+<!-- source: 33c6c1b31a93 -->
 
 O acompanhamento de agentes flui num só sentido, por um único loop de execução:
 
@@ -48,6 +48,7 @@ crate `zeca` em Connect, que lê o bando mas nunca responde a uma permissão
 | `agent-config` | Edições seguras das configurações dos agentes (JSON, TOML com os comentários mantidos, arquivos de plugin inteiros): leitura estrita, diff, fingerprint, backup, escrita atômica | Tauri |
 | `workspace` | Git e arquivos de uma pasta, onde a pasta está: olhadas no começo e no fim de um turno, os diffs da árvore de trabalho e da branch (lidos dos objetos do git: nenhum hook, filtro ou fsmonitor roda), commit e push pelo clique do usuário, worktrees, o repositório de uma pasta lido do `.git` dela, a busca de arquivos por trás do `@` do chat. O app a roda para este computador, a ponte dentro de uma distro WSL | Tauri, async, C (a ponte a liga) |
 | `store` | O banco local: um `vults.sqlite` (SQLite embutido), migrações numeradas, o histórico de turnos, o log de auditoria só de acréscimo, os consentimentos (nunca apagados), traces, as conversas do Zeca (com o que cada uma leu de fora e o seu contexto congelado), os telefones pareados e o maior contador com que cada um assinou, o diário do Zeca e os resumos diários com a busca de texto e por vetor, as propostas de memória esperando um sim, as noites dele, o que os agentes custaram por dia e por roost e o histórico textual de ditado com totais independentes por dia/aplicativo (migração 21), gravado conforme o prazo escolhido, além de dicionário/substituições/trechos do usuário (migração 22), independentes do prazo do Histórico | Tauri, async, a rede |
+| `packs` | Pacotes do Vults: lê um manifesto `pack.json` e confere ele e os arquivos dele (ids, versões, licenças permissivas, caminhos dentro do pacote, o SHA-256 de cada arquivo, limites de tamanho); um pacote é dado, nunca código | IO, Tauri, async, a rede |
 | `chat` | Chat pelas CLIs `claude` e `codex`, com pedidos de permissão, ou por uma API: Anthropic ou uma nuvem compatível com OpenAI com a chave do usuário, ou um Ollama / LM Studio local. Cada CLI é iniciada por um `Launcher`: o deste computador, ou o que o app fornece para uma distro WSL | Tauri |
 | `zeca` | O cérebro do Zeca: uma visão só de leitura do bando, a memória dele como um repositório git de pequenos arquivos Markdown de fatos, cada um com um limite rígido (cada escrita um commit) | `core` (então nada nele consegue construir um `Intent`), Tauri |
 | `link` | O elo com um telefone pareado: pareamento por QR, envelopes selados com X25519 e XChaCha20-Poly1305 (um relay só vê texto cifrado), respostas assinadas pelas chaves do Keystore do telefone e verificadas antes que o ledger do `core` as resgate | IO, a rede, Tauri |
