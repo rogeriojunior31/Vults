@@ -38,3 +38,5 @@
    the card the scroller and stop the list from sticking. */
 #settings .card.provider-card { overflow: clip; }
 #settings .provider-pane > .agent-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 96px); }
+/* Stacked (pane.css), the list sits above the detail: sticky, it would slide over the detail's buttons. */
+@container (max-width: 560px) { #settings .provider-pane > .agent-list { position: static; } }

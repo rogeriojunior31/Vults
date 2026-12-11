@@ -89,7 +89,8 @@ section.agent-preview .specialist-roster .agent-preview-detail {
   background: transparent;
   box-shadow: none;
 }
-section.agent-preview .specialist-roster .agent-preview-detail > * { width: 100%; max-width: 1100px; box-sizing: border-box; }
+/* The detail scrolls, so its sections keep their height: shrunk, the hero's actions spilled onto the tabs. */
+section.agent-preview .specialist-roster .agent-preview-detail > * { flex-shrink: 0; width: 100%; max-width: 1100px; box-sizing: border-box; }
 
 @media (max-width: 760px) {
   section.agent-preview .specialist-roster { display: block; overflow-y: auto; }
