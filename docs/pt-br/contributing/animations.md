@@ -1,5 +1,5 @@
 # Animações
-<!-- source: d270d353a2b5 -->
+<!-- source: 20859e26514f -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -410,6 +410,15 @@ Os Vults Warriors (Settings → Flock → Type) são desenhados inteiros numa p�
 `ui/src/character/casts/<id>/` com um `cast.json` e uma ficha por membro. Um elenco novo é uma pasta nova
 e nada mais; o controle Type, os editores de especialistas e de rotinas, os visuais do Zeca e
 o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dali.
+
+A pasta também é um pacote: o `pack.json` dela fixa o `cast.json` e cada ficha pelo SHA-256
+(o `crates/packs` lê ele). O app embute cada pacote, comprimido (`app/build.rs`), e só entrega uma
+ficha à interface depois de conferi-la contra o hash fixado e os limites de tamanho (`cast_sheet`,
+`app/src/packs.rs`), as mesmas conferências que um pacote de fora vai ter. Uma ficha que falha nelas
+nunca é desenhada: a ave fica no lugar dela. O exportador dos Warriors escreve o `pack.json`, e o
+`check-warriors` falha quando ele está desatualizado; um `pack.json` que não lê para o build. Uma
+ficha exportada de novo só chega a um `npm run tauri dev` rodando quando o app recompila (salve
+qualquer arquivo Rust ou reinicie ele): as fichas estão no binário, fora do alcance do Vite.
 
 - `cast.json` guarda o `id` e o `label` do elenco, `crowns` (se a sessão mais antiga vira o
   urubu-rei), seus `groups` (as eras dos Warriors) e seus `members`: o `id` de cada um (o nome do

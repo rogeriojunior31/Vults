@@ -1,12 +1,14 @@
 // Every cast the flock can be drawn as: the birds ("vults"), and each folder here holding a
-// cast.json and one drawn sheet per member (the Vults Warriors are one). A new cast is a new folder:
-// the core reads the same cast.json (crates/core/build.rs) and nothing else names it.
+// cast.json, one drawn sheet per member and the pack.json that pins them (the Vults Warriors are
+// one). A new cast is a new folder: the core reads the same cast.json (crates/core/build.rs), the app
+// builds the pack in and serves each sheet once it has checked it (app/src/packs.rs).
 import { speciesSet } from "../flock";
 import { dress } from "../looks";
 import type { SpriteSet } from "../sprites";
 import { drawnPack, type Member, type Pack } from "../drawn/pack";
 import type { DrawnSheet } from "../drawn/sheet";
 import { tk } from "../../i18n";
+import { Bridge } from "../../bridge";
 
 import { fullSet } from "../drawn/sheet";
 export { fullSet };
@@ -38,7 +40,10 @@ interface CastFile {
 }
 
 const FILES = import.meta.glob<CastFile>("./*/cast.json", { eager: true, import: "default" });
-const SHEETS = import.meta.glob<DrawnSheet>(["./*/*.json", "!./*/cast.json"], { import: "default" });
+
+// The app sends the sheet's bytes as checked (app/src/packs.rs), not wrapped in a JSON string.
+const sheetOf = (cast: CastId, member: string) => (): Promise<DrawnSheet> =>
+  Bridge.castSheet(cast, member).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as DrawnSheet);
 
 export const VULTS: CastId = "vults";
 
@@ -49,10 +54,7 @@ const DRAWN: { entry: CastEntry; pack: Pack<CastMember> }[] = Object.values(FILE
       id: m.id, lookId: m.look, species: m.species, label: m.label, cast: file.id, group: m.group ?? "",
     }));
     // The pack names a sheet by its member's id alone.
-    const prefix = `./${file.id}/`;
-    const loaders = Object.fromEntries(
-      Object.entries(SHEETS).filter(([path]) => path.startsWith(prefix)).map(([path, load]) => [`./${path.slice(prefix.length)}`, load]),
-    );
+    const loaders = Object.fromEntries(members.map((m) => [`./${m.id}.json`, sheetOf(file.id, m.id)]));
     const pack = drawnPack(members, loaders);
     const face = members.find((m) => m.id === file.icon) ?? members[0];
     const iconSet = (): SpriteSet => (face && pack.set(face)) || speciesSet(face?.species ?? "atratus");

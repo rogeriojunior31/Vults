@@ -379,6 +379,15 @@ The Vults Warriors (Settings → Flock → Type) are drawn whole in a design pag
 folder and nothing else; the Type control, the specialists' and routines' editors, Zeca's looks and
 the core (`crates/core/build.rs` reads the same `cast.json`) all list it from there.
 
+The folder is also a pack: its `pack.json` pins `cast.json` and every sheet by SHA-256
+(`crates/packs` reads it). The app builds each pack in, compressed (`app/build.rs`), and serves a
+sheet to the UI only after checking it against its pin and the size caps (`cast_sheet`,
+`app/src/packs.rs`), the same checks a pack from outside will get. A sheet that fails them is never
+drawn: the bird stays in its place. The Warriors' exporter writes `pack.json`, and
+`check-warriors` fails when it is out of date; a `pack.json` that does not read stops the build.
+A re-exported sheet reaches a running `npm run tauri dev` only once the app rebuilds (save any Rust
+file or restart it): the sheets are in the binary, not in Vite's reach.
+
 - `cast.json` holds the cast's `id` and `label`, `crowns` (whether its oldest session becomes the
   king vulture), its `groups` (the Warriors' eras) and its `members`: each one's `id` (its sheet's
   file name), `look` (stored in a profile's or Zeca's look), `species` (the flock's species it

@@ -246,6 +246,20 @@ after and comparing the JSON byte for byte).
    permissions. **Waits for the app run (it changes what the running app does):** casts as data in the
    core (`Input::SetCasts`, owned looks), discovery and sheet serving in the app, the Packs page, and
    skill packs moved onto the manifest. Nothing reads a user's pack yet, so nothing new reaches the app.
+
+   **Done (2026-12-11), the built-in path:** the Warriors' folder is a pack: the exporter writes its
+   `pack.json` (every file pinned by SHA-256; `check-warriors` fails when it is stale). `app/build.rs`
+   builds each cast folder with a `pack.json` into the binary, brotli-compressed (1.03 MB for the
+   Warriors; the UI's bundle lost 14.8 MB of sheets). `app/src/packs.rs` reads each manifest with
+   `vults_packs::parse` and serves a sheet through `cast_sheet` only if the manifest lists it,
+   it decompresses under `MAX_FILE` and its hash is the pin's. The UI asks for each sheet through
+   the bridge (imported only when a sheet is first wanted); a refused sheet keeps the bird and is not
+   asked for again. Checked in the running app: all 30 sheets served, wrong names refused, the run and
+   done of six warriors drawn byte-identical to before. **Still open, for the first pack from
+   outside:** packs found at run time (the catalog's install folder), casts as data in the core
+   (`Input::SetCasts`, owned looks; today a cast's members are known at build time, from
+   `cast.json`), the Packs page, and skill packs on this manifest. Each waits for a real pack to load,
+   so it is built and checked against one.
 5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
    registry, consent and audit; port Gitea as the proof (GitHub and GitLab stay CLI-backed).
 6. **Size.** Run-length encode sheets and drop the `small` copy if it can be derived at load; ship big

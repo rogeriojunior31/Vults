@@ -125,23 +125,13 @@ fn a_character_pack_brings_its_cast() {
 }
 
 #[test]
-fn the_built_in_warriors_fit_a_pack() {
-    // The cast the app ships today, described as a pack: proof the caps and rules fit real data.
+fn the_built_in_warriors_pack_reads_and_verifies() {
+    // The cast the app ships, by its own pack.json: proof the caps and rules fit real data, and that
+    // the manifest the exporter wrote pins the files as they are.
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/character/casts/warriors");
-    let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(&dir)
-        .expect("warriors folder")
-        .filter_map(Result::ok)
-        .map(|e| {
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                std::fs::read(e.path()).expect("read"),
-            )
-        })
-        .collect();
-    files.sort();
-    let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
-    let m = parse(&manifest(&refs)).expect("the warriors as a pack");
-    let read = |p: &str, _max: u64| files.iter().find(|(q, _)| q == p).map(|(_, b)| b.clone());
+    let text = std::fs::read_to_string(dir.join("pack.json")).expect("pack.json");
+    let m = parse(&text).expect("the warriors' pack.json");
+    let read = |p: &str, _max: u64| std::fs::read(dir.join(p)).ok();
     assert_eq!(verify(&m, read).map(|f| f.len()), Ok(m.files.len()));
 }
 

@@ -7335,6 +7335,8 @@ dependencies = [
 name = "vults-app"
 version = "0.1.10"
 dependencies = [
+ "brotli",
+ "brotli-decompressor",
  "futures-util",
  "gtk",
  "qrcode",
@@ -7365,6 +7367,7 @@ dependencies = [
  "vults-ipc",
  "vults-link",
  "vults-media",
+ "vults-packs",
  "vults-peer",
  "vults-platform",
  "vults-protocol",

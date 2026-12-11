@@ -27,6 +27,7 @@ vults-voice = { path = "crates/voice", default-features = false }
 vults-audio = { path = "crates/audio" }
 vults-dictation = { path = "crates/dictation" }
 vults-store = { path = "crates/store" }
+vults-packs = { path = "crates/packs" }
 vults-zeca = { path = "crates/zeca" }
 vults-link = { path = "crates/link" }
 vults-relay = { path = "crates/relay" }
@@ -64,6 +65,10 @@ strip = true
 # Dependencies need line numbers for backtraces, not full variable DWARF/PDB (~65% smaller target/).
 [profile.dev.package."*"]
 debug = "line-tables-only"
+
+# app/build.rs compresses the built-in packs (~15 MB) on every change to them: unoptimized, seconds.
+[profile.dev.package.brotli]
+opt-level = 3
 
 [profile.test.package."*"]
 debug = "line-tables-only"

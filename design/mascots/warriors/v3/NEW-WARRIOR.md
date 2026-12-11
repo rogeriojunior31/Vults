@@ -14,7 +14,7 @@ copy it, never load it as it is (it is not in `build.sh`).
 | Build order | `build.sh`: his `.js` goes after the era's body file and before `finish.js` (which turns every flight into the bird, then runs `AFTER_FLY`) | `crypt.js necro.js lich.js revenant.js ...` |
 | Page text | `page.html`, the era's `<p class="sub">` | |
 | App sheet | written by `node export.mjs` to `ui/src/character/casts/warriors/<id>.json` | `revenant.json` |
-| App member | written to `ui/src/character/casts/warriors/cast.json` by `node export.mjs`; his label's translations in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
+| App member | written to `ui/src/character/casts/warriors/cast.json` (and his sheet pinned in `pack.json`) by `node export.mjs`, in the app once it rebuilds; his label's translations in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
 
 His `id` is written in his entry (`id: "revenant", name: "Barrow Revenant"`; look `warrior-revenant`), by
 convention the last word of his name, lower case; `scripts/check-warriors.mjs` checks `cast.json` agrees.

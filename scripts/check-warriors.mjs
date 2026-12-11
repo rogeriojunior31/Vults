@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { HERE, SHEETS, CLIPS, EXTRA, FLY, load, clipSet } from "../design/mascots/warriors/v3/load.mjs";
-import { sheets, flyEnds, castJson } from "../design/mascots/warriors/v3/export.mjs";
+import { sheets, flyEnds, castJson, packJson } from "../design/mascots/warriors/v3/export.mjs";
 
 const write = process.argv.includes("--write"), shrink = process.argv.includes("--shrink");
 const fails = [];
@@ -118,7 +118,18 @@ for (const [id, json] of out) {
 // A sheet no warrior makes any more (one renamed or removed) is left behind: the app would still list it.
 if (out.size) for (const file of readdirSync(SHEETS)) {
   const id = file.replace(/\.json$/, "");
-  if (file.endsWith(".json") && file !== "cast.json" && !out.has(id)) fail(`${file}: no warrior makes this sheet; remove it`);
+  if (file.endsWith(".json") && file !== "cast.json" && file !== "pack.json" && !out.has(id)) fail(`${file}: no warrior makes this sheet; remove it`);
+}
+
+// pack.json pins every file the app serves; one out of date and the app refuses that sheet.
+if (out.size) {
+  const texts = new Map([["cast.json", castNow], ...[...out].map(([id, json]) => [`${id}.json`, json])]);
+  const packFile = join(SHEETS, "pack.json"), packDisk = existsSync(packFile) ? readFileSync(packFile, "utf8").replace(/\r\n/g, "\n") : null;
+  const packNow = packJson(texts, packDisk);
+  if (packNow !== packDisk) {
+    if (write) writeFileSync(packFile, packNow);
+    else fail(`pack.json: ${packDisk === null ? "missing" : "stale"}; run node design/mascots/warriors/v3/export.mjs`);
+  }
 }
 
 const fixed = [...known].filter((k) => !seenKnown.has(k));

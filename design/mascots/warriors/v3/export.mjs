@@ -3,7 +3,8 @@
 // its effects), cropped to its ink and kept once however many frames repeat it. The island draws
 // its own marks over a head, so the page's marks (fx) are left out.
 //   node design/mascots/warriors/v3/export.mjs   -> ui/src/character/casts/warriors/<id>.json (cast.json, beside them, lists the members)
-import { readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, load, clipSet } from "./load.mjs";
@@ -251,13 +252,30 @@ export function castJson(V, text) {
   return text.slice(0, start) + '"members": [\n' + rows.join(",\n") + text.slice(end);
 }
 
+/** pack.json for the cast's folder: every file the app serves (`cast.json` and the sheets, `texts`
+ *  by name, as written) pinned by its SHA-256, so the app checks each sheet before drawing it
+ *  (crates/packs). The rest is kept from `prev` (its version is the owner's to raise). */
+export function packJson(texts, prev) {
+  const old = prev ? JSON.parse(prev) : {};
+  const files = Object.fromEntries([...texts.keys()].sort().map((name) => [name, createHash("sha256").update(texts.get(name)).digest("hex")]));
+  const pack = {
+    schema: 1, id: "warriors", kind: "character", version: old.version ?? "1.0.0",
+    title: old.title ?? "Vults Warriors", author: old.author ?? "Vults", license: old.license ?? "MIT", files,
+  };
+  return JSON.stringify(pack, null, 2) + "\n";
+}
+
 // Run, not imported (the checks import it): the real path, so a symlink or a drive letter's case agree.
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const V = load(), { out, index, stillCut } = sheets(V);
   mkdirSync(OUT, { recursive: true });
   for (const [id, json] of out) writeFileSync(join(OUT, `${id}.json`), json);
   const castFile = join(OUT, "cast.json");
-  writeFileSync(castFile, castJson(V, readFileSync(castFile, "utf8").replace(/\r\n/g, "\n")));
+  const castText = castJson(V, readFileSync(castFile, "utf8").replace(/\r\n/g, "\n"));
+  writeFileSync(castFile, castText);
+  const texts = new Map([["cast.json", castText], ...[...out].map(([id, json]) => [`${id}.json`, json])]);
+  const packFile = join(OUT, "pack.json");
+  writeFileSync(packFile, packJson(texts, existsSync(packFile) ? readFileSync(packFile, "utf8") : null));
   console.table(index);
   // Ink joined to the body that still rises over the pill (a raised arm, a jump): drawn as made.
   if (stillCut.length) console.log(`over the pill, joined to the body: ${stillCut.length} frames`);

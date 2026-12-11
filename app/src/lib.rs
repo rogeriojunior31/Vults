@@ -39,6 +39,7 @@ mod memory;
 mod mentions;
 mod notify;
 mod open;
+mod packs;
 mod panel;
 mod paths;
 mod phone;
@@ -97,11 +98,9 @@ pub(crate) const SETTINGS: &str = "settings";
 pub const NEST: &str = "nest";
 /// The Nest's window, holding the Nest's webview. A label of its own, apart from the webview's.
 pub const NEST_WINDOW: &str = "nest-window";
-/// Settings' window: a dialog over the Nest (owned by it, transient for it on Linux), so the Nest
-/// stays where it was under it. Its own webview, still the only one that writes configs and keys.
+/// Settings' window: a dialog over the Nest (owned by it, transient on Linux), which stays under it.
 pub const SETTINGS_WINDOW: &str = "settings-window";
-/// The first-run setup's window and webview: a trusted page like Settings', which connects an
-/// agent (its diff shown, then a click) and tests the microphone in its steps.
+/// The first-run setup's window and webview: trusted like Settings' (connects agents, tests the mic).
 pub const SETUP: &str = "setup";
 
 /// Only Settings' webview (and the setup's, its first-run steps) writes an agent's config or a
@@ -207,6 +206,7 @@ pub fn run() {
                     #[cfg(windows)]
                     windows_drop::file_drop_hover,
                     runtime::current_view,
+                    packs::cast_sheet,
                     #[cfg(any(target_os = "linux", windows))]
                     questions::text_question_status,
                     #[cfg(any(target_os = "linux", windows))]
