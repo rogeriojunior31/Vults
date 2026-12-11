@@ -21,6 +21,8 @@
     { "id": "juggernaut", "look": "warrior-juggernaut", "species": "gyps-himalayensis", "group": "2", "label": "Avalanche Juggernaut · Himalayan vulture" },
     { "id": "headsman", "look": "warrior-headsman", "species": "torgos", "group": "2", "label": "Gallows Headsman · Lappet-faced vulture" },
     { "id": "warden", "look": "warrior-warden", "species": "gyps-fulvus", "group": "2", "label": "Gravebell Warden · Griffon vulture" },
+    { "id": "forgemaster", "look": "warrior-forgemaster", "species": "vultur", "group": "2", "label": "Caldera Forgemaster · Andean condor" },
+    { "id": "warchief", "look": "warrior-warchief", "species": "papa", "group": "2", "label": "Totem Warchief · King vulture" },
     { "id": "necromancer", "look": "warrior-necromancer", "species": "necrosyrtes", "group": "3", "label": "Gravecaller Necromancer · Hooded vulture" },
     { "id": "lich", "look": "warrior-lich", "species": "sarcogyps", "group": "3", "label": "Ashen Lich · Red-headed vulture" },
     { "id": "revenant", "look": "warrior-revenant", "species": "gyps-coprotheres", "group": "3", "label": "Barrow Revenant · Cape vulture" },

@@ -2270,6 +2270,8 @@ export default {
   "Avalanche Juggernaut · Himalayan vulture": "Juggernaut de la Avalancha · Buitre del Himalaya",
   "Gallows Headsman · Lappet-faced vulture": "Verdugo de la Horca · Buitre orejudo",
   "Gravebell Warden · Griffon vulture": "Guardián de la Campana Fúnebre · Buitre leonado",
+  "Caldera Forgemaster · Andean condor": "Maestro Forjador de la Caldera · Cóndor andino",
+  "Totem Warchief · King vulture": "Cacique Tótem · Zopilote rey",
   "Era I": "Era I",
   "Era II": "Era II",
   "Gravecaller Necromancer · Hooded vulture": "Nigromante Llamatumbas · Alimoche sombrío",

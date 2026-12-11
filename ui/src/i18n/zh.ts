@@ -2270,6 +2270,8 @@ export default {
   "Avalanche Juggernaut · Himalayan vulture": "雪崩巨锤 · 高山兀鹫",
   "Gallows Headsman · Lappet-faced vulture": "绞架刽子手 · 肉垂秃鹫",
   "Gravebell Warden · Griffon vulture": "丧钟守卫 · 兀鹫",
+  "Caldera Forgemaster · Andean condor": "火山口锻造大师 · 安第斯神鹫",
+  "Totem Warchief · King vulture": "图腾酋长 · 王鹫",
   "Era I": "第一纪元",
   "Era II": "第二纪元",
   "Gravecaller Necromancer · Hooded vulture": "唤墓死灵法师 · 冠兀鹫",
