@@ -1,0 +1,214 @@
+# Architecture audit: characters, connectors and extensions
+
+Date: 2026-12-11. Read-only audit by four parallel agents (art pipeline, animation engine and tests,
+app integration, connectors and extension points), with the key claims re-checked by hand. Nothing was
+changed. Paths are from the repository root; `v3/` is `design/mascots/warriors/v3/`.
+
+Goal: make it easy to add pixel art and new character types, add connections, and ship plug-ins or
+extensions, without breaking the rules that never bend (CLAUDE.md).
+
+## 1. How it works today
+
+### 1.1 Authoring a warrior (design side)
+
+- `v3/build.sh` concatenates ~45 JS files into one script inside `page.html` → `index.html` (the
+  preview page). `v3/export.mjs` runs the same files in a Node `vm` and writes one sheet per warrior to
+  `ui/src/character/casts/warriors/<id>.json`.
+- A body is a run-length grid (`"8. 5h k 2y k 7v"`, `core.js:94`), 30×36 or 40×48 for Era II, with
+  region chars mapped to 4-step ramps; shading is procedural (`shade()`, `core.js:1014`).
+- A frame is a sparse override object (`moves, legs, head, lean, band, blink, glow, recolor, vfx, fx,
+  under, draw, dx, dy, ms`, …) read by `pose()`/`render()` (`anim.js:245,274`). Clips are code:
+  closures, hash noise and `pix()` pictures.
+- Everything registers into mutable globals keyed by the display name: `WARRIORS.push`,
+  `Object.assign(RAMPS, …)`, `UNIQUE["Avalanche Juggernaut"]`, `BIRDS`, `HEADS`, `WEAPONS`, `CLASS`
+  in `page.html`. `UNIQUE` itself is declared inside `cleric.js:4`, so file order matters.
+
+A new warrior touches ~10 places by hand: era body file (or `core.js` for Era I/II), his own clip file,
+`build.sh`, `page.html` (CLASS map and era prose), `flock.js` if the species is new, `cast.json`,
+three i18n catalogs, then three generate steps (`build.sh`, `export.mjs`,
+`VULTS_REGEN=1 cargo test -p vults-core view_ts`). A replaced warrior also needs a hand-written alias in
+`crates/core/src/looks.rs:296-302`.
+
+### 1.2 The app side
+
+- A cast is already a data-only pack: `ui/src/character/casts/<id>/cast.json` + one sheet per member
+  (`DrawnSheet`, `ui/src/character/drawn/sheet.ts:67-80`).
+- But it is build-time only: `crates/core/build.rs` turns every `cast.json` into a static `DRAWN` table;
+  `Outfit::Figure(&'static str)` and `Cast(&'static str)` only know that table; `view.gen.ts` carries the
+  looks as a TS union; the UI finds casts with `import.meta.glob` (`casts/index.ts:40-41`).
+- The seam is good: `drawnPack(members, loaders)` (`drawn/pack.ts:30`) takes loader functions, so a
+  runtime pack only needs loaders that fetch through the app.
+
+### 1.3 Connections and extension-like mechanisms
+
+| Mechanism | Interface | Registration |
+|---|---|---|
+| Connectors | `Connector` trait (`crates/connectors/src/lib.rs:227`) | compile-time `all()`; id repeated in `ui/src/connectors.ts`, `safe_url.rs` HOSTS, `scripts/network-allowlist.txt`, and an undocumented budget arm in `app/src/gate.rs:191` (any other id gets budget 0) |
+| Agents | `Agent` + `AgentDriver` traits | static `ALL` table (`crates/agents/src/registry.rs:117`), generates TS |
+| Chat providers | data (`crates/chat/src/providers.rs:39`) | compile-time list |
+| Skill packs | `catalog.json` pinned by commit + SHA-256, text only | compiled-in catalog, install via gate `SKILL_PACKS`, store table, Nest UI |
+| Labs | `LABS` table (`crates/core/src/labs.rs:46`) | compile-time, generates TS |
+| Casts | `cast.json` folder | build-time glob (Rust + Vite) |
+
+No general plug-in system exists. Skill packs and casts are the two closest models.
+
+## 2. Problems, by priority
+
+### P1: blocks the goal
+
+1. **Characters are code, not data.** Clips are JS closures in one concatenated global script; adding
+   or renaming a warrior means ~10 manual edits, and the display name is the key everywhere
+   (renaming ≈ 8+ edits). The id is derived from the last word of the name (`export.mjs:23`), so ids
+   differ from file names (`punk.js` → `grenadier`).
+2. **Casts cannot load at runtime.** Static `&'static str` in core, generated TS union, Vite globs and
+   i18n catalogs all assume a built-in cast. A user/pack cast is impossible today.
+3. **Almost no validation.** An unknown region char paints `#ff00ff` silently (`core.js:1037`), rows
+   overflow are truncated, mistyped frame keys are ignored, ink outside the tile is clipped silently,
+   unknown vfx kinds are ignored and unknown fx glyphs crash. The weapon check (`weapons.js:54-87`) is
+   printed into the page, never asserted. No `scripts/check-*` touches warriors.
+4. **Connectors need code in five places**, one undocumented (`gate.rs:191`), and `Secret` is a closed
+   enum, so a credentialed connector needs a new variant.
+
+### P2: cost and fragility
+
+5. **Duplication.** The frame merge `P` is copied into 20 files, the `F/mix/step/keys` easing into 13,
+   arm factories into ~20, the row encoder `G` into 6 (only 2 validate width), the wing helpers
+   (`wingRows`, `WF/WL/WS/FW/SFW`) into 5 files with small differences. Warrior code is ~13,000 lines
+   against ~2,100 lines of engine.
+6. **The clip-set assembly is written three times** (`export.mjs:199`, the act.html heredoc in
+   `build.sh`, `page.html:106`) and the clip-name lists twice; they already drifted. The required-clip
+   list in `crates/core/src/cast_tests.rs:39-64` (24) differs from `export.mjs` CLIPS (25).
+7. **Order and global state.** Mutable `W/H/CW/CH` via `useSize`, `AW` frozen at load, `bigger()` must
+   run after the clips it scales and does not scale `moves`, `under` or `hide`, `transformFly` only
+   runs automatically for files loaded before `transform.js`, roster order comes from file order plus a
+   `splice` (`wing.js:496`).
+8. **Effects are closed.** `drawVfx`, `drawGear`, `GLYPHS` are if/else chains; a new kind touches four
+   or more switch sites (`anim.js`, `actions.js`, `transform.js:258`, `export.mjs:152`).
+9. **Size.** The warriors cast is 14 MB (335–706 KB per sheet, full + small copies, no run-length
+   encoding), bundled into the app.
+
+### P3: drift and hygiene
+
+10. `scripts/check-file-size.mjs` only scans `app/src`, `crates`, `ui/src`, so `v3/core.js` (1123),
+    `crypt.js`, `guns.js` are over the 800-line ceiling unchecked.
+11. Docs: `drawn/sheet.ts:63` points to a missing `docs/contributing/characters.md`;
+    `docs/guide/island.md:46` says twenty-five figures (there are 30); `NEW-WARRIOR.md` says
+    `cargo build` where the regen is a test. Wider: ADRs 0001-0006 were removed on purpose (commit
+    `14144c76`, "CLAUDE.md keeps the rules"), yet about 150 comments still cite ADR 0002, 0004, 0005
+    and 0006; they should point at `docs/safety.md`, CLAUDE.md or the code that holds each rule.
+12. Core reads UI files at build/test time (`crates/core/build.rs`, `cast_tests.rs:4`,
+    `looks.rs:672`), a layering leak `check-layers.sh` cannot see (it checks crate deps only).
+13. Zeca is a separate Python pipeline (`design/mascots/zeca/zeca.py`, 1,774 lines) against the
+    no-Python rule for the product (it is design-time only, but it is a second authoring system).
+
+## 3. Target architecture
+
+### 3.1 One pack format: "Vults packs"
+
+A `pack.json` manifest parsed with `deny_unknown_fields` in a new Core-layer crate `crates/packs`
+(validation only, no IO):
+
+```
+{ "schema": 1, "id": "warriors", "kind": "character", "version": "1.4.0",
+  "title": "Vults Warriors", "author": "…", "license": "MIT", "vults": ">=0.N",
+  "files": { "cast.json": "<sha256>", "knight.json": "<sha256>", … },
+  "permissions": [], "i18n": { "pt-BR": {…}, "es": {…}, "zh": {…} },
+  "replaces": { "warrior-mercenary": "warrior-cardsharp", "warrior-hacker": "warrior-wing" } }
+```
+
+Kinds:
+
+1. **character**: data only (today's `cast.json` + sheets). Ids are prefixed by the pack id; species
+   must be known flock species; size caps; the retired/replaced map moves out of `looks.rs` into
+   `replaces`.
+2. **skills**: today's skill pack under the common manifest.
+3. **connector (declarative)**: read-only HTTPS GETs, a mapping from JSON to `Snapshot`/`Row`/`Event`,
+   an interval, run by a generic `DeclarativeConnector` that implements `Connector`, so every request
+   still goes through `poll_admitted` and the gate. Permissions `net:<host>` and `secret:<pack-id>`
+   (a new `Secret::Pack(id)`). CLI-backed connectors (`gh`, `glab`) stay compiled in: a
+   manifest-chosen spawn would break `check-network.sh`.
+4. Later: `theme`, `sound` (data).
+
+Never allowed: executable code of any kind (JS in the webview, native libraries, scripts, hooks),
+spawning processes, raw sockets, non-HTTPS or loopback hosts, remote writes (at first), answering
+permissions or touching agent configs, reading other secrets, shadowing built-in ids. WASM is not
+justified now: a new runtime, memory and start-up cost; revisit only if declarative connectors prove
+too weak.
+
+Discovery: built-in packs compiled in as today; user packs in
+`$XDG_DATA_HOME/vults/packs/<id>/<version>/`, from a curated catalog pinned per release (the skill-pack
+model); sideloading a folder behind a Lab. Validation on install and every load: schema, hashes,
+license allowlist, paths inside the folder, size caps, character checks, connector mapping types.
+Consent recorded in `consents` (`kind = "pack"`, `subject = id@version`); install/remove audited;
+an update that widens permissions asks again. The gate reads budgets and switches for `pack:<id>`
+from the registry, which also removes the hard-coded `gate.rs:191` arm. One "Packs" page in the Nest
+generalises `ui/src/surfaces/nest/skill-packs.ts`.
+
+### 3.2 Characters as data
+
+- **Authoring format** per character: `body.json` (grid as plain rows, palette with namespaced ramps,
+  regions, views, parts such as head, eyes and arms, weapon, bird, list head) and `clips.json` (clip →
+  frames of named ops such as `{ "weapon": [hx, hy, ang] }`, `"use": ["crouch", 4]`, `"$extend"` in place
+  of `P`).
+- **Procedural pieces stay code behind a small registry**: `register("wing", opts => pixels)`, muzzle
+  flash, snowfall, data bits, called from data as `["gen", "wing", { "open": 2, "edge": "chrome" }]`.
+  The era kits (`GK`, `TK`) and the wing helpers become modules of that registry (ES imports, not
+  concatenation).
+- **Effects through registries**: `vfx`, `draw` and `fx` kinds register their draw, scale, centre and
+  fly-end functions once; unknown kinds are an error.
+- **One loader** validates and builds the clip set; the preview page, the act page and the exporter all
+  use it, so the three copies of the assembly and the two clip-name lists collapse into one.
+- **The id, class, label and era live once in `body.json`**; `cast.json`, the i18n keys and the page's
+  CLASS map are generated from it.
+
+### 3.3 Runtime casts in the app
+
+- Core: `Cast` and `Outfit::Figure` hold owned or interned strings; the registry arrives as data
+  (`Input::SetCasts(Vec<CastManifest>)`), with the static `DRAWN` table as the built-in default; core
+  stays free of IO. Fallbacks stay: unknown cast → `vults`, unknown look → `auto`, `replaces` applied
+  on parse.
+- App: finds packs (built-in + user folder), validates, sends manifests to the core, serves sheets to
+  the UI through a Tauri command (the CSP stays `connect-src 'self' ipc:`).
+- UI: `casts/index.ts` gets loaders from the app instead of `import.meta.glob` for user packs; labels
+  fall back to the pack's own i18n, then English; `TALLEST = 48` becomes per cast.
+
+## 4. Migration, in phases
+
+Each phase ships on its own and keeps every warrior pixel-identical (checked by exporting before and
+after and comparing the JSON byte for byte).
+
+1. **Guard rails (small, no format change).** A `scripts/check-warriors.mjs` over the existing vm
+   harness: every frame inside its tile, weapon identical across frames (assert `weaponCheck`), every
+   required clip present in `clips` and `small.clips`, palette under the key cap and free of `A K z`,
+   no `#ff00ff`, `ms > 0`, known fx/vfx/draw kinds, deterministic output. One clip-name list shared by
+   `export.mjs`, the page and `cast_tests.rs`. Extend `check-file-size.mjs` to `design/**/*.js` with a
+   baseline. Fix the doc drift (characters.md, island.md count, NEW-WARRIOR regen step).
+
+   **Done (2026-12-11):** `scripts/check-warriors.mjs` (in CI and CLAUDE.md) checks every clip, frame
+   times, known vfx/draw/fx kinds, no `#ff00ff`, no body cut by the tile, the same weapon in every
+   frame, and that the sheets on disk are byte-identical to a fresh export. It found 120 frames that
+   predate it (119 bodies cut by the tile, most a toe row lost when a frame drops the body by 1, and
+   one Dusk Hunter `run` frame with a shorter glaive), kept in `scripts/warriors-baseline.json`, which
+   may only shrink. The exporter and the check share `design/mascots/warriors/v3/load.mjs`; the clip
+   names live in `ui/src/character/drawn/clips.json`, read by both and by `cast_tests.rs`.
+   `check-file-size.mjs` covers `design/` (`.js`, `.mjs`, `.py`). The ADR citations are left for their
+   own change.
+2. **De-duplicate the engine.** One kit module with `P`, easing `F`, arm factories, `G` (with width
+   check), wings, crew; the clip-set assembly in one function; `bigger()` scales `moves`, `under` and
+   `hide`; `transformFly` applied by the loader, not by file order; ids explicit instead of last word.
+3. **Data format for bodies, then clips.** Move bodies to `body.json` first (they are already near
+   data), generate `cast.json`, CLASS and i18n keys from them; then move clips one warrior at a time,
+   with `gen` calls for procedural parts. Move `replaces` out of `looks.rs`.
+4. **Pack manifest and runtime casts.** `crates/packs`, interned looks in core, app-side discovery and
+   sheet serving, the Packs page; skill packs migrate onto the same manifest and store table.
+5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
+   registry, consent and audit; port Gitea as the proof (GitHub and GitLab stay CLI-backed).
+6. **Size.** Run-length encode sheets and drop the `small` copy if it can be derived at load; ship big
+   casts as downloadable packs on a click instead of bundling all 14 MB.
+
+## 5. Open questions for the owner
+
+- Should user packs be allowed at all at first, or only a curated catalog per release?
+- Is a design-time authoring tool (an editor page that writes `body.json`/`clips.json`) wanted, or is
+  hand-editing data files enough?
+- Should Zeca move to the same format, retiring `zeca.py`?
