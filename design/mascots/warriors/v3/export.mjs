@@ -26,8 +26,9 @@ const CLIPS = ["idle", "think", "read", "search", "edit", "run", "approval", "qu
   "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "plan", "subagent", "web", "signature"];
 // The later clips, exported when a warrior has them: the island plays its nearest clip for one who
 // does not (director.ts, NEAREST_STEP).
-const EXTRA = ["heavy", "stumble", "yawn", "stopped", "waiting", "celebrate", "cops", "hurry"];
-const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web", "heavy", "waiting", "cops", "hurry"]);
+// crew1-3: the figure's company, one, two or three of them, as its session runs that many subagents.
+const EXTRA = ["heavy", "stumble", "yawn", "stopped", "waiting", "celebrate", "cops", "hurry", "crew1", "crew2", "crew3"];
+const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web", "heavy", "waiting", "cops", "hurry", "crew1", "crew2", "crew3"]);
 // Cells for the palette ('.' is empty): ASCII, then Greek and Cyrillic letters for the effects' many tints.
 // No A, K or z: the island paints A in the agent's band colour and K, z as the line (character/edge.ts).
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).filter((c) => c !== "΢");

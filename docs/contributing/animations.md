@@ -390,7 +390,7 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
   every clip the island plays, `plan`, `subagent` and `web` (a bird has none and plays `read` or
   `search`: `NEAREST_STEP` in `ui/src/character/director.ts`), the later clips a character has
   (`heavy` over its step when the context is 85% full, `waiting` at a usage limit, where a bird
-  sleeps, `yawn` for its doze, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
+  sleeps, `yawn` for its doze, `crew1` to `crew3` for a `subagent` step, its company coming out one for each running subagent, up to three, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
   flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
   warriors' into `ui/src/character/casts/warriors/`.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first
