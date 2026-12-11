@@ -2289,7 +2289,7 @@ export default {
   "Riot Grenadier · Palm-nut vulture": "暴乱掷弹兵 · 棕榈鹫",
   "Gold Chain Kingpin · White-backed vulture": "金链大佬 · 白背兀鹫",
   "Chrome Cyborg · Indian vulture": "铬合金赛博格 · 印度兀鹫",
-  "Neon Hacker · Slender-billed vulture": "霓虹黑客 · 细嘴兀鹫",
+  "Silicon Wing · Cinereous vulture": "硅之翼 · 秃鹫",
   "Gear Engineer · White-rumped vulture": "齿轮工程师 · 白腰兀鹫",
   "Drone Pilot · Lesser yellow-headed vulture": "无人机驾驶员 · 小黄头美洲鹫",
   "Era III": "第三纪元",

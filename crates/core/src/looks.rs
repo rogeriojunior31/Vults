@@ -293,8 +293,9 @@ impl Outfit {
             "auto" => Some(Outfit::Auto),
             "none" => Some(Outfit::None),
             _ if crate::flock::figure(id).is_some() => crate::flock::figure(id).map(Outfit::Figure),
-            // The Brass Mercenary, replaced by the Riverboat Cardsharp in his place in Era IV.
+            // Warriors replaced by a new one in their place: a profile saved with one wears the new one.
             "warrior-mercenary" => crate::flock::figure("warrior-cardsharp").map(Outfit::Figure),
+            "warrior-hacker" => crate::flock::figure("warrior-wing").map(Outfit::Figure),
             // A warrior of the first set, since retired: a profile saved with one keeps its bird, bare.
             "warrior-barbarian" | "warrior-sorcerer" | "warrior-assassin" | "warrior-vanguard" => {
                 Some(Outfit::None)

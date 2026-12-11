@@ -2289,7 +2289,7 @@ export default {
   "Riot Grenadier · Palm-nut vulture": "Granadeiro da Revolta · Abutre-das-palmeiras",
   "Gold Chain Kingpin · White-backed vulture": "Chefão da Corrente de Ouro · Grifo-de-dorso-branco",
   "Chrome Cyborg · Indian vulture": "Ciborgue Cromado · Grifo-indiano",
-  "Neon Hacker · Slender-billed vulture": "Hacker Neon · Grifo-de-bico-fino",
+  "Silicon Wing · Cinereous vulture": "Asa de Silício · Abutre-preto",
   "Gear Engineer · White-rumped vulture": "Engenheiro das Engrenagens · Grifo-de-garupa-branca",
   "Drone Pilot · Lesser yellow-headed vulture": "Piloto de Drone · Urubu-de-cabeça-amarela",
   "Era III": "Era III",

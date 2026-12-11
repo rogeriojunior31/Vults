@@ -159,10 +159,15 @@ fn a_retired_warrior_keeps_its_bird_bare() {
 
 #[test]
 fn a_replaced_warrior_becomes_the_one_in_his_place() {
-    // A profile saved with the Brass Mercenary wears the Riverboat Cardsharp, who took his place.
-    assert_eq!(
-        serde_json::from_value::<Outfit>(serde_json::json!("warrior-mercenary")).ok(),
-        Outfit::parse("warrior-cardsharp")
-    );
-    assert!(Outfit::parse("warrior-cardsharp").is_some());
+    // A profile saved with the Brass Mercenary or the Neon Hacker wears the one who took his place.
+    for (old, new) in [
+        ("warrior-mercenary", "warrior-cardsharp"),
+        ("warrior-hacker", "warrior-wing"),
+    ] {
+        assert!(Outfit::parse(new).is_some());
+        assert_eq!(
+            serde_json::from_value::<Outfit>(serde_json::json!(old)).ok(),
+            Outfit::parse(new)
+        );
+    }
 }

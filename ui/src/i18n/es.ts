@@ -2289,7 +2289,7 @@ export default {
   "Riot Grenadier · Palm-nut vulture": "Granadero del Motín · Buitre palmero",
   "Gold Chain Kingpin · White-backed vulture": "Capo de la Cadena de Oro · Buitre dorsiblanco africano",
   "Chrome Cyborg · Indian vulture": "Cíborg Cromado · Buitre indio",
-  "Neon Hacker · Slender-billed vulture": "Hacker Neón · Buitre picofino",
+  "Silicon Wing · Cinereous vulture": "Ala de Silicio · Buitre negro",
   "Gear Engineer · White-rumped vulture": "Ingeniero de Engranajes · Buitre dorsiblanco bengalí",
   "Drone Pilot · Lesser yellow-headed vulture": "Piloto de Dron · Aura sabanera",
   "Era III": "Era III",

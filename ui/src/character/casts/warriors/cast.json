@@ -36,7 +36,7 @@
     { "id": "kingpin", "look": "warrior-kingpin", "species": "gyps-africanus", "group": "4", "label": "Gold Chain Kingpin · White-backed vulture" },
     { "id": "marksman", "look": "warrior-marksman", "species": "gypaetus", "group": "4", "label": "Ridgeline Marksman · Bearded vulture" },
     { "id": "cyborg", "look": "warrior-cyborg", "species": "gyps-indicus", "group": "5", "label": "Chrome Cyborg · Indian vulture" },
-    { "id": "hacker", "look": "warrior-hacker", "species": "gyps-tenuirostris", "group": "5", "label": "Neon Hacker · Slender-billed vulture" },
+    { "id": "wing", "look": "warrior-wing", "species": "aegypius", "group": "5", "label": "Silicon Wing · Cinereous vulture" },
     { "id": "engineer", "look": "warrior-engineer", "species": "gyps-bengalensis", "group": "5", "label": "Gear Engineer · White-rumped vulture" },
     { "id": "pilot", "look": "warrior-pilot", "species": "burrovianus", "group": "5", "label": "Drone Pilot · Lesser yellow-headed vulture" },
     { "id": "ronin", "look": "warrior-ronin", "species": "gypaetus", "group": "5", "label": "Plasma Ronin · Bearded vulture" },
