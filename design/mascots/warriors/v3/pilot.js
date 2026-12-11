@@ -11,13 +11,13 @@
 {
   const NAME = "Drone Pilot";
   const { CY, CY2, CYD, MAG, RED, GREEN, WHITE, INK, SPARK, AMBER, P, bang, smoke, bits, check, ask, battery } = TK;
-  const BODY = "#30343f", ROTOR = ["#c8d0da", "#5a6472"], COP = "#3a6aff";
+  const BODY = "#6a7486", SHELL = "#e6e6ec", POD = "#363c48", ROTOR = ["#c8d0da", "#5a6472"], COP = "#3a6aff";
   // The controller in his hands: the page checks it is the same in every frame that shows it.
   WEAPONS[NAME] = { name: "drone controller", chars: "CkA", cols: [21, 29], pivot: [25, 15], angle: 0 };
 
   // His arms: a flight-suit sleeve (3 px) and a black glove; `up` shows the palm. A drawn arm takes the
   // hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "flightS", null, 1], ["glove", x, y, "black", up]] });
+  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "pilotS", null, 1], ["glove", x, y, "black", up]] });
   const LH = arm(6, 11, { chars: "aRH", rows: [11, 20], cols: [4, 6] });
   const RH = arm(18, 10, { chars: "aRHCkeA", rows: [10, 20], cols: [18, 29] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -25,8 +25,8 @@
   const TAP = { rows: [27, 35], cols: [12, 19], dy: -1 };
 
   // The drone off his shoulder, and the drone drawn at (x, y): its rotors in frame k, its light in `m`.
-  const NODRONE = { drop: { chars: "qQeOm", rows: [0, 4], cols: [20, 29] } };
-  const drone = (x, y, k = 0, m = RED) => pix(x, y, ["qqqq.qqqq", ".Q....Q..", "mQQQeQQQ.", ".QQQQQQ..", "...O....."], { q: ROTOR[k % 2], Q: BODY, m, e: CY, O: CY });
+  const NODRONE = { drop: { chars: "qQeOmXZ", rows: [0, 4], cols: [20, 29] } };
+  const drone = (x, y, k = 0, m = RED) => pix(x, y, ["qqq...qqq", ".X.ZZZ.X.", "mQQZZZQQe", ".QQQQQQQ.", "...XOX..."], { q: ROTOR[k % 2], Q: BODY, Z: SHELL, X: POD, m, e: CY, O: CY });
   const AT = (x, y, k, m, more = {}) => P(NODRONE, { vfx: drone(x, y, k, m) }, more);
   const SPIN = (n) => ({ recolor: { q: ROTOR[n % 2] } });
   const STICK = (k) => ({ recolor: { k: k ? CY2 : "#7a8496" } });
@@ -103,7 +103,7 @@
   ];
 
   // Fail: the drone sputters and drops out of the air; a rotor comes off and it smokes on the ground.
-  const wreck = pix(22, 32, ["..q..QQQ.", "mQQQeQQQq", ".QQQQQQ.."], { q: ROTOR[1], Q: BODY, m: "#5a2a2a", e: CYD });
+  const wreck = pix(22, 32, ["..q..ZZQ.", "mQQZZQQQq", ".QQQQQQX."], { q: ROTOR[1], Q: BODY, Z: "#a8a8b4", X: POD, m: "#5a2a2a", e: CYD });
   FAIL[NAME] = [
     AT(21, 1, 0, RED, { fx: [["spark", 25, -2, SPARK]], ms: 120 }),
     AT(22, 6, 1, RED, { head: [0, 1], ms: 100 }),
@@ -224,7 +224,7 @@
     // Gaping: he yawns and the drone sags in the air, rotors slowing.
     gape: { loop: true, frames: [
       F({ view: BARE, at: [21, 1, 0, "#5a2a2a"], head: [0, -1], blink: 1, ms: 300 }),
-      F({ view: BARE, at: [21, 3, 1, "#5a2a2a"], head: [0, -1], blink: 1, moves: [{ chars: "bB", rows: [6, 7], cols: [20, 24], dy: 1 }], vfx: [["dots", INK, 20, 6, 21, 6, 22, 6]], ms: 600 }),
+      F({ view: BARE, at: [21, 3, 1, "#5a2a2a"], head: [0, -1], blink: 1, moves: [{ chars: "Bb", rows: [7, 8], cols: [21, 26], dy: 1 }], vfx: [["dots", INK, 21, 7, 22, 7, 23, 7, 24, 7]], ms: 600 }),
       F({ view: BARE, at: [21, 1, 0, RED], blink: 1, ms: 300 }),
       F({ view: BARE, ms: 400 }),
     ] },
@@ -260,8 +260,8 @@
 
     // Context nearly full: turned to you, the drone strains under a crate far too big for it, sinking a
     // step at a time, its battery running into the red; he gets both gloves up under the crate to hold it off his head.
-    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => F({ view: FRONT, lh: [6, -2 + n, 1], rh: [19, -2 + n, 1], at: [9, -12 + n, n, n >= 3 ? RED : AMBER],
-      head: [0, n >= 2 ? 1 : 0], band: n >= 2 ? 1 : 0, vfx: [...pix(8, -7 + n, ["cccccccccc", "cCCCCCCCCc", "cccccccccc"], { c: "#a87a40", C: "#7a5028" }), ...battery(22, -10, n >= 2 ? 1 : 2)], ms: n === 3 ? 600 : 400 })) },
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => F({ view: FRONT, lh: [6, -2 + n, 1], rh: [19, -2 + n, 1], at: [9, -8 + n, n, n >= 3 ? RED : AMBER],
+      head: [0, n >= 2 ? 1 : 0], band: n >= 2 ? 1 : 0, vfx: [...pix(8, -5 + n, ["cccccccccc", "cCCCCCCCCc", "cccccccccc"], { c: "#a87a40", C: "#7a5028" }), ...battery(22, -8, n >= 2 ? 1 : 2)], ms: n === 3 ? 600 : 400 })) },
     // A tool failed and the job goes on: a gust knocks the drone sideways; he fights the sticks, it
     // wobbles, he trims it level and flies on.
     stumble: { loop: false, frames: [
@@ -277,7 +277,7 @@
     // run down, and he folds his arms.
     yawn: keys(false, [
       { view: BARE, ms: 160 },
-      { view: BARE, lh: [3, 2], rh: [21, 2], at: [21, -2, 0, RED], head: [0, -1], in: 1, moves: [{ chars: "bB", rows: [6, 7], cols: [20, 24], dy: 1 }], vfx: [["dots", INK, 20, 6, 21, 6, 22, 6]], ms: 600 },
+      { view: BARE, lh: [3, 2], rh: [21, 2], at: [21, -2, 0, RED], head: [0, -1], in: 1, moves: [{ chars: "Bb", rows: [7, 8], cols: [21, 26], dy: 1 }], vfx: [["dots", INK, 21, 7, 22, 7, 23, 7, 24, 7]], ms: 600 },
       { view: BARE, lh: [3, 2], rh: [21, 2], at: [14, -5, 1, RED], head: [0, -1], ms: 300 },
       { view: BARE, ...FOLD, at: [8, -4, 1, "#5a2a2a"], in: 1, ms: 300 },
       { view: BARE, ...FOLD, at: [8, -4, 1, "#5a2a2a"], head: [0, 1], ...VISOR("#16607a"), ms: 900 },
@@ -320,8 +320,92 @@
 
   BIRDS[NAME] = TK.bird("burrovianus");
   HEADS[NAME] = { rows: [
-    "..hhhh...", ".hhhhhh..", "hhhVVVV..", "hhyVVVVbb", ".hyyyyybB", "...jHj...",
-  ], pal: { h: "#e6e6ec", V: "#2a90b0", y: "#f0c450", b: "#e8d8b0", B: "#a88a60", j: "#3e6468", H: "#3e6468" } };
+    "..hhhh...", ".hhhhhh..", "hhhVVVV..", "hhyVVVnbb", ".hyyyobbB", "...jHj...",
+  ], pal: { h: "#e6e6ec", V: "#2a90b0", y: "#f0c450", o: "#f0902e", n: "#d0601e", b: "#cdb58e", B: "#8a7050", j: "#3e6468", H: "#3e6468" } };
   const war = WARRIORS.find((w) => w.name === NAME);
   UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
+}
+// The Drone Pilot's wings. Under the flight suit he is still the lesser yellow-headed vulture, a calm
+// glider: his wings stay folded at his sides through most of the day, while the drone does the work. When
+// they open they show the bird's two tones: black coverts on top, and under them the long silver-grey
+// flight feathers that make the species shine when it tilts over the grass. Drawn under him (`under`),
+// so the helmet, the beak and the controller stay in front. He opens them only when the bird would: a
+// rouse to shake the feathers, both spread wide to the sun, mantled behind the laser in a threat, jerked
+// open in a fright, stretched in the yawn, flicked out on the dance steps, up with his fists when the
+// checks pass, and beating as the thrusters lift him off.
+{
+  const NAME = "Drone Pilot";
+  // The folded wings' own black (ramp black), and the silver-grey of the flight feathers.
+  const WINGC = { W: "#1e1d24", Y: "#2b2a33", v: "#3b3a46", y: "#55545f", s: "#6e7380", S: "#9aa0ac" };
+  // A wing as rows: the leading edge rises from the root (w-1, root) to the wrist (0, 0); black scalloped
+  // coverts along it, then the silver flight feathers in rows of quills; the primaries hang under the
+  // outer wing and end in separate dark fingers.
+  const wingRows = (w, h, root) => Array.from({ length: h }, (_, y) => {
+    const r = y <= root ? Math.round((y / root) * (w - 1)) : Math.max(1, w - 1 - Math.round(((y - root) * (w - 1)) / (h - root)));
+    return Array.from({ length: w }, (_, x) => {
+      if (x > r) return ".";
+      if (y >= h - 4 && x % 2) return ".";
+      if (y >= h - 2 && x % 4 === 2) return ".";
+      const d = r - x;
+      if (y <= root && d === 0) return "y";
+      if (y <= root + 2 && d >= 1 && d <= 3) return (x + y) % 2 ? "v" : "Y";
+      if (y <= root + 4 && d >= 4) return (x + y) % 3 ? "W" : "Y";
+      if (y >= h - 2) return "Y";
+      if (y >= h - 5) return x % 2 ? "S" : "Y";
+      return x % 2 ? "s" : "W";
+    }).join("");
+  });
+  const flip = (rows) => rows.map((r) => [...r].reverse().join(""));
+  // The shoulders the wings grow from: (5, 10) and (20, 10). 2 raised and spread, 1 half open (mantled),
+  // 3 spread level. Narrow enough that the tips stay inside the frame.
+  const SHAPE = { 2: [9, 24, 10], 1: [7, 18, 6], 3: [9, 20, 5] };
+  const wingL = (open) => { const [w, h, root] = SHAPE[open]; return pix(5 - (w - 1), 10 - root, wingRows(w, h, root), WINGC); };
+  const wingR = (open) => { const [w, h, root] = SHAPE[open]; return pix(20, 10 - root, flip(wingRows(w, h, root)), WINGC); };
+  const WF = (open) => [...wingL(open), ...wingR(open)];
+  // The folded wings leave the drawing while the open ones show (the near one, the far one, or both).
+  const FL = { chars: "WwM", rows: [10, 30], cols: [0, 4], dy: 40 }, FR = { chars: "WwM", rows: [10, 30], cols: [17, 24], dy: 40 };
+  // A shrug: the folded wings lift a pixel.
+  const SHRUG = [{ chars: "WwM", rows: [10, 30], cols: [0, 4], dy: -1 }, { chars: "WwM", rows: [10, 30], cols: [17, 24], dy: -1 }];
+  const open = (f, under, hide = [FL, FR]) => ({ ...f, moves: [...(f.moves ?? []), ...hide], under: [...(f.under ?? []), ...under] });
+  // With the controller out (the main view) his far wing stays folded behind it, and only the near one opens.
+  const openW = (f, shape) => (f.side ? open(f, WF(shape)) : open(f, wingL(shape), [FL]));
+  // Down shaken loose, and the dust off the ground.
+  const down = (s) => ["dots", "#c8ccd4", ...[[1, 14], [27, 9], [0, 20], [28, 17], [3, 6]].map(([x, y], k) => [x + ((s + k) % 3) - 1, y + s]).flat()];
+  const dust = (s) => ["dots", "#8a8494", 1 + s, 30 - s, 27 - s, 31 - s, 3, 26 + s, 25, 25 + s];
+
+  // Idle: after the drone's scan he rouses, as the bird does: a shrug, the wings shaken half open, a
+  // feather drifting off, and they fold again.
+  const I = IDLE[NAME];
+  IDLE[NAME] = [...I.slice(0, -2),
+    { moves: SHRUG, ms: 180 },
+    openW({ vfx: [dust(0)], ms: 140 }, 1), openW({ vfx: [down(0)], ms: 140 }, 3),
+    openW({ vfx: [down(2)], ms: 120 }, 1),
+    { moves: SHRUG, vfx: [down(4)], ms: 160 }, { vfx: [["dots", "#c8ccd4", 1, 27]], ms: 300 },
+    ...I.slice(-2)];
+
+  const U = UNIQUE[NAME];
+  Object.assign(U, {
+    // Basking: arms folded, both wings spread wide and held up to the sun, as a vulture warms itself.
+    sun: { ...U.sun, frames: U.sun.frames.map((f, k) => openW(f, k % 2 ? 3 : 2)) },
+    // Threatening: the wings mantled half open behind the red laser.
+    threat: { ...U.threat, frames: U.threat.frames.map((f, k) => openW(f, k === 1 ? 3 : 1)) },
+    // Startled: the wings jerk open with the jump and fall shut as the drone drifts back.
+    startle: { ...U.startle, frames: U.startle.frames.map((f, i) => (i === 0 ? openW(f, 3) : i === 1 ? openW(f, 1) : f)) },
+    // The yawn is a bird's stretch too: both wings up with the arms, then folded with them.
+    yawn: { ...U.yawn, frames: U.yawn.frames.map((f, i) => (i === 2 ? openW(f, 2) : i === 3 ? openW(f, 3) : i === 4 ? openW(f, 1) : f)) },
+    // Preening: the visor wiped clean, he rouses and shakes his feathers into place.
+    preen: { ...U.preen, frames: [...U.preen.frames.slice(0, -1),
+      openW({ side: "bare", vfx: [down(0)], ms: 140 }, 1), openW({ side: "bare", vfx: [down(2)], ms: 140 }, 3),
+      { side: "bare", moves: SHRUG, vfx: [down(4)], ms: 200 }, ...U.preen.frames.slice(-1)] },
+    // Dancing: a wing flicks out on each step, left, then right.
+    dance: { ...U.dance, frames: U.dance.frames.map((f, k) => (k === 0 ? open(f, wingL(1), [FL]) : k === 2 ? open(f, wingR(1), [FR]) : f)) },
+    // The checks passed: the wings go up wide with his fists while the drone loops overhead.
+    celebrate: { ...U.celebrate, frames: U.celebrate.frames.map((f, i) => (i >= 2 && i <= 5 ? openW(f, i % 2 ? 2 : 3) : i === 6 ? openW(f, 1) : f)) },
+  });
+
+  // Taking off: the wings beat as the thrusters lift him, until he turns into the bird.
+  const fly = U.fly;
+  let beat = 0;
+  const firstChange = fly.frames.findIndex((f) => f.dissolve);
+  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? openW(f, [1, 3, 2, 3][beat++ % 4]) : f)) };
 }

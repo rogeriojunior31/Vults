@@ -2,6 +2,8 @@ const K = "#15141a"; // outline: Zeca's, one step above the island's black
 
 // Ramps dark -> light, four whole steps; metal runs wide and cool, cloth narrow and warm.
 const RAMPS = {
+  pilot: ["#24403f", "#346060", "#4c8282", "#6ea8a4"],
+  pilotS: ["#3e6a6a", "#5a8c8a", "#7aaeaa", "#a0d0c8"],
   skinD: ["#221e26", "#3a3240", "#584c5c", "#7a6c7c"],
   gdown: ["#7e7464",  "#b2a890",  "#d8d0ba",  "#f2ede0"],
   gbeak: ["#4a4234",  "#7a6c52",  "#a8966e",  "#d0be92"],
