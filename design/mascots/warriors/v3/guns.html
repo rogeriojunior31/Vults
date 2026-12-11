@@ -71,6 +71,11 @@ const RAMPS = {
   rope:   ["#6a5430", "#8a7040", "#b0945a", "#d0b47a"],
   bronze: ["#3a2c14", "#6a5226", "#9a7a3a", "#c8a65a"],
   griffon:["#4a3420", "#6e4e30", "#967048", "#bc9466"],
+  obsid: ["#141118", "#251f2e", "#3b3249", "#5c5070"],
+  condH: ["#4a3638", "#7a5a5a", "#9e7c78", "#c4a09a"],
+  condC: ["#1e1418", "#3a282c", "#56383e", "#744e52"],
+  jade: ["#1a4a3a", "#2a7458", "#3ea67a", "#7ad8a8"],
+  vine: ["#1e3a1c", "#2e5a26", "#467e32", "#6aa648"],
 };
 const flat = (c) => ({ c });
 const GLINT = "#f6f8fb";
@@ -933,6 +938,47 @@ const WARRIORS = [
     // In profile, facing right: the clips that move him across the ground turn him with side: 1.
     side: [
       "13. 5z", "12. 7z 15. 4j", "11. z v 7Z 14. 4j", "11. 9z 17. j", "10. z 9Y z 13. 2x . j", "10. 12z 12. 3Q", "10. 7z 2s e 2s 6. F 4. Q 3q Q", "10. z v 10z 5. 2F 2. F . 5q", "9. 3z 8Z 3z 4. 2w . 2F 7q", "9. 5z v 5z 4p 3. 2w . 2w 7q", "9. 12Z 3p P 2. 2w . 2w 7q", "9. 11W z 2. 2P 9y 6q", "9. 12W 4. y G 6g y 6Q", "10. 10W 5. y G 6g y x 2j", "9. Y 3A z 3Z z 3A Y 3. y G 6g y 2x", "9. 3A 5z v z 3A 3. y G 6g y 2x", "8. 4A 8z a 2A 2. y G 6g y 2x", "8. 4A 8z A a A 2. y G 6g y 2x", "8. 5A 6Y 2A 2a 2. y G 6g y 2x", "8. A a 4A D 3f 3A 2a 2. y G 6g y 2x", "8. 6A D 3f 3A 2a D . y G 3g G 2g y 2x", "8. 6A D 3f 3A 2a 2D y G 2g G g G g y 2x", "8. 6A D 3f 3A 2a 2D y G 2g G g G g y 2x", "8. A Y 3d A D 3f 3A Y A . D y G 2g G g G g y 2x", "8. 5A 2d 4f 3Y 2f 3n g G 3g G y 2x", "8. A a 5A 4f 3Y 2f 3n g 5G y 2x", "8. 7A 4D 3Y 2D 3N 6g y 2x", "7. D 15d 2. y G 6g y 2x", "6. 2f A Y 12A Y 2. y G 6g y 2n", "5. 3D 15A 2. y G 6g y 2N", "5. 3f 11b 2Y 2b 2. y G 2g G 3g y 2n", "4. 4D 11b 2Y 2b 2. y G 3g G 2g y 2n", "3. 5f 3T 5A 7T 2. y 7G y 2x", "2. 6D 3T 5A 7T 2. y G 3g 2G g y 2x", ". 7f 3T 5d 7T 2. y G 3g G 2g y 2x", "8. 3T 5A 7T 2. y G 3g G 2g y 2x", "8. 3T 5d 7T 2. y G 3g G 2g y 2x", "8. 3T 5A 7T 2. y G 3g G 2g y 2x", "8. 3T i I 3i I i 2I 3T 2. y 7G y 2x", "8. 3T i I 3i I i 2I 3T 2. y G 6g y 2x", "8. 3T i 2Y 2i I i 2Y 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G 6g y 2x", "11. i I 3i I i 2I 3T 2. y G M g M 3g y 2x", "10. 6k . 5k 3. y G 2M 2g M g y 2x", "9. 16k y G 7y 2x", "9. 16k 9y 2x", "9. 16k 9. 2x",
+    ],
+  },
+  {
+    // Era II. An Andean condor, the great black-and-white vulture of the high Andes, as a smith of the
+    // volcano: armour of cooling obsidian split by glowing magma seams, a white ash ruff at the neck, the
+    // condor's bare head and comb under it; a hammer whose head is an anvil, its striking face still red.
+    name: "Caldera Forgemaster", species: "Andean condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      c: "condC", C: { ramp: "condC", tone: 3 }, H: "condH", n: { ramp: "condH", tone: 0 }, E: flat("#120c0c"), e: flat("#ffb03a"),
+      p: "pBeak", P: { ramp: "pBeak", tone: 0 }, q: { ramp: "pBeak", tone: 3 }, w: "ash", W: flat("#ecebef"), X: "obsid", x: { ramp: "obsid", tone: 0 },
+      o: { ramp: "obsid", tone: 3 }, m: flat("#ff6a1a"), M: flat("#ffb03a"), Y: flat("#fff0a8"), f: "black", F: { ramp: "black", tone: 0 }, b: "leather",
+      z: "beak", i: "iron", I: { ramp: "iron", tone: 0 }, h: "wood", S: { ramp: "steel", tone: 2 }, a: "ironD", A: { ramp: "ironD", tone: 0 },
+      g: flat("#ff6a1a"), G: flat("#ffb03a"), y: flat("#fff0a8"), u: "ironD", U: { ramp: "ironD", tone: 0 },
+    },
+    lamp: { x: 19.5, y: 17, r: 10, c: "#ff8030" },
+    glints: [[20, 1]],
+    rows: [
+      "17. 6c 17.", "16. c C 6c 16.", "3. o 10. 2H 8c 2H 10. o 3.", "3. o X 3. o 4. 4H 6c 4H 4. o 3. X o 3.", "2. X o X 2. X o 4. H E e 2H 4c 2H e E H 4. o X 2. X o X 2.", "2. 3X m 3X 4. 5H 4p 5H 4. 3X m 3X 2.", ". X o 3X m 3X 3. n 4H p 2q p 4H n 3. 3X m 3X o X .", ". 6X m 3X 3. n 3H p 2P p 3H n 3. 3X m 6X .", "3X m 4X m 3X 3. 2n H 4P H 2n 3. 3X m 4X m 3X", "4X m 4X m 2X . w W 2w 6n 2w W w . 2X m 4X m 4X", "5X 2m 5X 2w W 2w W 4w W 2w W 2w 5X 2m 5X", "12x w W 5w 2W 5w W w 12x", "2. 8x 2. 2w 12i 2w 2. 8x 2.", ". W w W w W w W w W 2. x i I 2i I 4i I 2i I i x 2. W w W w W w W w W .", ". 8f 3. X o 2X m 6X m 2X o X 3. 8f .", ". f F 3f F 2f 3. X o 3X m 4X m 3X o X 3. 2f F 3f F f .", "2. 8f 2. 5X a 4i a 5X 2. 8f 2.", "2. o 2X m 3X 3. 4X a 2M 2Y 2M a 4X 3. 3X m 2X o 2.", "2. 5X m X 3. 4X a M 4Y M a 4X 3. X m 5X 2.", "2. f F 2f F 2f 3. 2X m X a 2M 2Y 2M a X m 2X 3. 2f F 2f F f 2.", "2. 7f 3. X m 3X a 4i a 3X m X 3. 7f 2.", "2. 7f 3. 6X m 2X m 6X 3. 7f 2.", ". 10x . 16x . 10x .", ". 2X m 7X . X o 12X o X . 7X m 2X .", ". X o 4X m 2X 2. 4X m 6X m 4X 2. 2X m 4X o X .", ". 9X 2. 3X m 8X m 3X 2. 9X .", ". X m 7X 2. 16i 2. 2X x X x X x 2X .", ". 8X 3. i I 4i M 2Y M 4i I i 3. 2X x X x X x X .", ". 8X 3. 6b i 2M i 6b 3. 8X .", ". x X x X x X x 4. 16b 4. x X 2h X x X .", "2. x X x X x 5. 6b m 2M m 6b 5. x 2h X x 2.", "12. 6b m 2M m 6b 6. 2h 4.", "10. o 7X 4. 7X o 4. 2h 4.", "10. X m 6X 4. 6X m X 4. 2h 4.", "11. 7x 4. 7x 5. 2S 4.", "11. f F 2f F 2f 4. 2f F 2f F f 5. 2h 4.", "11. 7f 4. 7f 5. 2h 4.", "11. 2f F 3f 6. 3f F 2f 5. 2S 4.", "11. 2x m 3x 6. 2x m x g 3G y 4G y 2G g", "11. 2X m 3X 6. 3X g 12u S", "11. 3X m 2X 6. 2X m 2X 4u g 6u .", "11. 2X m 3X 6. 3X g 2X . 3u G 3u 3.", "11. 6i 6. 6i 2. 5u 4.", "11. 6x 6. 6x 2. u U u U u 4.", "10. 7z 6. 7z 7u 3.", "9. 8z 6. 6z 10u .", "9. 8z 6. 6z 2u S 4u S 2u .", "9. z . z . z 2. 2z 4. 2z 2. z . z 10U .",
+    ],
+    // In profile, facing right: the clips that move him across the ground turn him with side: 1.
+    side: [
+      "24. 4c 12.", "23. c C 5c 10.", "8. o 12. 5H 4c 10.", "8. o X 3. o 7. 7H 3c 9.", "7. X o X 2. X o 7. 5H E e 2H 2c 8.", "7. 3X m 3X 6. n 9H 4p 6.", "6. X o 3X m 3X 5. n 8H p 3q 2p 5.", "6. 6X m 3X 5. 2n 6H 3P p P p 5.", "5. 3X m 4X m 3X 5. 3n 4H n 4. p P 4.", "5. 4X m 4X m 2X 2. w W 2w 6n 11.", "4. 6X 2m 5X 2w W 2w W 2w W 2w 12.", "4. 13x w W 4w W 4w 12.", "6. 10x X 10i 13.", "8. 4X W w W w W w W w W w 6X 12.", "7. o 2X x 10f x 2X m 3X 12.", "7. 3X x f F 3f F 4f x 3X m 2X 12.", "6. 2X m X x 10f x 3X a 2M 12.", "6. 4X x o 3X m 3X o X x 2X a 2M Y 12.", "6. X m 2X x 5X m 4X x X a M Y 14.", "6. 4X x f F 2f F 4f X m 2X a 2M 13.", "5. 2X m 2X x 10f x 4X m X 12.", "5. 5X x 9f X x 2X m 3X 12.", "5. 5X 12x 6X 12.", "5. 2X m 2X o 2X m 6X o x X m 4X 12.", "5. 5X o 5X m 3X o x 3X m 2X 12.", "5. 8X m 7X x 6X 12.", "5. 5i 11X 7i 12.", "5. i I 3i x X x X x X x X x X x 3i M Y M 13.", "5. 5b 11X 7b 12.", "6. 4b x X x X x X x h x X x 6b 13.", "7. 3b . x X x X x X 3h . 6b 13.", "8. o 9X 4h 3X o 14.", "8. X m 10X 4h 2X 14.", "9. 13x h S h x 14.", "10. 4F 9f . 3h 13.", "10. 4F f F 3f F 3f 2. 2h S h 11.", "10. 4F 9f 4. 4h 9.", "11. 3F 2f F 5f 7. 3h 8.", "11. 4x m 6x 3. g 3G y 4G y 2G g 2.", "11. 5X m 5X 3. 13u S .", "11. 2X m 4X m 3X 5. 4u g 6u 2.", "11. 8X m 2X 7. 3u G 3u 4.", "11. 11i 8. 5u 5.", "11. 11x 8. u U u U u 5.", "10. 14z 5. 7u 4.", "9. 16z 3. 10u 2.", "9. 17z 2. 2u S 4u S 2u 2.", "8. z . 2z 4. z . z . z . 2z . z 2. 10U 2.",
+    ],
+  },
+  {
+    // Era II. A king vulture, the painted vulture of the American forests (orange, purple and red on a
+    // bare head, a white body), as the totem of the jungle: carved wood pauldrons set with jade, a jade
+    // chestplate, a skirt of black feathers, vines round his greaves; a war club of wood, jade and bone.
+    name: "Totem Warchief", species: "King vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    regions: {
+      T: flat("#e2572a"), Q: flat("#9a5aa8"), P: flat("#6a3a7a"), O: flat("#f0902e"), R: flat("#c8463a"), u: flat("#5a4a52"), k: flat("#1e1a1e"),
+      E: flat("#f4f0ea"), e: flat("#d0302a"), Y: flat("#f2c04a"), g: "legsG", G: { ramp: "legsG", tone: 0 }, w: "wood", D: { ramp: "wood", tone: 0 },
+      J: "jade", j: { ramp: "jade", tone: 3 }, r: flat("#c8463a"), B: "bone", V: "vine", v: { ramp: "vine", tone: 3 }, f: "snowH", F: "black",
+      b: "leather", z: "beak", x: "wood", K: "wood", L: { ramp: "wood", tone: 0 }, N: "jade", Z: flat("#c8463a"), s: "bone", U: "vine",
+    },
+    glints: [[21, 1]],
+    rows: [
+      "15. 10T 15.", "3. v 3. v 6. 12T 6. v 3. v 3.", "2. v V 2. v V 5. Q 4T 4O 4T Q 5. v V 2. v V 2.", "2. 8w 3. 2Q 2T 6O 2T 2Q 3. 8w 2.", ". 10w 2. Q e E 2Q 4O 2Q E e Q 2. 10w .", ". w 2J 3w 2J 2w 2. 5Q 4R 5Q 2. 2w 2J 3w 2J w .", ". w J D 3w J D 2w 3. P 3Q 4R 3Q P 3. 2w D J 3w D J w .", ". 4w r 5w 3. 4P 4k 4P 3. 5w r 4w .", ". 4w r 5w 4. 4Y 2k 4Y 4. 5w r 4w .", ". w 7D 2w . 4g 8Y 4g . 2w 7D w .", ". w D B D B D B D 2w 18g 2w D B D B D B D w .", ". 10w g G 3g G 6g G 3g G g 10w .", "2. 8w . J B 2J B 2J B 2J B 2J B 2J B J . 8w 2.", "2. 8F 2. 5w 6D 5w 2. 8F 2.", "2. 8F 2. w r 2w D w 4J w D 2w r w 2. 8F 2.", "2. 8F 2. 2w r D w 6J w D r 2w 2. 8F 2.", "2. 8g 2. 3w r 2J j 2J j 2J r 3w 2. 8g 2.", "2. 8F 2. 2w r D w 6J w D r 2w 2. 8F 2.", "2. 8F 2. w r 2w D w 4J w D 2w r w 2. 8F 2.", "2. 8g 2. 5w 6D 5w 2. 8g 2.", "2. 8J 2. 16D 2. 8J 2.", "2. 8w 2. w J 2w J 2w 2J 2w J 2w J w 2. 8w 2.", ". 10w . 16w . 10w .", ". w J 2w J 2w J 2w . 16D . 2w J 2w J 2w J w .", ". 10w . 2w r 2w r 4w r 2w r 2w . 10w .", ". 10V . 16w . 10V .", ". 8b 3. 16V 3. 8b .", ". 8b 3. V v 2V v 2V 2v 2V v 2V v V 3. 2b B b B b B b .", ". b B b B b B b 4. 6w 4J 6w 4. b B b B b B b .", "2. b B b B b 5. 6w 4J 6w 5. b B b B b 2.", "3. J 7. 5F 8w 5F 5. 2x 4.", "3. B 6. 6F w 2J 2w 2J w 6F 4. 2x 4.", "3. J 6. 6F 8w 6F 2. 6U 2.", "10. 6F w 2r 2w 2r w 6F . 8K .", "11. 5F 8w 5F 2. K 2N 2K 2N K .", "11. 5g . 6w . 5g 2. K L N 2K L N K .", "11. 4g 3. 4w 3. 4g 2. 3K 2Z 3K .", "11. 4g 10. 4g 2. 3K 2Z 3K .", "11. 6V 6. 6V 2. K 6L K .", "11. 6w 6. 6w 2. K L 4s L K .", "11. w V 2w V w 6. w V 2w V w 2. 8K .", "11. 6w 6. 6w 2. 8U .", "11. V 2w V 2w 6. 2w V 2w V 2. 2K N 2K N 2K .", "11. 6V 6. 6V 2. K 2N 2K 2N K .", "10. 7z 6. 7z . 3K 2Z 3K .", "9. 8z 6. 8z K 6L K .", "9. 8z 6. 8z 8K .", "9. z . z . z 2. 2z 4. 2z 2. z . z . z . 6N 2.",
+    ],
+    side: [
+      "20. 5T 15.", "8. v 3. v 6. 7T O 13.", "7. v V 2. v V 5. Q 5T 3O 13.", "7. 8w 3. 2Q 5T 4O 11.", "6. 10w 2. 4Q E e 2Q R 3O 10.", "6. w 2J 3w 2J 2w 2. 7Q 5R u 9.", "6. w J D 3w J D 2w 3. P 5Q 4R 2u 9.", "6. 5w r 4w 3. 8P 2R . u 9.", "6. 5w r 4w 4. 6Y 14.", "6. w 7D 2w . 5g 3Y 2g 13.", "6. w D B D B D B D 2w 12g 12.", "6. 10w g G 3g G 3g G 2g 12.", "7. 8w J B 2J B 2J B 2J B J 13.", "6. 3w 8F 9w 14.", "5. 4w 8F 2w r 4w 2J 14.", "5. 2w r w 8F 3w r 2w 3J 14.", "5. 3w r 8g 4w r 2J j J 14.", "5. 2w r w 8F 3w r 2w 3J 14.", "5. w r 2w 8F 2w r 4w 2J 14.", "5. 4w 8g 9w 14.", "5. 4D 8J 9D 14.", "5. w J 11w J 2w J 2w J w 14.", "5. 3D 11w 7D 14.", "5. 4w J 2w J 2w J 5w r 2w r w 14.", "5. 21w 14.", "5. 21V 14.", "5. V v 2V 8b V v 2V v 2V v V 14.", "5. 4w 8b 9w 14.", "5. 4w b B b B b B b 3x 4w 2J w 14.", "6. 4F b B b B b B 8x F 15.", "6. 13F 10x 11.", "6. 13F w 2J w J 8x 8.", "6. 13F 4w J 5. 6U 5.", "7. 12F w 2r w J 4. 8K 4.", "7. 12F 4w J 4. K 2N 2K 2N K 4.", "8. 10g . 4w 5. K L N 2K L N K 4.", "10. 4g . 4g 9. 3K 2Z 3K 4.", "10. 4g . 4g 9. 3K 2Z 3K 4.", "10. 10V 8. K 6L K 4.", "10. 10w 8. K L 4s L K 4.", "10. w V 2w V 2w V 2w 8. 8K 4.", "10. 10w 8. 8U 4.", "10. V 2w V 2w V 2w V 8. 2K N 2K N 2K 4.", "10. 10V 8. K 2N 2K 2N K 4.", "9. 14z 5. 3K 2Z 3K 4.", "8. 16z 4. K 6L K 4.", "8. 17z 3. 8K 4.", "7. z . 2z 4. z . z . z . 2z . z 4. 6N 5.",
     ],
   },
 ];

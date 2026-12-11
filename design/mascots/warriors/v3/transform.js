@@ -120,6 +120,28 @@ const BIRDS = {
     // The dead he keeps follow him: pale wisps and bronze motes.
     aura: (nx, ny, w, f) => [["dots", "#8ef0e0", ...scatter(nx, ny + 2, w / 2 + 2, 9, 6, f % 4)], ["dots", "#c8a65a", ...scatter(nx, ny + 4, w / 2 + 3, 9, 4, 29 + (f % 4))]],
   },
+  "Caldera Forgemaster": {
+    id: "vultur", edge: ["#ff6a1a", "#8a2a10"], essence: ["#ffb03a", "#ff6a1a"], trail: ["#ffb03a", "#ff6a1a", "#4a4450"],
+    // The Andean condor out of the crater: the white band is ash, the fingers glow like cooling lava.
+    colours: (f) => ({ s: "#c8c4cc", j: f % 2 ? "#ffb03a" : "#ff6a1a", z: "#8a2a10" }),
+    // Embers falling off the wings' leading edge, in turn.
+    marks: (P, nx, ny, bottom, f) => {
+      for (const [dx, dy] of [[-14, 3], [-8, 4], [8, 4], [14, 3]]) P(nx + dx + (f % 2 ? 1 : 0), ny + dy + 1 + ((dx + f) % 2 ? 1 : 0), (dx + f) % 3 ? "#ff6a1a" : "#ffb03a");
+    },
+    // Smoke and sparks go up off him.
+    aura: (nx, ny, w, f) => [["dots", "#4a4450", ...scatter(nx, ny + 3, w / 2 + 2, 9, 8, f % 4)], ["dots", "#ff8a2a", ...scatter(nx, ny + 2, w / 2, 7, 4, 31 + (f % 4))]],
+  },
+  "Totem Warchief": {
+    id: "papa", edge: ["#3ea67a", "#1a4a3a"], essence: ["#7ad8a8", "#8ad060"], trail: ["#8ad060", "#467e32", "#7ad8a8"],
+    // The king vulture of the forest: the black fingers turn to leaf green.
+    colours: (f) => ({ j: f % 2 ? "#467e32" : "#6aa648", z: "#1e3a1c" }),
+    // Leaves caught along the wings, fluttering in turn.
+    marks: (P, nx, ny, bottom, f) => {
+      for (const [dx, dy] of [[-13, 3], [-7, 4], [7, 4], [13, 3]]) { P(nx + dx, ny + dy + 1, "#8ad060"); P(nx + dx + (f % 2 ? 1 : -1), ny + dy + 2, "#467e32"); }
+    },
+    // Leaves and jade motes whirl round him.
+    aura: (nx, ny, w, f) => [["dots", "#467e32", ...scatter(nx, ny + 3, w / 2 + 2, 9, 7, f % 4)], ["dots", "#7ad8a8", ...scatter(nx, ny + 2, w / 2, 7, 4, 41 + (f % 4))]],
+  },
 };
 
 // Each warrior's head at the bird's scale, on the flock's own head (hhh / hHHHh / HHHEePp / wHHHRPp,
@@ -162,6 +184,14 @@ const HEADS = {
   "Gravebell Warden": { rows: [
     "...yy....", "..yzzy...", "..zvzzz..", "..sseszPp", "..zzzzzPp", ".WWwHwWW.",
   ], pal: { y: "#c8a65a", z: "#9a7a3a", v: "#4a8a74", s: "#0e0c10", e: "#8ef0e0", P: "#d9cbb0", p: "#c8b896", W: "#e8e2d6", w: "#c8bfb0", H: "#e8e2d6" } },
+  // The condor's dark head and comb, the eye lit like an ember, the white ash ruff under it.
+  "Caldera Forgemaster": { rows: [
+    "..cc.....", ".cCcc....", ".HHHHH...", ".HHHEePpp", ".HHHHHPp.", ".WwWHWw..",
+  ], pal: { c: "#3a282c", C: "#56383e", H: "#7a5a5a", E: "#120c0c", e: "#ffb03a", P: "#e8d8c0", p: "#c4a89a", W: "#ecebef", w: "#c8c4cc" } },
+  // The king vulture's painted head: orange crown, purple and red, the orange wattle on the beak.
+  "Totem Warchief": { rows: [
+    "..TTT....", ".TTTTTO..", ".QQEeQOO.", ".QQQQRRRu", ".PPPPRu..", "..YwHwY..",
+  ], pal: { T: "#e2572a", O: "#f0902e", Q: "#9a5aa8", E: "#f4f0ea", e: "#d0302a", R: "#c8463a", u: "#5a4a52", P: "#6a3a7a", Y: "#f2c04a", w: "#f2c04a", H: "#f4f0ea" } },
 };
 function headOf(name) {
   const { rows, pal } = HEADS[name], cells = [];
