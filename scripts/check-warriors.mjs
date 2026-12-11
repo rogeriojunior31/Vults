@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { HERE, SHEETS, CLIPS, EXTRA, FLY, load, clipSet } from "../design/mascots/warriors/v3/load.mjs";
-import { sheets, flyEnds } from "../design/mascots/warriors/v3/export.mjs";
+import { sheets, flyEnds, castJson } from "../design/mascots/warriors/v3/export.mjs";
 
 const write = process.argv.includes("--write"), shrink = process.argv.includes("--shrink");
 const fails = [];
@@ -92,6 +92,13 @@ for (const war of V.WARRIORS) {
   if (!war.id || !m) continue;
   const want = { look: `warrior-${war.id}`, group: String(war.era ?? 1), label: `${war.name} · ${war.species}`, species: V.BIRDS[war.name].id };
   for (const [k, v] of Object.entries(want)) if (m[k] !== v) fail(`cast.json ${war.id}: ${k} is "${m[k]}", the sources say "${v}"`);
+}
+
+// The members line for line as the exporter writes them (so no hand edit is needed or kept).
+const castText = readFileSync(join(SHEETS, "cast.json"), "utf8").replace(/\r\n/g, "\n"), castNow = castJson(V, castText);
+if (castNow !== castText) {
+  if (write) writeFileSync(join(SHEETS, "cast.json"), castNow);
+  else fail("cast.json: its members are not as the exporter writes them; run node design/mascots/warriors/v3/export.mjs");
 }
 
 // The sheets, rendered as the app gets them: a cell with no colour, a body cut by the tile's edge,

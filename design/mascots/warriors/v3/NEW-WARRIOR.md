@@ -14,12 +14,14 @@ copy it, never load it as it is (it is not in `build.sh`).
 | Build order | `build.sh`: his `.js` goes after the era's body file and before `finish.js` (which turns every flight into the bird, then runs `AFTER_FLY`) | `crypt.js necro.js lich.js revenant.js ...` |
 | Page text | `page.html`, the era's `<p class="sub">` | |
 | App sheet | written by `node export.mjs` to `ui/src/character/casts/warriors/<id>.json` | `revenant.json` |
-| App member | `ui/src/character/casts/warriors/cast.json` + its label in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
+| App member | written to `ui/src/character/casts/warriors/cast.json` by `node export.mjs`; his label's translations in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
 
 His `id` is written in his entry (`id: "revenant", name: "Barrow Revenant"`; look `warrior-revenant`), by
 convention the last word of his name, lower case; `scripts/check-warriors.mjs` checks `cast.json` agrees.
 A new member in `cast.json` also needs the look list in `ui/src/view.gen.ts` regenerated:
 `VULTS_REGEN=1 cargo test -p vults-core view_ts` (crates/core/build.rs reads `cast.json`).
+A warrior who leaves, or another who takes his place: add his look to `cast.json`'s `retired`, with `now`
+set to the newcomer's look (or left out: the bird, bare), so a profile saved with him still loads.
 
 ## The body
 

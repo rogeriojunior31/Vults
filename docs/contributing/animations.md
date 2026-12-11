@@ -383,7 +383,10 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
   king vulture), its `groups` (the Warriors' eras) and its `members`: each one's `id` (its sheet's
   file name), `look` (stored in a profile's or Zeca's look), `species` (the flock's species it
   stands for), `group` and `label`. The labels are English and need their translations in
-  `ui/src/i18n/`, like any sentence.
+  `ui/src/i18n/`, like any sentence. The Warriors' members are written by their exporter from the
+  page's sources. `retired` lists the looks a cast no longer has, each with `now`, the member in its
+  place (without it, the bird, bare): a profile saved with one still loads. A look id is saved, so it is
+  never a member's again; `build.rs` refuses a cast that breaks this, or whose `now` is not a member.
 
 - The page's exporter writes one JSON per character (`DrawnSheet` in `ui/src/character/drawn/sheet.ts`):
   the drawing as made, a `small` copy resampled to 32 rows over the wire (the island's pill holds 33),

@@ -72,7 +72,7 @@ impl Flock {
 }
 #[path = "cast.rs"]
 mod cast;
-pub use cast::{Cast, figure, figures};
+pub use cast::{Cast, figure, figures, retired};
 
 /// Another pool, or another cast in place of vultures, is a new flock: every project draws again.
 pub fn redraw<T: PartialEq>(

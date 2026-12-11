@@ -3,7 +3,7 @@
 // its effects), cropped to its ink and kept once however many frames repeat it. The island draws
 // its own marks over a head, so the page's marks (fx) are left out.
 //   node design/mascots/warriors/v3/export.mjs   -> ui/src/character/casts/warriors/<id>.json (cast.json, beside them, lists the members)
-import { writeFileSync, mkdirSync, realpathSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, load, clipSet } from "./load.mjs";
@@ -241,11 +241,23 @@ export function sheets(sources = load(), seen = () => {}) {
   return { out, index, stillCut };
 }
 
+/** cast.json (`text`, as on disk) with its members written from the sources, one a line in the page's
+ *  order: id, look, the bird he flies as, era, label. The rest (the cast's name, its eras, the looks it
+ *  retired) is kept as written by hand. */
+export function castJson(V, text) {
+  const q = JSON.stringify, start = text.indexOf('"members": [\n'), end = text.indexOf("\n  ]", start);
+  if (start < 0 || end < 0) throw new Error("cast.json: no members list");
+  const rows = V.WARRIORS.map((w) => `    { "id": ${q(w.id)}, "look": ${q(`warrior-${w.id}`)}, "species": ${q(V.BIRDS[w.name].id)}, "group": ${q(String(w.era ?? 1))}, "label": ${q(`${w.name} · ${w.species}`)} }`);
+  return text.slice(0, start) + '"members": [\n' + rows.join(",\n") + text.slice(end);
+}
+
 // Run, not imported (the checks import it): the real path, so a symlink or a drive letter's case agree.
 if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const { out, index, stillCut } = sheets();
+  const V = load(), { out, index, stillCut } = sheets(V);
   mkdirSync(OUT, { recursive: true });
   for (const [id, json] of out) writeFileSync(join(OUT, `${id}.json`), json);
+  const castFile = join(OUT, "cast.json");
+  writeFileSync(castFile, castJson(V, readFileSync(castFile, "utf8").replace(/\r\n/g, "\n")));
   console.table(index);
   // Ink joined to the body that still rises over the pill (a raised arm, a jump): drawn as made.
   if (stillCut.length) console.log(`over the pill, joined to the body: ${stillCut.length} frames`);

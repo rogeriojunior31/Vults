@@ -13,6 +13,8 @@ pub(crate) struct Drawn {
     pool: &'static [&'static str],
     /// Each member's look id and species.
     looks: &'static [(&'static str, &'static str)],
+    /// Looks it no longer has, and the one in each one's place (none: the bird, bare).
+    retired: &'static [(&'static str, Option<&'static str>)],
 }
 
 include!(concat!(env!("OUT_DIR"), "/casts.rs"));
@@ -79,6 +81,16 @@ impl Cast {
 /// The look id of a drawn member, if `id` is one (any cast's: a look is worn whatever the Type).
 pub fn figure(id: &str) -> Option<&'static str> {
     figures().find(|look| *look == id)
+}
+
+/// A look a cast retired (cast.json, "retired"): `Some(Some(look))` for the one in its place,
+/// `Some(None)` for its bird bare, `None` if no cast retired it.
+pub fn retired(id: &str) -> Option<Option<&'static str>> {
+    DRAWN
+        .iter()
+        .flat_map(|d| d.retired.iter())
+        .find(|(old, _)| *old == id)
+        .map(|(_, now)| *now)
 }
 
 /// Every drawn member's look id.

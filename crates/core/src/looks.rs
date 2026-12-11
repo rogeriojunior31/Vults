@@ -293,13 +293,13 @@ impl Outfit {
             "auto" => Some(Outfit::Auto),
             "none" => Some(Outfit::None),
             _ if crate::flock::figure(id).is_some() => crate::flock::figure(id).map(Outfit::Figure),
-            // Warriors replaced by a new one in their place: a profile saved with one wears the new one.
-            "warrior-mercenary" => crate::flock::figure("warrior-cardsharp").map(Outfit::Figure),
-            "warrior-hacker" => crate::flock::figure("warrior-wing").map(Outfit::Figure),
-            // A warrior of the first set, since retired: a profile saved with one keeps its bird, bare.
-            "warrior-barbarian" | "warrior-sorcerer" | "warrior-assassin" | "warrior-vanguard" => {
-                Some(Outfit::None)
-            }
+            // A look its cast retired (cast.json): a profile saved with one wears the one in its
+            // place, or keeps its bird, bare.
+            _ if crate::flock::retired(id).is_some() => Some(
+                crate::flock::retired(id)
+                    .flatten()
+                    .map_or(Outfit::None, Outfit::Figure),
+            ),
             _ => {
                 if let Some((left, right)) = id.split_once('+') {
                     if right.contains('+') {

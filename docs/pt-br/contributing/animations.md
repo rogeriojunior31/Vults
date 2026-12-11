@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 20282c0f4e1b -->
+<!-- source: d270d353a2b5 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -415,7 +415,11 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
   urubu-rei), seus `groups` (as eras dos Warriors) e seus `members`: o `id` de cada um (o nome do
   arquivo da ficha), `look` (guardado no visual de um perfil ou do Zeca), `species` (a espécie do bando
   que ele representa), `group` e `label`. Os rótulos são em inglês e precisam das traduções em
-  `ui/src/i18n/`, como qualquer frase.
+  `ui/src/i18n/`, como qualquer frase. Os membros dos Warriors são escritos pelo exportador deles a
+  partir das fontes da página. `retired` lista os visuais que um elenco não tem mais, cada um com
+  `now`, o membro no lugar dele (sem ele, a ave, sem nada): um perfil salvo com um deles ainda carrega.
+  O id de um visual fica salvo, então nunca volta a ser de um membro; o `build.rs` recusa um elenco que
+  quebre isso, ou cujo `now` não seja um membro.
 
 - O exportador da página escreve um JSON por personagem (`DrawnSheet` em `ui/src/character/drawn/sheet.ts`):
   o desenho como foi feito, uma cópia `small` reamostrada para 32 linhas acima do fio (a pílula da ilha comporta 33),

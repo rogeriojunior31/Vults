@@ -41,5 +41,13 @@
     { "id": "pilot", "look": "warrior-pilot", "species": "burrovianus", "group": "5", "label": "Drone Pilot · Lesser yellow-headed vulture" },
     { "id": "ronin", "look": "warrior-ronin", "species": "gypaetus", "group": "5", "label": "Plasma Ronin · Bearded vulture" },
     { "id": "savant", "look": "warrior-savant", "species": "neophron", "group": "5", "label": "Arc Savant · Egyptian vulture" }
+  ],
+  "retired": [
+    { "look": "warrior-mercenary", "now": "warrior-cardsharp" },
+    { "look": "warrior-hacker", "now": "warrior-wing" },
+    { "look": "warrior-barbarian" },
+    { "look": "warrior-sorcerer" },
+    { "look": "warrior-assassin" },
+    { "look": "warrior-vanguard" }
   ]
 }

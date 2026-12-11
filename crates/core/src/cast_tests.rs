@@ -1,5 +1,5 @@
 use super::*;
-use crate::looks::Outfit;
+use crate::looks::{Face, Hat, Outfit};
 
 const CASTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/character/casts");
 
@@ -144,6 +144,16 @@ fn a_retired_warrior_keeps_its_bird_bare() {
             serde_json::from_value::<Outfit>(serde_json::json!(old)).ok(),
             Some(Outfit::None)
         );
+    }
+}
+
+#[test]
+fn a_retired_look_is_never_a_hat_or_face() {
+    // parse tries retired looks before hats and faces: one sharing an id would hide the hat.
+    for d in DRAWN {
+        for (old, _) in d.retired {
+            assert_eq!((Hat::parse(old), Face::parse(old)), (None, None), "{old}");
+        }
     }
 }
 

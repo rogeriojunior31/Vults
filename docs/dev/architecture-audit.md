@@ -215,6 +215,18 @@ after and comparing the JSON byte for byte).
 3. **Data format for bodies, then clips.** Move bodies to `body.json` first (they are already near
    data), generate `cast.json`, CLASS and i18n keys from them; then move clips one warrior at a time,
    with `gen` calls for procedural parts. Move `replaces` out of `looks.rs`.
+
+   **Done in part (2026-12-11):** the retired and replaced looks left `looks.rs` for the cast's own
+   `cast.json` (`retired`, each with `now`, the member in its place); `build.rs` refuses a retired
+   look that is a member again, or replaced by one that is not a member, and `Outfit::parse` reads the
+   table, so a warrior who leaves needs no Rust. The Warriors' members in `cast.json` are written by the
+   exporter from the sources (id, look, bird, era, label) and `check-warriors` fails on a hand edit; the
+   cast's name, its eras and `retired` stay hand-written. **Not done, on purpose: the bodies and clips
+   as JSON.** The format the app reads is already data, checked (the sheets and `cast.json`), and a
+   pack (phase 4) carries those. Moving the *authoring* to `body.json`/`clips.json` changes how every
+   warrior is drawn: the bodies are readable text grids composed in code (`BARE.slice`, shared
+   colours), the clips lean on per-warrior helpers, and the review page is built from the same files.
+   It is the owner's decision (question 2 below), and nothing in phases 4 to 6 depends on it.
 4. **Pack manifest and runtime casts.** `crates/packs`, interned looks in core, app-side discovery and
    sheet serving, the Packs page; skill packs migrate onto the same manifest and store table.
 5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
