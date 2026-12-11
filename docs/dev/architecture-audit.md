@@ -201,7 +201,9 @@ after and comparing the JSON byte for byte).
    act.html and the exporter; `moves.js` holds the frame merge (`mergeOf`, was 20 copies in 6
    variants that differed only in which lists add up), the key-pose clip (`keyFrames`, `mixPose`, 13
    and 13 copies) and the body-row encoder (`rowsOf`, 6 copies, now every one checks the width). Every
-   sheet stayed byte-identical. Left: the arm factories, the wings and crew helpers, `bigger()`
+   sheet stayed byte-identical. The one assembly showed an older exporter bug: it put the generic
+   `run` and `done` over each warrior's own, so the app never played the run and done drawn for him
+   (the page did); the app now plays them, their own commit. Left: the arm factories, the wings and crew helpers, `bigger()`
    scaling `moves`/`under`/`hide`, `transformFly` by the loader, explicit ids.
 3. **Data format for bodies, then clips.** Move bodies to `body.json` first (they are already near
    data), generate `cast.json`, CLASS and i18n keys from them; then move clips one warrior at a time,
