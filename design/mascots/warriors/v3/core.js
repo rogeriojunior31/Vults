@@ -82,7 +82,7 @@ const GLINT = "#f6f8fb";
 
 const WARRIORS = [
   {
-    name: "Carrion Knight", species: "Black vulture", waist: 21,
+    id: "knight", name: "Carrion Knight", species: "Black vulture", waist: 21,
     regions: {
       h: "iron", v: "iron", y: flat("#ffb347"), k: flat("#15141a"), r: "ash", c: "cloak", w: "lining", p: "iron", a: "ironD",
       m: "iron", M: "ironD", g: "gold", q: "leather", s: "steel", b: "leather", t: "iron", l: "ironD", L: "blackD", n: "iron", f: "iron",
@@ -183,7 +183,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Ash Pyromancer", species: "Bearded vulture", waist: 21,
+    id: "pyromancer", name: "Ash Pyromancer", species: "Bearded vulture", waist: 21,
     regions: {
       u: "rustD", o: "rust", v: { ramp: "rustD", tone: 0 }, w: "cream", k: flat("#1e1a1e"), e: flat("#e8463c"), B: "bone", A: "pyroS",
       d: "black", n: "leather", z: "gold", L: "leather", i: "rustD", a: "rustD", f: "black",
@@ -287,7 +287,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Dusk Hunter", species: "Turkey vulture", waist: 22,
+    id: "hunter", name: "Dusk Hunter", species: "Turkey vulture", waist: 22,
     // The black wolf of dusk worn whole: its head is his hood (ears, ember eyes, the long muzzle and its
     // fangs over his brow), its pelt his cape to the ground. His red head looks out from under the jaw.
     // Hand-shaded, light from the upper left, so every region is a flat colour.
@@ -426,7 +426,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Pale Sun Cleric", species: "King vulture", waist: 20,
+    id: "cleric", name: "Pale Sun Cleric", species: "King vulture", waist: 20,
     // A king vulture in holy orders: the bare head in its colours (plum crown, white eye in a red ring,
     // the orange caruncle over a black beak tipped red, the neck red to yellow), the grey ruff, the black
     // wings worn as a mantle down his back, a white robe under a gold tabard with the sun on it. The halo
@@ -568,7 +568,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Ossuary Sentinel", species: "Andean condor", waist: 33,
+    id: "sentinel", name: "Ossuary Sentinel", species: "Andean condor", waist: 33,
     // An Andean condor standing his watch: the bare dark head with its red comb, the ivory hooked beak,
     // the white ruff and the white band of the wing down his back, the black robe; the tower shield with
     // the skull on it in his near hand, the spear in the far one. Hand-shaded, light from the upper left,
@@ -709,7 +709,7 @@ const WARRIORS = [
     // A star-reader in a pointed cowl, the cinereous vulture's dark head in its silver-rimmed opening, a
     // capelet trimmed in silver over a robe sewn with stars, a little astrolabe at the belt; his staff a
     // crescent cradling a star. Hand-shaded, light from the upper left, so every region is a flat colour.
-    name: "Vesper Astromancer", species: "Cinereous vulture", waist: 20,
+    id: "astromancer", name: "Vesper Astromancer", species: "Cinereous vulture", waist: 20,
     regions: {
       // the cowl, the star on its tip
       d: flat("#0c1030"), c: flat("#1a2456"), C: flat("#2a3a80"), Q: flat("#4a62b4"), S: flat("#cfe4ff"),
@@ -854,7 +854,7 @@ const WARRIORS = [
     // A giant of the California condor at his full size (Era II is bigger than Era I): a bare head with
     // its comb over a black ruff, stone pauldrons with thunder runes, a harness crossed on the chest
     // under a thunder medallion, the wild bird's red wing tag, stone gauntlets, feathered thighs.
-    name: "Thunderfist Colossus", species: "California condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "colossus", name: "Thunderfist Colossus", species: "California condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       B: "black", D: flat("#1e1d24"), R: { ramp: "black", tone: 3 }, d: "black", w: "ash", T: flat("#e94b3c"), t: flat("#f5f5f5"),
       X: flat("#34333d"), V: flat("#26252d"), Y: flat("#45444f"),
@@ -878,7 +878,7 @@ const WARRIORS = [
     // with argali horns curled at the sides, snow and ice on them; a buff ruff, yak-fur pauldrons under snow,
     // slate lamellar with a necklace of teeth and a bone plaque, bracers bound with rope, a wrapped belt,
     // a yak-fur skirt, wrapped boots, and a maul that is a boulder lashed to a log, snow on its top.
-    name: "Avalanche Juggernaut", species: "Himalayan vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "juggernaut", name: "Avalanche Juggernaut", species: "Himalayan vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       G: "buff", g: { ramp: "buff", tone: 0 }, Q: "bone", O: "bone", o: { ramp: "bone", tone: 0 }, I: "ice", h: { ramp: "ash", tone: 3 }, H: "ash", w: "iceSkin", E: flat("#2a1a10"), p: "pBeak", P: flat("#5a4a3a"), S: flat("#f4f6fa"), Z: flat("#e8eef6"), V: flat("#c8d6e8"), f: "yak", F: { ramp: "yak", tone: 0 }, u: "buff", r: "rope", R: { ramp: "rope", tone: 0 }, T: flat("#f2ecdc"), t: flat("#a39a80"), a: "slate", d: { ramp: "slate", tone: 0 }, A: "silver", b: "leather", N: "leather", n: "leather", e: "snowH", l: "iron", L: "buff", k: "blackD", W: "wing", Y: { ramp: "wing", tone: 3 }, x: "wood", m: "stone", M: { ramp: "stone", tone: 0 }, q: "rope",
     },
@@ -897,7 +897,7 @@ const WARRIORS = [
     // wings half open behind the shoulders, black Gothic plate with fluted pauldrons and gold rivets, a
     // scarlet tabard with the white sword of justice, a chained law book, the bird's white thighs, steel
     // greaves and black talons, and an executioner's sword with a red inscription.
-    name: "Gallows Headsman", species: "Lappet-faced vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "headsman", name: "Gallows Headsman", species: "Lappet-faced vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       h: { ramp: "vhead", tone: 3 }, H: { ramp: "vhead", tone: 2 }, n: { ramp: "vhead", tone: 1 }, E: flat("#1a0a08"), e: flat("#f6e2b0"), p: "pBeak", P: { ramp: "pBeak", tone: 0 }, d: flat("#3a2e26"), O: "ruffr", o: { ramp: "ruffr", tone: 3 }, j: { ramp: "vwing", tone: 2 }, J: { ramp: "vwing", tone: 1 }, Y: { ramp: "vwing", tone: 3 }, U: { ramp: "ironD", tone: 1 }, R: "iron", r: { ramp: "ironD", tone: 1 }, S: { ramp: "steel", tone: 2 }, a: { ramp: "gold", tone: 3 }, B: "plate", K: { ramp: "steel", tone: 1 }, T: "scarlet", Z: { ramp: "gold", tone: 1 }, Q: { ramp: "bone", tone: 3 }, L: { ramp: "leather", tone: 1 }, y: "gold", N: { ramp: "scarlet", tone: 0 }, w: "ash", W: { ramp: "ash", tone: 0 }, i: "iron", I: { ramp: "iron", tone: 2 }, k: flat("#3a3640"), f: "iron", F: { ramp: "ironD", tone: 1 }, c: "steel", C: { ramp: "steel", tone: 2 }, g: "iron", G: { ramp: "ironD", tone: 0 }, u: { ramp: "iron", tone: 2 }, x: "leather", m: "steel", M: { ramp: "steel", tone: 0 }, q: flat("#9a1e1e"),
     },
@@ -916,7 +916,7 @@ const WARRIORS = [
     // a leather jerkin with a shepherd's bell on a cord, a long wool robe, wrapped legs and scaled feet with
     // black talons, the feathered arm and the folded wing; a Celtic cross headstone with two candles on its
     // ring for a shield, and a crook of ash wood with a soul lantern hanging from it, cyan with the dead.
-    name: "Gravebell Warden", species: "Griffon vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "warden", name: "Gravebell Warden", species: "Griffon vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       z: "wool", Z: { ramp: "wool", tone: 0 }, Y: { ramp: "wool", tone: 3 }, v: { ramp: "woolD", tone: 0 }, V: flat("#e8fffa"), s: flat("#0e0c10"), e: flat("#8ef0e0"), p: { ramp: "gbeak", tone: 1 }, P: { ramp: "gbeak", tone: 0 }, o: { ramp: "gbeak", tone: 2 }, K: flat("#1a1714"), W: "fleece", h: "gdown", H: { ramp: "gdown", tone: 0 }, J: "wool", L: { ramp: "fleece", tone: 1 }, A: "iron", a: { ramp: "iron", tone: 3 }, b: "leather", B: { ramp: "leather", tone: 0 }, S: { ramp: "leather", tone: 0 }, d: { ramp: "leather", tone: 2 }, O: "bronze", C: { ramp: "bronze", tone: 3 }, E: "bone", X: { ramp: "bronze", tone: 2 }, T: "woolD", t: { ramp: "woolD", tone: 3 }, f: "griffon", D: { ramp: "griffon", tone: 0 }, r: { ramp: "griffon", tone: 2 }, R: "wing", I: { ramp: "fleece", tone: 0 }, i: { ramp: "woolD", tone: 2 }, k: "blackD", l: "scale", y: { ramp: "lichen", tone: 0 }, g: "lichen", G: { ramp: "lichen", tone: 0 }, u: { ramp: "lichen", tone: 3 }, w: flat("#e8e0c8"), F: flat("#8ef0e0"), M: flat("#4a6a3a"), m: flat("#2e4a26"), x: "wood", q: flat("#5ec8b4"), Q: { ramp: "ironD", tone: 0 }, j: "iron", n: "leather", N: { ramp: "leather", tone: 0 }, c: { ramp: "fleece", tone: 2 },
     },
@@ -933,7 +933,7 @@ const WARRIORS = [
     // Era II. An Andean condor, the great black-and-white vulture of the high Andes, as a smith of the
     // volcano: armour of cooling obsidian split by glowing magma seams, a white ash ruff at the neck, the
     // condor's bare head and comb under it; a hammer whose head is an anvil, its striking face still red.
-    name: "Caldera Forgemaster", species: "Andean condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "forgemaster", name: "Caldera Forgemaster", species: "Andean condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       c: "condC", C: { ramp: "condC", tone: 3 }, H: "condH", n: { ramp: "condH", tone: 0 }, E: flat("#120c0c"), e: flat("#ffb03a"),
       p: "pBeak", P: { ramp: "pBeak", tone: 0 }, q: { ramp: "pBeak", tone: 3 }, w: "ash", W: flat("#ecebef"), X: "obsid", x: { ramp: "obsid", tone: 0 },
@@ -955,7 +955,7 @@ const WARRIORS = [
     // Era II. A king vulture, the painted vulture of the American forests (orange, purple and red on a
     // bare head, a white body), as the totem of the jungle: carved wood pauldrons set with jade, a jade
     // chestplate, a skirt of black feathers, vines round his greaves; a war club of wood, jade and bone.
-    name: "Totem Warchief", species: "King vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "warchief", name: "Totem Warchief", species: "King vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       T: flat("#e2572a"), Q: flat("#9a5aa8"), P: flat("#6a3a7a"), O: flat("#f0902e"), R: flat("#c8463a"), u: flat("#5a4a52"), k: flat("#1e1a1e"),
       E: flat("#f4f0ea"), e: flat("#d0302a"), Y: flat("#f2c04a"), g: "legsG", G: { ramp: "legsG", tone: 0 }, w: "wood", D: { ramp: "wood", tone: 0 },

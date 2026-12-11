@@ -32,7 +32,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const glowAt = (x, y, r, pal = FIREP) => ({ lamp: { x, y, r, c: pal === BLUEP ? "#6a8aff" : pal === DIMP ? "#a04020" : "#ffa040" } });
 
   // His arms: a sleeve a step lighter than the robe, 3 px, and a leather hand; `up` shows the palm.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "pyroS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = gloveArm("pyroS", "leather");
   const RH = arm(19, 13, { chars: "An", rows: [13, 21], cols: [19, 22] });
   const LH = arm(5, 14, { chars: "an", rows: [14, 20], cols: [3, 7] });
   const BARE = { side: "bare", lamp: null }, FRONT = { side: "front", lamp: null };

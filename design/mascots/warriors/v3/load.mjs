@@ -31,8 +31,5 @@ export function load(patch = (_, text) => text, extra = {}) {
   return ctx.__v;
 }
 
-/** A warrior's id (the look id is `warrior-<id>`): the last word of his name. */
-export const idOf = (name) => name.split(" ").at(-1).toLowerCase();
-
 /** Every clip of a warrior as the page has it (anim.js, clipSetOf). */
 export const clipSet = (V, war) => V.clipSetOf(war);

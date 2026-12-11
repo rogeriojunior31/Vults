@@ -18,7 +18,7 @@
 
   // His arms: a coverall sleeve (3 px) and a welder's gauntlet; `up` shows the palm. A drawn arm takes the
   // hanging one's place (the far one takes the spanner with it).
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "coverallS", null, 1], ["glove", x, y, "griffon", up]] });
+  const arm = gloveArm("coverallS", "griffon");
   const LH = arm(7, 10, { chars: "cAG", rows: [9, 20], cols: [6, 8] });
   const RH = arm(18, 10, { chars: "aAGHW", rows: [9, 27], cols: [18, 26] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -328,8 +328,6 @@
   HEADS[NAME] = { rows: [
     "..oooo...", ".oMggMz..", "ooooooo..", ".xfkEfbb.", ".fffffbbB", "...RLR...",
   ], pal: { o: "#767e90", M: "#2b2a33", g: CY, z: "#f8d040", x: "#4a2016", f: "#4c4956", k: INK, E: AMBER, b: "#e0d8c8", B: "#a89878", R: "#e6e6ec", L: "#7e5636" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Gear Engineer's wings. Under the coverall he is still the white-rumped vulture: folded wings that
 // hang to his knees. Here they open, drawn under him (under: a picture beneath the body), so his mask,
@@ -421,8 +419,9 @@
   });
 
   // Taking off: the wings beat as the boot thrusters lift him, until he turns into the bird.
-  const fly = U.fly;
-  let beat = 0;
-  const firstChange = fly.frames.findIndex((f) => f.recolor || f.dissolve);
-  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? open(f, WF([1, 3, 2, 3][beat++ % 4])) : f)) };
+  AFTER_FLY[NAME] = (fly) => {
+    let beat = 0;
+    const firstChange = fly.frames.findIndex((f) => f.recolor || f.dissolve);
+    return { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? open(f, WF([1, 3, 2, 3][beat++ % 4])) : f)) };
+  };
 }

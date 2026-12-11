@@ -5,7 +5,7 @@
 {
   const NAME = "Grave Example";
   WARRIORS.push({
-    name: NAME, species: "Cape vulture", waist: 24, era: 3,
+    id: "example", name: NAME, species: "Cape vulture", waist: 24, era: 3, // id: must match cast.json's member (look warrior-<id>); check-warriors fails otherwise
     regions: {
       // the head: edge light to crevice, the eye
       h: flat("#e8e2cc"), o: flat("#d8d0b8"), O: flat("#b4aa8c"), P: flat("#5e5444"), k: flat("#0c0a10"), e: flat("#6af0c8"),
@@ -81,6 +81,4 @@
   // The flock bird he turns into when he flies, and his small head for lists.
   BIRDS[NAME] = { id: "gyps-coprotheres", edge: [GF], essence: [GF], trail: [GF], colours: () => ({}), marks: () => {}, aura: () => [] };
   HEADS[NAME] = { rows: [".hoo.", "hoOke", ".PP.."], pal: { h: "#e8e2cc", o: "#d8d0b8", O: "#b4aa8c", P: "#5e5444", k: INK, e: GF } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

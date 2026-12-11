@@ -6,7 +6,7 @@
 import { writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, idOf, load, clipSet } from "./load.mjs";
+import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, load, clipSet } from "./load.mjs";
 
 // The page's sources, run once; the flock species a warrior flies as is his bird's. The clip lists
 // (crew1-3 among the later ones: his company, one per running subagent) are in load.mjs.
@@ -179,7 +179,7 @@ export function sheets(sources = load(), seen = () => {}) {
   V = sources;
   const out = new Map(), index = [], stillCut = [];
   for (const war of V.WARRIORS) {
-    const id = idOf(war.name), species = V.BIRDS[war.name].id;
+    const id = war.id, species = V.BIRDS[war.name].id;
     const n = war.name;
     const set = clipSet(V, war);
     Object.assign(set, flyEnds(set.fly));

@@ -405,5 +405,4 @@
   HEADS[NAME] = { rows: [
     "tt.t.....", "twwcYY...", "wwwYkeYB.", "wwwYYYBbb", ".wwwYd.vK", "...wSw...",
   ], pal: { t: "#fbf9f5", w: "#b8b6c2", c: "#cfd6e4", Y: "#f2dc86", k: INK, e: GF, B: "#f0e8d4", b: "#c2b698", v: "#8a7e64", K: "#3a3230", d: GFD, S: "#8290a4" } };
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

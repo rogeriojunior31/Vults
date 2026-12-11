@@ -16,8 +16,8 @@
 
   const AIM = { side: "aim" }, BARE = { side: "bare" }, FRONT = { side: "front" };
   // His arms in the grey sleeves of his jacket, walnut gloves; `up` shows the palm.
-  const LH = (x, y, up) => ({ drop: { chars: "jG", rows: [13, 20], cols: [4, 7] }, draw: [["sleeve", 7, 13, x, y, "slate", null, 1], ["glove", x, y, "walnut", up]] });
-  const RH = (x, y, up) => ({ drop: { chars: "jG", rows: [13, 20], cols: [18, 22] }, draw: [["sleeve", 19, 13, x, y, "slate", null, 1], ["glove", x, y, "walnut", up]] });
+  const LH = gloveArm("slate", "walnut")(7, 13, { chars: "jG", rows: [13, 20], cols: [4, 7] });
+  const RH = gloveArm("slate", "walnut")(19, 13, { chars: "jG", rows: [13, 20], cols: [18, 22] });
   const RESTL = [6, 20], RESTR = [19, 20];
   const TAP = { rows: [28, 35], cols: [14, 19], dy: -3 };
   // The hat: lifted (d < 0) or pulled down over his eyes (d > 0); the brush alone, standing or drooping.
@@ -328,7 +328,5 @@
   HEADS[NAME] = { rows: [
     ".UuUhhh..", "..hhhhhh.", ".hhhhhhhh", "..cckeibb", "..ccccxbB", "...RRxx..",
   ], pal: { U: "#faf8f2", u: "#7e4e26", h: "#425440", c: "#efe6c8", k: INK, e: "#e0402e", i: "#f2e6a0", b: "#86868e", B: "#2a2522", x: "#2e2628", R: "#b82e2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 

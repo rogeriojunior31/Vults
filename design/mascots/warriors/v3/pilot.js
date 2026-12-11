@@ -17,7 +17,7 @@
 
   // His arms: a flight-suit sleeve (3 px) and a black glove; `up` shows the palm. A drawn arm takes the
   // hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "pilotS", null, 1], ["glove", x, y, "black", up]] });
+  const arm = gloveArm("pilotS", "black");
   const LH = arm(6, 11, { chars: "aRH", rows: [11, 20], cols: [4, 6] });
   const RH = arm(18, 10, { chars: "aRHCkeA", rows: [10, 20], cols: [18, 29] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -309,8 +309,6 @@
   HEADS[NAME] = { rows: [
     "..hhhh...", ".hhhhhh..", "hhhVVVV..", "hhyVVVnbb", ".hyyyobbB", "...jHj...",
   ], pal: { h: "#e6e6ec", V: "#2a90b0", y: "#f0c450", o: "#f0902e", n: "#d0601e", b: "#cdb58e", B: "#8a7050", j: "#3e6468", H: "#3e6468" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Drone Pilot's wings. Under the flight suit he is still the lesser yellow-headed vulture, a calm
 // glider: his wings stay folded at his sides through most of the day, while the drone does the work. When
@@ -391,8 +389,9 @@
   });
 
   // Taking off: the wings beat as the thrusters lift him, until he turns into the bird.
-  const fly = U.fly;
-  let beat = 0;
-  const firstChange = fly.frames.findIndex((f) => f.dissolve);
-  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? openW(f, [1, 3, 2, 3][beat++ % 4]) : f)) };
+  AFTER_FLY[NAME] = (fly) => {
+    let beat = 0;
+    const firstChange = fly.frames.findIndex((f) => f.dissolve);
+    return { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? openW(f, [1, 3, 2, 3][beat++ % 4]) : f)) };
+  };
 }

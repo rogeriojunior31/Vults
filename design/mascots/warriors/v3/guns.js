@@ -100,7 +100,7 @@
       "..........wwwwwww.............",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-headed vulture", waist: 21, era: 4,
+      id: "mobster", name: NAME, species: "White-headed vulture", waist: 21, era: 4,
       regions: {
         h: "suit", B: "red", w: "whiteH", k: flat("#141218"), y: flat("#c8822a"), c: "cereB", b: "pinkB",
         G: "walnut", E: flat(EMBER), u: "suit", L: { ramp: "suit", tone: 0 }, Q: "shirt", U: flat("#7c7c9a"), W: "shirt", r: "red", a: "suit",
@@ -194,7 +194,7 @@
       "..........ffffffff.bbBSS......",
     ];
     WARRIORS.push({
-      name: NAME, species: "Rueppell's vulture", waist: 20, era: 4,
+      id: "gunslinger", name: NAME, species: "Rueppell's vulture", waist: 20, era: 4,
       regions: {
         h: "leather", H: "walnut", F: { ramp: "legsG", tone: 0 }, f: "legsG", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: { ramp: "beak", tone: 1 },
         R: "red", p: "rope", s: "snowH", q: "red", L: "walnut", Z: "brassR", d: "denim", m: "gun", M: "walnut", o: "leather", S: flat("#e8d27a"),
@@ -384,7 +384,7 @@
       "..........OOOOO.OOOOO.........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Egyptian vulture", waist: 22, era: 4,
+      id: "cardsharp", name: NAME, species: "Egyptian vulture", waist: 22, era: 4,
       regions: {
         w: "whiteH", X: { ramp: "whiteH", tone: 0 }, E: "jade", e: { ramp: "jade", tone: 1 }, y: "yHead",
         k: flat("#141218"), b: "pBeak", D: { ramp: "beak", tone: 2 }, c: "ink", s: "shirt", S: "shirt",
@@ -495,7 +495,7 @@
       ".........wwwwwbBwww...........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Palm-nut vulture", waist: 20, era: 4,
+      id: "grenadier", name: NAME, species: "Palm-nut vulture", waist: 20, era: 4,
       regions: {
         R: "red", w: "whiteH", o: "orange", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: "blackD",
         j: "black", J: { ramp: "black", tone: 3 }, Z: "brassR", a: "black", H: "walnut", O: "walnut", D: "silver", m: "gun",
@@ -605,7 +605,7 @@
       "...........fffBff.............",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-backed vulture", waist: 21, era: 4,
+      id: "kingpin", name: NAME, species: "White-backed vulture", waist: 21, era: 4,
       regions: {
         R: "red", f: "slate", S: flat("#0e0e12"), Z: "goldB", b: "black", B: { ramp: "beak", tone: 0 },
         F: "whiteH", c: "velvet", a: "velvet", W: "shirt", M: "goldB", H: "leather", P: "goldB", Q: "gold", V: "whiteH",
@@ -801,7 +801,7 @@
       "OOOOOSSSSddd.......OOOOOO.....",
     ];
     WARRIORS.push({
-      name: NAME, species: "Bearded vulture", waist: 21, era: 4,
+      id: "marksman", name: NAME, species: "Bearded vulture", waist: 21, era: 4,
       regions: {
         U: "snowH", u: "walnut", h: "moss", r: "red", c: "snowH", o: "rust", k: flat("#141218"), e: flat("#e0402e"),
         i: flat("#f2e6a0"), b: "legsG", B: { ramp: "beak", tone: 1 }, x: flat("#2e2628"), O: "leather", R: "red",

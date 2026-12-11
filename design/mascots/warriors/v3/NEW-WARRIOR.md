@@ -8,15 +8,16 @@ copy it, never load it as it is (it is not in `build.sh`).
 
 | What | Where | Example |
 |---|---|---|
-| Shared engine (never edit for one warrior) | `core.js` (RAMPS, `G`, `flat`, WARRIORS), `anim.js` (pose, render, `clipSetOf`: every clip of a warrior, for the page and the exporter), `weapons.js`, `actions.js` (drawn arms, limbs, fists), `moves.js` (`mergeOf` for a frame from parts, `keyFrames` and `mixPose` for a clip from key poses, `rowsOf` for a body drawn as text), `idles.js`, `flock.js`, `transform.js` | |
+| Shared engine (never edit for one warrior) | `core.js` (RAMPS, `G`, `flat`, WARRIORS), `anim.js` (pose, render, `clipSetOf`: every clip of a warrior, for the page and the exporter), `weapons.js`, `actions.js` (drawn arms, limbs, fists), `moves.js` (`mergeOf` for a frame from parts, `keyFrames` and `mixPose` for a clip from key poses, `rowsOf` for a body drawn as text), `idles.js`, `flock.js`, `transform.js`, `finish.js` (every flight, last) | |
 | His body | the era's file: Era I/II in `core.js`, Era III `crypt.js`, Era IV `guns.js`, Era V `techno.js` | `crypt.js`, "Barrow Revenant" |
 | His clips | `<name>.js`, one block `{ const NAME = "..."; ... }` | `revenant.js`, `headsman.js` |
-| Build order | `build.sh`: his `.js` goes after the era's body file | `crypt.js necro.js lich.js revenant.js ...` |
+| Build order | `build.sh`: his `.js` goes after the era's body file and before `finish.js` (which turns every flight into the bird, then runs `AFTER_FLY`) | `crypt.js necro.js lich.js revenant.js ...` |
 | Page text | `page.html`, the era's `<p class="sub">` | |
 | App sheet | written by `node export.mjs` to `ui/src/character/casts/warriors/<id>.json` | `revenant.json` |
 | App member | `ui/src/character/casts/warriors/cast.json` + its label in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
 
-His `id` is the last word of his name, lower case ("Barrow Revenant" -> `revenant`, look `warrior-revenant`).
+His `id` is written in his entry (`id: "revenant", name: "Barrow Revenant"`; look `warrior-revenant`), by
+convention the last word of his name, lower case; `scripts/check-warriors.mjs` checks `cast.json` agrees.
 A new member in `cast.json` also needs the look list in `ui/src/view.gen.ts` regenerated:
 `VULTS_REGEN=1 cargo test -p vults-core view_ts` (crates/core/build.rs reads `cast.json`).
 
@@ -69,7 +70,8 @@ Every warrior fills all of these; the exporter fails on a missing one.
 | `HEADS[NAME]` | a small head for lists: `{ rows, pal }` |
 | `WEAPONS[NAME]` | optional: `{ name, chars, cols, pivot, angle }` |
 
-Close the file with `UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames)`.
+His `fly` is only the take-off: `finish.js`, last in `build.sh`, turns every warrior's into the bird and
+back. To change the finished flight (wings beating until the change), set `AFTER_FLY[NAME] = (fly) => ...`.
 
 ### A frame
 

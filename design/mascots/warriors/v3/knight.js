@@ -17,7 +17,7 @@
 
   // His arms: a plate arm (3 px, a step lighter than his iron) and a gauntlet; `up` shows the palm. A
   // drawn arm takes the hanging one's place in his "bare" view.
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: "AG", rows: [16, 22], cols }, draw: [["sleeve", sx, sy, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const arm = (sx, sy, cols) => gloveArm("plateS", "iron")(sx, sy, { chars: "AG", rows: [16, 22], cols });
   const LH = arm(6, 15, [4, 8]), RH = arm(20, 15, [18, 22]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
   const RESTL = [6, 21], RESTR = [20, 21];
@@ -26,7 +26,7 @@
   const SW = (hx, hy, ang, one) => ({ side: "bare", hide: "sgq", drop: { chars: "AG", rows: [16, 22], cols: one ? [18, 22] : [4, 22] },
     draw: [...(one ? [] : [["sleeve", 6, 15, hx - 1, hy, "plateS", null, 1]]), ["sleeve", 20, 15, hx, hy, "plateS", null, 1], ["weapon", hx, hy, ang], ["fist", hx, hy, "iron"]] });
   // The far gauntlet off the pommel while the near one keeps it (his drawn view, sword planted).
-  const RHD = (x, y, up) => ({ drop: { chars: "m", rows: [16, 19], cols: [16, 24] }, draw: [["sleeve", 20, 15, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const RHD = gloveArm("plateS", "iron")(20, 15, { chars: "m", rows: [16, 19], cols: [16, 24] });
   const VISOR = (dy) => ({ lift: { chars: "v", rows: [5, 10], dy } });
 
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }, and clips eased between them.

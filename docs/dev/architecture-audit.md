@@ -58,8 +58,8 @@ No general plug-in system exists. Skill packs and casts are the two closest mode
 
 1. **Characters are code, not data.** Clips are JS closures in one concatenated global script; adding
    or renaming a warrior means ~10 manual edits, and the display name is the key everywhere
-   (renaming ≈ 8+ edits). The id is derived from the last word of the name (`export.mjs:23`), so ids
-   differ from file names (`punk.js` → `grenadier`).
+   (renaming ≈ 8+ edits). The id was derived from the last word of the name (`export.mjs:23`), so ids
+   differ from file names (`punk.js` → `grenadier`); since phase 2 it is written in each entry.
 2. **Casts cannot load at runtime.** Static `&'static str` in core, generated TS union, Vite globs and
    i18n catalogs all assume a built-in cast. A user/pack cast is impossible today.
 3. **Almost no validation.** An unknown region char paints `#ff00ff` silently (`core.js:1037`), rows
@@ -197,14 +197,21 @@ after and comparing the JSON byte for byte).
    check), wings, crew; the clip-set assembly in one function; `bigger()` scales `moves`, `under` and
    `hide`; `transformFly` applied by the loader, not by file order; ids explicit instead of last word.
 
-   **Started (2026-12-11):** the clip set is assembled once (`clipSetOf` in `anim.js`) for the page,
-   act.html and the exporter; `moves.js` holds the frame merge (`mergeOf`, was 20 copies in 6
+   **Done (2026-12-11):** the clip set is assembled once (`clipSetOf` in `anim.js`) for the page,
+   act.html and the exporter. It showed an older exporter bug: the generic `run` and `done` went over
+   each warrior's own, so the app never played the run and done drawn for him (the page did); it does
+   now, in a commit of its own. Shared instead of copied: the frame merge (`mergeOf`, 20 copies in 6
    variants that differed only in which lists add up), the key-pose clip (`keyFrames`, `mixPose`, 13
-   and 13 copies) and the body-row encoder (`rowsOf`, 6 copies, now every one checks the width). Every
-   sheet stayed byte-identical. The one assembly showed an older exporter bug: it put the generic
-   `run` and `done` over each warrior's own, so the app never played the run and done drawn for him
-   (the page did); the app now plays them, their own commit. Left: the arm factories, the wings and crew helpers, `bigger()`
-   scaling `moves`/`under`/`hide`, `transformFly` by the loader, explicit ids.
+   copies each), the body-row encoder (`rowsOf`, 6 copies, now every one checks the width) and the
+   gloved arm (`gloveArm` in `actions.js`, 17 arms in 15 files). `bigger()` also scales `moves`, the
+   `under` pictures and a list of `drop`s (none reaches it yet; `hide` names cells, not places).
+   Every warrior's flight is transformed once, last (`finish.js`), with `AFTER_FLY` for what a warrior
+   does to the finished flight; 19 files no longer have to remember the call. Each warrior's `id` is
+   written in his entry, and `check-warriors` checks `cast.json` agrees with the sources (members in
+   order, look, era, label, the bird he flies as). Every sheet stayed byte-identical except the
+   run/done fix. Kept per warrior on purpose: the wings and crew helpers, which are each warrior's own
+   art and differ in more than parameters.
+
 3. **Data format for bodies, then clips.** Move bodies to `body.json` first (they are already near
    data), generate `cast.json`, CLASS and i18n keys from them; then move clips one warrior at a time,
    with `gen` calls for procedural parts. Move `replaces` out of `looks.rs`.

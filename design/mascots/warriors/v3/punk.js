@@ -19,7 +19,7 @@
   const OFF = { drop: { chars: "g", rows: [21, 21], cols: [17, 17], to: "L" } };
   // His arms in the leather sleeves (a step lighter than the jacket, 3 px), bare-knuckle fists; `up`
   // shows the palm. A drawn arm takes the drawn one's place.
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: "aH", rows: [13, 19], cols }, draw: [["sleeve", sx, sy, x, y, "jacketS", null, 1], ["glove", x, y, "walnut", up]] });
+  const arm = (sx, sy, cols) => gloveArm("jacketS", "walnut")(sx, sy, { chars: "aH", rows: [13, 19], cols });
   const LH = arm(7, 12, [5, 6]), RH = arm(19, 12, [20, 21]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
   const RESTL = [6, 19], RESTR = [20, 19];
@@ -362,6 +362,4 @@
   HEADS[NAME] = { rows: [
     "..R.R.R..", "..RRRRR..", ".wwwwwww.", ".wwwookbb", ".wwwwoobB", "...wHw...",
   ], pal: { R: "#d83a2a", w: "#ece8e4", o: "#f0a050", k: INK, b: "#e8dcb0", B: INK, H: "#ece8e4" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

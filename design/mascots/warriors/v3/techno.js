@@ -145,7 +145,7 @@
       ".......k..k.k..k.k..k.........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Indian vulture", waist: 21, era: 5,
+      id: "cyborg", name: NAME, species: "Indian vulture", waist: 21, era: 5,
       regions: { p: "chrome", r: flat("#f4f8fc"), s: "skinD", n: { ramp: "skinD", tone: 3 }, V: flat("#0c0e14"), E: flat("#3ae0ff"), b: "buff", B: { ramp: "buff", tone: 0 }, c: "chromeD", C: "chrome", t: "carbon", a: "carbon", A: "chrome", J: "chromeD", K: "chrome", e: flat("#3ae0ff"), o: "chromeD", O: flat("#3ae0ff"), W: flat("#d2fbff"), h: "slate", L: "chromeD", d: "carbon", P: "chrome", F: "chromeD", R: "whiteT", T: { ramp: "carbon", tone: 3 }, X: "chrome", G: "chrome", Q: "chromeD", Y: "chrome", w: "wing", u: { ramp: "wing", tone: 3 }, D: { ramp: "whiteT", tone: 0 }, k: flat("#a89e86"), m: flat("#8e7356"), i: { ramp: "carbon", tone: 3 }, z: flat("#1a8aa8") },
       marks: [],
       glints: [[11, 3, "p"], [21, 11, "A"]],
@@ -270,7 +270,7 @@
       ".........xffffbkffff..........",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-rumped vulture", waist: 20, era: 5,
+      id: "engineer", name: NAME, species: "White-rumped vulture", waist: 20, era: 5,
       regions: {
         o: "ironD", M: "black", g: flat(CY), z: flat("#f8d040"), x: "blackD", f: "legsG",
         k: flat("#141218"), E: flat("#ffb040"), b: "bone", B: { ramp: "bone", tone: 0 }, R: "whiteT",
@@ -432,7 +432,7 @@
       "......TTTTTc.TTTTTc...........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Lesser yellow-headed vulture", waist: 20, era: 5,
+      id: "pilot", name: NAME, species: "Lesser yellow-headed vulture", waist: 20, era: 5,
       regions: { h: "whiteT", t: { ramp: "flightS", tone: 2 }, i: { ramp: "pilotS", tone: 2 }, V: "visor", g: "chrome", x: { ramp: "chromeD", tone: 2 }, z: flat("#1e1d24"), y: "yHeadT", o: { ramp: "orange", tone: 2 }, u: flat("#a8bcd0"), n: { ramp: "orange", tone: 1 }, b: "buff", B: { ramp: "buff", tone: 0 }, r: "black", D: { ramp: "black", tone: 3 }, j: "pilot", s: "slate", v: "plateS", P: flat("#e8384a"), l: flat("#3ae0ff"), L: "chrome", p: { ramp: "flightS", tone: 1 }, Y: { ramp: "gold", tone: 2 }, c: flat("#d8dce4"), a: "pilotS", R: "pilotS", H: "black", N: { ramp: "slate", tone: 3 }, G: "slate", K: "black", U: { ramp: "slate", tone: 2 }, T: "iron", C: "chromeD", k: "chrome", e: flat("#3ae0ff"), A: "chromeD", q: flat("#9aa4b0"), Q: "slate", Z: "whiteT", X: "chromeD", O: flat("#3ae0ff"), m: flat("#e8384a"), W: "black", w: { ramp: "black", tone: 2 }, M: { ramp: "black", tone: 3 } },
       marks: [],
       glints: [[12, 2, "h"], [18, 4, "V"]],

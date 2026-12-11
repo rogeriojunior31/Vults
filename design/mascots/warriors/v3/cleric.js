@@ -37,7 +37,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
   // hanging arm (or the arm on the mace), which it drops.
   const ARM = "ulmCDF";
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: ARM, rows: [13, 22], cols }, draw: [["sleeve", sx, sy, x, y, "ivoryS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = (sx, sy, cols) => gloveArm("ivoryS", "leather")(sx, sy, { chars: ARM, rows: [13, 22], cols });
   const RH = arm(14, 13, [13, 24]), LH = arm(10, 13, [3, 9]);
   const RHF = arm(18, 13, [16, 21]), LHF = arm(9, 13, [6, 11]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };

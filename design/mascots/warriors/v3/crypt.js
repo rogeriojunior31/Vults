@@ -29,7 +29,7 @@
   {
     const NAME = "Gravecaller Necromancer";
     WARRIORS.push({
-      name: NAME, species: "Hooded vulture", waist: 21, era: 3,
+      id: "necromancer", name: NAME, species: "Hooded vulture", waist: 21, era: 3,
       regions: {
         // the grave-green hood, lit edge to the dark of its folds; its black inside
         Y: flat("#4e6a5e"), K: flat("#36504a"), c: flat("#263a34"), x: flat("#1a2824"), X: flat("#111a18"), C: flat("#070b0a"), O: flat("#7e6630"),
@@ -159,7 +159,7 @@
   {
     const NAME = "Ashen Lich";
     WARRIORS.push({
-      name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
+      id: "lich", name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
       regions: {
         // the crown, tarnished nearly black: its three flames, the gems, gold from its last glint down
         F: flat(GFD), G: flat(GF), O: flat("#c8b060"), j: flat("#a8904a"), g: flat("#7e6630"), n: flat("#54421c"), N: flat("#2e2410"),
@@ -294,7 +294,7 @@
   {
     const NAME = "Barrow Revenant";
     WARRIORS.push({
-      name: NAME, species: "Cape vulture", waist: 25, era: 3,
+      id: "revenant", name: NAME, species: "Cape vulture", waist: 25, era: 3,
       regions: {
         // the kettle helm, rusted brown iron, split down the crown, and its rust
         Y: flat("#7a6650"), U: flat("#5e4a36"), N: flat("#46341f"), X: flat("#2e2012"), r: flat("#8a4a2a"),
@@ -418,7 +418,7 @@
   {
     const NAME = "Weeping Banshee";
     WARRIORS.push({
-      name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
+      id: "banshee", name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
       regions: {
         // the hair, lit edge to shade
         t: flat("#fbf9f5"), w: flat("#e2e0e6"), W: flat("#b8b6c2"), g: flat("#8a8896"), G: flat("#5c5a68"),
@@ -546,7 +546,7 @@
   {
     const NAME = "Ramskull Reaver";
     WARRIORS.push({
-      name: NAME, species: "White-backed vulture", waist: 33, era: 3,
+      id: "reaver", name: NAME, species: "White-backed vulture", waist: 33, era: 3,
       regions: {
         // bone: highlight to crevice
         t: flat("#fff8e8"), o: flat("#ece2c8"), O: flat("#c4b896"), R: flat("#a8966e"), r: flat("#6e5e42"), q: flat("#3e3424"),
@@ -717,7 +717,7 @@
   {
     const NAME = "Stonegate Keeper";
     WARRIORS.push({
-      name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
+      id: "keeper", name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
       regions: {
         // stone: crevice to highlight; grave-moss and a mushroom cap
         k: flat("#1c1a22"), s: flat("#3e3c48"), S: flat("#5a5866"), T: flat("#7a7886"), X: flat("#a2a0ae"), g: flat("#243c2a"), G: flat("#3e6040"), H: flat("#6a9050"), q: flat("#d8c8a0"),

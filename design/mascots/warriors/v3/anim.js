@@ -39,7 +39,10 @@ function scaleFrame(f, k) {
   if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
   if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
   if (f.legs) o.legs = f.legs.map((l) => scBox(l, k));
-  if (f.drop) o.drop = scBox(f.drop, k);
+  if (f.drop) o.drop = Array.isArray(f.drop) ? f.drop.map((d) => scBox(d, k)) : scBox(f.drop, k);
+  // Parts moved on their own and pictures under the body are places too (hide names cells, not places).
+  if (f.moves) o.moves = f.moves.map((m) => scBox(m, k));
+  if (f.under) o.under = f.under.map((it) => scVfx(it, k));
   if (f.lift) o.lift = scBox(f.lift, k);
   if (f.hem) o.hem = { rows: scR(f.hem.rows, k), dx: sc(f.hem.dx, k) };
   if (f.bob) o.bob = { above: sc(f.bob.above, k), by: f.bob.by };

@@ -97,7 +97,7 @@
 
   const NAME = "Silicon Wing";
   WARRIORS.push({
-    name: NAME, species: "Cinereous vulture", waist: 15, era: 5,
+    id: "wing", name: NAME, species: "Cinereous vulture", waist: 15, era: 5,
     regions: {
       f: "cinH", F: { ramp: "cinH", tone: 0 }, o: { ramp: "chrome", tone: 0 }, g: flat(GRN), E: flat("#0a1a0e"), G: flat(GRN),
       n: flat("#e4ecf6"), b: flat("#b0bacb"), B: flat("#7a8496"), q: flat("#2a2d37"),
@@ -132,7 +132,7 @@
 
   // His arms: a violet coat sleeve and a dark glove; `up` shows the palm. The near arm drops the one
   // that hangs at his side; the far one comes from behind the coat.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "violetC", null, 1], ["glove", x, y, "cinH", up]] });
+  const arm = gloveArm("violetC", "cinH");
   const RH = arm(16, 11, [{ chars: "ah", rows: [11, 19], cols: [16, 17] }]);
   const LH = arm(8, 11, []);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -476,8 +476,6 @@
   HEADS[NAME] = { rows: [
     "..fff....", ".fffooo..", "ffffoGonn", "fffooqbbn", ".ffFFbB..", "..www....",
   ], pal: { f: "#4c3e54", F: "#33283a", o: "#b0bacb", G: GRN, n: "#e4ecf6", q: "#2a2d37", b: "#b0bacb", B: "#7a8496", w: "#6a5a74" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Silicon Wing takes the Neon Hacker's old place in the roster, after the Chrome Cyborg.
 { const i = WARRIORS.findIndex((w) => w.name === "Silicon Wing"); const w = WARRIORS.splice(i, 1)[0];

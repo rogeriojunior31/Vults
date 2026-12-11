@@ -75,6 +75,25 @@ for (const war of V.WARRIORS) {
   }
 }
 
+// The app's member list (cast.json) says the same as the sources: one member per warrior, in the
+// page's order, with his id, look, era, label and the bird he flies as.
+const cast = JSON.parse(readFileSync(join(SHEETS, "cast.json"), "utf8")), members = new Map(cast.members.map((m) => [m.id, m]));
+// An id typed twice would fold two warriors into one sheet: the export keys them by id.
+const ids = V.WARRIORS.map((w) => w.id);
+for (const war of V.WARRIORS) if (!war.id) fail(`${war.name}: has no id`);
+for (const id of new Set(ids)) if (id && ids.indexOf(id) !== ids.lastIndexOf(id)) fail(`${id}: two warriors share it`);
+const castIds = cast.members.map((m) => m.id), at = ids.findIndex((id, i) => id !== castIds[i]);
+if (at >= 0 || castIds.length !== ids.length) {
+  const i = at >= 0 ? at : ids.length;
+  fail(`cast.json: member ${i + 1} is "${castIds[i] ?? "(none)"}", the sources' warrior ${i + 1} is "${ids[i] ?? "(none)"}" (members in the page's order)`);
+}
+for (const war of V.WARRIORS) {
+  const m = members.get(war.id);
+  if (!war.id || !m) continue;
+  const want = { look: `warrior-${war.id}`, group: String(war.era ?? 1), label: `${war.name} · ${war.species}`, species: V.BIRDS[war.name].id };
+  for (const [k, v] of Object.entries(want)) if (m[k] !== v) fail(`cast.json ${war.id}: ${k} is "${m[k]}", the sources say "${v}"`);
+}
+
 // The sheets, rendered as the app gets them: a cell with no colour, a body cut by the tile's edge,
 // and a sheet on disk that is not what the sources make now.
 // A missing clip stops the export: the problems found so far are the report.

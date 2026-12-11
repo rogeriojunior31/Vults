@@ -16,7 +16,7 @@
 
   // His arms: a jointed limb (the darker chrome, 3 px) and a slate hand; `up` shows the palm. A drawn
   // arm takes the drawn one's place (the right one takes the cannon with it).
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "chromeD", null, 1], ["glove", x, y, "slate", up]] });
+  const arm = gloveArm("chromeD", "slate");
   const LH = arm(5, 12, { chars: "aJXh", rows: [12, 21], cols: [5, 6] });
   const RH = arm(19, 12, [{ chars: "AJKe", rows: [10, 17], cols: [17, 29] }, { chars: "aJXh", rows: [13, 21], cols: [18, 20] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -405,6 +405,4 @@
   HEADS[NAME] = { rows: [
     "..e......", ".ppss....", "pprsooo..", "ppsoEonbb", ".psssbbbB", "...RHR...",
   ], pal: { e: CY, p: STEEL, r: "#f4f8fc", s: "#3a3240", o: "#2a2430", n: "#7a6c7c", E: CY, b: "#cdb58e", B: "#8a7050", R: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

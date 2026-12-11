@@ -17,7 +17,7 @@
 
   // His arms in the velvet sleeves (a step lighter than the coat, 3 px), bare fists with gold rings;
   // `up` shows the palm. A drawn arm takes the place of the drawn one, and of whatever it held.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "velvetArm", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = gloveArm("velvetArm", "leather");
   const LH = arm(5, 11, [{ chars: "a", rows: [19, 19], cols: [6, 17], to: "c" }, { chars: "PQHV", rows: [19, 23], cols: [17, 26] }, { chars: "AH", rows: [10, 21], cols: [3, 5] }]);
   const RH = arm(20, 11, [{ chars: "aPQVH", rows: [12, 18], cols: [20, 29] }, { chars: "AH", rows: [10, 21], cols: [20, 23] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -360,6 +360,4 @@
   HEADS[NAME] = { rows: [
     "..RRRR...", ".RRRRRR..", "RRffffff.", ".fZSSZbb.", ".ffffZbbB", "...FHF...",
   ], pal: { R: "#d83a2a", f: "#6a7486", Z: GOLD, S: "#0e0e12", b: "#2b2a33", B: "#3e3632", F: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

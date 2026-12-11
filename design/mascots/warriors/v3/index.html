@@ -152,7 +152,7 @@ const GLINT = "#f6f8fb";
 
 const WARRIORS = [
   {
-    name: "Carrion Knight", species: "Black vulture", waist: 21,
+    id: "knight", name: "Carrion Knight", species: "Black vulture", waist: 21,
     regions: {
       h: "iron", v: "iron", y: flat("#ffb347"), k: flat("#15141a"), r: "ash", c: "cloak", w: "lining", p: "iron", a: "ironD",
       m: "iron", M: "ironD", g: "gold", q: "leather", s: "steel", b: "leather", t: "iron", l: "ironD", L: "blackD", n: "iron", f: "iron",
@@ -253,7 +253,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Ash Pyromancer", species: "Bearded vulture", waist: 21,
+    id: "pyromancer", name: "Ash Pyromancer", species: "Bearded vulture", waist: 21,
     regions: {
       u: "rustD", o: "rust", v: { ramp: "rustD", tone: 0 }, w: "cream", k: flat("#1e1a1e"), e: flat("#e8463c"), B: "bone", A: "pyroS",
       d: "black", n: "leather", z: "gold", L: "leather", i: "rustD", a: "rustD", f: "black",
@@ -357,7 +357,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Dusk Hunter", species: "Turkey vulture", waist: 22,
+    id: "hunter", name: "Dusk Hunter", species: "Turkey vulture", waist: 22,
     // The black wolf of dusk worn whole: its head is his hood (ears, ember eyes, the long muzzle and its
     // fangs over his brow), its pelt his cape to the ground. His red head looks out from under the jaw.
     // Hand-shaded, light from the upper left, so every region is a flat colour.
@@ -496,7 +496,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Pale Sun Cleric", species: "King vulture", waist: 20,
+    id: "cleric", name: "Pale Sun Cleric", species: "King vulture", waist: 20,
     // A king vulture in holy orders: the bare head in its colours (plum crown, white eye in a red ring,
     // the orange caruncle over a black beak tipped red, the neck red to yellow), the grey ruff, the black
     // wings worn as a mantle down his back, a white robe under a gold tabard with the sun on it. The halo
@@ -638,7 +638,7 @@ const WARRIORS = [
     },
   },
   {
-    name: "Ossuary Sentinel", species: "Andean condor", waist: 33,
+    id: "sentinel", name: "Ossuary Sentinel", species: "Andean condor", waist: 33,
     // An Andean condor standing his watch: the bare dark head with its red comb, the ivory hooked beak,
     // the white ruff and the white band of the wing down his back, the black robe; the tower shield with
     // the skull on it in his near hand, the spear in the far one. Hand-shaded, light from the upper left,
@@ -779,7 +779,7 @@ const WARRIORS = [
     // A star-reader in a pointed cowl, the cinereous vulture's dark head in its silver-rimmed opening, a
     // capelet trimmed in silver over a robe sewn with stars, a little astrolabe at the belt; his staff a
     // crescent cradling a star. Hand-shaded, light from the upper left, so every region is a flat colour.
-    name: "Vesper Astromancer", species: "Cinereous vulture", waist: 20,
+    id: "astromancer", name: "Vesper Astromancer", species: "Cinereous vulture", waist: 20,
     regions: {
       // the cowl, the star on its tip
       d: flat("#0c1030"), c: flat("#1a2456"), C: flat("#2a3a80"), Q: flat("#4a62b4"), S: flat("#cfe4ff"),
@@ -924,7 +924,7 @@ const WARRIORS = [
     // A giant of the California condor at his full size (Era II is bigger than Era I): a bare head with
     // its comb over a black ruff, stone pauldrons with thunder runes, a harness crossed on the chest
     // under a thunder medallion, the wild bird's red wing tag, stone gauntlets, feathered thighs.
-    name: "Thunderfist Colossus", species: "California condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "colossus", name: "Thunderfist Colossus", species: "California condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       B: "black", D: flat("#1e1d24"), R: { ramp: "black", tone: 3 }, d: "black", w: "ash", T: flat("#e94b3c"), t: flat("#f5f5f5"),
       X: flat("#34333d"), V: flat("#26252d"), Y: flat("#45444f"),
@@ -948,7 +948,7 @@ const WARRIORS = [
     // with argali horns curled at the sides, snow and ice on them; a buff ruff, yak-fur pauldrons under snow,
     // slate lamellar with a necklace of teeth and a bone plaque, bracers bound with rope, a wrapped belt,
     // a yak-fur skirt, wrapped boots, and a maul that is a boulder lashed to a log, snow on its top.
-    name: "Avalanche Juggernaut", species: "Himalayan vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "juggernaut", name: "Avalanche Juggernaut", species: "Himalayan vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       G: "buff", g: { ramp: "buff", tone: 0 }, Q: "bone", O: "bone", o: { ramp: "bone", tone: 0 }, I: "ice", h: { ramp: "ash", tone: 3 }, H: "ash", w: "iceSkin", E: flat("#2a1a10"), p: "pBeak", P: flat("#5a4a3a"), S: flat("#f4f6fa"), Z: flat("#e8eef6"), V: flat("#c8d6e8"), f: "yak", F: { ramp: "yak", tone: 0 }, u: "buff", r: "rope", R: { ramp: "rope", tone: 0 }, T: flat("#f2ecdc"), t: flat("#a39a80"), a: "slate", d: { ramp: "slate", tone: 0 }, A: "silver", b: "leather", N: "leather", n: "leather", e: "snowH", l: "iron", L: "buff", k: "blackD", W: "wing", Y: { ramp: "wing", tone: 3 }, x: "wood", m: "stone", M: { ramp: "stone", tone: 0 }, q: "rope",
     },
@@ -967,7 +967,7 @@ const WARRIORS = [
     // wings half open behind the shoulders, black Gothic plate with fluted pauldrons and gold rivets, a
     // scarlet tabard with the white sword of justice, a chained law book, the bird's white thighs, steel
     // greaves and black talons, and an executioner's sword with a red inscription.
-    name: "Gallows Headsman", species: "Lappet-faced vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "headsman", name: "Gallows Headsman", species: "Lappet-faced vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       h: { ramp: "vhead", tone: 3 }, H: { ramp: "vhead", tone: 2 }, n: { ramp: "vhead", tone: 1 }, E: flat("#1a0a08"), e: flat("#f6e2b0"), p: "pBeak", P: { ramp: "pBeak", tone: 0 }, d: flat("#3a2e26"), O: "ruffr", o: { ramp: "ruffr", tone: 3 }, j: { ramp: "vwing", tone: 2 }, J: { ramp: "vwing", tone: 1 }, Y: { ramp: "vwing", tone: 3 }, U: { ramp: "ironD", tone: 1 }, R: "iron", r: { ramp: "ironD", tone: 1 }, S: { ramp: "steel", tone: 2 }, a: { ramp: "gold", tone: 3 }, B: "plate", K: { ramp: "steel", tone: 1 }, T: "scarlet", Z: { ramp: "gold", tone: 1 }, Q: { ramp: "bone", tone: 3 }, L: { ramp: "leather", tone: 1 }, y: "gold", N: { ramp: "scarlet", tone: 0 }, w: "ash", W: { ramp: "ash", tone: 0 }, i: "iron", I: { ramp: "iron", tone: 2 }, k: flat("#3a3640"), f: "iron", F: { ramp: "ironD", tone: 1 }, c: "steel", C: { ramp: "steel", tone: 2 }, g: "iron", G: { ramp: "ironD", tone: 0 }, u: { ramp: "iron", tone: 2 }, x: "leather", m: "steel", M: { ramp: "steel", tone: 0 }, q: flat("#9a1e1e"),
     },
@@ -986,7 +986,7 @@ const WARRIORS = [
     // a leather jerkin with a shepherd's bell on a cord, a long wool robe, wrapped legs and scaled feet with
     // black talons, the feathered arm and the folded wing; a Celtic cross headstone with two candles on its
     // ring for a shield, and a crook of ash wood with a soul lantern hanging from it, cyan with the dead.
-    name: "Gravebell Warden", species: "Griffon vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "warden", name: "Gravebell Warden", species: "Griffon vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       z: "wool", Z: { ramp: "wool", tone: 0 }, Y: { ramp: "wool", tone: 3 }, v: { ramp: "woolD", tone: 0 }, V: flat("#e8fffa"), s: flat("#0e0c10"), e: flat("#8ef0e0"), p: { ramp: "gbeak", tone: 1 }, P: { ramp: "gbeak", tone: 0 }, o: { ramp: "gbeak", tone: 2 }, K: flat("#1a1714"), W: "fleece", h: "gdown", H: { ramp: "gdown", tone: 0 }, J: "wool", L: { ramp: "fleece", tone: 1 }, A: "iron", a: { ramp: "iron", tone: 3 }, b: "leather", B: { ramp: "leather", tone: 0 }, S: { ramp: "leather", tone: 0 }, d: { ramp: "leather", tone: 2 }, O: "bronze", C: { ramp: "bronze", tone: 3 }, E: "bone", X: { ramp: "bronze", tone: 2 }, T: "woolD", t: { ramp: "woolD", tone: 3 }, f: "griffon", D: { ramp: "griffon", tone: 0 }, r: { ramp: "griffon", tone: 2 }, R: "wing", I: { ramp: "fleece", tone: 0 }, i: { ramp: "woolD", tone: 2 }, k: "blackD", l: "scale", y: { ramp: "lichen", tone: 0 }, g: "lichen", G: { ramp: "lichen", tone: 0 }, u: { ramp: "lichen", tone: 3 }, w: flat("#e8e0c8"), F: flat("#8ef0e0"), M: flat("#4a6a3a"), m: flat("#2e4a26"), x: "wood", q: flat("#5ec8b4"), Q: { ramp: "ironD", tone: 0 }, j: "iron", n: "leather", N: { ramp: "leather", tone: 0 }, c: { ramp: "fleece", tone: 2 },
     },
@@ -1003,7 +1003,7 @@ const WARRIORS = [
     // Era II. An Andean condor, the great black-and-white vulture of the high Andes, as a smith of the
     // volcano: armour of cooling obsidian split by glowing magma seams, a white ash ruff at the neck, the
     // condor's bare head and comb under it; a hammer whose head is an anvil, its striking face still red.
-    name: "Caldera Forgemaster", species: "Andean condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "forgemaster", name: "Caldera Forgemaster", species: "Andean condor", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       c: "condC", C: { ramp: "condC", tone: 3 }, H: "condH", n: { ramp: "condH", tone: 0 }, E: flat("#120c0c"), e: flat("#ffb03a"),
       p: "pBeak", P: { ramp: "pBeak", tone: 0 }, q: { ramp: "pBeak", tone: 3 }, w: "ash", W: flat("#ecebef"), X: "obsid", x: { ramp: "obsid", tone: 0 },
@@ -1025,7 +1025,7 @@ const WARRIORS = [
     // Era II. A king vulture, the painted vulture of the American forests (orange, purple and red on a
     // bare head, a white body), as the totem of the jungle: carved wood pauldrons set with jade, a jade
     // chestplate, a skirt of black feathers, vines round his greaves; a war club of wood, jade and bone.
-    name: "Totem Warchief", species: "King vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
+    id: "warchief", name: "Totem Warchief", species: "King vulture", waist: 32, era: 2, size: [40, 48], k: 4 / 3,
     regions: {
       T: flat("#e2572a"), Q: flat("#9a5aa8"), P: flat("#6a3a7a"), O: flat("#f0902e"), R: flat("#c8463a"), u: flat("#5a4a52"), k: flat("#1e1a1e"),
       E: flat("#f4f0ea"), e: flat("#d0302a"), Y: flat("#f2c04a"), g: "legsG", G: { ramp: "legsG", tone: 0 }, w: "wood", D: { ramp: "wood", tone: 0 },
@@ -1232,7 +1232,10 @@ function scaleFrame(f, k) {
   if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
   if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
   if (f.legs) o.legs = f.legs.map((l) => scBox(l, k));
-  if (f.drop) o.drop = scBox(f.drop, k);
+  if (f.drop) o.drop = Array.isArray(f.drop) ? f.drop.map((d) => scBox(d, k)) : scBox(f.drop, k);
+  // Parts moved on their own and pictures under the body are places too (hide names cells, not places).
+  if (f.moves) o.moves = f.moves.map((m) => scBox(m, k));
+  if (f.under) o.under = f.under.map((it) => scVfx(it, k));
   if (f.lift) o.lift = scBox(f.lift, k);
   if (f.hem) o.hem = { rows: scR(f.hem.rows, k), dx: sc(f.hem.dx, k) };
   if (f.bob) o.bob = { above: sc(f.bob.above, k), by: f.bob.by };
@@ -1805,6 +1808,12 @@ const held = (shoulder, ramp, hx, hy, ang, fist) => [
 // One action per warrior, frame by frame. Coordinates are the figure's cells; the tile is AW wide.
 const ACTIONS = {
 };
+
+// The arm most warriors pose: the one drawn in the body leaves (`drop`), a jointed sleeve runs from the
+// shoulder (sx, sy) to a gloved hand at (x, y), `up` turning its palm to you; `cuff`, a ramp at the wrist.
+function gloveArm(sleeve, glove, cuff = null) {
+  return (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, sleeve, cuff, 1], ["glove", x, y, glove, up]] });
+}
 // A frame made of parts, as every warrior builds his: a later part wins a field, but the listed
 // fields (drop, draw, vfx...) add up, and with `deep` the recolors merge too.
 function mergeOf(lists, deep) {
@@ -1956,7 +1965,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
   // hanging arm (or the arm on the mace), which it drops.
   const ARM = "ulmCDF";
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: ARM, rows: [13, 22], cols }, draw: [["sleeve", sx, sy, x, y, "ivoryS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = (sx, sy, cols) => gloveArm("ivoryS", "leather")(sx, sy, { chars: ARM, rows: [13, 22], cols });
   const RH = arm(14, 13, [13, 24]), LH = arm(10, 13, [3, 9]);
   const RHF = arm(18, 13, [16, 21]), LHF = arm(9, 13, [6, 11]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -2349,7 +2358,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
 
   // His arms: a plate arm (3 px, a step lighter than his iron) and a gauntlet; `up` shows the palm. A
   // drawn arm takes the hanging one's place in his "bare" view.
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: "AG", rows: [16, 22], cols }, draw: [["sleeve", sx, sy, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const arm = (sx, sy, cols) => gloveArm("plateS", "iron")(sx, sy, { chars: "AG", rows: [16, 22], cols });
   const LH = arm(6, 15, [4, 8]), RH = arm(20, 15, [18, 22]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
   const RESTL = [6, 21], RESTR = [20, 21];
@@ -2358,7 +2367,7 @@ const SUNBALL = pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: 
   const SW = (hx, hy, ang, one) => ({ side: "bare", hide: "sgq", drop: { chars: "AG", rows: [16, 22], cols: one ? [18, 22] : [4, 22] },
     draw: [...(one ? [] : [["sleeve", 6, 15, hx - 1, hy, "plateS", null, 1]]), ["sleeve", 20, 15, hx, hy, "plateS", null, 1], ["weapon", hx, hy, ang], ["fist", hx, hy, "iron"]] });
   // The far gauntlet off the pommel while the near one keeps it (his drawn view, sword planted).
-  const RHD = (x, y, up) => ({ drop: { chars: "m", rows: [16, 19], cols: [16, 24] }, draw: [["sleeve", 20, 15, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const RHD = gloveArm("plateS", "iron")(20, 15, { chars: "m", rows: [16, 19], cols: [16, 24] });
   const VISOR = (dy) => ({ lift: { chars: "v", rows: [5, 10], dy } });
 
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }, and clips eased between them.
@@ -2732,7 +2741,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   const glowAt = (x, y, r, pal = FIREP) => ({ lamp: { x, y, r, c: pal === BLUEP ? "#6a8aff" : pal === DIMP ? "#a04020" : "#ffa040" } });
 
   // His arms: a sleeve a step lighter than the robe, 3 px, and a leather hand; `up` shows the palm.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "pyroS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = gloveArm("pyroS", "leather");
   const RH = arm(19, 13, { chars: "An", rows: [13, 21], cols: [19, 22] });
   const LH = arm(5, 14, { chars: "an", rows: [14, 20], cols: [3, 7] });
   const BARE = { side: "bare", lamp: null }, FRONT = { side: "front", lamp: null };
@@ -3086,7 +3095,7 @@ const FIRE = "#fbb43a", EMB = "#ec6a1e", CRIMSON = "#a8261a", SMOKE = "#7c7b86",
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
   // hanging arm (or the arm on the glaive), which it drops.
   const ARM = "ulmCDF";
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: ARM, rows: [16, 26], cols }, draw: [["sleeve", sx, sy, x, y, "wineS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = (sx, sy, cols) => gloveArm("wineS", "leather")(sx, sy, { chars: ARM, rows: [16, 26], cols });
   const RH = arm(15, 16, [14, 24]), LH = arm(8, 16, [3, 8]);
   const RHF = arm(18, 17, [14, 24]), LHF = arm(6, 17, [3, 8]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -7642,10 +7651,9 @@ function transformFly(war, rise, land) {
   ] };
 }
 
-for (const war of WARRIORS) {
-  const take = UNIQUE[war.name]?.fly ?? clips(ANIM[war.name]).fly;
-  UNIQUE[war.name] = { ...(UNIQUE[war.name] ?? {}), fly: transformFly(war, take.frames, take.land) };
-}
+// What a warrior does to his flight once it is the bird and back (finish.js runs it), such as wings
+// that beat until the change's first frame: before the transformation there is no change to find.
+const AFTER_FLY = {};
 // Era III, the Crypt: the dead who came back. Six warriors bound by one fire: ghost-fire burns in
 // each one's eyes, and bone shows where the feathers and the flesh are gone. Idle only, for now.
 {
@@ -7677,7 +7685,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Gravecaller Necromancer";
     WARRIORS.push({
-      name: NAME, species: "Hooded vulture", waist: 21, era: 3,
+      id: "necromancer", name: NAME, species: "Hooded vulture", waist: 21, era: 3,
       regions: {
         // the grave-green hood, lit edge to the dark of its folds; its black inside
         Y: flat("#4e6a5e"), K: flat("#36504a"), c: flat("#263a34"), x: flat("#1a2824"), X: flat("#111a18"), C: flat("#070b0a"), O: flat("#7e6630"),
@@ -7807,7 +7815,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Ashen Lich";
     WARRIORS.push({
-      name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
+      id: "lich", name: NAME, species: "Red-headed vulture", waist: 21, era: 3,
       regions: {
         // the crown, tarnished nearly black: its three flames, the gems, gold from its last glint down
         F: flat(GFD), G: flat(GF), O: flat("#c8b060"), j: flat("#a8904a"), g: flat("#7e6630"), n: flat("#54421c"), N: flat("#2e2410"),
@@ -7942,7 +7950,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Barrow Revenant";
     WARRIORS.push({
-      name: NAME, species: "Cape vulture", waist: 25, era: 3,
+      id: "revenant", name: NAME, species: "Cape vulture", waist: 25, era: 3,
       regions: {
         // the kettle helm, rusted brown iron, split down the crown, and its rust
         Y: flat("#7a6650"), U: flat("#5e4a36"), N: flat("#46341f"), X: flat("#2e2012"), r: flat("#8a4a2a"),
@@ -8066,7 +8074,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Weeping Banshee";
     WARRIORS.push({
-      name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
+      id: "banshee", name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
       regions: {
         // the hair, lit edge to shade
         t: flat("#fbf9f5"), w: flat("#e2e0e6"), W: flat("#b8b6c2"), g: flat("#8a8896"), G: flat("#5c5a68"),
@@ -8194,7 +8202,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Ramskull Reaver";
     WARRIORS.push({
-      name: NAME, species: "White-backed vulture", waist: 33, era: 3,
+      id: "reaver", name: NAME, species: "White-backed vulture", waist: 33, era: 3,
       regions: {
         // bone: highlight to crevice
         t: flat("#fff8e8"), o: flat("#ece2c8"), O: flat("#c4b896"), R: flat("#a8966e"), r: flat("#6e5e42"), q: flat("#3e3424"),
@@ -8365,7 +8373,7 @@ for (const war of WARRIORS) {
   {
     const NAME = "Stonegate Keeper";
     WARRIORS.push({
-      name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
+      id: "keeper", name: NAME, species: "Slender-billed vulture", waist: 33, era: 3,
       regions: {
         // stone: crevice to highlight; grave-moss and a mushroom cap
         k: flat("#1c1a22"), s: flat("#3e3c48"), S: flat("#5a5866"), T: flat("#7a7886"), X: flat("#a2a0ae"), g: flat("#243c2a"), G: flat("#3e6040"), H: flat("#6a9050"), q: flat("#d8c8a0"),
@@ -8938,8 +8946,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "..YKcc...", ".YKcccx..", ".KcCddd..", ".cCfkefbb", ".cCfofbbB", "...xcx...",
   ], pal: { Y: "#4e6a5e", K: "#36504a", c: "#263a34", x: "#1a2824", C: "#070b0a", d: "#d6d0c4", f: "#946468", o: "#6a4448", k: INK, e: GF, b: "#b4a47e", B: "#6e6450" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era III. The Ashen Lich's own clips: a skull-faced king whose heart beats in a jar on his chest.
 // Where the Necromancer works through his staff and the dead, the Lich works through himself: the
@@ -9345,8 +9351,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "..F.F.F..", ".jgggggn.", ".iiooooou", ".iookeuBb", ".Rqouu.vK", "...qQq...",
   ], pal: { F: GF, j: "#f0d888", g: "#c8a448", n: "#8a6a28", i: "#f6f0de", o: "#d8ceb2", u: "#a89c7e", k: INK, e: GF, B: "#ece2c8", b: "#b4a888", v: "#7e7258", K: "#2a2420", R: "#e86a58", q: "#c0463e", Q: "#7e2a2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era III. The Barrow Revenant's own clips: a cape vulture's bones that would not stay buried. He
 // hauls his own coffin on his back by a grave chain gripped at his breast; the fire in him burns low
@@ -9793,8 +9797,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "...YUN...", ".YYUUNX..", ".hoOkeOa.", ".oOOOOabB", "..pOOpQ.B", "...PP....",
   ], pal: { Y: "#7a6650", U: "#5e4a36", N: "#46341f", X: "#2e2012", h: "#e8e2cc", o: BONE, O: "#b4aa8c", p: BONED, P: "#5e5444", Q: "#34302a", k: INK, e: GF, a: "#6e5c48", b: "#3e3228", B: "#1e1814" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era III. The Weeping Banshee's own clips, every one of them here. Who she is, in every clip: an
 // Egyptian vulture who died grieving and never stopped. She does not walk, she hovers, a whole pixel
@@ -10203,7 +10205,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "tt.t.....", "twwcYY...", "wwwYkeYB.", "wwwYYYBbb", ".wwwYd.vK", "...wSw...",
   ], pal: { t: "#fbf9f5", w: "#b8b6c2", c: "#cfd6e4", Y: "#f2dc86", k: INK, e: GF, B: "#f0e8d4", b: "#c2b698", v: "#8a7e64", K: "#3a3230", d: GFD, S: "#8290a4" } };
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era III. The Ramskull Reaver's own clips, every one of them here. Who he is, in every clip: a
 // white-backed vulture who dug himself out of the barrow and armed himself from it. A war-chief with
@@ -10598,8 +10599,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "rRooooo..", "rR.rooooO", ".rRhhhfhD", "..hhhhhDB", "...hhh.bB", "...wWw...",
   ], pal: { o: BONE, O: BONEM, r: "#4e4028", R: "#7e6a44", h: "#3a3236", f: GF, D: "#5a5258", B: "#d8d0d2", b: "#9a9298", w: "#ece4d4", W: "#bfb6a6" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era III. The Stonegate Keeper's own clips, every one of them here. Who he is, in every clip: a
 // slender-billed vulture who has kept the crypt's door so long the stone has crept up him. Slow,
@@ -10968,8 +10967,6 @@ for (const war of WARRIORS) {
   HEADS[NAME] = { rows: [
     "..hhjj...", ".hjJJjh..", "hjjjfjhDE", ".hjjjjhEB", "..kSTSk..", "..kkkk...",
   ], pal: { h: "#2a282e", j: "#48464e", J: "#6a6872", f: GF, D: "#56535e", E: "#a6a2ac", B: "#d8ceb8", k: STK, S: STM, T: STL } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV, the Gunslingers: six who live by the trigger, and none of them a soldier. What binds them is
 // gunpowder: brass on every one of them (shells, casings, buckles) and a scrap of red (a tie, a bandana,
@@ -11073,7 +11070,7 @@ for (const war of WARRIORS) {
       "..........wwwwwww.............",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-headed vulture", waist: 21, era: 4,
+      id: "mobster", name: NAME, species: "White-headed vulture", waist: 21, era: 4,
       regions: {
         h: "suit", B: "red", w: "whiteH", k: flat("#141218"), y: flat("#c8822a"), c: "cereB", b: "pinkB",
         G: "walnut", E: flat(EMBER), u: "suit", L: { ramp: "suit", tone: 0 }, Q: "shirt", U: flat("#7c7c9a"), W: "shirt", r: "red", a: "suit",
@@ -11167,7 +11164,7 @@ for (const war of WARRIORS) {
       "..........ffffffff.bbBSS......",
     ];
     WARRIORS.push({
-      name: NAME, species: "Rueppell's vulture", waist: 20, era: 4,
+      id: "gunslinger", name: NAME, species: "Rueppell's vulture", waist: 20, era: 4,
       regions: {
         h: "leather", H: "walnut", F: { ramp: "legsG", tone: 0 }, f: "legsG", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: { ramp: "beak", tone: 1 },
         R: "red", p: "rope", s: "snowH", q: "red", L: "walnut", Z: "brassR", d: "denim", m: "gun", M: "walnut", o: "leather", S: flat("#e8d27a"),
@@ -11357,7 +11354,7 @@ for (const war of WARRIORS) {
       "..........OOOOO.OOOOO.........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Egyptian vulture", waist: 22, era: 4,
+      id: "cardsharp", name: NAME, species: "Egyptian vulture", waist: 22, era: 4,
       regions: {
         w: "whiteH", X: { ramp: "whiteH", tone: 0 }, E: "jade", e: { ramp: "jade", tone: 1 }, y: "yHead",
         k: flat("#141218"), b: "pBeak", D: { ramp: "beak", tone: 2 }, c: "ink", s: "shirt", S: "shirt",
@@ -11468,7 +11465,7 @@ for (const war of WARRIORS) {
       ".........wwwwwbBwww...........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Palm-nut vulture", waist: 20, era: 4,
+      id: "grenadier", name: NAME, species: "Palm-nut vulture", waist: 20, era: 4,
       regions: {
         R: "red", w: "whiteH", o: "orange", k: flat("#141218"), e: flat("#e8a030"), b: "buff", B: "blackD",
         j: "black", J: { ramp: "black", tone: 3 }, Z: "brassR", a: "black", H: "walnut", O: "walnut", D: "silver", m: "gun",
@@ -11578,7 +11575,7 @@ for (const war of WARRIORS) {
       "...........fffBff.............",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-backed vulture", waist: 21, era: 4,
+      id: "kingpin", name: NAME, species: "White-backed vulture", waist: 21, era: 4,
       regions: {
         R: "red", f: "slate", S: flat("#0e0e12"), Z: "goldB", b: "black", B: { ramp: "beak", tone: 0 },
         F: "whiteH", c: "velvet", a: "velvet", W: "shirt", M: "goldB", H: "leather", P: "goldB", Q: "gold", V: "whiteH",
@@ -11774,7 +11771,7 @@ for (const war of WARRIORS) {
       "OOOOOSSSSddd.......OOOOOO.....",
     ];
     WARRIORS.push({
-      name: NAME, species: "Bearded vulture", waist: 21, era: 4,
+      id: "marksman", name: NAME, species: "Bearded vulture", waist: 21, era: 4,
       regions: {
         U: "snowH", u: "walnut", h: "moss", r: "red", c: "snowH", o: "rust", k: flat("#141218"), e: flat("#e0402e"),
         i: flat("#f2e6a0"), b: "legsG", B: { ramp: "beak", tone: 1 }, x: flat("#2e2628"), O: "leather", R: "red",
@@ -12304,8 +12301,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     "...hhh...", ".hhhhhhh.", "..wwwwww.", ".wwwwkycc", ".wwwwwwbb", "...wHw...",
   ], pal: { h: "#34344a", w: "#e6e6ec", k: INK, y: "#c8822a", c: "#7090c4", b: "#e07a84", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV. The Dustwind Gunslinger's own clips: a drifter of the open range, in the wind and the dust.
 // Who he is, in every clip: slow as noon and fast as lightning (he slouches, drawls and holds a pose
@@ -12746,8 +12741,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     "...hhh...", "hhhhhhhhh", "..FFFFF..", ".ffkekbbb", ".ffffbbbB", "...RHR...",
   ], pal: { h: "#7e4e26", F: "#3a3a2a", f: "#5a5a44", k: INK, e: "#e8a030", b: "#e8d8b0", B: "#8a7a5a", R: "#b82e2a", H: "#b82e2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV. The Riverboat Cardsharp's own clips: a gambler off the river steamers, smooth and never in a
 // hurry. Who he is, in every clip: the cards are his hands (a fan of them always in his left glove, and
@@ -12783,8 +12776,8 @@ const GK = (() => {
   // the hand that holds the derringer leaves (so the derringer view is never drawn under a drawn arm).
   // Black sleeves (the coat, a step lit), red cuffs, tan gloves; `up` shows the palm.
   const FANOUT = [{ chars: "WpqaH", rows: [12, 18], cols: [0, 5] }, { chars: "WpqaH", rows: [12, 18], cols: [6, 9], to: "c" }];
-  const LH = (x, y, up) => ({ drop: FANOUT, draw: [["sleeve", 8, 12, x, y, "ink", "red", 1], ["glove", x, y, "tan", up]] });
-  const RH = (x, y, up) => ({ drop: { chars: "Ha", rows: [19, 20], cols: [20, 21] }, draw: [["sleeve", 19, 12, x, y, "ink", "red", 1], ["glove", x, y, "tan", up]] });
+  const LH = gloveArm("ink", "tan", "red")(8, 12, FANOUT);
+  const RH = gloveArm("ink", "tan", "red")(19, 12, { chars: "Ha", rows: [19, 20], cols: [20, 21] });
   const BARE = { side: "bare" }, FRONT = { side: "front" }, POINT = { side: "point" };
   const RESTL = [5, 17], RESTR = [21, 20];
   const TAP = { rows: [29, 35], cols: [16, 20], dy: -2 };
@@ -13106,8 +13099,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     "..wwww...", ".wEEEEEE.", "wwyykyy..", ".wyyyybbD", "..yyy..D.", "...TsT...",
   ], pal: { w: "#e6e6ec", E: "#3ea67a", y: "#f0b440", k: INK, b: "#e2d0aa", D: "#3e3632", T: INK, s: "#e2e2e8" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV. The Riot Grenadier's own clips. Who he is, in every clip: loud, quick and never still (every
 // move goes big and fast, then a beat of nothing); the mohawk is his voice (it stands and burns hot when
@@ -13130,7 +13121,7 @@ const GK = (() => {
   const OFF = { drop: { chars: "g", rows: [21, 21], cols: [17, 17], to: "L" } };
   // His arms in the leather sleeves (a step lighter than the jacket, 3 px), bare-knuckle fists; `up`
   // shows the palm. A drawn arm takes the drawn one's place.
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: "aH", rows: [13, 19], cols }, draw: [["sleeve", sx, sy, x, y, "jacketS", null, 1], ["glove", x, y, "walnut", up]] });
+  const arm = (sx, sy, cols) => gloveArm("jacketS", "walnut")(sx, sy, { chars: "aH", rows: [13, 19], cols });
   const LH = arm(7, 12, [5, 6]), RH = arm(19, 12, [20, 21]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
   const RESTL = [6, 19], RESTR = [20, 19];
@@ -13473,8 +13464,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     "..R.R.R..", "..RRRRR..", ".wwwwwww.", ".wwwookbb", ".wwwwoobB", "...wHw...",
   ], pal: { R: "#d83a2a", w: "#ece8e4", o: "#f0a050", k: INK, b: "#e8dcb0", B: INK, H: "#ece8e4" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV. The Gold Chain Kingpin's own clips. Who he is, in every clip: everything is a show and he is
 // always on stage (smooth, unhurried moves that land in a pose and a beat held for the glint); the
@@ -13495,7 +13484,7 @@ const GK = (() => {
 
   // His arms in the velvet sleeves (a step lighter than the coat, 3 px), bare fists with gold rings;
   // `up` shows the palm. A drawn arm takes the place of the drawn one, and of whatever it held.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "velvetArm", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = gloveArm("velvetArm", "leather");
   const LH = arm(5, 11, [{ chars: "a", rows: [19, 19], cols: [6, 17], to: "c" }, { chars: "PQHV", rows: [19, 23], cols: [17, 26] }, { chars: "AH", rows: [10, 21], cols: [3, 5] }]);
   const RH = arm(20, 11, [{ chars: "aPQVH", rows: [12, 18], cols: [20, 29] }, { chars: "AH", rows: [10, 21], cols: [20, 23] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -13838,8 +13827,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     "..RRRR...", ".RRRRRR..", "RRffffff.", ".fZSSZbb.", ".ffffZbbB", "...FHF...",
   ], pal: { R: "#d83a2a", f: "#6a7486", Z: GOLD, S: "#0e0e12", b: "#2b2a33", B: "#3e3632", F: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era IV. The Ridgeline Marksman's own clips: an alpine sharpshooter, patient as a mountain. Who he is,
 // in every clip: one shot is enough (he waits, reads the wind, breathes out, and fires once); the
@@ -13859,8 +13846,8 @@ const GK = (() => {
 
   const AIM = { side: "aim" }, BARE = { side: "bare" }, FRONT = { side: "front" };
   // His arms in the grey sleeves of his jacket, walnut gloves; `up` shows the palm.
-  const LH = (x, y, up) => ({ drop: { chars: "jG", rows: [13, 20], cols: [4, 7] }, draw: [["sleeve", 7, 13, x, y, "slate", null, 1], ["glove", x, y, "walnut", up]] });
-  const RH = (x, y, up) => ({ drop: { chars: "jG", rows: [13, 20], cols: [18, 22] }, draw: [["sleeve", 19, 13, x, y, "slate", null, 1], ["glove", x, y, "walnut", up]] });
+  const LH = gloveArm("slate", "walnut")(7, 13, { chars: "jG", rows: [13, 20], cols: [4, 7] });
+  const RH = gloveArm("slate", "walnut")(19, 13, { chars: "jG", rows: [13, 20], cols: [18, 22] });
   const RESTL = [6, 20], RESTR = [19, 20];
   const TAP = { rows: [28, 35], cols: [14, 19], dy: -3 };
   // The hat: lifted (d < 0) or pulled down over his eyes (d > 0); the brush alone, standing or drooping.
@@ -14171,8 +14158,6 @@ const GK = (() => {
   HEADS[NAME] = { rows: [
     ".UuUhhh..", "..hhhhhh.", ".hhhhhhhh", "..cckeibb", "..ccccxbB", "...RRxx..",
   ], pal: { U: "#faf8f2", u: "#7e4e26", h: "#425440", c: "#efe6c8", k: INK, e: "#e0402e", i: "#f2e6a0", b: "#86868e", B: "#2a2522", x: "#2e2628", R: "#b82e2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 
 // Era V, the Techno age: four for whom the machine is the weapon. What binds them is a cold cyan light
@@ -14322,7 +14307,7 @@ const GK = (() => {
       ".......k..k.k..k.k..k.........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Indian vulture", waist: 21, era: 5,
+      id: "cyborg", name: NAME, species: "Indian vulture", waist: 21, era: 5,
       regions: { p: "chrome", r: flat("#f4f8fc"), s: "skinD", n: { ramp: "skinD", tone: 3 }, V: flat("#0c0e14"), E: flat("#3ae0ff"), b: "buff", B: { ramp: "buff", tone: 0 }, c: "chromeD", C: "chrome", t: "carbon", a: "carbon", A: "chrome", J: "chromeD", K: "chrome", e: flat("#3ae0ff"), o: "chromeD", O: flat("#3ae0ff"), W: flat("#d2fbff"), h: "slate", L: "chromeD", d: "carbon", P: "chrome", F: "chromeD", R: "whiteT", T: { ramp: "carbon", tone: 3 }, X: "chrome", G: "chrome", Q: "chromeD", Y: "chrome", w: "wing", u: { ramp: "wing", tone: 3 }, D: { ramp: "whiteT", tone: 0 }, k: flat("#a89e86"), m: flat("#8e7356"), i: { ramp: "carbon", tone: 3 }, z: flat("#1a8aa8") },
       marks: [],
       glints: [[11, 3, "p"], [21, 11, "A"]],
@@ -14447,7 +14432,7 @@ const GK = (() => {
       ".........xffffbkffff..........",
     ];
     WARRIORS.push({
-      name: NAME, species: "White-rumped vulture", waist: 20, era: 5,
+      id: "engineer", name: NAME, species: "White-rumped vulture", waist: 20, era: 5,
       regions: {
         o: "ironD", M: "black", g: flat(CY), z: flat("#f8d040"), x: "blackD", f: "legsG",
         k: flat("#141218"), E: flat("#ffb040"), b: "bone", B: { ramp: "bone", tone: 0 }, R: "whiteT",
@@ -14609,7 +14594,7 @@ const GK = (() => {
       "......TTTTTc.TTTTTc...........",
     ];
     WARRIORS.push({
-      name: NAME, species: "Lesser yellow-headed vulture", waist: 20, era: 5,
+      id: "pilot", name: NAME, species: "Lesser yellow-headed vulture", waist: 20, era: 5,
       regions: { h: "whiteT", t: { ramp: "flightS", tone: 2 }, i: { ramp: "pilotS", tone: 2 }, V: "visor", g: "chrome", x: { ramp: "chromeD", tone: 2 }, z: flat("#1e1d24"), y: "yHeadT", o: { ramp: "orange", tone: 2 }, u: flat("#a8bcd0"), n: { ramp: "orange", tone: 1 }, b: "buff", B: { ramp: "buff", tone: 0 }, r: "black", D: { ramp: "black", tone: 3 }, j: "pilot", s: "slate", v: "plateS", P: flat("#e8384a"), l: flat("#3ae0ff"), L: "chrome", p: { ramp: "flightS", tone: 1 }, Y: { ramp: "gold", tone: 2 }, c: flat("#d8dce4"), a: "pilotS", R: "pilotS", H: "black", N: { ramp: "slate", tone: 3 }, G: "slate", K: "black", U: { ramp: "slate", tone: 2 }, T: "iron", C: "chromeD", k: "chrome", e: flat("#3ae0ff"), A: "chromeD", q: flat("#9aa4b0"), Q: "slate", Z: "whiteT", X: "chromeD", O: flat("#3ae0ff"), m: flat("#e8384a"), W: "black", w: { ramp: "black", tone: 2 }, M: { ramp: "black", tone: 3 } },
       marks: [],
       glints: [[12, 2, "h"], [18, 4, "V"]],
@@ -14697,7 +14682,7 @@ const TK = (() => {
 
   // His arms: a jointed limb (the darker chrome, 3 px) and a slate hand; `up` shows the palm. A drawn
   // arm takes the drawn one's place (the right one takes the cannon with it).
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "chromeD", null, 1], ["glove", x, y, "slate", up]] });
+  const arm = gloveArm("chromeD", "slate");
   const LH = arm(5, 12, { chars: "aJXh", rows: [12, 21], cols: [5, 6] });
   const RH = arm(19, 12, [{ chars: "AJKe", rows: [10, 17], cols: [17, 29] }, { chars: "aJXh", rows: [13, 21], cols: [18, 20] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -15086,8 +15071,6 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "..e......", ".ppss....", "pprsooo..", "ppsoEonbb", ".psssbbbB", "...RHR...",
   ], pal: { e: CY, p: STEEL, r: "#f4f8fc", s: "#3a3240", o: "#2a2430", n: "#7a6c7c", E: CY, b: "#cdb58e", B: "#8a7050", R: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era V. The Silicon Wing, a cinereous vulture, in the Neon Hacker's place: his body, his data dagger, his views and his clips.
 {
@@ -15188,7 +15171,7 @@ const TK = (() => {
 
   const NAME = "Silicon Wing";
   WARRIORS.push({
-    name: NAME, species: "Cinereous vulture", waist: 15, era: 5,
+    id: "wing", name: NAME, species: "Cinereous vulture", waist: 15, era: 5,
     regions: {
       f: "cinH", F: { ramp: "cinH", tone: 0 }, o: { ramp: "chrome", tone: 0 }, g: flat(GRN), E: flat("#0a1a0e"), G: flat(GRN),
       n: flat("#e4ecf6"), b: flat("#b0bacb"), B: flat("#7a8496"), q: flat("#2a2d37"),
@@ -15223,7 +15206,7 @@ const TK = (() => {
 
   // His arms: a violet coat sleeve and a dark glove; `up` shows the palm. The near arm drops the one
   // that hangs at his side; the far one comes from behind the coat.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "violetC", null, 1], ["glove", x, y, "cinH", up]] });
+  const arm = gloveArm("violetC", "cinH");
   const RH = arm(16, 11, [{ chars: "ah", rows: [11, 19], cols: [16, 17] }]);
   const LH = arm(8, 11, []);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -15567,8 +15550,6 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "..fff....", ".fffooo..", "ffffoGonn", "fffooqbbn", ".ffFFbB..", "..www....",
   ], pal: { f: "#4c3e54", F: "#33283a", o: "#b0bacb", G: GRN, n: "#e4ecf6", q: "#2a2d37", b: "#b0bacb", B: "#7a8496", w: "#6a5a74" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Silicon Wing takes the Neon Hacker's old place in the roster, after the Chrome Cyborg.
 { const i = WARRIORS.findIndex((w) => w.name === "Silicon Wing"); const w = WARRIORS.splice(i, 1)[0];
@@ -15593,7 +15574,7 @@ const TK = (() => {
 
   // His arms: a coverall sleeve (3 px) and a welder's gauntlet; `up` shows the palm. A drawn arm takes the
   // hanging one's place (the far one takes the spanner with it).
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "coverallS", null, 1], ["glove", x, y, "griffon", up]] });
+  const arm = gloveArm("coverallS", "griffon");
   const LH = arm(7, 10, { chars: "cAG", rows: [9, 20], cols: [6, 8] });
   const RH = arm(18, 10, { chars: "aAGHW", rows: [9, 27], cols: [18, 26] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -15903,8 +15884,6 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "..oooo...", ".oMggMz..", "ooooooo..", ".xfkEfbb.", ".fffffbbB", "...RLR...",
   ], pal: { o: "#767e90", M: "#2b2a33", g: CY, z: "#f8d040", x: "#4a2016", f: "#4c4956", k: INK, E: AMBER, b: "#e0d8c8", B: "#a89878", R: "#e6e6ec", L: "#7e5636" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Gear Engineer's wings. Under the coverall he is still the white-rumped vulture: folded wings that
 // hang to his knees. Here they open, drawn under him (under: a picture beneath the body), so his mask,
@@ -15996,10 +15975,11 @@ const TK = (() => {
   });
 
   // Taking off: the wings beat as the boot thrusters lift him, until he turns into the bird.
-  const fly = U.fly;
-  let beat = 0;
-  const firstChange = fly.frames.findIndex((f) => f.recolor || f.dissolve);
-  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? open(f, WF([1, 3, 2, 3][beat++ % 4])) : f)) };
+  AFTER_FLY[NAME] = (fly) => {
+    let beat = 0;
+    const firstChange = fly.frames.findIndex((f) => f.recolor || f.dissolve);
+    return { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? open(f, WF([1, 3, 2, 3][beat++ % 4])) : f)) };
+  };
 }
 // Era V. The Drone Pilot's own clips. Who he is, in every clip: calm and dry, a man of few moves; he
 // hardly stirs and the drone does everything, its light speaking for both of them (red as it flies,
@@ -16020,7 +16000,7 @@ const TK = (() => {
 
   // His arms: a flight-suit sleeve (3 px) and a black glove; `up` shows the palm. A drawn arm takes the
   // hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "pilotS", null, 1], ["glove", x, y, "black", up]] });
+  const arm = gloveArm("pilotS", "black");
   const LH = arm(6, 11, { chars: "aRH", rows: [11, 20], cols: [4, 6] });
   const RH = arm(18, 10, { chars: "aRHCkeA", rows: [10, 20], cols: [18, 29] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -16312,8 +16292,6 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "..hhhh...", ".hhhhhh..", "hhhVVVV..", "hhyVVVnbb", ".hyyyobbB", "...jHj...",
   ], pal: { h: "#e6e6ec", V: "#2a90b0", y: "#f0c450", o: "#f0902e", n: "#d0601e", b: "#cdb58e", B: "#8a7050", j: "#3e6468", H: "#3e6468" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // The Drone Pilot's wings. Under the flight suit he is still the lesser yellow-headed vulture, a calm
 // glider: his wings stay folded at his sides through most of the day, while the drone does the work. When
@@ -16394,10 +16372,11 @@ const TK = (() => {
   });
 
   // Taking off: the wings beat as the thrusters lift him, until he turns into the bird.
-  const fly = U.fly;
-  let beat = 0;
-  const firstChange = fly.frames.findIndex((f) => f.dissolve);
-  U.fly = { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? openW(f, [1, 3, 2, 3][beat++ % 4]) : f)) };
+  AFTER_FLY[NAME] = (fly) => {
+    let beat = 0;
+    const firstChange = fly.frames.findIndex((f) => f.dissolve);
+    return { ...fly, frames: fly.frames.map((f, i) => (i < firstChange && i > 0 ? openW(f, [1, 3, 2, 3][beat++ % 4]) : f)) };
+  };
 }
 // Era V. The Plasma Ronin, a bearded vulture: his body, his plasma katana and his views.
 {
@@ -16495,7 +16474,7 @@ const TK = (() => {
 
 
   WARRIORS.push({
-    name: NAME, species: "Bearded vulture", waist: 20, era: 5,
+    id: "ronin", name: NAME, species: "Bearded vulture", waist: 20, era: 5,
     regions: {
       l: flat(CY), L: flat(CY2), k: "chrome", n: "carbon", y: { ramp: "lacq", tone: 2 }, H: "creamH", m: "black", E: flat("#e8402e"), b: "ash", B: { ramp: "slate", tone: 1 },
       d: flat("#1a1820"), o: "rustF", F: "lacq", S: "lacq", c: "chrome", Q: "black", e: flat(CY), D: "carbon", u: flat("#c8443e"), A: "chrome", s: flat(CY), a: "carbon", v: "chromeD", q: "steel",
@@ -16559,7 +16538,7 @@ const TK = (() => {
   const LACQ = "#c8443e", PETAL = "#ffb7c8", STONE = "#8a8a94", STONE2 = "#b8b8c0", COP = "#3a6aff";
 
   // His arms: a carbon sleeve and a steel glove; `up` shows the palm. A drawn arm takes the hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "carbon", null, 1], ["glove", x, y, "steel", up]] });
+  const arm = gloveArm("carbon", "steel");
   const LH = arm(5, 12, { chars: "avq", rows: [16, 20], cols: [5, 6] });
   const RH = arm(19, 11, { chars: "avq", rows: [13, 20], cols: [20, 21] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -16813,8 +16792,6 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "...l.l...", "..kkkkk..", ".yyyyyyy.", ".HHHmEHbb", ".oHmmmbbB", "...jHj...",
   ], pal: { l: CY, k: "#c8d0da", y: "#9a2830", H: "#f4e8d0", m: "#141218", E: "#e8402e", b: "#b8b0a0", B: "#4a4a58", o: "#d4702a", j: "#3a2a2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
 // Era V. The Arc Savant, an Egyptian vulture: his body, his tesla fork and his views.
 {
@@ -16912,7 +16889,7 @@ const TK = (() => {
 
 
   WARRIORS.push({
-    name: NAME, species: "Egyptian vulture", waist: 20, era: 5,
+    id: "savant", name: NAME, species: "Egyptian vulture", waist: 20, era: 5,
     regions: {
       O: "chrome", e: flat(CY2), u: "copper", U: { ramp: "copper", tone: 0 }, P: "carbon", s: flat(CY),
       w: "egyW", g: "brassR", n: flat(CY), L: "labCoat", Y: "yHeadT", E: flat("#2a1a10"), b: "ash", B: { ramp: "black", tone: 1 },
@@ -16969,7 +16946,7 @@ const TK = (() => {
   WEAPONS[NAME] = { name: "tesla fork", chars: "XeuUx", cols: [23, 29], pivot: [26.5, 15.5], angle: -90 };
 
   // His arms: a lab-coat sleeve and a rubber glove; `up` shows the palm. A drawn arm takes the hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "labCoat", null, 1], ["glove", x, y, "rubber", up]] });
+  const arm = gloveArm("labCoat", "rubber");
   const LH = arm(6, 11, [{ chars: "L", rows: [12, 17], cols: [5, 7] }, { chars: "q", rows: [18, 20], cols: [5, 6] }]);
   const RH = arm(18, 11, [{ chars: "L", rows: [12, 18], cols: [17, 19] }, { chars: "q", rows: [19, 20], cols: [18, 19] }]);
   // The fork stood upright beside him where he holds it, when his hand is free.
@@ -17219,8 +17196,14 @@ const TK = (() => {
   HEADS[NAME] = { rows: [
     "..w.w....", ".wgnngnw.", "wwwYYYY..", "wwYEYbbbB", ".wwYYbb..", "...wYw...",
   ], pal: { w: "#ece6da", g: BRASS, n: CY, Y: "#f0c040", E: "#2a1a10", b: "#b8b0a0", B: "#141218" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
+}
+// Last of the scripts: every warrior's flight becomes the bird and back (transformFly), whichever file
+// drew him and in whatever order, then what he asked to do to the finished flight (AFTER_FLY).
+for (const war of WARRIORS) {
+  const take = UNIQUE[war.name]?.fly ?? clips(ANIM[war.name]).fly;
+  let fly = transformFly(war, take.frames, take.land);
+  if (AFTER_FLY[war.name]) fly = AFTER_FLY[war.name](fly);
+  UNIQUE[war.name] = { ...(UNIQUE[war.name] ?? {}), fly };
 }
 const ORDER = ["action", "idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen",
   "speak", "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "fly", "plan", "subagent", "web",

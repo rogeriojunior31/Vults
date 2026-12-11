@@ -443,6 +443,4 @@
   HEADS[NAME] = { rows: [
     "...YUN...", ".YYUUNX..", ".hoOkeOa.", ".oOOOOabB", "..pOOpQ.B", "...PP....",
   ], pal: { Y: "#7a6650", U: "#5e4a36", N: "#46341f", X: "#2e2012", h: "#e8e2cc", o: BONE, O: "#b4aa8c", p: BONED, P: "#5e5444", Q: "#34302a", k: INK, e: GF, a: "#6e5c48", b: "#3e3228", B: "#1e1814" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

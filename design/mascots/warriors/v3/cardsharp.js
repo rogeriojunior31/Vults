@@ -32,8 +32,8 @@
   // the hand that holds the derringer leaves (so the derringer view is never drawn under a drawn arm).
   // Black sleeves (the coat, a step lit), red cuffs, tan gloves; `up` shows the palm.
   const FANOUT = [{ chars: "WpqaH", rows: [12, 18], cols: [0, 5] }, { chars: "WpqaH", rows: [12, 18], cols: [6, 9], to: "c" }];
-  const LH = (x, y, up) => ({ drop: FANOUT, draw: [["sleeve", 8, 12, x, y, "ink", "red", 1], ["glove", x, y, "tan", up]] });
-  const RH = (x, y, up) => ({ drop: { chars: "Ha", rows: [19, 20], cols: [20, 21] }, draw: [["sleeve", 19, 12, x, y, "ink", "red", 1], ["glove", x, y, "tan", up]] });
+  const LH = gloveArm("ink", "tan", "red")(8, 12, FANOUT);
+  const RH = gloveArm("ink", "tan", "red")(19, 12, { chars: "Ha", rows: [19, 20], cols: [20, 21] });
   const BARE = { side: "bare" }, FRONT = { side: "front" }, POINT = { side: "point" };
   const RESTL = [5, 17], RESTR = [21, 20];
   const TAP = { rows: [29, 35], cols: [16, 20], dy: -2 };
@@ -355,6 +355,4 @@
   HEADS[NAME] = { rows: [
     "..wwww...", ".wEEEEEE.", "wwyykyy..", ".wyyyybbD", "..yyy..D.", "...TsT...",
   ], pal: { w: "#e6e6ec", E: "#3ea67a", y: "#f0b440", k: INK, b: "#e2d0aa", D: "#3e3632", T: INK, s: "#e2e2e8" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

@@ -317,7 +317,6 @@ function transformFly(war, rise, land) {
   ] };
 }
 
-for (const war of WARRIORS) {
-  const take = UNIQUE[war.name]?.fly ?? clips(ANIM[war.name]).fly;
-  UNIQUE[war.name] = { ...(UNIQUE[war.name] ?? {}), fly: transformFly(war, take.frames, take.land) };
-}
+// What a warrior does to his flight once it is the bird and back (finish.js runs it), such as wings
+// that beat until the change's first frame: before the transformation there is no change to find.
+const AFTER_FLY = {};

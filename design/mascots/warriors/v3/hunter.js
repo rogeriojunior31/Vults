@@ -19,7 +19,7 @@
   // near arm in profile, the far one behind it, and both arms of the front view, each over its own
   // hanging arm (or the arm on the glaive), which it drops.
   const ARM = "ulmCDF";
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: ARM, rows: [16, 26], cols }, draw: [["sleeve", sx, sy, x, y, "wineS", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = (sx, sy, cols) => gloveArm("wineS", "leather")(sx, sy, { chars: ARM, rows: [16, 26], cols });
   const RH = arm(15, 16, [14, 24]), LH = arm(8, 16, [3, 8]);
   const RHF = arm(18, 17, [14, 24]), LHF = arm(6, 17, [3, 8]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };

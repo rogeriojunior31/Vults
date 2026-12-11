@@ -94,7 +94,7 @@
 
 
   WARRIORS.push({
-    name: NAME, species: "Egyptian vulture", waist: 20, era: 5,
+    id: "savant", name: NAME, species: "Egyptian vulture", waist: 20, era: 5,
     regions: {
       O: "chrome", e: flat(CY2), u: "copper", U: { ramp: "copper", tone: 0 }, P: "carbon", s: flat(CY),
       w: "egyW", g: "brassR", n: flat(CY), L: "labCoat", Y: "yHeadT", E: flat("#2a1a10"), b: "ash", B: { ramp: "black", tone: 1 },
@@ -151,7 +151,7 @@
   WEAPONS[NAME] = { name: "tesla fork", chars: "XeuUx", cols: [23, 29], pivot: [26.5, 15.5], angle: -90 };
 
   // His arms: a lab-coat sleeve and a rubber glove; `up` shows the palm. A drawn arm takes the hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "labCoat", null, 1], ["glove", x, y, "rubber", up]] });
+  const arm = gloveArm("labCoat", "rubber");
   const LH = arm(6, 11, [{ chars: "L", rows: [12, 17], cols: [5, 7] }, { chars: "q", rows: [18, 20], cols: [5, 6] }]);
   const RH = arm(18, 11, [{ chars: "L", rows: [12, 18], cols: [17, 19] }, { chars: "q", rows: [19, 20], cols: [18, 19] }]);
   // The fork stood upright beside him where he holds it, when his hand is free.
@@ -401,6 +401,4 @@
   HEADS[NAME] = { rows: [
     "..w.w....", ".wgnngnw.", "wwwYYYY..", "wwYEYbbbB", ".wwYYbb..", "...wYw...",
   ], pal: { w: "#ece6da", g: BRASS, n: CY, Y: "#f0c040", E: "#2a1a10", b: "#b8b0a0", B: "#141218" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

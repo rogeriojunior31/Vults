@@ -94,7 +94,7 @@
 
 
   WARRIORS.push({
-    name: NAME, species: "Bearded vulture", waist: 20, era: 5,
+    id: "ronin", name: NAME, species: "Bearded vulture", waist: 20, era: 5,
     regions: {
       l: flat(CY), L: flat(CY2), k: "chrome", n: "carbon", y: { ramp: "lacq", tone: 2 }, H: "creamH", m: "black", E: flat("#e8402e"), b: "ash", B: { ramp: "slate", tone: 1 },
       d: flat("#1a1820"), o: "rustF", F: "lacq", S: "lacq", c: "chrome", Q: "black", e: flat(CY), D: "carbon", u: flat("#c8443e"), A: "chrome", s: flat(CY), a: "carbon", v: "chromeD", q: "steel",
@@ -158,7 +158,7 @@
   const LACQ = "#c8443e", PETAL = "#ffb7c8", STONE = "#8a8a94", STONE2 = "#b8b8c0", COP = "#3a6aff";
 
   // His arms: a carbon sleeve and a steel glove; `up` shows the palm. A drawn arm takes the hanging one's place.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "carbon", null, 1], ["glove", x, y, "steel", up]] });
+  const arm = gloveArm("carbon", "steel");
   const LH = arm(5, 12, { chars: "avq", rows: [16, 20], cols: [5, 6] });
   const RH = arm(19, 11, { chars: "avq", rows: [13, 20], cols: [20, 21] });
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -412,6 +412,4 @@
   HEADS[NAME] = { rows: [
     "...l.l...", "..kkkkk..", ".yyyyyyy.", ".HHHmEHbb", ".oHmmmbbB", "...jHj...",
   ], pal: { l: CY, k: "#c8d0da", y: "#9a2830", H: "#f4e8d0", m: "#141218", E: "#e8402e", b: "#b8b0a0", B: "#4a4a58", o: "#d4702a", j: "#3a2a2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }
