@@ -1,13 +1,16 @@
 // Era III. The Weeping Banshee's own clips: a grieving shade that never touches the ground. Her
 // power is her voice (the arcs are the wail) and her thinness: she fades, flickers and drifts where
 // the others step. Everything she does is soft until she screams.
+// She claps a hand over her beak when you stop her, waits on a lily dropping its petals, is simply
+// not there for the sirens, and her mourners follow her: a great pale moth, a ghost lamb and a
+// will-o'-the-wisp.
 {
   const NAME = "Weeping Banshee";
   const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
   const BONE = "#d4ccb2", PALE = "#d6dfe9", MIST = "#98a5b8", INK = "#120e14", WAX = "#ece4cc", FLAME = "#fbb43a", PLUM = "#55285e";
 
-  const DIM = { n: "#56606e", a: "#6e7a8a", s: "#6e7a8a", S: "#4a5462", m: "#4a5464", w: "#9a9aa4", W: "#6a6a74", h: "#8a826c", y: "#8a7c50", b: "#8a7c50", B: "#3a3630" };
-  const GONE = { n: "#2c333e", a: "#343c48", s: "#343c48", S: "#262c36", m: "#232a34", w: "#4e4e58", W: "#383842", h: "#4a4538", y: "#4a4430", b: "#4a4430", B: "#26231f" };
+  const DIM = { n: "#56606e", a: "#6e7a8a", s: "#6e7a8a", S: "#4a5462", m: "#4a5464", w: "#9a9aa4", W: "#6a6a74", h: "#8a826c", y: "#8a7c50", b: "#8a7c50", B: "#3a3630", c: "#9aa0aa", o: "#8a826c" };
+  const GONE = { n: "#2c333e", a: "#343c48", s: "#343c48", S: "#262c36", m: "#232a34", w: "#4e4e58", W: "#383842", h: "#4a4538", y: "#4a4430", b: "#4a4430", B: "#26231f", c: "#4a4e58", o: "#4a4538" };
   const HEM = (dx) => ({ hem: { rows: [27, 33], dx } });
   const CREST = { moves: [{ chars: "wW", rows: [1, 14], cols: [0, 9], dx: -1, to: "w" }] };
   const UP = { moves: [{ chars: "wW", rows: [0, 9], cols: [0, 12], dy: -1, to: "w" }] };
@@ -50,13 +53,6 @@
     { head: [0, -1], blink: 1, vfx: [["dots", GF, 30, -3, 31, -4], ["dots", GF2, 30, -4]], ms: 300 },
     { head: [0, -1], blink: 1, vfx: [["dots", GFD, 32, -7]], ms: 300 },
     { blink: 1, ms: 300 }, { ms: 400 },
-  ];
-
-  // Sleep: she sinks low and thins out, her head bowed; her "z" is a breath of mist.
-  SLEEP[NAME] = [
-    { dy: 1, head: [0, 2], band: 1, blink: 1, recolor: DIM, fx: [["zs", 18, -2, PALE]], ms: 1400 },
-    { dy: 2, head: [0, 2], band: 1, blink: 1, recolor: DIM, fx: [["zs", 18, -2, PALE], ["z", 21, -7, MIST]], ms: 1400 },
-    { dy: 1, head: [0, 2], blink: 1, recolor: DIM, ms: 700 },
   ];
 
   // Approval: her crest stands straight up, one short sharp cry, and a "!" of ghost-fire hangs there.
@@ -143,11 +139,6 @@
       { ...JAW, vfx: wail(2, GF2), ms: 150 },
       { blink: 1, ms: 110 }, { ms: 300 },
     ] },
-    // Dancing: she turns slowly in the air, the hem and crest swinging, a ring of mist round her.
-    dance: { loop: true, frames: [0, 1, 2, 3].map((k) => ({
-      ...HEM(k % 2 ? 1 : -1), ...(k % 2 ? CREST : {}), dy: [0, -1, -2, -1][k], dx: [0, 1, 0, -1][k],
-      vfx: [["ring", 13, 33, 9, 2, k % 2 ? MIST : GFD, true]], ms: 220,
-    })) },
     // Swallowing: she draws a thread of mist in through her beak and grows solid for a moment.
     swallow: { loop: false, frames: [
       { recolor: DIM, vfx: [mist(32, 4, 31, 6, 30, 5)], ms: 200 },
@@ -231,6 +222,104 @@
       { head: [1, 0], blink: 1, ms: 260 },
     ] },
   };
+
+  // The clips the island gained last, her own as well.
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a", LILY = "#eef0ea", STEM = "#4e6a4a", WOOL = "#dfe6ee", WOOLD = "#98a5b8";
+  // Her mourners, the small lost things that follow her: a great pale moth, a ghost lamb, and a
+  // will-o'-the-wisp that lights her way.
+  const bigMoth = (f) => { const y = 1 + [0, -1, 0, 1][f % 4]; return pix(27, y, f % 2 ? [
+    "mm.......mm", "mmm..f..mmm", "mmmm.a.mmmm", ".mgmmammgm.", "..mmmammm..", "...m.a.m...", "..........."] : [
+    "...........", "....f.f....", "mmmm.a.mmmm", "mgmmmammmgm", "mmmmmammmmm", ".mm..a..mm.", "..m.....m.."], { m: PALE, a: MIST, g: GF, f: MIST }); };
+  const lamb = (x, f) => pix(x, 24, [
+    "..........ww.", ".........wwkw", "..wwwwwwwwwwB", ".wwwwwwwwwww.", "wwWwwWwwWww..", "wwwwwwwwwww..", ".wWwwWwwWw...", "..wwwwwwww...", "..h.h...h.h..", f % 2 ? "..h..h..h..h." : "...h.h...h.h.", "...........",
+  ], { w: WOOL, W: WOOLD, k: INK, B: "#c8a0a0", h: BONE });
+  const wisp = (x, f) => { const y = 14 + [0, -1, -2, -1][f % 4]; return [...pix(x, y, ["...g...", "..gGg..", ".gGWGg.", "gGWWWGg", ".gGWGg.", "..gGg..", "...g..."], { g: GFD, G: GF, W: GF2 }), ["dots", GFX, x + 3, y + 8 + (f % 2), x + 2, y + 10]]; };
+  const crewClip = (n) => ({ loop: true, cw: AW, frames: Array.from({ length: 8 }, (_, f) => ({
+    head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, recolor: f === 6 ? { e: GF2 } : {}, glow: f === 6 ? 1 : 0, ...HEM(f % 2 ? 1 : -1),
+    vfx: [...bigMoth(f), ...(n >= 2 ? lamb(37 + (f % 4 === 1 ? 1 : 0), f) : []), ...(n === 3 ? wisp(52, f) : [])],
+    lamp: n === 3 ? { x: 55, y: 16, r: 10, c: GF } : undefined,
+    fx: n >= 2 && f === 2 ? [["heart", 46, 19, "#e8a0b0"]] : [], ms: 260 })) });
+  // A lily in her hand that drops a petal at a time while she waits, `k` gone.
+  const lily = (k) => {
+    const full = ["l...l", "ll.ll", ".lYl.", "lllll", ".lll."], order = [[0, 0], [4, 0], [0, 1], [4, 1], [0, 3], [4, 3]];
+    const g = full.map((r) => [...r]);
+    order.slice(0, k).forEach(([x, y]) => { g[y][x] = "."; if (y === 0) g[1][x] = "."; });
+    return [...pix(28, 8, [...g.map((r) => r.join("")), "..s..", "..s..", "..s..", "..s.."], { l: LILY, Y: "#e8d070", s: STEM }),
+      ...(k ? [["dots", LILY, 29 + (k % 3), 16 + k * 3, 30 + (k % 3), 16 + k * 3]] : [])];
+  };
+  const sirens = (k) => [["dots", k % 2 ? SIREN : COP, 0, -6, 1, -6, 0, -5, 1, -5], ["dots", k % 2 ? COP : SIREN, 28, -7, 29, -7, 28, -6, 29, -6]];
+  // A swarm of moths bursting out from her, `k` steps out.
+  const mothBurst = (k, c) => [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1]].flatMap(([dx, dy], i) => moth(13 + dx * (4 + k * 3), 8 + dy * (3 + k * 2), (k + i) % 2 === 0, c));
+
+  Object.assign(UNIQUE[NAME], {
+    // Dancing: a slow lonely waltz. She drifts round in a circle, her crest and hem streaming, a ribbon
+    // of mist trailing her and a moth keeping time.
+    dance: { loop: true, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
+      ...HEM(k % 4 < 2 ? 1 : -1), ...(k % 2 ? CREST : {}), dy: [0, -1, -2, -2, -1, 0, -1, -1][k], dx: [0, 1, 1, 0, -1, -1, 0, 0][k], head: [k < 4 ? 1 : 0, 0],
+      recolor: k === 3 ? { e: GF2 } : {}, glow: k === 3 ? 1 : 0,
+      vfx: [["arc", 13, 31, 10, 10 + k * 45, 100 + k * 45, k % 2 ? MIST : GFD, 1], ...moth(13 + Math.round(Math.cos(k * 0.8) * 14), 2 + Math.round(Math.sin(k * 0.8) * 3), k % 2 === 0)],
+      fx: k % 4 === 0 ? [["note", 4, -5, GF]] : [], ms: 200,
+    })) },
+    // Context nearly full: too many voices. Faint wails close in on her from every side, more each
+    // beat, and she fades and bows under them.
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ head: [0, n > 1 ? 2 : n], dy: n > 2 ? 1 : 0, band: n > 1 ? 1 : 0, recolor: n > 1 ? DIM : {},
+      vfx: [[34, 8, 160, 200], [-6, 8, -20, 20], [30, 24, 150, 210], [-4, 22, -30, 30]].slice(0, n + 1).map(([x, y, a0, a1], i) => ["arc", x, y, 6 - (n - i), a0, a1, i % 2 ? GFD : MIST, 1]),
+      fx: n === 3 ? [["drop", 21, 1, GF]] : [], ms: n === 3 ? 520 : 380 })) },
+    // A tool failed and the job goes on: her hem snags, she flickers out of sight and back a little
+    // lower, and smooths the shroud with her hand.
+    stumble: { loop: false, frames: [
+      { ...HEM(2), head: [1, 1], recolor: { e: "#ffffff" }, vfx: [mist(10, 33, 14, 34)], fx: [["bang", 15, -7, GF]], ms: 130 },
+      { dy: 1, recolor: GONE, ms: 90 }, { dy: 2, recolor: DIM, ms: 90 }, { dy: 2, recolor: GONE, ms: 70 },
+      { dy: 1, head: [0, 1], ms: 240 },
+      P(BH(16, 20), { head: [0, 1], ms: 220 }), P(BH(18, 23), { head: [0, 1], vfx: [mist(14, 27)], ms: 220 }), { ms: 400 },
+    ] },
+    // Before she sleeps: her beak opens in a long yawn that is half a sigh, mist pours out, and she
+    // fades a shade.
+    yawn: { loop: false, frames: [
+      { ms: 340 },
+      { ...JAW, head: [0, -1], blink: 1, vfx: [["puff", 27, 8, 1], mist(29, 6, 30, 9)], ms: 520 },
+      { ...JAW, head: [0, -1], blink: 1, recolor: DIM, vfx: [["puff", 29, 7, 2], mist(32, 5, 31, 10)], ms: 460 },
+      { dy: 1, head: [0, 2], band: 1, blink: 1, recolor: DIM, ms: 900 },
+    ] },
+    // The user stopped her: she claps her bony hand over her beak, the wail cut off mid-ring, and
+    // fades back into the dark.
+    stopped: { loop: false, frames: [
+      { ...JAW, head: [1, -1], recolor: { e: GF2 }, glow: 1, vfx: wail(4, GF2), ms: 140 },
+      P(BH(23, 6), { head: [1, 0], vfx: [["arc", 30, 6, 5, -55, 55, GFD, 1]], ms: 200 }),
+      P(BH(23, 6), { head: [1, 0], blink: 1, recolor: DIM, ms: 700 }),
+      P(BH(23, 6), { head: [1, 1], blink: 1, recolor: DIM, ms: 160 }),
+      { head: [0, 1], recolor: DIM, ms: 700 },
+    ] },
+    // Out of turns until the plan resets: she holds a lily and waits while it drops its petals, one
+    // at a time.
+    waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => P(BH(29, 18), { head: [1, 1], blink: k === 4 ? 1 : 0, ...HEM(k % 2 ? 1 : -1), recolor: k > 3 ? DIM : {},
+      vfx: lily(k), fx: k === 2 ? [["zs", 18, -2, PALE]] : [], ms: 440 })) },
+    // The checks passed: a happy wail, for once. Her crest streams up, the rings come out bright, and
+    // a swarm of moths bursts out of her shroud.
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => ({ ...UP, ...JAW, ...HEM(k % 2 ? 1 : -1), dy: k % 2 ? -2 : -1, head: [1, -1],
+      recolor: { e: "#ffffff" }, glow: 1,
+      vfx: [...wail(3 + k, k % 2 ? GF : GF2), ...mothBurst(k, k % 2 ? GF2 : PALE)],
+      fx: k === 2 ? [["star", 4, -6, GREEN], ["note", 26, -6, GF]] : [], ms: 210 })).concat([{ ms: 400 }]) },
+    // The checks failed: sirens. She does what she does best: she is not there. Only her eyes stay in
+    // the dark, blinking.
+    cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [0, 1], blink: k === 3 ? 1 : 0, recolor: { ...GONE, e: GFD },
+      vfx: sirens(k), fx: k ? [] : [["bang", 14, -7, SIREN]], ms: 200 })) },
+    // An answer about to run out of time: she flickers fast, her eyes go amber, and a thin amber wail
+    // keeps starting.
+    hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ ...HEM(k % 2 ? 1 : -1), dx: k % 2, recolor: k % 2 ? { ...DIM, e: AMBER } : { e: AMBER },
+      vfx: k % 2 ? [] : wail(3, AMBER), fx: k < 2 ? [["bang", 15, -7, AMBER]] : [["drop", 21, 1, GF]], ms: 140 })) },
+    // Her mourners: the moth, then the lamb, then the wisp.
+    crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+  });
+  // Sleep: she sinks low and thins to mist, her hem coiling under her like smoke; she breathes in
+  // and out of sight, and a moth settles on her crest.
+  SLEEP[NAME] = [
+    { dy: 1, head: [0, 2], band: 1, blink: 1, recolor: DIM, vfx: [["ring", 13, 33, 8, 2, MIST, true]], fx: [["zs", 18, -2, PALE]], ms: 1300 },
+    { dy: 2, head: [0, 2], band: 1, blink: 1, recolor: GONE, vfx: [["ring", 13, 33, 9, 2, GFX, true], ...moth(12, -3, true)], fx: [["zs", 18, -2, PALE], ["z", 21, -7, MIST]], ms: 1000 },
+    { dy: 2, head: [0, 2], band: 1, blink: 1, recolor: DIM, vfx: [["ring", 13, 33, 8, 2, MIST, true], ...moth(11, 0, false)], ms: 1000 },
+    { dy: 1, head: [0, 2], band: 1, blink: 1, recolor: DIM, vfx: moth(11, 0, true), fx: [["z", 21, -7, MIST]], ms: 1300 },
+    { dy: 1, head: [0, 2], blink: 1, recolor: DIM, vfx: moth(11, 0, false), ms: 700 },
+  ];
 
   // Her bird in the flight: the Egyptian vulture, pale, a trail of mist behind it.
   BIRDS[NAME] = {
