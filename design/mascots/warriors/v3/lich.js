@@ -1,6 +1,8 @@
 // Era III. The Ashen Lich's own clips: a skull-faced king whose heart beats in a jar on his chest.
 // Where the Necromancer works through his staff and the dead, the Lich works through himself: the
-// crown's three flames, the jar, the bone hand, frost and ash. Nothing he does needs a servant.
+// crown's three flames, the jar, the bone hand, frost and ash. He is a cold, proud king: he goes cold
+// instead of sleeping, waits on a candle, turns to a statue of ice for the sirens, and keeps a small
+// dead court (a bone hound at his feet, a skeleton herald with a horn, a candelabra that lights itself).
 {
   const NAME = "Ashen Lich";
   const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
@@ -15,12 +17,12 @@
   // His right hand, all bone: the drawn one leaves and a claw is drawn at (x, y) on a sleeved arm.
   const CLAW_UP = ["b.b.b", "bbbbb", ".bbb."], CLAW_FWD = ["bbb.", "bbbb", "bbb.", "b.b."];
   const RH = (x, y, rows = CLAW_UP) => ({
-    drop: { chars: "h", rows: [15, 19], cols: [21, 27] },
+    drop: { chars: "hO", rows: [15, 19], cols: [21, 27] },
     draw: [["arm", 20, 15, x + 1, y + rows.length - 1, "regal"]],
     vfx: pix(x - 1, y - 1, rows, { b: BONE }),
   });
   // His left hand, raised out of the cape to the side of his skull.
-  const LH = (x, y) => ({ drop: { chars: "h", rows: [18, 22], cols: [2, 5] }, draw: [["arm", 5, 15, x, y, "regal"], ["hand", x, y, "bone"]] });
+  const LH = (x, y) => ({ drop: { chars: "hO", rows: [18, 22], cols: [2, 5] }, draw: [["arm", 5, 15, x, y, "regal"], ["hand", x, y, "bone"]] });
   // The jar's beat and the crown's fire.
   const beat = (c) => ({ P: c, p: c === GF2 ? GF : GFD });
   const OUT = { F: ASHD, G: ASHD };
@@ -62,14 +64,6 @@
     { vfx: [...seal(GFD), ash(26, 9, 30, 10)], ms: 260 },
     { vfx: [ash(25, 12, 28, 14, 31, 13, 27, 18), ["dots", GFX, 26, 3, 30, 4]], ms: 200 },
     { vfx: [ash(26, 22, 30, 25), ["dots", ASHD, 28, 30, 25, 33]], ms: 200 }, { ms: 400 },
-  ];
-
-  // Sleep: he does not sleep, he goes cold. The skull bows, the crown's fire sinks to embers and the
-  // jar beats slow; what rises from him is ash.
-  SLEEP[NAME] = [
-    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, fx: [["zs", 19, -3, ASH]], ms: 1400 },
-    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GF) }, fx: [["zs", 19, -3, ASH], ["z", 22, -8, ASHD]], ms: 1400 },
-    { head: [0, 2], blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, ms: 700 },
   ];
 
   // Approval: the middle flame of the crown grows tall and becomes a "!" and the jar beats to it.
@@ -166,14 +160,6 @@
       { fx: [["talk", 21, -6, GFD]], vfx: [["dots", GFD, 30, 8]], ms: 120 },
       { blink: 1, ms: 110 }, { ms: 300 },
     ] },
-    // Dancing: a slow court dance. He steps, bows, and sweeps the bone hand round in a flourish that
-    // leaves a ribbon of ghost-fire.
-    dance: { loop: true, frames: [
-      P(RH(27, 2), { dx: -1, vfx: [["arc", 22, 17, 6, -100, -40, GFD, 1]], ms: 220 }),
-      P(RH(27, 12, CLAW_FWD), { dx: 0, head: [1, 1], vfx: [["arc", 22, 17, 7, -60, 20, GF, 1]], ms: 220 }),
-      P(RH(24, 17), { dx: 1, head: [1, 2], band: 1, vfx: [["arc", 22, 17, 6, 0, 70, GFD, 1]], ms: 260 }),
-      P(RH(27, 12, CLAW_FWD), { dx: 0, head: [1, 1], vfx: [["arc", 22, 17, 7, -60, 20, GF, 1]], ms: 220 }),
-    ] },
     // Swallowing: a stray soul drifts in and he takes it into the jar; the jar flares and his eyes
     // burn for a beat.
     swallow: { loop: false, frames: [
@@ -195,9 +181,9 @@
     ] },
     // Startled: his crown jumps off his skull and drops back on, its fire flaring.
     startle: { loop: false, frames: [
-      { dy: -2, moves: [{ chars: "FGgn", rows: [0, 4], dy: -3 }], recolor: { F: GF2, e: "#ffffff" }, glow: 1, vfx: flames(2, 3, 2), fx: [["bang", 24, -7, GF]], ms: 120 },
-      { dy: -1, moves: [{ chars: "FGgn", rows: [0, 4], dy: -2 }], recolor: { F: GF2 }, glow: 1, fx: [["bang", 24, -7, GF]], ms: 120 },
-      { moves: [{ chars: "FGgn", rows: [0, 4], dy: 0, dx: 1 }], recolor: { F: GF }, fx: [["bang", 24, -7, GF]], ms: 300 },
+      { dy: -2, moves: [{ chars: "FGgnO", rows: [0, 4], dy: -3 }], recolor: { F: GF2, e: "#ffffff" }, glow: 1, vfx: flames(2, 3, 2), fx: [["bang", 24, -7, GF]], ms: 120 },
+      { dy: -1, moves: [{ chars: "FGgnO", rows: [0, 4], dy: -2 }], recolor: { F: GF2 }, glow: 1, fx: [["bang", 24, -7, GF]], ms: 120 },
+      { moves: [{ chars: "FGgnO", rows: [0, 4], dy: 0, dx: 1 }], recolor: { F: GF }, fx: [["bang", 24, -7, GF]], ms: 300 },
       { blink: 1, ms: 120 }, { ms: 400 },
     ] },
     // Basking: no sun for him; he holds his palm up to the falling snow and lets it settle.
@@ -267,6 +253,121 @@
       { blink: 1, ms: 260 },
     ] },
   };
+
+  // The clips the island gained last, his own as well.
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a", ICE = "#bfeee6";
+  const CROWN = { chars: "FGgnO", rows: [0, 4] };
+  // His court, small and dead: a bone hound that lies at his feet, a skeleton herald with a horn,
+  // and a candelabra that floats at his shoulder and lights itself.
+  const hound = (x, f) => pix(x, 26, [
+    "..........BB....", ".........bbbb...", "........bb" + (f % 4 === 3 ? "k" : "g") + "bbbb.", "........bbbbbBBb",
+    f % 2 ? "T.......bbbb...." : ".T......bbbb....", f % 2 ? ".T.bbbbbbbb....." : "..TbbbbbbbB.....", "..bBbBbBbBb.....", "..bbbbbbbbb.....", "..bb.b...bb.b...",
+  ], { b: BONE, B: BONED, g: GF, k: INK, T: BONED });
+  const herald = (x, f) => { const blow = f % 4 === 2; return pix(x, 21, [
+    "..bbb....", blow ? ".bbgbbbHH" : ".bbgbb...", blow ? "..bbb.hHH" : "..bbb....", blow ? "...b..h.." : "...b.....", ".PPPPP...",
+    blow ? "PPnPPPh.." : "PPnPPP...", blow ? "PPPnPP..." : "PPPnPh...", blow ? ".PPPPP..." : ".PPPPPH..", blow ? ".PnPPP..." : ".PnPPHH..", ".PPPPP...",
+    "..b.b....", "..b.b....", f % 2 ? ".bb.bb..." : "..b.b....", f % 2 ? "........." : ".bb.bb...",
+  ], { b: BONE, g: GF, P: PLUM, n: GOLDD, h: BONE, H: GOLD }); };
+  const candelabra = (f) => { const y = 4 + [0, -1, 0, 1][f % 4], a = f % 2 ? "G" : "g", b = f % 2 ? "g" : "G"; return pix(32, y, [
+    `${a}...${b}...${a}`, `${b}...${a}...${b}`, "c...c...c", "c...c...c", "oo.oco.oo", ".ooooooo.", "....o....", "...ooo...",
+  ], { g: GF, G: GF2, c: BONE, o: GOLDD }); };
+  const crewClip = (n) => ({ loop: true, cw: AW, frames: Array.from({ length: 8 }, (_, f) => ({
+    head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, recolor: f === 6 ? beat(GF2) : {}, glow: f === 6 ? 1 : 0,
+    vfx: [...hound(27, f), ...(n >= 2 ? herald(45 + (f % 4 === 1 ? 1 : 0), f) : []), ...(n === 3 ? candelabra(f) : [])],
+    lamp: n === 3 ? { x: 36, y: 4, r: 12, c: GF } : undefined,
+    fx: n >= 2 && f % 4 === 2 ? [["note", 54, 17, GOLD]] : [], ms: 260 })) });
+  // The candle he keeps time by: it stands on a little skull and burns down over `k`.
+  const candle = (k) => { const h = 6 - k, x = 26; return pix(x, 35 - 2 - h - 4, [
+    "...g...", "..gGg..", ...Array(h).fill("..ccc.."), "bbbbbbb", "bkbbbkb", "bbbbbbb", ".b.b.b.",
+  ], { g: k % 2 ? GF : GFD, G: GF2, c: BONE, b: BONED, k: INK }); };
+  // A block of ice round all of him, its edge pale and its corners glinting.
+  const iceBlock = (k) => {
+    const d = [];
+    for (let x = 1; x <= 25; x++) d.push(x, -3, x, 35);
+    for (let y = -2; y <= 34; y++) d.push(1, y, 25, y);
+    return [["dots", ICE, ...d], ["dots", "#ffffff", 2, -2, 3, -2, 2, -1, 24, 33, 23, 34], ["dots", GF2, ...[[5, 6, 6, 5, 20, 20, 21, 19], [6, 8, 7, 7, 19, 24, 20, 23]][k % 2]]];
+  };
+  const sirens = (k) => [["dots", k % 2 ? SIREN : COP, 0, -6, 1, -6, 0, -5, 1, -5], ["dots", k % 2 ? COP : SIREN, 28, -7, 29, -7, 28, -6, 29, -6]];
+  // A wall of ice that grows out of the ground in front of him, `n` steps tall.
+  const iceWall = (n) => pix(29, 35 - n, [".g.g", "gGgg", "gggG", "Gggg", "ggGg", "gggg", "gGgg", "gggg", "ggGg", "Gggg", "gggg", "gGgg"].slice(0, n), { g: GF, G: GF2 });
+
+  Object.assign(UNIQUE[NAME], {
+    // Dancing: a slow court dance with a ghost partner, a lady of ghost-fire who circles him; he
+    // steps, bows to her and sweeps the bone hand round, and the crown's flames lean with him.
+    dance: { loop: true, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+      const a = (k / 8) * Math.PI * 2, px = Math.round(13 + Math.cos(a) * 15), py = 18 + Math.round(Math.sin(a) * 3);
+      const side = k % 4 < 2 ? 1 : -1, bow = k === 3 || k === 7;
+      return P(bow ? RH(24, 17) : k % 2 ? RH(27, 12, CLAW_FWD) : RH(27, 2), {
+        dx: side, head: [side > 0 ? 1 : 0, bow ? 2 : 0], band: bow ? 1 : 0, recolor: k % 2 ? beat(GF2) : beat(GFD), glow: k % 2,
+        vfx: [...chick(px - 2, py - 10, k % 2 === 0, Math.sin(a) > 0 ? GF : GFD), ["dots", Math.sin(a) > 0 ? GF : GFD, px - 1, py - 6, px, py - 5, px + 1, py - 6, px, py - 4],
+          ...flames(side > 0 ? 1 : 2, 2, side > 0 ? 2 : 1, GF)],
+        fx: k % 4 === 0 ? [["note", 4, -6, GF]] : [], ms: 200 });
+    }) },
+    // Context nearly full: too many souls for one jar. They crowd out of it and onto his crown, more
+    // each beat, the jar burns white, and he bows under their weight.
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ head: [0, n > 1 ? 1 : 0], dy: n > 2 ? 1 : 0, band: n > 1 ? 1 : 0,
+      recolor: { ...beat(n % 2 ? GF2 : GF), F: n > 1 ? GFD : GF2 }, glow: 1,
+      vfx: [...[[8, -5], [15, -6], [3, 1], [20, -3]].slice(0, n + 1).flatMap(([x, y], i) => chick(x, y + (n > 2 ? 1 : 0), i % 2 === 0, i % 2 ? GFD : GF)),
+        ["dots", GF2, 13, 14 - n, 14, 13 - n]],
+      fx: n === 3 ? [["drop", 22, 2, GF]] : [], ms: n === 3 ? 520 : 380 })) },
+    // A tool failed and the job goes on: he treads on his hem, the crown slips down over one eye; he
+    // pushes it back up with the bone hand, and shakes the ash off his sleeve.
+    stumble: { loop: false, frames: [
+      { lean: 1, dx: 1, head: [1, 1], moves: [{ ...CROWN, dy: 1, dx: 1 }], recolor: { e: "#ffffff" }, vfx: [ash(3, 35, 6, 34)], fx: [["bang", 15, -7, GF]], ms: 130 },
+      { lean: 2, dx: 2, head: [2, 2], moves: [{ ...CROWN, dy: 2, dx: 2 }], vfx: [["puff", 5, 34, 1], ash(8, 33)], ms: 180 },
+      { lean: 1, dx: 1, head: [1, 1], moves: [{ ...CROWN, dy: 2, dx: 2 }], ms: 260 },
+      P(RH(19, 2), { head: [0, 1], moves: [{ ...CROWN, dy: 1, dx: 1 }], ms: 200 }),
+      P(RH(18, 1), { head: [0, 0], blink: 1, ms: 180 }),
+      P(RH(24, 15), { vfx: [ash(25, 18, 27, 21, 24, 23)], ms: 220 }), { ms: 400 },
+    ] },
+    // Before he sleeps: the jaw drops in a long yawn, his breath comes out as frost, and the crown's
+    // fire sinks with it.
+    yawn: { loop: false, frames: [
+      { recolor: { F: GF }, vfx: flames(1, 2, 1, GF), ms: 360 },
+      { head: [0, -1], moves: [JAW], blink: 1, vfx: [["puff", 28, 11, 1], ["dots", SNOW, 30, 9, 31, 11], ...flames(1, 1, 1, GFD)], ms: 520 },
+      { head: [0, -1], moves: [JAW], blink: 1, recolor: { F: GFD }, vfx: [["puff", 30, 9, 2], ["dots", SNOW, 33, 7, 32, 11]], ms: 460 },
+      { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, ...beat(GFD) }, ms: 900 },
+    ] },
+    // The user stopped him: he raises the bone palm, flat; the crown's fire goes out in smoke and a
+    // wall of ice grows out of the ground in front of him.
+    stopped: { loop: false, frames: [
+      P(RH(26, 4), { recolor: { F: GF2 }, glow: 1, vfx: iceWall(3), ms: 140 }),
+      P(RH(26, 4), { recolor: OUT, vfx: [...iceWall(7), ["puff", 10, -2, 1], ["puff", 18, -2, 1]], ms: 180 }),
+      P(RH(26, 4), { recolor: { ...OUT, ...beat(GFD) }, vfx: [...iceWall(12), ["puff", 14, -4, 1]], ms: 700 }),
+      P(RH(26, 4), { recolor: { ...OUT, ...beat(GFD) }, blink: 1, vfx: iceWall(12), ms: 160 }),
+      { head: [0, 1], recolor: { ...OUT, ...beat(GFD) }, vfx: iceWall(12), ms: 700 },
+    ] },
+    // Out of turns until the plan resets: he sets a candle on a little skull at his feet and watches
+    // it burn down, the jar beating slow, the crown at embers.
+    waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [1, 1], blink: k === 4 ? 1 : 0, recolor: { F: k % 3 === 0 ? GF : GFD, ...beat(k === 0 ? GF2 : GFD) },
+      vfx: candle(k), lamp: { x: 29, y: 22, r: 8, c: GF }, fx: k === 2 ? [["zs", 22, -5, ASH]] : [], ms: 440 })) },
+    // The checks passed: his crown's three flames shoot up and burst like fireworks, the claw goes up,
+    // and snow falls bright over him.
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => P(RH(k % 2 ? 27 : 25, 2), { dy: k % 2 ? -1 : 0, head: [1, -1],
+      recolor: { F: GF2, e: "#ffffff", ...beat(GF2) }, glow: 1,
+      vfx: [...flames(3, 4, 3), ["burst", [14, 6, 22, 10, 18][k], -4 - (k % 2), 2 + (k % 3), k % 2 ? GF : GF2], snow(k % 4)],
+      fx: k === 2 ? [["star", 4, -6, GREEN], ["note", 22, -6, GF]] : [], ms: 210 })).concat([{ ms: 400 }]) },
+    // The checks failed: sirens. He draws himself up, perfectly still, and the frost takes him into a
+    // block of ice: only a statue here.
+    cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [0, -1], blink: k !== 3, recolor: { ...OUT, ...beat(GFX), e: GFD },
+      vfx: [...iceBlock(k), ...sirens(k)], fx: k ? [] : [["bang", 14, -7, SIREN]], ms: 200 })) },
+    // An answer about to run out of time: the jar races, his eyes go amber, and he drums the bone
+    // fingers on the air, fast.
+    hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => P(RH(26, k % 2 ? 13 : 12, CLAW_FWD), { head: [1, 0], recolor: { e: AMBER, ...beat(k % 2 ? GF2 : GFD), F: k % 2 ? AMBER : GF }, glow: k % 2,
+      fx: k < 2 ? [["bang", 15, -7, AMBER]] : [["drop", 9, 6, GF]], ms: 140 })) },
+    // His court: the hound, then the herald, then the candelabra.
+    crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+  });
+  // Sleep: he does not sleep, he goes cold. The skull bows, the crown's fire sinks to embers, frost
+  // creeps up his hem, and the jar beats slow, once in a long while; what rises from him is ash.
+  const frost = (n) => ["dots", ICE, ...[[3, 34, 9, 34, 16, 34, 22, 34], [4, 33, 10, 33, 15, 33, 21, 33, 3, 31], [5, 31, 11, 32, 17, 32, 21, 30, 6, 29]].slice(0, n).flat()];
+  SLEEP[NAME] = [
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, vfx: [frost(1)], fx: [["zs", 19, -3, ASH]], ms: 1200 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, vfx: [frost(2)], fx: [["zs", 19, -3, ASH], ["z", 22, -7, ASHD]], ms: 1200 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GF) }, glow: 1, vfx: [frost(3)], fx: [["z", 22, -7, ASHD]], ms: 500 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, vfx: [frost(3), ash(14, -3, 17, -5)], ms: 1300 },
+    { head: [0, 2], blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, vfx: [frost(2)], ms: 700 },
+  ];
 
   // His bird in the flight: the red-headed vulture, its wings edged in ghost-fire, a crown of three
   // flames on the skull, ash falling behind.
