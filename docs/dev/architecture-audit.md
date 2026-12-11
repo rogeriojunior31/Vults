@@ -251,6 +251,13 @@ after and comparing the JSON byte for byte).
 6. **Size.** Run-length encode sheets and drop the `small` copy if it can be derived at load; ship big
    casts as downloadable packs on a click instead of bundling all 14 MB.
 
+   **Measured, and dropped (2026-12-11):** the 14 MB is the sheets as raw JSON. Tauri embeds the
+   UI's assets brotli-compressed, and the 30 sheets compress to 0.88 MB (0.52 MB without `small`); in
+   memory a sheet is parsed only when its member is first drawn. Run-length encoding, deriving
+   `small` at load or downloading casts would save at most ~0.4 MB of the binary for a new format,
+   load-time work and a network path, so none of it is done. Revisit if a cast grows past a few MB
+   compressed (`brotli` of the folder is the number to watch, not its size on disk).
+
 ## 5. Open questions for the owner
 
 Until they are answered, the work keeps every door open: only a curated catalog pinned per release
