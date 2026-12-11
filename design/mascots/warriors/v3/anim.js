@@ -286,6 +286,8 @@ function render(war, f, flick, cw) {
   // dissolve [k, edge]: the cells under k burn away, the next ones glow in the edge colour (fly's transformation).
   if (f.dissolve) { const [k, edge] = f.dissolve; for (let i = 0; i < px.length; i++) if (px[i]) { const h = hash01(i % W, Math.floor(i / W)); if (h < k) px[i] = null; else if (edge && h < k + 0.12) px[i] = edge; } }
   const out = new Array(CW * CH).fill(null);
+  // under: pictures beneath the body, such as wings spread behind it; they move with the body.
+  if (f.under) drawVfx(out, CW, f.under.map((v) => (v[0] === "dots" ? [v[0], v[1], ...v.slice(2).map((n, i) => n + (i % 2 ? (f.dy ?? 0) : (f.dx ?? 0)))] : v)), flick);
   // behind: the drawn gear goes under the body, a weapon carried by the far hand in profile.
   if (f.behind) drawGear(out, CW, f.draw ?? [], (f.dx ?? 0), (f.dy ?? 0), war);
   for (let i = 0; i < px.length; i++) {
