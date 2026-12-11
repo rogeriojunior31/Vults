@@ -1761,6 +1761,7 @@ const HELLO = {
     tarnish:["#4a3a1c", "#76602c", "#a8903e", "#d2bc6a"],
     verd:   ["#262e2b", "#3b4842", "#596a61", "#808f86"],
     buffT:  ["#6a5a40", "#958260", "#bba982", "#dcceaa"],
+    wraith: ["#4a546a", "#647088", "#8290a4", "#aeb8c8"],
     shroud: ["#6c788a", "#919daf", "#b4bfcd", "#d6dfe9"],
     wan:    ["#7a6a3a", "#a8954e", "#cfbe72", "#ece0a2"],
   });
@@ -2005,80 +2006,133 @@ const HELLO = {
     ]);
   }
 
-  // ── The Weeping Banshee: a white shroud that never touches the ground, a wild pale crest, hollow
-  //    burning eyes. She does not scream for you: the ring is the sound. ──
+  // ── The Weeping Banshee: an Egyptian vulture's wan face under a wild white crest grown long as a
+  //    mourner's hair, falling down her back past the waist; a silver circlet with a drop of ghost-fire
+  //    in it, and a tear of the same fire that never dries. A burial shroud bound with a cord, a sleeve
+  //    she keeps her long bone fingers in, and a hem that comes apart into tatters: she never touches
+  //    the ground. Hand-shaded, light from the upper left, so every region is a flat colour. ──
   {
     const NAME = "Weeping Banshee";
     WARRIORS.push({
       name: NAME, species: "Egyptian vulture", waist: 20, era: 3,
       regions: {
-        w: "ash", W: { ramp: "ash", tone: 0 }, y: "wan", e: flat(GF), k: flat("#120e14"), b: "wan", B: { ramp: "beak", tone: 2 },
-        s: "shroud", S: { ramp: "shroud", tone: 1 }, a: "shroud", n: "shroudM", m: "shroudD", h: "bone", d: flat(GFD),
-        c: { ramp: "steel", tone: 1 }, o: { ramp: "bone", tone: 1 },
+        // the hair, lit edge to shade
+        t: flat("#fbf9f5"), w: flat("#e2e0e6"), W: flat("#b8b6c2"), g: flat("#8a8896"), G: flat("#5c5a68"),
+        // the shroud, lit to the deepest fold
+        s: flat("#aeb8c8"), S: flat("#8290a4"), a: flat("#647088"), A: flat("#4a546a"), n: flat("#323a4c"),
+        // her wan face, the slender beak and its dark hook, the eye in its socket
+        Y: flat("#f2dc86"), y: flat("#d6b658"), u: flat("#a08038"), B: flat("#f0e8d4"), b: flat("#c2b698"), v: flat("#8a7e64"), K: flat("#3a3230"),
+        k: flat("#120e14"), e: flat(GF),
+        // the tear that never dries, the silver circlet and the drop of fire in it
+        d: flat(GFD), D: flat(GFX), c: flat("#cfd6e4"), C: flat("#6c7488"), f: flat(GF),
+        // bone fingers, the burial cord, the hem's tatters
+        h: flat("#ece2c8"), H: flat("#b0a07e"), o: flat("#cdbf98"), O: flat("#8e7e58"), m: flat("#4a5466"), M: flat("#2e3542"),
       },
       marks: [],
-      glints: [[15, 4]],
+      glints: [[16, 3]],
       rows: G([
-        ".........w..w",
-        "........ww.wwww",
-        "......wwwwwwwwwwwww",
-        ".....wwwwwwccwwwwwwyyy",
-        "....wwwwwWwwwcccdyyyyyy",
-        "...wwwwwwWwwwwwwykkyyyy",
-        "..wwwwwwwwWwwwwykekyyybbb",
-        "..wwWwwwwwWwwwwydkyyybbbbB",
-        ".wwwWwwwwwwWwwwdyyyy...B",
-        ".wwWwwwwwwwWwwwwdyy",
-        ".wWwWwwwwwwwWwwsss",
-        ".wwwWwwwwwwwwsccss",
-        ".w.wWwwwwwwwsssssssaa",
-        ".w..wWwwwwwssssssssaaaa",
-        "....wWwwwsssssssssssaaaaa",
-        "....w.Wwssssssssssssaaaaahhhh",
-        ".....w.wssssssssssssaaaa..h.h",
-        ".......wsssssssssssssaaaa",
-        "......ssooooooooossaaaa",
-        "......sssssssosssssaaa",
-        "......sssssssossssssaa",
-        ".....ssssnssosssnsssaa",
-        ".....ssssnssssssnssssa.a",
-        ".....ssssnssssssnssss..a",
-        "....sssssnssssssnsssss",
-        "....ssssssssssssssssss",
-        "....ssssssssssssssssss",
-        "....mmmmmmmmmmmmmmmmmm",
-        "....mmmmmmmmmmmmmmmmmmm",
-        "....mmmm.mmmmmmmm.mmmmm",
-        "....mmm..mmm.mmmm..mmm",
-        ".....mm...mm.mm.mm...mm",
-        ".....m....m...m..m...m",
-        "..........m.......m",
+        "............t..t.t",
+        "..........ttttwwWW",
+        "........ttttwwwwWCYY",
+        ".......ttttwwWwCccfYy",
+        "......ttttwwCccW.YYYyy",
+        ".....twwtwCcgWggYYkkYyyBBB",
+        "....twwtwWWgWgggYkekyyyBBBBbb",
+        "...twwwtwWggWgggYykkyuyBbbbbbK",
+        "...twwtwwgWgWggg.ydyyuuvvvvKK",
+        "...twtwwWgWgggG..uduyu",
+        "...twwwwgWgWWgGGSsDSsa",
+        "...twtwwgWgWgGGsSssSSaa",
+        "..twwtwWgwgggGsSsssSSAna",
+        "..twwtwgWwggGsSssSsSaAnA",
+        "..twtwwgwgWgGsSssSSsaSAnaA",
+        ".twwtwWgwggGsSsSSsSsSaAnaaA",
+        ".twwtwWgwggGsSsSSaSasaSAnaA",
+        ".twwtWgWwGGsSSSSaASasSaAnAA",
+        "twwtwWgwWGGsSSSSaASAsSaAnAA",
+        "twwtwWgwggGsSSSSaASAssSaAnA",
+        "twwtWWgwGGoOooOooOooOsSaAnA",
+        "twwtWgWwGGsSOSSSSaSaAAhhhH",
+        "twtwWgwWGGsSoSSnSaSaaA.hHhh",
+        "wWwWgGWGGsSOSnSSaSnaaAA.h.h",
+        "wWwWgGgGGsSSnSSaSnaaSaA",
+        ".wWWGgGGsSSnSSaaSnSaSaA",
+        ".wWWGgGssSnSSSanSSaSaaA",
+        "..WW.WWsSSnSSaanSSaSaaAA",
+        "..W..WsSSnSSaanSSSaSaaAA",
+        "...W..sSSnSSSaanSSaSaaAA",
+        ".....sSSnSSSaanSSaaSaaAA",
+        ".....mMmMmMmMmMmMmMmMmMm",
+        ".....m.M.m..M.m..M.m.M.m",
+        ".......M...M....M...M",
+        "..........M.......M",
+        "",
       ]),
+      // "front": turned to you, hands clasped at her breast, both eyes and both tears.
+      views: {
+        front: G([
+        "...........tttwWwwWw",
+        ".........tttttwWwwwwW",
+        ".........ttttwwWwwwwWg",
+        "........ttCcCcCfCcCcCWg",
+        ".......wWgtwYYYDyywwgg",
+        "......wwWgwwYYYYyywwggg",
+        "......wwWgwYkkYBykkWggGg",
+        ".....twwWggYkeBBbekWggGgG",
+        ".....wwWgggyYkBBbkuWWggGg",
+        ".....wwWggg.dyBbvydWWggGg",
+        ".....wwWgg.sdybbvaDaWWgGg",
+        ".....wWgggsSDaavaaAAWWggG",
+        ".....wWgggSsssKKsSSSWWggG",
+        ".....wWgggSSsssssSSSWWggG",
+        ".....wWgggSSssssSSSSWWWgG",
+        "....wWWggasSSsssSSSaSWWggG",
+        "....wWWggsaShhHhhHSaAWWggG",
+        "....wWWggsasHhhHhhaSAWWggG",
+        "...ttWwWgssaShHhHSaASgWggGG",
+        "...ttWwWgsssssSSSSSSagWggGG",
+        "...ttWwWgsssssSSSSSSagWggGG",
+        "...twWwgWOooOooOooOooggWGGG",
+        "...twtWgWSnssSSOSSSSnggWGGG",
+        "...twtWgWSnsSnSoSnaSnggWGGG",
+        "...twtWgsSnsSnOSonaaSngWGGG",
+        "....ttWwSnsSSnSSSnaaSnggGG",
+        ".....tWwSnsSSnSSSnaaSnggGG",
+        ".....wsWSnSSSnSSSnaaSnAg",
+        ".....wssSnSSSnSSSnaaaanA",
+        ".....wsSnsSSSnSSSnaaAanA",
+        "......aSnaaaSnaaSnaaAanA",
+        ".....mMmMmMmMmMmMmMmMmMmM",
+        ".....m.m.M.m.m..m.M.m.m.m",
+        ".....M.m...m.M..m...m.M.M",
+        ".......M...M....M...M",
+        "",
+        ]),
+      },
     });
     ANIM[NAME] = {
-      head: { chars: "wWyekbBdc", rows: [0, 9], cols: [1, 26] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2 }, top: [12, -6],
-      gear: { chars: "ah", rows: [12, 24], cols: [17, 26] },
-      work: [{ ms: 300 }, { gear: [0, -1], ms: 200 }, { ms: 300 }],
+      head: { chars: "twWgGYyuBbvKkefdDcC", rows: [0, 9], cols: [9, 29] }, eyes: { chars: "e", to: "k" }, glow: { e: GF2, f: GF2 }, top: [12, -6],
+      gear: { chars: "hH", rows: [20, 24], cols: [21, 28] },
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 200 }, { gear: [0, -1], recolor: { f: GF2 }, ms: 160 }, { ms: 300 }],
     };
-    // Grieves: the hem drifts, she lifts her face and wails without a sound (the arcs are the wail,
-    // her crest streams back), the shroud thins nearly to nothing but her eyes, and she gathers again.
-    const DIM = { n: "#56606e", a: "#6e7a8a", s: "#6e7a8a", S: "#4a5462", m: "#4a5464", w: "#9a9aa4", W: "#6a6a74", h: "#8a826c", y: "#8a7c50", b: "#8a7c50", B: "#3a3630" };
-    const GONE = { n: "#2c333e", a: "#343c48", s: "#343c48", S: "#262c36", m: "#232a34", w: "#4e4e58", W: "#383842", h: "#4a4538", y: "#4a4430", b: "#4a4430", B: "#26231f" };
-    const HEM = (dx) => ({ hem: { rows: [27, 33], dx } });
-    const CREST = { moves: [{ chars: "wW", rows: [1, 14], cols: [0, 9], dx: -1 }] };
-    const wail = (r, c, r2, c2) => [["arc", 24, 6, r, -55, 55, c, 1], ...(r2 ? [["arc", 24, 6, r2, -45, 45, c2, 1]] : [])];
+    // Grieves while she waits: she hovers, a whole pixel at a time, her hair drifting behind her a beat
+    // late; a tear of ghost-fire wells, runs and falls; now and then she lifts her face and keens.
+    const HEMI = (dx) => ({ hem: { rows: [27, 34], dx } });
+    const DRIFT = (dx) => ({ moves: [{ chars: "twWgG", rows: [10, 30], cols: [0, 9], dx }] });
+    const tearAt = (y, c = GF2) => [["dots", c, 18, y], ["dots", GFD, 18, y - 1]];
+    const keen = (r, c) => [["arc", 28, 7, r, -50, 50, c, 1]];
     IDLE[NAME] = idleOf([
-      { ...HEM(1), ms: 300 },
-      { ...HEM(1), head: [0, -1], ms: 280 },
-      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF }, vfx: wail(3, GF2), ms: 140 },
-      { ...CREST, head: [1, -1], glow: 1, recolor: { d: GF2 }, vfx: wail(5, GF, 2, GF2), ms: 140 },
-      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(7, GFD, 4, GF), ms: 150 },
-      { ...CREST, ...HEM(-1), head: [1, -1], glow: 1, vfx: wail(8, GFX, 6, GFD), ms: 160 },
-      { ...HEM(-1), head: [1, -1], vfx: wail(8, "#0f2a26"), recolor: DIM, ms: 200 },
-      { ...HEM(-1), recolor: GONE, ms: 420 },
-      { recolor: DIM, ms: 200 },
-      { ...HEM(1), blink: 1, ms: 120 },
-      { ...HEM(1), ms: 260 },
+      { ...HEMI(1), ms: 320 },
+      { ...HEMI(1), ...DRIFT(-1), dy: -1, ms: 320 },
+      { ...HEMI(-1), ...DRIFT(-1), dy: -1, vfx: tearAt(12), ms: 240 },
+      { ...HEMI(-1), dy: 0, vfx: tearAt(16), ms: 200 },
+      { ...HEMI(1), vfx: tearAt(21, GFD), ms: 200 },
+      { ...HEMI(1), blink: 1, ms: 140 },
+      { ...HEMI(1), ...DRIFT(-1), dy: -1, ms: 320 },
+      { ...HEMI(-1), ...DRIFT(-1), dy: -1, head: [0, -1], glow: 1, recolor: { f: GF2 }, vfx: keen(2, GF2), ms: 160 },
+      { ...HEMI(-1), ...DRIFT(-2), dy: -1, head: [0, -1], glow: 1, vfx: [...keen(4, GF), ...keen(2, GF2)], ms: 160 },
+      { ...HEMI(-1), ...DRIFT(-1), head: [0, -1], vfx: keen(5, GFD), ms: 180 },
+      { ...HEMI(1), ms: 320 },
     ]);
   }
   // ── The Ramskull Reaver: a white-backed vulture who dug himself out of the barrow and armed himself
