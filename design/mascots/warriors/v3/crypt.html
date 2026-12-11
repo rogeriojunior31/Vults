@@ -1762,6 +1762,8 @@ const HELLO = {
     verd:   ["#262e2b", "#3b4842", "#596a61", "#808f86"],
     buffT:  ["#6a5a40", "#958260", "#bba982", "#dcceaa"],
     necroR: ["#0e1612", "#1e2c26", "#2a3a32", "#3a4e44"],
+    // The Revenant's drawn arm: his own bleached bone, with a dark edge so it reads over his ribs and his coffin.
+    revB: ["#2a2620", "#d8d0b8", "#e8e2cc", "#f6f2e4"],
     lichR:  ["#24122c", "#361c42", "#4e2a5c", "#6a3a7c"],
     wraith: ["#4a546a", "#647088", "#8290a4", "#aeb8c8"],
     shroud: ["#6c788a", "#919daf", "#b4bfcd", "#d6dfe9"],
@@ -2031,79 +2033,126 @@ const HELLO = {
     ]);
   }
 
-  // ── The Barrow Revenant: a knight who did not stay buried. The visor burns, the breastplate is
-  //    broken over bare ribs, one arm is only bone. ──
+  // ── The Barrow Revenant: a cape vulture's bones that would not stay buried. A rusted kettle helm on
+  //    the skull, a short deep beak with its horn hooked over the tip, three thick ribs with the
+  //    fire low between them; he hauls his own coffin on his back, its foot dragging in the earth, by
+  //    a grave chain over his shoulder that his bone hand grips at his breast. Hand-shaded, light
+  //    from the upper left, so every region is a flat colour. ──
   {
     const NAME = "Barrow Revenant";
     WARRIORS.push({
-      name: NAME, species: "Cape vulture", waist: 21, era: 3,
+      name: NAME, species: "Cape vulture", waist: 25, era: 3,
       regions: {
-        p: "buffT", i: "verd", I: { ramp: "verd", tone: 0 }, e: flat(GF), a: "verd", c: "verd", A: "rust", o: "bone", k: flat("#120e14"),
-        t: "buffT", T: { ramp: "buffT", tone: 0 }, g: "rust", s: "steel", S: { ramp: "steel", tone: 1 }, h: "bone", H: "verd", l: "ironD", L: "rustD", f: "verd", K: flat("#0f302a"), O: flat(GFD),
-        P: "rust", Q: { ramp: "steel", tone: 2 }, R: { ramp: "steel", tone: 0 }, m: flat("#5a4a3a"),
+        // the kettle helm, rusted brown iron, split down the crown, and its rust
+        Y: flat("#7a6650"), U: flat("#5e4a36"), N: flat("#46341f"), X: flat("#2e2012"), r: flat("#8a4a2a"),
+        // the vulture skull: edge light to crevice, the sockets, the eye's coal, the horn hooked over the beak
+        h: flat("#e8e2cc"), o: flat("#d8d0b8"), O: flat("#b4aa8c"), p: flat("#8e8268"), P: flat("#5e5444"), Q: flat("#34302a"), k: flat("#0c0a10"), e: flat(GF), a: flat("#6e5c48"), b: flat("#3e3228"), B: flat("#1e1814"),
+        // the ribs, the fire in them (low to bright), the arm that grips the chain, the arm that hangs (turned to you)
+        z: flat("#d8d0b8"), E: flat("#b4aa8c"), m: flat("#8e8268"), n: flat("#5e5444"), G: flat(GFX), g: flat(GFD), f: flat(GF), F: flat(undefined), A: flat("#d8d0b8"), Z: flat("#b4aa8c"), T: flat("#8e8268"), M: flat("#5e5444"), l: flat("#d8d0b8"), t: flat("#b4aa8c"), x: flat("#8e8268"), j: flat("#5e5444"),
+        // the coffin on his back: its lit lip, its carved wood, its iron bands (the chain's links too), its cross of fire
+        L: flat("#7a6448"), w: flat("#5a4632"), W: flat("#46362a"), v: flat("#33281e"), V: flat("#241c14"), y: flat("#140f0a"), i: flat("#8c8a84"), I: flat("#64625c"), J: flat("#3e3c38"), c: flat(GF), C: flat(GF2), q: flat(GFD),
+        // the shroud, the greave on his back leg and its rust, the dirt his coffin drags
+        s: flat("#6c665a"), S: flat("#4e493f"), u: flat("#33302a"), "@": flat("#8c8a84"), "%": flat("#64625c"), "&": flat("#3e3c38"), R: flat("#5a2e1a"), d: flat("#3e3426"), D: flat("#2a2218"),
       },
       marks: [],
-      glints: [[11, 2], [23, 18]],
+      glints: [],
       rows: G([
-        "...........PPPP",
-        ".........PPiiiii",
-        "........PiiiIiiiii",
-        "........iiiiiIiiiii",
-        ".......iiiiiiIiiiiii",
-        ".......IIRIIIRIIIRII",
-        ".......iiiiiiooookekoo",
-        ".......iiiiiiooooookkooooo",
-        ".......iiiiiiioooooooooooo",
-        "........iiiiiiooo....ook",
-        "......pp.ppppppppp",
-        ".....pppppppppppppp",
-        "...QQQQappppppppppoo",
-        "...aaaaaaccccccccccoo",
-        "...aaaaaacKKoKKcccc.oo",
-        "...aaaaaacooooocccc.oo",
-        "...aaa.accKKoKKccc...oo",
-        "...HHa.accoooooccc....oo",
-        "...HH..acccKoKcccc....hh",
-        "...H...ccccccccccccc.ggggg",
-        "......AAAAAQQAAAAAA....sS",
-        "......ttttttttttttt....sS",
-        "......tttttttTtttttt...sS",
-        "......ttTtttTTTttTtt...sS",
-        "......ttTttttTttttTt...sS",
-        ".....tttTtttttttttTt...sS",
-        ".....tmmTtt.tttttttTt..sS",
-        ".....tt.Tt...ttm.t.mt..sS",
-        "......t..t.....t...m...sS",
-        "........lQQl..lQQl.....sS",
-        "........llll..llll.....sS",
-        "........lLll..lLll.....sS",
-        "........llll..llll......S",
-        "........llll..llll",
-        ".......fffff.fffff",
-        ".......fffff.fffff",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "...............YkUN",
+        ".............YYrUkNN",
+        "............YUUUUNUUX",
+        "......vWvVV..PPPPPPPp",
+        "......vyvwLyhoOOOOkkkOO",
+        ".....iyWvVLVooOOOOkekOkk",
+        ".....iIIIiLVoOOOOpkkkpOOab",
+        "....vyWvIIJV.pOOOOOpOOOOabB",
+        "....vyWvVLiV.oPpP....PPpbB",
+        "...vyWvssss.oO...pOOOOP..bB",
+        "...vyWsSSSuJPQ...PP.......B",
+        "...vyWsSSuVziAZ",
+        "...vqcSuVzEzzJAZm",
+        "..vyWCcqLnmkkGiTM",
+        "..vyWcwVLzEzzEEJAZ",
+        "..vyWcVVLnmkGgfgiAAZT",
+        "..vycwVLVzEzzEEEEMTM",
+        ".vyWcwVLVnmkkGGGk",
+        ".vyWcVLVVzEnmEEm",
+        ".vyvwVLVhoOOOp",
+        ".vyvwVLVPsSsSoO",
+        "vyWvVLVV.spPu.pP",
+        "vyvvVLV..SPQu.oO",
+        "iIIVLLV..@%&..oO",
+        "iIIIiVV..r%&.oO",
+        "vyvViV...R%&.pP",
+        "yvVLVV...@%&.oO",
+        "WvVLV....pP..oO",
+        "VdwLV...pPPQhoOOp",
+        "dDdVD..Q.p.Q.O.O.p",
       ]),
+      // "front": turned to you, the skull bowed, the coffin's head over his shoulder and its foot at his side.
+      views: {
+        front: G([
+          "",
+          "...............YYkUN",
+          "......LLLLLLvYYrUkNNX",
+          ".....LwWcWWYUUUUNUUUUNX",
+          ".....LqcCcqWPPPPPPPPPPP",
+          "....LwWWcWWhoPOkkOOkkPOP",
+          "....LwWWcWWooOOkeOOekOOP",
+          "...LwWWWcWWoOOOOkooOkOOpP",
+          "...LwWWWcWWWpOOPhoOPOOpP",
+          "...LwWWWWWWWWPPpPoOPpPP",
+          "...iIIIIIIIIIIJQpoOpQ",
+          "...LwyWWWsssyvV.poOp..SSu",
+          "...LwyWWsssSyvV.PabP...SSuu",
+          "...LwyW@%i&WzzEEmbBmEEzzSSu",
+          "....Lwy%rRJWzzEEEznEEEm..Su",
+          "....LwyWWltiJkGGgzgGGkk.AZ",
+          "....LwyWWltzziJEEznEEEEmAZ",
+          "....LwyWWxjWkGgiJEfgGAAZTM",
+          "....LwyWltWzzEEEEiJiJAZTM",
+          "....LwyWltWWykkGGnGGkTM",
+          "....LwylltxWynmEEzzEEm",
+          "....LwyjWjWjvzzEEzzEEm",
+          "....LwyWWWWyvsSsuSsuS.oO",
+          "....LwyWWWWy@%&S..u.S.oO",
+          "....LwyWWWWy@%&.......oO",
+          "....LwyWWWWyr%&.......oO",
+          "....LwyWWWWyR%&.......pP",
+          "....LwyWWWWy@%&.......oO",
+          ".....LwyWWWy@%&.......oO",
+          ".....iIIIII%@%&.......oO",
+          ".....LwWWWWW@%&.......oO",
+          ".....LwWWWWW@%&.......oO",
+          ".....LwWWWWpPV........oO",
+          ".....LwWWWhoOP........hoOP",
+          ".....vVVVPVOVp.......P.O.O.p",
+          "..dDdDdDdDdDdD",
+        ]),
+      },
     });
     ANIM[NAME] = {
-      head: { chars: "iIoekPR", rows: [0, 9], cols: [7, 25] }, eyes: { chars: "e", to: "I" }, glow: { e: GF2, K: GFD }, top: [12, -7],
-      gear: { chars: "sSgh", rows: [13, 33], cols: [21, 27] },
-      work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, 1], fx: [["spark", 24, 33]], ms: 140 }, { ms: 300 }],
+      head: { chars: "YUNXrhoOpPQkeabB", rows: [0, 16], cols: [8, 28] }, eyes: { chars: "e", to: "O" }, glow: { e: GF2, f: GF2, F: "#ffffff", c: GF2 }, top: [17, -1],
+      gear: { chars: "LwWvVyiIJcCq", rows: [0, 35], cols: [0, 29] },
+      // Working: he hitches the coffin up his back and lets it settle, the fire in the cross flaring.
+      work: [{ ms: 300 }, { gear: [0, -1], ms: 160 }, { gear: [0, 1], recolor: { c: GF2 }, vfx: [["dots", "#3e3426", 0, 35, 4, 35]], ms: 160 }, { ms: 300 }],
     };
-    // Comes loose: the helm sags on a broken neck, hangs, and snaps back up with a flare in the visor;
-    // the ribs rattle, the bone arm swings, and ghost-fire leaks from between the ribs.
-    const ARM = (dx, dy) => ({ moves: [{ chars: "H", rows: [16, 19], cols: [3, 5], dx, dy }] });
+    // His habit at rest: he hitches the coffin up, the jaw clacks once, the fire between his ribs
+    // breathes up and down, and the coffin's foot scrapes the dirt as it settles.
+    const JAW = { chars: "pOP", rows: [15, 16], cols: [17, 22], dy: 1 };
     IDLE[NAME] = idleOf([
-      { head: [0, 1], ms: 240 },
-      { head: [-1, 2], ms: 200 },
-      { head: [-1, 3], recolor: { e: GFD }, ms: 420 },
-      { head: [0, -1], recolor: { e: GF2, K: GFD }, vfx: [["dots", GF2, 19, 4, 20, 4, 21, 6, 22, 6], ["dots", GF, 20, 2, 23, 5]], glow: 1, ms: 90 },
-      { head: [0, 0], recolor: { K: GFX }, dx: 1, ...ARM(-1, 0), ms: 70 },
-      { dx: -1, recolor: { K: GFX }, ...ARM(1, 0), ms: 70 },
-      { dx: 1, ...ARM(-1, 0), ms: 70 },
-      { ...ARM(0, 0), ms: 200 },
-      { ...ARM(-1, 0), recolor: { K: GFD }, vfx: [["dots", GF, 11, 13, 12, 13]], ms: 180 },
-      { ...ARM(0, -1), recolor: { K: GFX }, vfx: [["dots", GF, 10, 11, 11, 11], ["dots", GFD, 12, 13]], ms: 180 },
-      { ...ARM(-1, 0), vfx: [["dots", GFD, 9, 9, 10, 9], ["dots", GFX, 11, 11]], ms: 180 },
-      { vfx: [["dots", GFX, 8, 7]], blink: 1, ms: 120 },
+      { gear: [0, -1], ms: 220 },
+      { gear: [0, -1], head: [0, 1], ms: 200 },
+      { head: [0, 1], recolor: { f: GF2, g: GF }, glow: 1, ms: 300 },
+      { recolor: { f: GF, g: GFD }, ms: 260 },
+      { moves: [JAW], ms: 140 }, { ms: 120 }, { moves: [JAW], ms: 140 },
+      { vfx: [["dots", "#3e3426", 1, 34, 4, 35, 6, 35]], ms: 200 },
+      { blink: 1, ms: 120 },
       { ms: 300 },
     ]);
   }
