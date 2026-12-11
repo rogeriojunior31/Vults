@@ -1,6 +1,9 @@
 // Era III. The Barrow Revenant's own clips: a knight who would not stay buried. He is held together
 // by ghost-fire alone: the helm sits loose on a broken neck, the fire shows through his ribs, and
 // pieces of him come off and go back. His jokes are his body; his work is the rusted sword.
+// He keeps a knight's vigil when you stop him (long enough for spiders to web him), hides in his own
+// barrow from the sirens, and his company is the barrow's last: a ghost squire who still carries his
+// shield, his old comrade's empty helm that hops after him, and a rat with a thimble for a helmet.
 {
   const NAME = "Barrow Revenant";
   const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
@@ -52,14 +55,6 @@
     P(ST(22, 14, -90), { head: [0, -1], recolor: LIT, vfx: [["ring", 22, -1, 6, 4, GFD, true]], ms: 260 }),
     P(ST(24, 17, 60), { recolor: LIT, ms: 140 }),
     { recolor: LIT, ms: 200 }, { blink: 1, ms: 120 }, { ms: 400 },
-  ];
-
-  // Sleep: the helm sags all the way onto his chest, the visor goes dim; the fire in his ribs breathes
-  // slow, and the "z" comes up from the ribs, not the head.
-  SLEEP[NAME] = [
-    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFX }, fx: [["zs", 9, 7, GFD]], ms: 1400 },
-    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFD }, fx: [["zs", 9, 7, GFD], ["z", 12, 2, GF]], ms: 1400 },
-    { head: [0, 3], recolor: { ...COLD, K: GFX }, ms: 700 },
   ];
 
   // Approval: his helm snaps up and the fire in his ribs blazes into a "!" that climbs out of him.
@@ -151,11 +146,6 @@
       { recolor: LIT, fx: [["talk", 19, -7, GF]], vfx: [["dots", GF, 20, 5], ["dots", GFD, 23, 3]], ms: 150 },
       { blink: 1, ms: 110 }, { ms: 300 },
     ] },
-    // Dancing: a rattling jig. His feet kick in turn, his bones knock, and the sword twirls in his hand.
-    dance: { loop: true, frames: [90, 120, 90, 60].map((ang, k) => P(ST(24, 18.5, ang), {
-      dx: k % 2 ? 1 : -1, legs: [{ ...(k % 2 ? BACK : FRONT), dy: -2 }], recolor: k % 2 ? LIT : {},
-      vfx: [["dots", BONED, k % 2 ? 2 : 6, 20, k % 2 ? 8 : 4, 17]], ms: 200,
-    })) },
     // Swallowing: he drinks from a goblet, and the wine runs straight down through his ribs and
     // puddles at his feet.
     swallow: { loop: false, frames: [
@@ -258,6 +248,109 @@
       { ms: 260 },
     ] },
   };
+
+  // The clips the island gained last, his own as well.
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", GREEN = "#7ad86a", MOSS = "#4e6a3a", WEB = "#c8d0cc";
+  const VERD = "#596a61", VERDD = "#3b4842", STEEL = "#8a8e98", STEELL = "#c8ccd4", RAT = "#6a5a4a", RATD = "#4a3e34";
+  // The knight's vigil: the sword planted point-down before him, both hands on its pommel.
+  const VIGIL = P(ST(16, 19, 90), LH(14, 19));
+  // His company, the barrow's last: a ghost squire who still carries his shield, his old comrade's
+  // empty helm that hops after him, and a barrow rat wearing a thimble for a helmet.
+  const crewClip = (n) => ({ loop: true, cw: AW, frames: Array.from({ length: 8 }, (_, f) => ({
+    head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, recolor: f === 6 ? LIT : {}, glow: f === 6 ? 1 : 0,
+    vfx: [...squire(28, f), ...(n >= 2 ? comrade(41 + (f < 4 ? f : 0), f) : []), ...(n === 3 ? rat(51 - (f % 4 === 2 ? 1 : 0), f) : [])],
+    fx: n >= 2 && f === 2 ? [["note", 47, 20, GF]] : [], ms: 260 })) });
+  // A web the barrow's spiders spin under his arm while he waits, `k` threads done, and the spider
+  // letting itself down from the pauldron.
+  const web = (k) => {
+    const lines = [["trail", 3, 18, 0, 30, WEB], ["trail", 3, 18, 6, 30, WEB], ["trail", 1, 24, 5, 24, WEB], ["trail", 0, 28, 6, 28, WEB], ["trail", 2, 21, 4, 21, WEB]];
+    const y = 18 + k * 2;
+    return [...lines.slice(0, k), ["trail", 1, 17, 1, y - 1, WEB], ...pix(0, y, ["k.k", ".k.", "k.k"], { k: INK })];
+  };
+  const squire = (x, f) => pix(x, 22 + (f % 4 === 1 ? -1 : 0), [
+    "....ggg.....", "...gGGgg....", "...gGgkg....", "....ggg.....", "...gggg..ss.", "..ggggg.svvs", ".gggggggsvQvs",
+    ".g.ggggg.svvs", "...gggg...ss.", "...gggg......", "...gg.gg.....", "...g...g.....", "..gg...gg....",
+  ], { g: GFD, G: GF, k: INK, s: STEEL, v: VERD, Q: STEELL });
+  const comrade = (x, f) => { const y = 28 - [0, 2, 3, 2, 0, 0, 0, 0][f % 8]; return pix(x, y, [
+    "...PP....", "..iiiii..", ".iiiiiii.", "iiiiiiiii", "IIIIIIIII", f % 8 === 6 ? "iIIIiIIIi" : "iieeieeii", "iiiiiiiii",
+  ], { i: VERD, I: VERDD, e: GF, P: RUST }); };
+  const rat = (x, f) => pix(x, 28, [
+    "........ss...", ".......ssss..", ".......SSSS..", "...rrrrrrrkr.", (f % 2 ? "tt" : "..") + "rrrrrrrrrrN", (f % 2 ? "..t" : "tt.") + "rrrrrrr...", "...r..r.r....",
+  ], { s: STEEL, S: STEELL, r: RAT, k: INK, t: RATD, N: "#c88a8a" });
+  // A barrow mound heaped up round him to `h` rows, grass on its crown.
+  const mound = (h) => pix(0, 36 - h, Array.from({ length: h }, (_, y) => { const w = Math.min(26, 10 + y * 3), x0 = Math.max(0, 13 - (w >> 1)); return ".".repeat(x0) + (y === 0 ? "g" : "d").repeat(w); }), { g: MOSS, d: DIRT });
+  const sirens = (k) => [["dots", k % 2 ? SIREN : COP, 0, -6, 1, -6, 0, -5, 1, -5], ["dots", k % 2 ? COP : SIREN, 28, -7, 29, -7, 28, -6, 29, -6]];
+  const JAWD = { chars: "ok", rows: [9, 9], cols: [20, 25], dy: 1 };
+
+  Object.assign(UNIQUE[NAME], {
+    // Dancing: a rattling jig. His feet kick in turn, his helm bobs a beat behind his body, his bones
+    // knock and the sword twirls in his hand.
+    dance: { loop: true, frames: [90, 120, 150, 120, 90, 60, 30, 60].map((ang, k) => P(ST(24, 18.5, ang), {
+      dx: k < 4 ? 1 : -1, dy: k % 2 ? -1 : 0, head: [0, k % 2 ? 1 : -1], legs: [{ ...(k % 4 < 2 ? BACK : FRONT), dy: -2 }], recolor: k % 2 ? LIT : {}, glow: k % 2,
+      vfx: [["dots", BONED, k % 2 ? 2 : 6, 20, k % 2 ? 8 : 4, 17]], fx: k % 4 === 0 ? [["note", 4, -5, GF]] : [], ms: 180,
+    })) },
+    // Context nearly full: his armour is too heavy for what holds it. Rust flakes off him, more each
+    // beat, the helm sinks onto his chest and he leans on the sword like a crutch.
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => P(ST(25, 18 + (n > 1 ? 1 : 0), 80), { head: [0, n], dy: n > 2 ? 1 : 0, band: n > 1 ? 1 : 0, recolor: n % 2 ? LIT : COLD,
+      vfx: [flakes(...[[4, 14], [18, 15], [6, 22], [16, 24], [3, 28], [20, 30], [8, 33], [14, 34]].slice(0, 2 + n * 2).map(([x, y]) => [x, y + n]).flat())],
+      fx: n === 3 ? [["drop", 20, 1, GF]] : [], ms: n === 3 ? 520 : 380 })) },
+    // A tool failed and the job goes on: his knee gives, a rib springs out of his chest; he catches it
+    // and pushes it back in with a click.
+    stumble: { loop: false, frames: [
+      { lean: 1, dy: 1, head: [1, 1], recolor: BLAZE, vfx: [["dots", BONE, 16, 14, 17, 13]], fx: [["bang", 15, -7, GF]], ms: 130 },
+      { lean: 1, dy: 1, head: [1, 2], recolor: LIT, vfx: [["dots", BONE, 19, 9, 20, 8, 21, 8], flakes(4, 33, 12, 34)], ms: 180 },
+      P(LH(19, 11), { dy: 1, head: [1, 1], recolor: LIT, vfx: [["dots", BONE, 20, 10, 21, 10]], ms: 220 }),
+      P(LH(15, 15), { head: [0, 1], recolor: LIT, ms: 200 }),
+      P(LH(13, 16), { recolor: BLAZE, glow: 1, fx: [["spark", 14, 15, GF2]], ms: 160 }),
+      { blink: 1, ms: 160 }, { ms: 400 },
+    ] },
+    // Before he sleeps: he tips the visor up, his jaw drops in a long yawn, ghost-fire breath comes out
+    // of the slit, and the helm sags.
+    yawn: { loop: false, frames: [
+      { recolor: LIT, ms: 340 },
+      { head: [0, -1], moves: [JAWD], blink: 1, recolor: LIT, vfx: [["puff", 26, 9, 1], ["dots", GFD, 28, 7]], ms: 520 },
+      { head: [0, -1], moves: [JAWD], blink: 1, recolor: COLD, vfx: [["puff", 28, 7, 2]], ms: 460 },
+      { head: [0, 2], band: 1, blink: 1, recolor: { ...COLD, K: GFX }, ms: 900 },
+    ] },
+    // The user stopped him: he drives the sword into the earth before him and keeps a knight's vigil
+    // over it, both hands on the pommel; the fire in him goes low.
+    stopped: { loop: false, frames: [
+      P(ST(16, 12, 90), { recolor: BLAZE, glow: 1, ms: 160 }),
+      P(VIGIL, { dy: 1, recolor: LIT, vfx: [["burst", 16, 35, 2, GFD], ["dots", DIRT, 13, 35, 19, 35, 14, 34]], ms: 220 }),
+      P(VIGIL, { head: [0, 1], recolor: COLD, ms: 700 }),
+      P(VIGIL, { head: [0, 1], recolor: COLD, blink: 1, ms: 160 }),
+      P(VIGIL, { head: [0, 1], recolor: COLD, ms: 700 }),
+    ] },
+    // Out of turns until the plan resets: he keeps his vigil so long the barrow's spiders spin a web
+    // between his helm and his sword.
+    waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => P(VIGIL, { head: [0, 1], blink: k === 4 ? 1 : 0, recolor: k % 3 === 0 ? LIT : COLD,
+      vfx: web(k), fx: k === 2 ? [["zs", 9, 7, GFD]] : [], ms: 440 })) },
+    // The checks passed: he thrusts the sword up, his ribs blaze and his helm leaps clean off his neck
+    // and lands back on it; ghost-fire sparks shower him.
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => P(ST(k % 2 ? 22 : 20, 4, -90), { dy: k % 2 ? -1 : 0, head: [1, [-1, -4, -6, -3, 0][k]],
+      recolor: BLAZE, glow: 1,
+      vfx: [["burst", k % 2 ? 26 : 8, -3 - (k % 3), 2 + (k % 3), k % 2 ? GF : GF2], ["dots", GF2, 4 + k * 4, 2 + (k % 2), 24 - k * 3, 6]],
+      fx: k === 2 ? [["star", 4, -6, GREEN], ["note", 26, -6, GF]] : [], ms: 210 })).concat([{ ms: 400 }]) },
+    // The checks failed: sirens. He lies low the way he knows best: the barrow heaps itself back over
+    // him to his chest, the visor goes dark, only a knight's grave here.
+    cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [0, 1], blink: 1, dy: 2, recolor: { ...COLD, K: INK },
+      vfx: [...mound(k === 0 ? 14 : 16), ...sirens(k)], fx: k ? [] : [["bang", 14, -7, SIREN]], ms: 200 })) },
+    // An answer about to run out of time: his ribs and visor go amber, his bones rattle and he taps
+    // the sword point on the ground, fast.
+    hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => P(ST(24, k % 2 ? 17.5 : 18.5, 90), { dx: k % 2 ? 1 : 0, recolor: { e: AMBER, K: k % 2 ? AMBER : GFD }, glow: k % 2,
+      vfx: k % 2 ? [] : [["dots", DIRT, 23, 35, 25, 35]], fx: k < 2 ? [["bang", 15, -7, AMBER]] : [["drop", 9, 6, GF]], ms: 140 })) },
+    // His company: the squire, then the helm, then the rat.
+    crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+  });
+  // Sleep: the helm sags all the way onto his chest and the visor goes dim; the fire in his ribs
+  // breathes slow, the "z" comes up from the ribs, and a moth settles on his helm.
+  SLEEP[NAME] = [
+    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFX }, fx: [["zs", 9, 7, GFD]], ms: 1300 },
+    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFD }, glow: 1, vfx: moth(20, -2, true), fx: [["zs", 9, 7, GFD], ["z", 12, 2, GF]], ms: 900 },
+    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFX }, vfx: moth(16, 0, false), ms: 900 },
+    { head: [0, 3], band: 1, recolor: { ...COLD, K: GFD }, glow: 1, vfx: moth(14, 1, false), fx: [["z", 12, 2, GF]], ms: 1300 },
+    { head: [0, 3], recolor: { ...COLD, K: GFX }, vfx: moth(14, 1, true), ms: 700 },
+  ];
 
   // His bird in the flight: the cape vulture, ghost-fire showing through its ribs, rust falling behind.
   BIRDS[NAME] = {
