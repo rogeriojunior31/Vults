@@ -392,7 +392,12 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
   (`heavy` over its step when the context is 85% full, `waiting` at a usage limit, where a bird
   sleeps, `yawn` for its doze, `crew1` to `crew3` while its subagents run, its company working beside it, one for each, up to three, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
   flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
-  warriors' into `ui/src/character/casts/warriors/`.
+  warriors' into `ui/src/character/casts/warriors/`. The clip names are in one list,
+  `ui/src/character/drawn/clips.json`, which the exporter, its checks and the core's tests read.
+- `node scripts/check-warriors.mjs` (CI) runs the page's sources headless and fails on a missing clip, a
+  frame with no time, an effect or mark the page cannot draw, a cell with no colour, a body cut by
+  its tile, a weapon that changes between frames, or a sheet that is not what the sources make now.
+  Frames that predate it are listed in `scripts/warriors-baseline.json`, to fix and never to grow.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first
   use; the bird stands in until it arrives, and `onReady` tells a page to draw again.
   `ui/src/character/casts/index.ts` makes a pack of each cast folder; pages ask it what a figure is

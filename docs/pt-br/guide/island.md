@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: cd5c21b02e2e -->
+<!-- source: 77e53af25e69 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -49,8 +49,8 @@ por um passo. **Settings → Flock** escolhe o Tipo, o conjunto de espécies e o
 
 ### Vults Warriors
 
-**Settings → Flock → Type** desenha o bando como urubus ou como os **Vults Warriors**: vinte e cinco
-figuras, uma por espécie, em cinco eras: os Alfas, os brutos da Era II (mais altos), os mortos, os
+**Settings → Flock → Type** desenha o bando como urubus ou como os **Vults Warriors**: trinta
+figuras em cinco eras: os Alfas, os brutos da Era II (mais altos), os mortos, os
 gângsteres e os técnicos. Cada uma encena todo passo que as aves encenam, com uma cena só sua quando
 o agente planeja, manda um subagente ou vai à web. A maioria mostra também o que uma ave não mostra:
 carrega um peso quando o contexto da sessão passa de 85%, espera acordada um limite de uso em vez de

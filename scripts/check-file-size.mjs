@@ -11,8 +11,10 @@ const root = path.join(here, "..");
 const baselineFile = path.join(here, "file-size-baseline.json");
 
 const MAX_NEW_FILE_LINES = 800;
-const ROOTS = ["app/src", "crates", "ui/src"];
+const ROOTS = ["app/src", "crates", "ui/src", "design"];
 const EXTENSIONS = new Set([".rs", ".ts", ".css"]);
+// The sprite sources are code too: the warriors' scripts and Zeca's generator (generated pages are not).
+const DESIGN_EXTENSIONS = new Set([".js", ".mjs", ".py"]);
 const SKIP_DIRS = new Set(["node_modules", "target", ".git", "dist"]);
 const SKIP_FILE = /(?:^|\/)(?:ui\/src\/i18n\/|crates\/core\/src\/i18n\.rs$|ui\/src\/brand\.ts$|ui\/src\/character\/sprites\/|crates\/(?:evals|spike)\/(?:cases|fixtures|tests)\/)|\.gen\.ts$/;
 
@@ -35,7 +37,7 @@ const countLines = (file) => {
 const now = {};
 for (const relRoot of ROOTS) {
   for (const file of walk(path.join(root, relRoot))) {
-    if (!EXTENSIONS.has(path.extname(file))) continue;
+    if (!(relRoot === "design" ? DESIGN_EXTENSIONS : EXTENSIONS).has(path.extname(file))) continue;
     const rel = path.relative(root, file).split(path.sep).join("/");
     if (SKIP_FILE.test(rel)) continue;
     const lines = countLines(file);

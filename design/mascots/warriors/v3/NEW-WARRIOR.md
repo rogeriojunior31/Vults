@@ -17,8 +17,8 @@ copy it, never load it as it is (it is not in `build.sh`).
 | App member | `ui/src/character/casts/warriors/cast.json` + its label in `ui/src/i18n/{pt-BR,es,zh}.ts` | `"revenant"` |
 
 His `id` is the last word of his name, lower case ("Barrow Revenant" -> `revenant`, look `warrior-revenant`).
-A new member in `cast.json` also needs `cargo build` (crates/core/build.rs regenerates the look list in
-`ui/src/view.gen.ts`).
+A new member in `cast.json` also needs the look list in `ui/src/view.gen.ts` regenerated:
+`VULTS_REGEN=1 cargo test -p vults-core view_ts` (crates/core/build.rs reads `cast.json`).
 
 ## The body
 
@@ -110,6 +110,7 @@ the clips short: see the top of `revenant.js`.
 ```
 bash build.sh                 # index.html (the published page) and the era previews
 node export.mjs               # the app's sheets; it lists every warrior and fails on a missing clip
+node ../../../../scripts/check-warriors.mjs   # clips, effects, tile, weapon, and sheets up to date
 ```
 
 Then look at the frames (the page, or a still per clip at 6x), publish the page for review, and only

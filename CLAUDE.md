@@ -163,6 +163,7 @@ node scripts/check-chat-thread.mjs  # edits show their diff, the status line say
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
 node scripts/check-skill-import.mjs  # a SKILL.md (frontmatter, folded description) becomes a skill with a safe name
 node scripts/check-skill-packs.mjs  # skill packs: Install, Update or Remove by what the library has, one at a time, failures in words
+node scripts/check-warriors.mjs  # warriors: every clip, known effects, inside the tile, the same weapon, sheets up to date
 node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
 node scripts/check-engine-branches.mjs  # no new `=== "claude"` in the UI: ask capabilities.gen.ts or engines.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked

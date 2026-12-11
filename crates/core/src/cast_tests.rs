@@ -14,6 +14,18 @@ fn manifests() -> Vec<serde_json::Value> {
         .collect()
 }
 
+/// The clips every drawn figure must have: the island's, then the take-off and the landing.
+fn required_clips() -> Vec<String> {
+    let lists: serde_json::Value =
+        serde_json::from_str(include_str!("../../../ui/src/character/drawn/clips.json"))
+            .expect("clips.json parses");
+    ["required", "fly"]
+        .iter()
+        .flat_map(|k| lists[*k].as_array().expect("a list of clips").iter())
+        .map(|c| c.as_str().expect("a clip name").to_owned())
+        .collect()
+}
+
 #[test]
 fn every_member_is_a_species_of_the_flock_with_a_sheet_of_every_clip() {
     assert!(!DRAWN.is_empty(), "build.rs found no cast");
@@ -35,36 +47,14 @@ fn every_member_is_a_species_of_the_flock_with_a_sheet_of_every_clip() {
                     .expect("sheet json");
             // Every clip the island asks a bird for (ui/src/island/behavior.ts and the scene's
             // reactions), so a step never leaves a figure standing still; doze, wake, court and fed
-            // borrow a drawn one (ui/src/character/drawn/sheet.ts).
-            for clip in [
-                "idle",
-                "think",
-                "read",
-                "search",
-                "edit",
-                "run",
-                "approval",
-                "question",
-                "done",
-                "fail",
-                "listen",
-                "speak",
-                "dance",
-                "sleep",
-                "swallow",
-                "preen",
-                "startle",
-                "sun",
-                "threat",
-                "hello",
-                "gape",
-                "signature",
-                "takeoff",
-                "land",
-            ] {
+            // borrow a drawn one (ui/src/character/drawn/sheet.ts). The list is the one the
+            // warriors' exporter and checks read (ui/src/character/drawn/clips.json).
+            for clip in required_clips() {
                 for frames in [&json["clips"], &json["small"]["clips"]] {
                     assert!(
-                        frames[clip]["frames"].as_array().is_some_and(|f| !f.is_empty()),
+                        frames[clip.as_str()]["frames"]
+                            .as_array()
+                            .is_some_and(|f| !f.is_empty()),
                         "{id}/{member}: {clip}"
                     );
                 }

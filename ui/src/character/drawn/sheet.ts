@@ -1,6 +1,6 @@
 // A drawn character: a figure drawn whole in a design page (not built from Zeca's rig) and exported
 // as a sheet, then made into a sprite set the scenes, the director and the chat use like a bird's.
-// Any new character exported in this format comes in through here (docs/contributing/characters.md).
+// Any new character exported in this format comes in through here (docs/contributing/animations.md, "Drawn characters").
 import type { Clip, Frame, SpriteSet } from "../sprites";
 
 /** What a design page's exporter writes, one JSON per character. */

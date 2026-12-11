@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 6276dc591dbc -->
+<!-- source: 20282c0f4e1b -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -424,7 +424,12 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
   (`heavy` sobre o passo quando o contexto chega a 85%, `waiting` num limite de uso, onde uma ave
   dorme, `yawn` no cochilo, `crew1` a `crew3` enquanto os subagentes dele rodam, a companhia trabalhando ao lado, uma para cada, até três, e `stumble`, `stopped`, `celebrate`, `cops` e `hurry`, ainda não tocados), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
   partes de voo dessa ave desenhadas do jeito dela. `node design/mascots/warriors/v3/export.mjs` escreve as
-  dos guerreiros em `ui/src/character/casts/warriors/`.
+  dos guerreiros em `ui/src/character/casts/warriors/`. Os nomes dos clipes estão numa só lista,
+  `ui/src/character/drawn/clips.json`, que o exportador, as checagens dele e os testes do core leem.
+- `node scripts/check-warriors.mjs` (CI) roda as fontes da página sem navegador e falha num clipe que falta,
+  num quadro sem tempo, num efeito ou marca que a página não sabe desenhar, numa célula sem cor, num corpo
+  cortado pelo quadro, numa arma que muda entre quadros ou numa ficha que não é o que as fontes geram agora.
+  Os quadros anteriores a ela estão em `scripts/warriors-baseline.json`, para corrigir e nunca crescer.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lista os personagens e carrega cada ficha no primeiro
   uso; a ave fica no lugar até ela chegar, e `onReady` avisa uma página para desenhar de novo.
   `ui/src/character/casts/index.ts` monta um pacote de cada pasta de elenco; as páginas perguntam a ele como

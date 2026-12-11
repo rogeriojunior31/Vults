@@ -43,8 +43,8 @@ Zeca**, his Type, species and look. [Animations](../contributing/animations.md) 
 
 ### Vults Warriors
 
-**Settings → Flock → Type** draws the flock as vultures or as the **Vults Warriors**: twenty-five
-figures, one per species, in five eras: the Alphas, the brutes of Era II (they stand taller), the
+**Settings → Flock → Type** draws the flock as vultures or as the **Vults Warriors**: thirty
+figures in five eras: the Alphas, the brutes of Era II (they stand taller), the
 dead, the gangsters and the techs. Each one acts out every step the birds do, with a scene of its
 own when the agent plans, sends out a subagent or goes to the web. Most also show what a bird
 cannot: they shoulder a load when the session's context is over 85% full, wait out a usage limit
