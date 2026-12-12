@@ -39,6 +39,7 @@ mod memory;
 mod mentions;
 mod notify;
 mod open;
+mod packs;
 mod panel;
 mod paths;
 mod phone;
@@ -97,11 +98,9 @@ pub(crate) const SETTINGS: &str = "settings";
 pub const NEST: &str = "nest";
 /// The Nest's window, holding the Nest's webview. A label of its own, apart from the webview's.
 pub const NEST_WINDOW: &str = "nest-window";
-/// Settings' window: a dialog over the Nest (owned by it, transient for it on Linux), so the Nest
-/// stays where it was under it. Its own webview, still the only one that writes configs and keys.
+/// Settings' window: a dialog over the Nest (owned by it, transient on Linux), which stays under it.
 pub const SETTINGS_WINDOW: &str = "settings-window";
-/// The first-run setup's window and webview: a trusted page like Settings', which connects an
-/// agent (its diff shown, then a click) and tests the microphone in its steps.
+/// The first-run setup's window and webview: trusted like Settings' (connects agents, tests the mic).
 pub const SETUP: &str = "setup";
 
 /// Only Settings' webview (and the setup's, its first-run steps) writes an agent's config or a
@@ -207,6 +206,10 @@ pub fn run() {
                     #[cfg(windows)]
                     windows_drop::file_drop_hover,
                     runtime::current_view,
+                    packs::cast_sheet,
+                    packs::user::pack_inspect,
+                    packs::user::pack_install,
+                    packs::user::user_casts,
                     #[cfg(any(target_os = "linux", windows))]
                     questions::text_question_status,
                     #[cfg(any(target_os = "linux", windows))]
@@ -566,6 +569,7 @@ pub fn run() {
                 vults_brand::NAME
             );
             let handle = app.handle().clone();
+            packs::user::load(); // first: a saved Type or look must find its pack's cast
             handle.manage(settings::SettingsState(std::sync::Mutex::new(settings::load())));
             // Older settings files kept per-folder picks, instructions and actions: into the store, once.
             projects::fold_on_start(&handle);
@@ -1168,9 +1172,8 @@ fn open_shortcut_settings<R: tauri::Runtime>(window: tauri::Webview<R>) -> Resul
     Err("KDE Shortcuts is unavailable on this platform.".into())
 }
 
-/// The desktop's global shortcuts (`platform::shortcuts::SHORTCUTS`). Next and previous go to
-/// core; the rest go to the island, which decides whether a card is on screen to answer (a press
-/// with nothing waiting does nothing). Allow and Deny go to the Nest while the user is in it.
+/// The desktop's global shortcuts (`platform::shortcuts::SHORTCUTS`): next and previous to core, the rest
+/// to the island, which answers a card on screen (or nothing); Allow and Deny to the Nest while in it.
 #[cfg(windows)]
 fn listen_shortcuts(app: &AppHandle) {
     use tauri::Emitter;
@@ -1409,10 +1412,8 @@ fn build_setup(app: &AppHandle) {
     }
 }
 
-/// The user went to another of the app's windows (Settings). By the panel the open island folds,
-/// or it would cover that window's corner; the island decides (a waiting card keeps it open).
-/// Settings' page says so itself on a click too: a window that already has the focus gets no
-/// focus event.
+/// The user went to another window (Settings): the open island folds, or it would cover its corner;
+/// a waiting card keeps it open. Settings says so on a click too (a focused window gets no event).
 fn away(app: &AppHandle) {
     use tauri::Emitter;
     let _ = app.emit_to(ISLAND, "away", ());
@@ -1840,16 +1841,14 @@ fn close_settings(app: AppHandle) {
     close_settings_dialog(&app, true);
 }
 
-/// Whether the Nest's window has the focus, and whether it shows the Nest's webview (not
-/// Settings'). One lock: two events read and written apart could leave the island aside with
-/// nobody in the Nest, and a card unseen.
+/// The Nest's window has the focus, and shows the Nest's webview (not Settings'). One lock: two events
+/// read and written apart could leave the island aside with nobody in the Nest, and a card unseen.
 static NEST_IN: std::sync::Mutex<(bool, bool)> = std::sync::Mutex::new((false, false));
 /// Both: the user is in the Nest.
 static NEST_HOLDS: AtomicBool = AtomicBool::new(false);
 
-/// Keeps track of whether the user is in the Nest; the island hears each change. There, the Nest
-/// answers the cards and takes Allow / Deny's keys, and the island stays aside; anywhere else a
-/// card opens the island (ADR 0006).
+/// Whether the user is in the Nest, told to the island: there the Nest answers the cards and takes
+/// Allow / Deny's keys, the island aside; anywhere else a card opens the island (ADR 0006).
 fn nest_holds(app: &AppHandle, focused: Option<bool>, shown: Option<bool>) {
     if focused == Some(false) {
         doctor::dictation::stop_mic(app);

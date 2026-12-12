@@ -25,7 +25,7 @@ import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 import { wireZecaPortrait } from "../../character/reactions";
-import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock"; import { castNow, onFigureReady, setCast } from "../../character/casts";
+import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock"; import { castNow, loadUserCasts, onCastsChanged, onFigureReady, setCast } from "../../character/casts";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
 import { handleOptionHotkey } from "../../cards/decision-card";
@@ -1022,14 +1022,14 @@ export function createNest(
     paintPortrait();
     tellShown();
   });
-  let waiting: number | null = null; onFigureReady(() => { zecaCard.relabel(); paintPortrait(); }); // a drawn character's sheet arrived
+  let waiting: number | null = null; onFigureReady(() => { zecaCard.relabel(); paintPortrait(); }); onCastsChanged(() => { zecaCard.relabel(); paintPortrait(); if (last) view(last); }); // a sheet arrived; a pack's cast joined
   const view = (v: ViewModel) => {
     dictationArea.commandTargetsChanged(v.sessions);
     last = v;
     for (const panel of profilePanels.values()) panel.setFolders(v.sessions.flatMap(s => s.cwd ? [{cwd:s.cwd,project:s.project}] : []), null);
     dictationArea.setActive(tab === "dictation" && !v.locked);
     if (v.locked) chat.cancelVoice();
-    if ((v.look ?? null) !== zecaLook() || v.cast !== castNow()) { setZecaLook(v.look ?? null); setCast(v.cast); zecaCard.relabel(); }
+    void loadUserCasts(); if ((v.look ?? null) !== zecaLook() || v.cast !== castNow()) { setZecaLook(v.look ?? null); setCast(v.cast); zecaCard.relabel(); }
     paintPortrait();
     head.setDnd(!!v.dnd);
     head.setCounts({

@@ -39,7 +39,10 @@ function scaleFrame(f, k) {
   if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
   if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
   if (f.legs) o.legs = f.legs.map((l) => scBox(l, k));
-  if (f.drop) o.drop = scBox(f.drop, k);
+  if (f.drop) o.drop = Array.isArray(f.drop) ? f.drop.map((d) => scBox(d, k)) : scBox(f.drop, k);
+  // Parts moved on their own and pictures under the body are places too (hide names cells, not places).
+  if (f.moves) o.moves = f.moves.map((m) => scBox(m, k));
+  if (f.under) o.under = f.under.map((it) => scVfx(it, k));
   if (f.lift) o.lift = scBox(f.lift, k);
   if (f.hem) o.hem = { rows: scR(f.hem.rows, k), dx: sc(f.hem.dx, k) };
   if (f.bob) o.bob = { above: sc(f.bob.above, k), by: f.bob.by };
@@ -105,9 +108,10 @@ const ANIM = {
   "Dusk Hunter": {
     head: { chars: "bcdefgyYnvJRrstkwBpq", rows: [0, 13] }, eyes: { chars: "wk", to: "r" }, glow: { y: "#ffe08a", Y: "#ffffff" }, top: [12, -7],
     gear: { chars: "xXSZWijCDF", rows: [0, 35], cols: [20, 29] },
-    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top.
+    // Lifts the glaive and sets its butt down again; the crescent catches the light at the top. One
+    // row at most: its tip is the grid's top row, and a higher lift cuts it off.
     work: [
-      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -2], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
+      { ms: 300 }, { gear: [0, -1], ms: 140 }, { gear: [0, -1], recolor: { S: "#bcc6d2", Z: "#eef3f7" }, fx: [["star", 21, -2]], ms: 220 },
       { gear: [0, -1], ms: 100 }, { fx: [["dot", 23, 35]], ms: 140 }, { ms: 420 },
     ],
   },
@@ -282,15 +286,31 @@ function render(war, f, flick, cw) {
   const regions = { ...war.regions };
   for (const [ch, c] of Object.entries(recolor)) regions[ch] = flat(c);
   const lamp = "lamp" in f ? f.lamp : war.lamp;
-  const px = shade({ ...war, regions, lamp }, flick, pose(war, a, f)).slice();
+  // The floor holds the feet: a body dropped past the tile's bottom (a dip, a stomp) presses down onto
+  // its feet, the legs a step shorter, instead of losing its lowest rows.
+  // Measured on the shaded body: its outline is a row below the feet.
+  let g = pose(war, a, f), bodyDy = f.dy ?? 0;
+  let px = shade({ ...war, regions, lamp }, flick, g).slice();
+  let low = -1;
+  for (let i = px.length - 1; i >= 0; i--) if (px[i]) { low = Math.floor(i / W); break; }
+  const over = Math.min(bodyDy, low + bodyDy - (H - 1));
+  if (over > 0) {
+    // The feet's lowest rows stay; everything above them comes down.
+    const p = g.map((r) => r.split("")), feet = g.reduce((b, r, y) => (/[^.]/.test(r) ? y : b), -1);
+    for (let y = feet - over; y >= 0; y--) for (let x = 0; x < W; x++) if (g[y][x] !== ".") { p[y + over][x] = g[y][x]; if (y < over || g[y - over][x] === ".") p[y][x] = "."; }
+    g = p.map((r) => r.join("")); bodyDy -= over;
+    px = shade({ ...war, regions, lamp }, flick, g).slice();
+  }
   // dissolve [k, edge]: the cells under k burn away, the next ones glow in the edge colour (fly's transformation).
   if (f.dissolve) { const [k, edge] = f.dissolve; for (let i = 0; i < px.length; i++) if (px[i]) { const h = hash01(i % W, Math.floor(i / W)); if (h < k) px[i] = null; else if (edge && h < k + 0.12) px[i] = edge; } }
   const out = new Array(CW * CH).fill(null);
+  // under: pictures beneath the body, such as wings spread behind it; they move with the body.
+  if (f.under) drawVfx(out, CW, f.under.map((v) => (v[0] === "dots" ? [v[0], v[1], ...v.slice(2).map((n, i) => n + (i % 2 ? (f.dy ?? 0) : (f.dx ?? 0)))] : v)), flick);
   // behind: the drawn gear goes under the body, a weapon carried by the far hand in profile.
   if (f.behind) drawGear(out, CW, f.draw ?? [], (f.dx ?? 0), (f.dy ?? 0), war);
   for (let i = 0; i < px.length; i++) {
     if (!px[i]) continue;
-    const x = (i % W) + PADX + (f.dx ?? 0), y = Math.floor(i / W) + M + (f.dy ?? 0);
+    const x = (i % W) + PADX + (f.dx ?? 0), y = Math.floor(i / W) + M + bodyDy;
     if (x >= 0 && x < CW && y >= 0 && y < CH) out[y * CW + x] = px[i];
   }
   // Weapons and limbs drawn in a pose, outlined like the body; then light and magic, unoutlined.
@@ -322,4 +342,17 @@ function frameAt(clip, t) {
     left -= clip.frames[i].ms;
   }
   return [clip.frames[clip.frames.length - 1], clip.frames.length - 1];
+}
+
+// Every clip of a warrior, in one place for the page, act.html and the exporter (they drifted when
+// each assembled its own; the exporter's put the generic run and done over his own): the generic
+// poses, then his own over them, his attack in its wide tile.
+function clipSetOf(war) {
+  const n = war.name;
+  return {
+    ...clips(ANIM[n]), signature: { loop: true, cw: Math.round(AW * (war.k ?? 1)), frames: ACTIONS[n] }, run: { loop: true, frames: runFrames(RUN[n]) },
+    done: { loop: false, frames: DONE[n] }, idle: { loop: true, frames: IDLE[n] }, sleep: { loop: true, frames: SLEEP[n] },
+    approval: { loop: true, frames: APPROVAL[n] }, search: { loop: true, frames: SEARCH[n] }, fail: { loop: true, frames: FAIL[n] },
+    hello: { loop: true, frames: HELLO[n] }, ...(UNIQUE[n] ?? {}),
+  };
 }

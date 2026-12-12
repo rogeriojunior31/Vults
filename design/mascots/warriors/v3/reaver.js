@@ -16,12 +16,7 @@
   const BONEW = "#fff8e8", BONE = "#ece2c8", BONEM = "#c4b896", BONED = "#a8966e", BONEX = "#6e5e42";
   const INK = "#141016", AMBER = "#ffb347", EMBER = "#6b4a2a", BLOOD = "#e8463c", DIRT = "#4a3a2a", DIRTL = "#6a5440";
   const COP = "#3a6aff", SIREN = "#ff4a5a", SWEAT = "#8ab4ff", GREEN = "#7ad86a", HIDE = "#b8a07a", HIDED = "#7a6448";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    if (a.recolor || p.recolor) o.recolor = { ...a.recolor, ...p.recolor };
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"], true);
 
   // Grin, the jawbone axe, leaves the drawing and is drawn at a hand. The hand at rest covers the
   // femur haft: `fill` puts back the bone it hides.
@@ -396,6 +391,4 @@
   HEADS[NAME] = { rows: [
     "rRooooo..", "rR.rooooO", ".rRhhhfhD", "..hhhhhDB", "...hhh.bB", "...wWw...",
   ], pal: { o: BONE, O: BONEM, r: "#4e4028", R: "#7e6a44", h: "#3a3236", f: GF, D: "#5a5258", B: "#d8d0d2", b: "#9a9298", w: "#ece4d4", W: "#bfb6a6" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

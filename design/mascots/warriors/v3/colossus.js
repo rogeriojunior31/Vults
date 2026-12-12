@@ -279,11 +279,7 @@
     const RF2 = (fx, fy, hot, sy = 15) => ({ drop: [{ chars: "gcGa", rows: [18, 34], cols: [31, 39] }], draw: [["limb", 35, sy, fx + 5, fy + 4, 5, "vamb", "vamb"]], vfx: fist(fx, fy, hot) });
     const LF2 = (fx, fy, hot, sy = 15) => ({ drop: [{ chars: "gcGa", rows: [18, 34], cols: [0, 8] }], draw: [["limb", 3, sy, fx + 5, fy + 4, 5, "vamb", "vamb"]], vfx: fist(fx, fy, hot) });
     // Parts of a pose put together: their lists add up, the rest is the last one's.
-    const P = (...ps) => ps.reduce((a, p) => {
-      const o = { ...a, ...p };
-      for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-      return o;
-    }, {});
+    const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
     const RED = { H: "#d8302a", h: "#e8584a", n: "#9a1a18" };
     const MOUTH = ["dots", "#2a0a0a", 19, 8, 20, 8, 19, 9, 20, 9];
     const cloud = (x, y, dark) => pix(x, y, ["..cc...", ".cCCcc.", "cCCCCCc", ".ccccc."], { c: dark ? "#3a3a44" : "#55545f", C: dark ? "#55545f" : "#7c7b86" });

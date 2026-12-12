@@ -26,6 +26,10 @@ pub enum Lab {
     /// Zeca hands a task to a specialist profile (`specialist_ask`, X11), after the user's click.
     /// Off, the tool is never offered.
     SpecialistAsk,
+    /// Installing a pack (a drawn cast) from a folder on this computer, after its checks and a
+    /// click on what it holds (docs/dev/architecture-audit.md, 3.1). Off, no folder is read; packs
+    /// already installed stay.
+    PackFolder,
 }
 
 /// One row of Settings → Labs.
@@ -105,6 +109,14 @@ pub const LABS: &[Entry] = &[
         id: "specialist-ask",
         name: "Zeca hands tasks to specialists",
         about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. The guide's Chat page says how it works.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::PackFolder,
+        id: "pack-folder",
+        name: "Packs from a folder",
+        about: "Install a drawn cast from a folder on this computer, in Settings → Flock. Vults checks every file against the pack's list before it shows what the pack holds, and installs it only when you click Install. A pack is pictures and names: it runs nothing and reaches nothing.",
         restart: false,
         requires: None,
     },

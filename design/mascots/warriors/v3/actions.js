@@ -160,3 +160,9 @@ const held = (shoulder, ramp, hx, hy, ang, fist) => [
 // One action per warrior, frame by frame. Coordinates are the figure's cells; the tile is AW wide.
 const ACTIONS = {
 };
+
+// The arm most warriors pose: the one drawn in the body leaves (`drop`), a jointed sleeve runs from the
+// shoulder (sx, sy) to a gloved hand at (x, y), `up` turning its palm to you; `cuff`, a ramp at the wrist.
+function gloveArm(sleeve, glove, cuff = null) {
+  return (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, sleeve, cuff, 1], ["glove", x, y, glove, up]] });
+}

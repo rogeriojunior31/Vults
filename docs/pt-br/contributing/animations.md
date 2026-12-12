@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 81c5836fcba9 -->
+<!-- source: 698f9e0ca841 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -411,20 +411,38 @@ Os Vults Warriors (Settings → Flock → Type) são desenhados inteiros numa p�
 e nada mais; o controle Type, os editores de especialistas e de rotinas, os visuais do Zeca e
 o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dali.
 
+A pasta também é um pacote: o `pack.json` dela fixa o `cast.json` e cada ficha pelo SHA-256
+(o `crates/packs` lê ele). O app embute cada pacote, comprimido (`app/build.rs`), e só entrega uma
+ficha à interface depois de conferi-la contra o hash fixado e os limites de tamanho (`cast_sheet`,
+`app/src/packs.rs`), as mesmas conferências que um pacote de fora vai ter. Uma ficha que falha nelas
+nunca é desenhada: a ave fica no lugar dela. O exportador dos Warriors escreve o `pack.json`, e o
+`check-warriors` falha quando ele está desatualizado; um `pack.json` que não lê para o build. Uma
+ficha exportada de novo só chega a um `npm run tauri dev` rodando quando o app recompila (salve
+qualquer arquivo Rust ou reinicie ele): as fichas estão no binário, fora do alcance do Vite.
+
 - `cast.json` guarda o `id` e o `label` do elenco, `crowns` (se a sessão mais antiga vira o
   urubu-rei), seus `groups` (as eras dos Warriors) e seus `members`: o `id` de cada um (o nome do
   arquivo da ficha), `look` (guardado no visual de um perfil ou do Zeca), `species` (a espécie do bando
   que ele representa), `group` e `label`. Os rótulos são em inglês e precisam das traduções em
-  `ui/src/i18n/`, como qualquer frase.
+  `ui/src/i18n/`, como qualquer frase. Os membros dos Warriors são escritos pelo exportador deles a
+  partir das fontes da página. `retired` lista os visuais que um elenco não tem mais, cada um com
+  `now`, o membro no lugar dele (sem ele, a ave, sem nada): um perfil salvo com um deles ainda carrega.
+  O id de um visual fica salvo, então nunca volta a ser de um membro; o `build.rs` recusa um elenco que
+  quebre isso, ou cujo `now` não seja um membro.
 
 - O exportador da página escreve um JSON por personagem (`DrawnSheet` em `ui/src/character/drawn/sheet.ts`):
   o desenho como foi feito, uma cópia `small` reamostrada para 32 linhas acima do fio (a pílula da ilha comporta 33),
   todo clipe que a ilha toca, `plan`, `subagent` e `web` (uma ave não tem nenhum deles e toca `read`
   ou `search`: `NEAREST_STEP` em `ui/src/character/director.ts`), os clipes mais novos que um personagem tem
   (`heavy` sobre o passo quando o contexto chega a 85%, `waiting` num limite de uso, onde uma ave
-  dorme, `yawn` no cochilo, e `stumble`, `stopped`, `celebrate`, `cops` e `hurry`, ainda não tocados), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
+  dorme, `yawn` no cochilo, `crew1` a `crew3` enquanto os subagentes dele rodam, a companhia trabalhando ao lado, uma para cada, até três, e `stumble`, `stopped`, `celebrate`, `cops` e `hurry`, ainda não tocados), `takeoff` e `land` quando ele vira uma ave para voar, e `bird`, as
   partes de voo dessa ave desenhadas do jeito dela. `node design/mascots/warriors/v3/export.mjs` escreve as
-  dos guerreiros em `ui/src/character/casts/warriors/`.
+  dos guerreiros em `ui/src/character/casts/warriors/`. Os nomes dos clipes estão numa só lista,
+  `ui/src/character/drawn/clips.json`, que o exportador, as checagens dele e os testes do core leem.
+- `node scripts/check-warriors.mjs` (CI) roda as fontes da página sem navegador e falha num clipe que falta,
+  num quadro sem tempo, num efeito ou marca que a página não sabe desenhar, numa célula sem cor, num corpo
+  cortado pelo quadro, numa arma que muda entre quadros ou numa ficha que não é o que as fontes geram agora.
+  Os quadros anteriores a ela estão em `scripts/warriors-baseline.json`, para corrigir e nunca crescer.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lista os personagens e carrega cada ficha no primeiro
   uso; a ave fica no lugar até ela chegar, e `onReady` avisa uma página para desenhar de novo.
   `ui/src/character/casts/index.ts` monta um pacote de cada pasta de elenco; as páginas perguntam a ele como
@@ -435,6 +453,31 @@ o núcleo (`crates/core/build.rs` lê o mesmo `cast.json`) o listam a partir dal
   para o qual a página não tem clipe usa o mais próximo (um cochilo é o bocejo ou o sono dele, um acordar o seu olá).
 - O diretor toca `takeoff` antes de um voo e `land` depois dele; no ar ele é a sua própria ave,
   com as batidas de asa da sua espécie.
+
+<a id="a-cast-from-a-folder"></a>
+
+### Um elenco de uma pasta
+
+Com o Lab *Packs from a folder* ligado, **Settings → Flock** tem **Install a cast from a folder**: um
+elenco feito fora do app, como pacote, entra na lista Type sem um build novo. A pasta tem um
+`pack.json` (tipo `character`) e os arquivos que ele fixa. Antes de mostrar qualquer coisa, o app lê
+o pacote inteiro e o confere (`app/src/user_packs.rs`): cada arquivo contra o hash fixado e os limites,
+nenhum link ou junção no caminho até um arquivo, um id que não seja o de um pacote embutido, e o `cast.json` dele
+(`crates/packs`, `character.rs`): o id do elenco é o do pacote, o visual de cada membro é
+`<id do pacote>-<id do membro>` e a ficha dele é `<id do membro>.json`, rótulos simples, sem lista
+`retired`. O núcleo então recusa um elenco ou um visual que outro elenco já tem
+(`vults_core::flock::check_cast`). O cartão mostra o título, o autor, a licença, os membros e o
+tamanho; **Install** copia só os bytes conferidos para `<dados>/packs/<id>/<versão>/`, inteiros ou nada (um passo que falha retira a cópia, para a instalação
+poder ser tentada de novo), guarda o
+consentimento àquele `pack.json` exato e uma linha no log de auditoria, e o elenco entra em toda janela
+aberta na hora. A cada abertura os pacotes instalados são conferidos de novo, antes de ler as
+configurações; um que não confere mais, ou cujo consentimento sumiu, fica de fora e os visuais salvos
+dele voltam para a ave. Os rótulos de um pacote são as palavras dele: nenhum catálogo os traduz.
+Remover ou atualizar um pacote ainda não existe.
+
+`design/mascots/natal/` é um pacote assim, desenhado no motor dos Warriors e mantido fora do app: o
+`bodies.js` e o `clips.js` dele são os três urubus de Natal, e `node design/mascots/natal/export.mjs`
+confere cada clipe como o `check-warriors` faz e escreve o pacote em `design/mascots/natal/pack/`.
 
 <a id="where-the-art-lives"></a>
 

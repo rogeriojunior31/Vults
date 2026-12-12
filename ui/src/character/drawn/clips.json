@@ -1,0 +1,9 @@
+{
+  "required": ["idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen", "speak",
+    "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "signature"],
+  "fly": ["takeoff", "land"],
+  "scenes": ["plan", "subagent", "web"],
+  "extra": ["heavy", "stumble", "yawn", "stopped", "waiting", "celebrate", "cops", "hurry", "crew1", "crew2", "crew3"],
+  "loop": ["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep",
+    "sun", "threat", "plan", "subagent", "web", "heavy", "waiting", "cops", "hurry", "crew1", "crew2", "crew3"]
+}

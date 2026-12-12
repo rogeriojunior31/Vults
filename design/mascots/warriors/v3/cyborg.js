@@ -16,7 +16,7 @@
 
   // His arms: a jointed limb (the darker chrome, 3 px) and a slate hand; `up` shows the palm. A drawn
   // arm takes the drawn one's place (the right one takes the cannon with it).
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "chromeD", null, 1], ["glove", x, y, "slate", up]] });
+  const arm = gloveArm("chromeD", "slate");
   const LH = arm(5, 12, { chars: "aJXh", rows: [12, 21], cols: [5, 6] });
   const RH = arm(19, 12, [{ chars: "AJKe", rows: [10, 17], cols: [17, 29] }, { chars: "aJXh", rows: [13, 21], cols: [18, 20] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -35,24 +35,10 @@
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }. He has no in-betweens: a pose snaps
   // to the next with at most one step, so he reads as a machine.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined,
     head: mix(a.head, b.head, 0.5, [0, 0]), ms: 70 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Attack: the vents charge one by one, the cannon fires a beam clean across, and the arm vents steam.
   ACTIONS[NAME] = [
@@ -339,10 +325,84 @@
     crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
   };
 
+  // His wings. Under the chrome he is still an Indian vulture: long brown wings folded at his sides,
+  // their pale edges showing. Here they open, drawn under him (under: a picture beneath the body), and
+  // like everything else on him they move in hard steps, folded, half, full, with no easing. The bone
+  // of each wing has been rebuilt in chrome: a steel strut on the leading edge, a cyan node at the wrist.
+  // Sunning, as the real bird does, is solar charging: the feathers light up cell by cell.
+  const WINGC = { W: "#33251a", Y: "#4a3626", y: "#6e553c", v: "#8e7356", c: "#9aa4b0", C: "#e4ecf6", O: CY };
+  // A wing as rows: the leading edge rises from the root (w-1, root) to the wrist (0, 0); below the
+  // root the primaries hang, ragged at the tips.
+  const wingRows = (w, h, root) => Array.from({ length: h }, (_, y) => {
+    const r = y <= root ? Math.round((y / root) * (w - 1)) : Math.max(1, w - 1 - Math.round(((y - root) * (w - 1)) / (h - root)));
+    return Array.from({ length: w }, (_, x) => {
+      if (x > r) return ".";
+      if (y >= h - 3 && (x + y) % 2) return ".";
+      const d = r - x;
+      if (y === 0 && d === 0) return "O";
+      if (y <= root && d === 0) return y % 3 ? "c" : "C";
+      if (y <= root + 1 && d <= 2) return d === 1 ? "v" : "y";
+      return x % 2 ? "Y" : "W";
+    }).join("");
+  });
+  const flip = (rows) => rows.map((r) => [...r].reverse().join(""));
+  // Both wings out: open 2 is spread to the full, 1 half (mantled). In profile (side) the far wing sits
+  // three rows lower, so it opens under the bill and never behind it. lit 1-3 lights the feathers.
+  const WF = (open, side = 0, lit = 0) => {
+    const pal = lit ? { ...WINGC, Y: ["", "#1a5a6a", CYD, CY][lit] } : WINGC;
+    const rows = open > 1 ? wingRows(11, 26, 9) : wingRows(8, 20, 7);
+    const x0 = open > 1 ? -2 : 0, y0 = open > 1 ? 1 : 4;
+    return [...pix(x0, y0, rows, pal), ...pix(21, y0 + (side ? 3 : 0), flip(rows), pal)];
+  };
+  // One wing, the near one on the left, lifted to wave.
+  const WL = (open) => pix(open > 1 ? -2 : 0, open > 1 ? 1 : 4, open > 1 ? wingRows(11, 26, 9) : wingRows(8, 20, 7), WINGC);
+  // Spread wings take the place of the folded ones.
+  const FOLDED = { chars: "wum" }, FOLDEDL = { chars: "wum", cols: [0, 4] };
+  const wing = (f, under, drop = FOLDED) => ({ ...f, drop: [...[].concat(f.drop ?? []), drop], under: [...(f.under ?? []), ...under] });
+  // A shrug: the folded wings lift a step and settle.
+  const shrug = (dy) => [{ chars: "wum", rows: [9, 27], cols: [0, 4], dy }, { chars: "wum", rows: [9, 27], cols: [19, 25], dy }];
+
+  // Idle: now and then he shrugs his folded wings, two hard steps up and down, the pale edges catching
+  // the light.
+  IDLE[NAME].splice(-2, 0,
+    { moves: shrug(-1), ms: 120 }, { moves: shrug(-2), band: -1, ms: 160 }, { moves: shrug(-1), ms: 100 },
+    { ms: 200 }, { moves: shrug(-1), ms: 90 }, { ms: 300 });
+
+  // Attack: as the beam fires the wings snap half open behind him to brace against the recoil, and
+  // fold again as it fades.
+  ACTIONS[NAME] = ACTIONS[NAME].map((f, i) => (i >= 3 && i <= 5 ? wing(f, WF(1, 1)) : f));
+
+  // Done: the wings come up with the fist, half open, then full, then fold back in two steps.
+  DONE[NAME] = DONE[NAME].map((f, i) => (i === 3 || i === 6 ? wing(f, WF(1, 1)) : i === 4 || i === 5 ? wing(f, WF(2, 1)) : f));
+
+  // Hello: turned to you, he waves the hand and the near wing with it, in turn.
+  HELLO[NAME] = HELLO[NAME].map((f, i) => (i >= 1 && i <= 7 ? wing(f, WL(i % 2 ? 2 : 1), FOLDEDL) : f));
+
+  Object.assign(UNIQUE[NAME], {
+    // Basking: both wings spread wide to the sun, as the real bird does after a cold night, and the
+    // feathers are his solar cells: they light up cyan as the battery over him fills.
+    sun: { loop: true, frames: UNIQUE[NAME].sun.frames.map((f, k) => wing(f, WF(2, 1, [1, 2, 3, 3][k]))) },
+    // Threatening: the wings mantled half open behind the raised cannon.
+    threat: { loop: true, frames: UNIQUE[NAME].threat.frames.map((f) => wing(f, WF(1, 1))) },
+    // Startled: the wings jerk half open as he jumps.
+    startle: { loop: false, frames: UNIQUE[NAME].startle.frames.map((f, i) => (i < 2 ? wing(f, WF(1, 1)) : f)) },
+    // The checks passed: both wings spread full behind the raised fists.
+    celebrate: { loop: false, frames: UNIQUE[NAME].celebrate.frames.map((f, i) => (i === 1 || i === 6 ? wing(f, WF(1)) : i >= 2 && i <= 5 ? wing(f, WF(2)) : f)) },
+    // Preening: after the skull he opens the near wing and polishes its chrome strut from the root to
+    // the wrist, until the node there gleams; then the wing folds in two steps.
+    preen: { loop: false, frames: [...UNIQUE[NAME].preen.frames.slice(0, -1),
+      wing(F({ view: BARE, lh: [6, 9], head: [-1, 0], ms: 160 }), WL(2), FOLDEDL),
+      wing(F({ view: BARE, lh: [3, 5], head: [-1, 0], ms: 160 }), WL(2), FOLDEDL),
+      wing(F({ view: BARE, lh: [0, 2], head: [-1, 0], ms: 160 }), WL(2), FOLDEDL),
+      wing(F({ view: BARE, head: [-1, 0], fx: [["star", -2, -1, WHITE]], ms: 300 }), WL(2), FOLDEDL),
+      wing(F({ view: BARE, ms: 120 }), WL(1), FOLDEDL),
+      UNIQUE[NAME].preen.frames.at(-1)] },
+    // Taking off: the thrusters light and the wings beat, half, full, half, as he lifts.
+    fly: { ...UNIQUE[NAME].fly, frames: UNIQUE[NAME].fly.frames.map((f, i) => (i ? wing(f, WF(i % 2 ? 2 : 1, 1)) : f)) },
+  });
+
   BIRDS[NAME] = TK.bird("gyps-indicus");
   HEADS[NAME] = { rows: [
-    "..e......", ".pppss...", "ppprsoo..", "pppssoEob", ".ppsssbbB", "...RHR...",
-  ], pal: { e: CY, p: STEEL, r: "#f4f8fc", s: "#2b2a33", o: "#363c48", E: CY, b: "#e8d8b0", B: "#a88a60", R: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
+    "..e......", ".ppss....", "pprsooo..", "ppsoEonbb", ".psssbbbB", "...RHR...",
+  ], pal: { e: CY, p: STEEL, r: "#f4f8fc", s: "#3a3240", o: "#2a2430", n: "#7a6c7c", E: CY, b: "#cdb58e", B: "#8a7050", R: "#e6e6ec", H: "#e6e6ec" } };
 }

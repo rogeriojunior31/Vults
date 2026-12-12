@@ -57,7 +57,7 @@ const ACT: Record<string, string> = {
   "config-remove": tk("Hooks removed"),
   "external-write": tk("External change attempted"),
   "routine-access": tk("Scheduled task full access changed"),
-  "audit-cleared": tk("The log was cleared"),
+  "audit-cleared": tk("The log was cleared"), "pack-install": tk("Pack installed"),
 };
 
 /** How a chat turn of Zeca's traces ended. */
@@ -152,7 +152,7 @@ function turnLine(r: TurnRow): HTMLElement {
  *  nobody answered here (it went to the terminal), and a change to how the agents ask. */
 type AuditKind = "answered" | "unanswered" | "setup";
 const UNANSWERED = ["release", "expire"];
-const SETUP = ["config-install", "config-remove", "external-write", "audit-cleared"];
+const SETUP = ["config-install", "config-remove", "external-write", "audit-cleared", "pack-install"];
 const kindOf = (act: string): AuditKind => (UNANSWERED.includes(act) ? "unanswered" : SETUP.includes(act) ? "setup" : "answered");
 const ALLOWS = ["allow", "always-allow", "allow-in-conversation"];
 const markOf = (act: string) => (ALLOWS.includes(act) ? "allowed" : act === "deny" ? "denied" : "other");

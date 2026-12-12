@@ -14,6 +14,9 @@ pub enum Secret {
     DictationKeyboard,
     /// Atomic Gitea host/token binding; never returned to a renderer.
     Gitea,
+    /// A connector pack's token, by pack id (`crates/packs`: lower-case letters, digits and
+    /// dashes, so no account of another secret can be named). Read only by that pack's connector.
+    Pack(&'static str),
 }
 
 impl Secret {
@@ -24,6 +27,7 @@ impl Secret {
             Secret::PhoneKey => "phone-seal-key".into(),
             Secret::DictationKeyboard => "dictation-keyboard-restore-token".into(),
             Secret::Gitea => "gitea-connection".into(),
+            Secret::Pack(id) => format!("pack-{id}-token"),
         }
     }
 }
@@ -39,7 +43,13 @@ fn entry_in(service: &str, secret: Secret) -> Result<keyring::Entry, String> {
 pub fn get(secret: Secret) -> Result<Option<String>, String> {
     match entry(secret)?.get_password() {
         Ok(v) => Ok(Some(v)),
-        Err(keyring::Error::NoEntry) if matches!(secret, Secret::DictationKeyboard | Secret::Gitea) => {
+        // Newer than the rename: nothing of theirs sits under the old bundle id.
+        Err(keyring::Error::NoEntry)
+            if matches!(
+                secret,
+                Secret::DictationKeyboard | Secret::Gitea | Secret::Pack(_)
+            ) =>
+        {
             Ok(None)
         }
         Err(keyring::Error::NoEntry) => moved_from_legacy(secret),
@@ -258,5 +268,12 @@ mod tests {
         );
         delete(Secret::Gitea).unwrap();
         assert!(get(Secret::Gitea).unwrap().is_none());
+        let pack = Secret::Pack("forge-notes");
+        assert_eq!(pack.account(), "pack-forge-notes-token");
+        assert!(get(pack).unwrap().is_none());
+        set(pack, "synthetic-pack-token").unwrap();
+        assert_eq!(get(pack).unwrap().as_deref(), Some("synthetic-pack-token"));
+        assert!(get(Secret::Pack("other")).unwrap().is_none());
+        delete(pack).unwrap();
     }
 }

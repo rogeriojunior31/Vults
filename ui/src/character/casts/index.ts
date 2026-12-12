@@ -1,12 +1,15 @@
 // Every cast the flock can be drawn as: the birds ("vults"), and each folder here holding a
-// cast.json and one drawn sheet per member (the Vults Warriors are one). A new cast is a new folder:
-// the core reads the same cast.json (crates/core/build.rs) and nothing else names it.
+// cast.json, one drawn sheet per member and the pack.json that pins them (the Vults Warriors are
+// one). A new cast is a new folder: the core reads the same cast.json (crates/core/build.rs), the app
+// builds the pack in and serves each sheet once it has checked it (app/src/packs.rs).
 import { speciesSet } from "../flock";
 import { dress } from "../looks";
 import type { SpriteSet } from "../sprites";
 import { drawnPack, type Member, type Pack } from "../drawn/pack";
 import type { DrawnSheet } from "../drawn/sheet";
 import { tk } from "../../i18n";
+import { Bridge } from "../../bridge";
+import { onEvent } from "../../watch";
 
 import { fullSet } from "../drawn/sheet";
 export { fullSet };
@@ -29,7 +32,7 @@ export interface CastEntry {
   iconSet(): SpriteSet;
 }
 
-interface CastFile {
+export interface CastFile {
   id: string;
   label: string;
   icon?: string;
@@ -38,35 +41,72 @@ interface CastFile {
 }
 
 const FILES = import.meta.glob<CastFile>("./*/cast.json", { eager: true, import: "default" });
-const SHEETS = import.meta.glob<DrawnSheet>(["./*/*.json", "!./*/cast.json"], { import: "default" });
+
+// The app sends the sheet's bytes as checked (app/src/packs.rs), not wrapped in a JSON string.
+const sheetOf = (cast: CastId, member: string) => (): Promise<DrawnSheet> =>
+  Bridge.castSheet(cast, member).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as DrawnSheet);
 
 export const VULTS: CastId = "vults";
 
-const DRAWN: { entry: CastEntry; pack: Pack<CastMember> }[] = Object.values(FILES)
-  .sort((a, b) => a.id.localeCompare(b.id))
-  .map((file) => {
-    const members = file.members.map((m): CastMember => ({
-      id: m.id, lookId: m.look, species: m.species, label: m.label, cast: file.id, group: m.group ?? "",
-    }));
-    // The pack names a sheet by its member's id alone.
-    const prefix = `./${file.id}/`;
-    const loaders = Object.fromEntries(
-      Object.entries(SHEETS).filter(([path]) => path.startsWith(prefix)).map(([path, load]) => [`./${path.slice(prefix.length)}`, load]),
-    );
-    const pack = drawnPack(members, loaders);
-    const face = members.find((m) => m.id === file.icon) ?? members[0];
-    const iconSet = (): SpriteSet => (face && pack.set(face)) || speciesSet(face?.species ?? "atratus");
-    return { entry: { id: file.id, label: file.label, groups: file.groups ?? [], members, iconSet }, pack };
-  });
+function drawnOf(file: CastFile): { entry: CastEntry; pack: Pack<CastMember> } {
+  const members = file.members.map((m): CastMember => ({
+    id: m.id, lookId: m.look, species: m.species, label: m.label, cast: file.id, group: m.group ?? "",
+  }));
+  // The pack names a sheet by its member's id alone.
+  const loaders = Object.fromEntries(members.map((m) => [`./${m.id}.json`, sheetOf(file.id, m.id)]));
+  const pack = drawnPack(members, loaders);
+  const face = members.find((m) => m.id === file.icon) ?? members[0];
+  const iconSet = (): SpriteSet => (face && pack.set(face)) || speciesSet(face?.species ?? "atratus");
+  return { entry: { id: file.id, label: file.label, groups: file.groups ?? [], members, iconSet }, pack };
+}
+
+const DRAWN = Object.values(FILES).sort((a, b) => a.id.localeCompare(b.id)).map(drawnOf);
 
 /** The birds first, then each drawn cast. */
-export const CASTS: readonly CastEntry[] = [
+export const CASTS: CastEntry[] = [
   { id: VULTS, label: tk("Vults"), groups: [], members: [], iconSet: () => speciesSet("atratus") },
   ...DRAWN.map((d) => d.entry),
 ];
 
 /** Every drawn member of every cast, each a look Zeca or a specialist may wear. */
-export const FIGURES: readonly CastMember[] = DRAWN.flatMap((d) => d.entry.members);
+export const FIGURES: CastMember[] = DRAWN.flatMap((d) => d.entry.members);
+
+// Casts from packs the user installed (app/src/packs.rs, user): added to the same lists, which
+// stay the same arrays, so every page reads them as it reads a built-in cast. Their names are the
+// pack's own words (no catalog has them; t() keeps them as written).
+const changed = new Set<() => void>();
+function addCasts(files: readonly CastFile[]): void {
+  let added = false;
+  for (const file of files) {
+    if (DRAWN.some((d) => d.entry.id === file.id)) continue;
+    const d = drawnOf(file);
+    DRAWN.push(d);
+    for (const [fn, stops] of readyStops) stops.push(d.pack.onReady(fn));
+    CASTS.push(d.entry);
+    FIGURES.push(...d.entry.members);
+    added = true;
+  }
+  if (added) changed.forEach((fn) => fn());
+}
+
+let userCasts: Promise<void> | null = null;
+let heard = false;
+const readUserCasts = () => Bridge.userCasts().then(addCasts, () => { userCasts = null; });
+/** Asks the app once for the installed casts, and again each time a pack is installed. */
+export function loadUserCasts(): Promise<void> {
+  if (!userCasts) {
+    // A failed read is asked again on the next call (each view), not kept as an empty answer.
+    if (!heard) { heard = true; onEvent("casts", () => void readUserCasts()); }
+    userCasts = readUserCasts();
+  }
+  return userCasts;
+}
+
+/** Called when an installed pack's cast joins the lists; returns the way to stop. */
+export function onCastsChanged(fn: () => void): () => void {
+  changed.add(fn);
+  return () => changed.delete(fn);
+}
 
 const packOf = (castId: CastId) => DRAWN.find((d) => d.entry.id === castId)?.pack;
 
@@ -96,10 +136,12 @@ export function memberFor(castId: CastId, species: string): CastMember | null {
   return all[h % all.length]!;
 }
 
-/** Called each time any member's sheet arrives; returns the way to stop. */
+// Each listener's stops, one a cast: a cast that joins later (a pack installed) is heard too.
+const readyStops = new Map<() => void, (() => void)[]>();
+/** Called each time any member's sheet arrives, a later cast's too; returns the way to stop. */
 export function onFigureReady(fn: () => void): () => void {
-  const stops = DRAWN.map((d) => d.pack.onReady(fn));
-  return () => stops.forEach((s) => s());
+  readyStops.set(fn, DRAWN.map((d) => d.pack.onReady(fn)));
+  return () => { readyStops.get(fn)?.forEach((s) => s()); readyStops.delete(fn); };
 }
 
 let cast: CastId = VULTS;

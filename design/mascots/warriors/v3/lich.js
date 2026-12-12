@@ -1,33 +1,41 @@
 // Era III. The Ashen Lich's own clips: a skull-faced king whose heart beats in a jar on his chest.
 // Where the Necromancer works through his staff and the dead, the Lich works through himself: the
-// crown's three flames, the jar, the bone hand, frost and ash. Nothing he does needs a servant.
+// crown's three flames, the jar, the bone hand, frost and ash. He is a cold, proud king: he goes cold
+// instead of sleeping, waits on a candle, turns to a statue of ice for the sirens, and keeps a small
+// dead court (a bone hound at his feet, a skeleton herald with a horn, a candelabra that lights itself).
 {
   const NAME = "Ashen Lich";
   const GF = "#6af0c8", GF2 = "#d2fff2", GFD = "#24a088", GFX = "#145a50";
-  const BONE = "#d4ccb2", BONED = "#a39a80", ASH = "#8c8890", ASHD = "#5c5862", INK = "#120e14", SNOW = "#eef6f4";
-  const GOLD = "#d2bc6a", GOLDD = "#a8903e", PLUM = "#55285e", PLUMD = "#3a1c42", STONE = "#6e6a74", STONED = "#4a4650";
+  const BONE = "#d4ccb4", BONED = "#8e8268", ASH = "#6e6a74", ASHD = "#46424c", INK = "#0c080e", SNOW = "#a8b4b6";
+  const GOLD = "#a8904a", GOLDD = "#7e6630", PLUM = "#55285e", PLUMD = "#3a1c42", STONE = "#6e6a74", STONED = "#4a4650";
 
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves"]);
   // His right hand, all bone: the drawn one leaves and a claw is drawn at (x, y) on a sleeved arm.
   const CLAW_UP = ["b.b.b", "bbbbb", ".bbb."], CLAW_FWD = ["bbb.", "bbbb", "bbb.", "b.b."];
   const RH = (x, y, rows = CLAW_UP) => ({
-    drop: { chars: "h", rows: [15, 19], cols: [21, 27] },
-    draw: [["arm", 20, 15, x + 1, y + rows.length - 1, "regal"]],
+    drop: { chars: "hO", rows: [15, 19], cols: [21, 27] },
+    draw: [["sleeve", 20, 15, x + 1, y + rows.length - 1, "lichR", null, 1]],
     vfx: pix(x - 1, y - 1, rows, { b: BONE }),
   });
   // His left hand, raised out of the cape to the side of his skull.
-  const LH = (x, y) => ({ drop: { chars: "h", rows: [18, 22], cols: [2, 5] }, draw: [["arm", 5, 15, x, y, "regal"], ["hand", x, y, "bone"]] });
+  const LH = (x, y) => ({ drop: { chars: "hHO", rows: [18, 22], cols: [2, 5] }, draw: [["sleeve", 5, 15, x, y, "lichR", null, 1], ["hand", x, y, "bone"]] });
+  // Turned to you ("front"): his hands leave his sides and are drawn on sleeves from his shoulders;
+  // r and l are [x, y, claw], null leaves that hand at his side.
+  const F = { side: "front" };
+  const FH = (r, l, dy = 0) => ({ side: "front",
+    drop: [...(r ? [{ chars: "hHO", rows: [19, 22], cols: [23, 26] }] : []), ...(l ? [{ chars: "hHO", rows: [19, 22], cols: [2, 5] }] : [])],
+    draw: [...(r ? [["sleeve", 22, 15, r[0] + 1, r[1] + 1, "lichR", null, 1]] : []), ...(l ? [["sleeve", 7, 15, l[0] + 1, l[1] + 1, "lichR", null, 1]] : [])],
+    vfx: [...(r ? pix(r[0] - 1, r[1] - 1 + dy, r[2] ?? CLAW_UP, { b: BONE }) : []), ...(l ? pix(l[0] - 1, l[1] - 1 + dy, l[2] ?? CLAW_UP, { b: BONE }) : [])] });
+  // Turned to you, his crown points stand at 10, 15 and 20.
+  const flamesF = (h0, h1, h2, c = GF2) => [0, 1, 2].flatMap((n) => { const h = [h0, h1, h2][n], x = 10 + n * 5; return h > 0 ? [["dots", c, ...Array.from({ length: h }, (_, i) => [x, -1 - i]).flat()]] : []; });
+  const JAWF = { chars: "vK", rows: [11, 12], cols: [13, 17], dy: 1 };
   // The jar's beat and the crown's fire.
   const beat = (c) => ({ P: c, p: c === GF2 ? GF : GFD });
   const OUT = { F: ASHD, G: ASHD };
-  const flames = (h0, h1, h2, c = GF2) => [0, 1, 2].flatMap((n) => { const h = [h0, h1, h2][n], x = 10 + n * 4; return h > 0 ? [["dots", c, ...Array.from({ length: h }, (_, i) => [x, -1 - i]).flat()]] : []; });
+  const flames = (h0, h1, h2, c = GF2) => [0, 1, 2].flatMap((n) => { const h = [h0, h1, h2][n], x = 11 + n * 4; return h > 0 ? [["dots", c, ...Array.from({ length: h }, (_, i) => [x, -1 - i]).flat()]] : []; });
   const ash = (...xy) => ["dots", ASH, ...xy];
   // The lower half of his beak, dropped a pixel: his jaw open.
-  const JAW = { chars: "bk", rows: [9, 10], cols: [20, 26], dy: 1 };
+  const JAW = { chars: "vK", rows: [10, 10], cols: [20, 29], dy: 1 };
   // A frost shard: a spike pointing right, its tip at (x, y).
   const shard = (x, y) => [["dots", GF2, x, y], ["dots", GF, x - 1, y, x - 2, y, x - 1, y - 1, x - 1, y + 1], ["dots", GFD, x - 3, y, x - 4, y]];
 
@@ -64,23 +72,16 @@
     { vfx: [ash(26, 22, 30, 25), ["dots", ASHD, 28, 30, 25, 33]], ms: 200 }, { ms: 400 },
   ];
 
-  // Sleep: he does not sleep, he goes cold. The skull bows, the crown's fire sinks to embers and the
-  // jar beats slow; what rises from him is ash.
-  SLEEP[NAME] = [
-    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, fx: [["zs", 19, -3, ASH]], ms: 1400 },
-    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GF) }, fx: [["zs", 19, -3, ASH], ["z", 22, -8, ASHD]], ms: 1400 },
-    { head: [0, 2], blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, ms: 700 },
-  ];
-
   // Approval: the middle flame of the crown grows tall and becomes a "!" and the jar beats to it.
   const BANG = (y, c) => ["dots", c, 14, y, 15, y, 14, y + 1, 15, y + 1, 14, y + 2, 15, y + 2, 14, y + 3, 15, y + 3, 14, y + 5, 15, y + 5, 14, y + 6, 15, y + 6];
-  const crownLamp = { x: 14, y: -3, r: 8, c: GF };
+  const crownLamp = { x: 15, y: -3, r: 8, c: GF };
   APPROVAL[NAME] = [
-    { recolor: { F: GF2 }, vfx: flames(0, 3, 0), ms: 110 },
-    { recolor: { F: GF2, ...beat(GF2) }, glow: 1, vfx: [BANG(-8, GF)], lamp: crownLamp, ms: 280 },
-    { head: [1, 0], recolor: { F: GF2, ...beat(GFD) }, glow: 1, vfx: [BANG(-8, GF2)], lamp: crownLamp, ms: 280 },
-    { head: [1, 0], recolor: { F: GF2, ...beat(GF2) }, glow: 1, vfx: [BANG(-8, GF)], lamp: crownLamp, ms: 280 },
-    { head: [1, 0], blink: 1, vfx: [BANG(-8, GFD)], ms: 140 },
+    { ...F, head: [0, 1], recolor: { F: GFD, ...beat(GFD) }, ms: 120 },
+    { ...F, recolor: { F: GF2, e: GF2 }, glow: 1, vfx: flamesF(1, 4, 1), ms: 110 },
+    { ...F, recolor: { F: GF2, e: "#ffffff", ...beat(GF2) }, glow: 1, vfx: [BANG(-8, GF), ...flamesF(1, 0, 1)], lamp: crownLamp, ms: 280 },
+    { ...F, recolor: { F: GF2, e: GF2, ...beat(GFD) }, glow: 1, vfx: [BANG(-8, GF2)], lamp: crownLamp, ms: 280 },
+    { ...F, recolor: { F: GF2, ...beat(GF2) }, glow: 1, vfx: [BANG(-8, GF)], lamp: crownLamp, ms: 260 },
+    { ...F, blink: 1, vfx: [BANG(-8, GFD)], ms: 140 },
   ];
 
   // Search: a scrying orb floats over his palm; mist turns in it until a light shows what he wanted.
@@ -112,20 +113,20 @@
 
   // Hello: the bone hand goes up and waves; the crown's three flames wave with it, one after another.
   HELLO[NAME] = [
-    P(RH(27, 2), { head: [1, 0], recolor: { F: GF2 }, vfx: flames(2, 1, 0), ms: 150 }),
-    P(RH(29, 2), { head: [1, 0], recolor: { F: GF2 }, vfx: flames(1, 2, 1), ms: 150 }),
-    P(RH(27, 2), { head: [1, 0], recolor: { F: GF2 }, vfx: flames(0, 1, 2), ms: 150 }),
-    P(RH(29, 2), { head: [1, 0], recolor: { F: GF2 }, vfx: flames(1, 2, 1), ms: 150 }),
-    P(RH(27, 2), { head: [1, 0], blink: 1, vfx: flames(2, 1, 0, GF), ms: 150 }),
-    { ms: 400 },
+    P(FH([24, 14], null), { recolor: beat(GFD), ms: 220 }),
+    P(FH([25, 7], null), { recolor: { F: GF2 }, vfx: flamesF(1, 2, 1), ms: 260 }),
+    P(FH([26, 4], null), { recolor: { F: GF2, e: "#ffffff", ...beat(GF2) }, glow: 1, vfx: [...flamesF(2, 3, 2), ["puff", 15, 14, 1]], lamp: crownLamp, ms: 480 }),
+    P(FH([26, 4], null), { recolor: { F: GF2 }, vfx: [...flamesF(1, 2, 1), ["dots", SNOW, 14, 16, 17, 17]], ms: 260 }),
+    P(FH([25, 7], null), { blink: 1, vfx: flamesF(1, 1, 1, GF), ms: 200 }),
+    { ...F, ms: 400 },
   ];
 
   // The tablet he reads: grey stone, a line of runes lit at a time.
   const tablet = (line) => pix(27, 12, ["ssssss", "sllls.", "s.lll.", "slll.s", "ssssss"].map((r, y) => (y === line ? r.replace(/l/g, "g") : r)), { s: STONE, l: STONED, g: GF, ".": null });
   // The small board he plans on, and the crown piece he moves across it.
   const board = (px, py, c = GF) => [...pix(24, 16, ["abababab", "babababa", "abababab"], { a: PLUM, b: GOLDD }), ["dots", c, 24 + px, 15 + py, 24 + px, 14 + py], ["dots", GF2, 24 + px, 13 + py]];
-  // A ghost vulture chick, the soul he lets out of the jar to run his errand.
-  const chick = (x, y, up, c = GF) => pix(x, y, up ? ["g...g", "gg.gg", ".ggg.", "..g.."] : [".....", ".ggg.", "ggggg", "g.g.g"], { g: c });
+  // A soul out of his jar: a small skull of ghost-fire, mouth open, its tail of fire flickering.
+  const chick = (x, y, up, c = GF) => pix(x, y, [".ggg.", "gkgkg", ".gkg.", up ? ".g.g." : "..g.."], { g: c, k: INK });
   const snow = (k) => ["dots", SNOW, ...[[3, -6, 12, -3, 22, -7, 29, -2, 7, 2], [4, -3, 13, 0, 21, -4, 30, 1, 6, 5], [3, 0, 12, 3, 22, -1, 29, 4, 7, 8], [4, 3, 13, 6, 21, 2, 30, 7, 6, -7]][k]];
 
   // A bone cup round his raised left hand, so it reads against the dark collar.
@@ -144,12 +145,14 @@
     read: { loop: true, frames: [1, 2, 3, 1].map((line, k) => P(RH(29, 19), { head: [1, k === 3 ? 0 : 1], blink: k === 3 ? 1 : 0, vfx: tablet(line), lamp: { x: 30, y: 14, r: 8, c: GF }, ms: k === 3 ? 140 : 520 })) },
     // Asking: grey ash lifts off his shoulders and gathers over the crown into a "?".
     question: { loop: true, frames: [
-      { vfx: [ash(4, 12, 20, 12, 6, 9)], ms: 160 },
-      { head: [1, 0], vfx: [ash(7, 4, 18, 3, 9, 1, 16, -2)], ms: 160 },
-      { head: [1, 0], vfx: [ash(12, -5, 13, -6, 14, -6, 15, -5, 14, -2)], ms: 160 },
-      { head: [1, 1], recolor: { F: GF2 }, vfx: [["dots", GF, 13, -7, 14, -7, 15, -7, 15, -6, 14, -5], ["dots", GF2, 14, -3]], ms: 520 },
-      { head: [1, 1], blink: 1, vfx: [["dots", GFD, 13, -7, 14, -7, 15, -7, 15, -6, 14, -5, 14, -3]], ms: 140 },
+      { ...F, vfx: [ash(5, 13, 24, 13, 7, 10)], ms: 160 },
+      { ...F, head: [1, 0], vfx: [ash(8, 5, 21, 4, 10, 2, 19, -1)], ms: 160 },
+      { ...F, head: [1, 0], vfx: [ash(14, -6, 15, -7, 16, -7, 17, -6, 16, -3)], ms: 160 },
+      P(FH([17, 11, CLAW_FWD], null), { head: [1, 1], recolor: { F: GF2 }, vfx: [["dots", GF, 14, -8, 15, -8, 16, -8, 16, -7, 15, -6], ["dots", GF2, 15, -4]], ms: 520 }),
+      P(FH([17, 11, CLAW_FWD], null), { head: [-1, 1], vfx: [["dots", GF, 14, -8, 15, -8, 16, -8, 16, -7, 15, -6], ["dots", GF2, 15, -4]], ms: 360 }),
+      P(FH([17, 11, CLAW_FWD], null), { head: [-1, 1], blink: 1, vfx: [["dots", GFD, 14, -8, 15, -8, 16, -8, 16, -7, 15, -6, 15, -4]], ms: 140 }),
     ] },
+
     // Listening: his left hand goes up behind his skull, and the jar beats once for every sound.
     listen: { loop: true, frames: [
       P(LH(6, 7), { recolor: beat(GF2), glow: 1, vfx: [CUPV, ["arc", 34, 7, 5, 150, 210, GFD, 1]], ms: 220 }),
@@ -160,20 +163,13 @@
     ] },
     // Speaking: his jaw clacks and each word comes out as a puff of frost.
     speak: { loop: true, frames: [
-      { moves: [JAW], fx: [["talk", 21, -6, GF2]], vfx: [["dots", GF2, 27, 10]], ms: 140 },
-      { fx: [["talk", 21, -6, GF]], ms: 120 },
-      { moves: [JAW], fx: [["talk", 21, -6, GF2]], vfx: [["puff", 28, 10, 1]], ms: 140 },
-      { fx: [["talk", 21, -6, GFD]], vfx: [["dots", GFD, 30, 8]], ms: 120 },
-      { blink: 1, ms: 110 }, { ms: 300 },
+      { ...F, moves: [JAWF], vfx: [["dots", GF2, 15, 14]], ms: 140 },
+      { ...F, vfx: [["puff", 15, 15, 1]], ms: 120 },
+      { ...F, moves: [JAWF], recolor: beat(GF2), vfx: [["dots", GF2, 14, 14, 16, 15]], ms: 140 },
+      { ...F, vfx: [["puff", 16, 16, 1], ["dots", SNOW, 13, 17]], ms: 120 },
+      { ...F, blink: 1, ms: 110 }, { ...F, ms: 300 },
     ] },
-    // Dancing: a slow court dance. He steps, bows, and sweeps the bone hand round in a flourish that
-    // leaves a ribbon of ghost-fire.
-    dance: { loop: true, frames: [
-      P(RH(27, 2), { dx: -1, vfx: [["arc", 22, 17, 6, -100, -40, GFD, 1]], ms: 220 }),
-      P(RH(27, 12, CLAW_FWD), { dx: 0, head: [1, 1], vfx: [["arc", 22, 17, 7, -60, 20, GF, 1]], ms: 220 }),
-      P(RH(24, 17), { dx: 1, head: [1, 2], band: 1, vfx: [["arc", 22, 17, 6, 0, 70, GFD, 1]], ms: 260 }),
-      P(RH(27, 12, CLAW_FWD), { dx: 0, head: [1, 1], vfx: [["arc", 22, 17, 7, -60, 20, GF, 1]], ms: 220 }),
-    ] },
+
     // Swallowing: a stray soul drifts in and he takes it into the jar; the jar flares and his eyes
     // burn for a beat.
     swallow: { loop: false, frames: [
@@ -190,14 +186,14 @@
       P(RH(19, 3), { head: [0, 1], vfx: [ash(20, 1)], ms: 160 }),
       P(RH(17, 3), { head: [0, 1], vfx: [ash(9, 2)], ms: 160 }),
       P(RH(19, 3), { head: [0, 1], vfx: [ash(21, 0)], ms: 160 }),
-      { recolor: { g: GOLD }, fx: [["star", 9, -6, "#fff6c8"]], ms: 200 },
-      { fx: [["star", 18, -5, "#fff6c8"]], ms: 200 }, { blink: 1, ms: 140 }, { ms: 400 },
+      { recolor: { g: GOLD, j: "#fff6c8", n: GOLDD }, vfx: [["dots", "#c8b060", 11, 2, 12, 2]], ms: 200 },
+      { vfx: [["dots", "#c8b060", 17, 2, 18, 2]], ms: 200 }, { blink: 1, ms: 140 }, { ms: 400 },
     ] },
     // Startled: his crown jumps off his skull and drops back on, its fire flaring.
     startle: { loop: false, frames: [
-      { dy: -2, moves: [{ chars: "FGgn", rows: [0, 4], dy: -3 }], recolor: { F: GF2, e: "#ffffff" }, glow: 1, vfx: flames(2, 3, 2), fx: [["bang", 24, -7, GF]], ms: 120 },
-      { dy: -1, moves: [{ chars: "FGgn", rows: [0, 4], dy: -2 }], recolor: { F: GF2 }, glow: 1, fx: [["bang", 24, -7, GF]], ms: 120 },
-      { moves: [{ chars: "FGgn", rows: [0, 4], dy: 0, dx: 1 }], recolor: { F: GF }, fx: [["bang", 24, -7, GF]], ms: 300 },
+      { dy: -2, moves: [{ chars: "FGjgnNO", rows: [0, 4], dy: -3 }], recolor: { F: GF2, e: "#ffffff" }, glow: 1, vfx: flames(2, 3, 2), fx: [["bang", 24, -7, GF]], ms: 120 },
+      { dy: -1, moves: [{ chars: "FGjgnNO", rows: [0, 4], dy: -2 }], recolor: { F: GF2 }, glow: 1, fx: [["bang", 24, -7, GF]], ms: 120 },
+      { moves: [{ chars: "FGjgnNO", rows: [0, 4], dy: 0, dx: 1 }], recolor: { F: GF }, fx: [["bang", 24, -7, GF]], ms: 300 },
       { blink: 1, ms: 120 }, { ms: 400 },
     ] },
     // Basking: no sun for him; he holds his palm up to the falling snow and lets it settle.
@@ -268,6 +264,133 @@
     ] },
   };
 
+  // The clips the island gained last, his own as well.
+  const AMBER = "#ffb347", SIREN = "#ff4a5a", COP = "#3a6aff", ICE = "#bfeee6";
+  const CROWN = { chars: "FGjgnNO", rows: [0, 4] };
+  // His court, small and dead: a bone hound that lies at his feet, a skeleton herald with a horn,
+  // and a candelabra that floats at his shoulder and lights itself.
+  const hound = (x, f) => pix(x, 26, [
+    "..........BB....", ".........bbbb...", "........bb" + (f % 4 === 3 ? "k" : "g") + "bbbb.", "........bbbbbBBb",
+    f % 2 ? "T.......bbbb...." : ".T......bbbb....", f % 2 ? ".T.bbbbbbbb....." : "..TbbbbbbbB.....", "..bBbBbBbBb.....", "..bbbbbbbbb.....", "..bb.b...bb.b...",
+  ], { b: BONE, B: BONED, g: GF, k: INK, T: BONED });
+  const herald = (x, f) => { const blow = f % 4 === 2; return pix(x, 21, [
+    "..bbb....", blow ? ".bbgbbbHH" : ".bbgbb...", blow ? "..bbb.hHH" : "..bbb....", blow ? "...b..h.." : "...b.....", ".PPPPP...",
+    blow ? "PPnPPPh.." : "PPnPPP...", blow ? "PPPnPP..." : "PPPnPh...", blow ? ".PPPPP..." : ".PPPPPH..", blow ? ".PnPPP..." : ".PnPPHH..", ".PPPPP...",
+    "..b.b....", "..b.b....", f % 2 ? ".bb.bb..." : "..b.b....", f % 2 ? "........." : ".bb.bb...",
+  ], { b: BONE, g: GF, P: PLUM, n: GOLDD, h: BONE, H: GOLD }); };
+  const candelabra = (f) => { const y = 4 + [0, -1, 0, 1][f % 4], a = f % 2 ? "G" : "g", b = f % 2 ? "g" : "G"; return pix(32, y, [
+    `${a}...${b}...${a}`, `${b}...${a}...${b}`, "c...c...c", "c...c...c", "oo.oco.oo", ".ooooooo.", "....o....", "...ooo...",
+  ], { g: GF, G: GF2, c: BONE, o: GOLDD }); };
+  const crewClip = (n) => ({ loop: true, cw: AW, frames: Array.from({ length: 8 }, (_, f) => ({
+    head: [1, f >= 5 ? 1 : 0], blink: f === 3 ? 1 : 0, recolor: f === 6 ? beat(GF2) : {}, glow: f === 6 ? 1 : 0,
+    vfx: [...hound(27, f), ...(n >= 2 ? herald(45 + (f % 4 === 1 ? 1 : 0), f) : []), ...(n === 3 ? candelabra(f) : [])],
+    lamp: n === 3 ? { x: 36, y: 4, r: 12, c: GF } : undefined,
+    vfx2: null, ms: 260 })) });
+  // The candle he keeps time by: it stands on a little skull and burns down over `k`.
+  const candle = (k) => { const h = 6 - k, x = 26; return pix(x, 35 - 2 - h - 4, [
+    "...g...", "..gGg..", ...Array(h).fill("..ccc.."), "bbbbbbb", "bkbbbkb", "bbbbbbb", ".b.b.b.",
+  ], { g: k % 2 ? GF : GFD, G: GF2, c: BONE, b: BONED, k: INK }); };
+  // A block of ice round all of him, its edge pale and its corners glinting.
+  const iceBlock = (k) => {
+    const d = [];
+    for (let x = 1; x <= 25; x++) d.push(x, -3, x, 35);
+    for (let y = -2; y <= 34; y++) d.push(1, y, 25, y);
+    return [["dots", ICE, ...d], ["dots", "#ffffff", 2, -2, 3, -2, 2, -1, 24, 33, 23, 34], ["dots", GF2, ...[[5, 6, 6, 5, 20, 20, 21, 19], [6, 8, 7, 7, 19, 24, 20, 23]][k % 2]]];
+  };
+  const sirens = (k) => [["dots", k % 2 ? SIREN : COP, 0, -6, 1, -6, 0, -5, 1, -5], ["dots", k % 2 ? COP : SIREN, 28, -7, 29, -7, 28, -6, 29, -6]];
+  // Turned to you, a wall of ice grows out of the ground between you and him, `n` rows tall: clear
+  // enough to see him through it, its crown of spikes pale.
+  const iceFront = (n) => { const top = 35 - n + 1, body = [], lit = [], edge = [], crack = [];
+    // Blocks of ice of different widths, each lit on its upper-left edge, cracks between them.
+    const cuts = [2, 7, 11, 16, 20, 24, 28];
+    for (let y = top; y <= 35; y++) for (let x = 2; x <= 27; x++) {
+      const i = cuts.findIndex((c, j) => x >= c && x < cuts[j + 1]), x0 = cuts[i], spike = (i * 3) % 4;
+      if (y < top + spike % 3) continue;
+      if (x === x0 && y > top + 1) crack.push(x, y); else if (y === top + spike % 3) edge.push(x, y); else if (x === x0 + 1) lit.push(x, y); else body.push(x, y);
+    }
+    return [["dots", GFX, ...body], ["dots", GF, ...lit], ["dots", GF2, ...edge], ["dots", "#0c2a26", ...crack]]; };
+  // A wall of ice that grows out of the ground in front of him, `n` steps tall.
+  const iceWall = (n) => pix(29, 35 - n, [".g.g", "gGgg", "gggG", "Gggg", "ggGg", "gggg", "gGgg", "gggg", "ggGg", "Gggg", "gggg", "gGgg"].slice(0, n), { g: GF, G: GF2 });
+
+  Object.assign(UNIQUE[NAME], {
+    // Dancing: a slow court dance with a ghost partner, a lady of ghost-fire who circles him; he
+    // steps, bows to her and sweeps the bone hand round, and the crown's flames lean with him.
+    dance: { loop: true, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+      const a = (k / 8) * Math.PI * 2, px = Math.round(13 + Math.cos(a) * 15), py = 18 + Math.round(Math.sin(a) * 3);
+      const side = k % 4 < 2 ? 1 : -1, bow = k === 3 || k === 7;
+      return P(bow ? RH(24, 17) : k % 2 ? RH(27, 12, CLAW_FWD) : RH(27, 2), {
+        dx: side, head: [side > 0 ? 1 : 0, bow ? 2 : 0], band: bow ? 1 : 0, recolor: k % 2 ? beat(GF2) : beat(GFD), glow: k % 2,
+        vfx: [...chick(px - 2, py - 10, k % 2 === 0, Math.sin(a) > 0 ? GF : GFD), ["dots", Math.sin(a) > 0 ? GF : GFD, px - 1, py - 6, px, py - 5, px + 1, py - 6, px, py - 4],
+          ...flames(side > 0 ? 1 : 2, 2, side > 0 ? 2 : 1, GF)],
+        ms: 200 });
+    }) },
+    // Context nearly full: too many souls for one jar. They crowd out of it and onto his crown, more
+    // each beat, the jar burns white, and he bows under their weight.
+    heavy: { loop: true, frames: [0, 1, 2, 3].map((n) => ({ ...F, head: [0, n > 1 ? 1 : 0], dy: n > 2 ? 1 : 0,
+      recolor: { ...beat(n % 2 ? GF2 : GF), F: n > 1 ? GFD : GF2 }, glow: 1,
+      vfx: [...[[9, -5], [16, -6], [3, 2], [22, -3]].slice(0, n + 1).flatMap(([x, y], i) => chick(x, y + (n > 2 ? 1 : 0), i % 2 === 0, i % 2 ? GFD : GF)),
+        ["dots", GF2, 14, 14 - n, 15, 13 - n]],
+      fx: n === 3 ? [["drop", 22, 2, GF]] : [], ms: n === 3 ? 520 : 380 })) },    // A tool failed and the job goes on: he treads on his hem, the crown slips down over one eye; he
+    // pushes it back up with the bone hand, and shakes the ash off his sleeve.
+    stumble: { loop: false, frames: [
+      { lean: 1, dx: 1, head: [1, 1], moves: [{ ...CROWN, dy: 1, dx: 1 }], recolor: { e: "#ffffff" }, vfx: [ash(3, 35, 6, 34)], fx: [["bang", 15, -7, GF]], ms: 130 },
+      { lean: 2, dx: 2, head: [2, 2], moves: [{ ...CROWN, dy: 2, dx: 2 }], vfx: [["puff", 5, 34, 1], ash(8, 33)], ms: 180 },
+      { lean: 1, dx: 1, head: [1, 1], moves: [{ ...CROWN, dy: 2, dx: 2 }], ms: 260 },
+      P(RH(19, 2), { head: [0, 1], moves: [{ ...CROWN, dy: 1, dx: 1 }], ms: 200 }),
+      P(RH(18, 1), { head: [0, 0], blink: 1, ms: 180 }),
+      P(RH(24, 15), { vfx: [ash(25, 18, 27, 21, 24, 23)], ms: 220 }), { ms: 400 },
+    ] },
+    // Before he sleeps: the jaw drops in a long yawn, his breath comes out as frost, and the crown's
+    // fire sinks with it.
+    yawn: { loop: false, frames: [
+      { recolor: { F: GF }, vfx: flames(1, 2, 1, GF), ms: 360 },
+      { head: [0, -1], moves: [JAW], blink: 1, vfx: [["puff", 28, 11, 1], ["dots", SNOW, 30, 9, 31, 11], ...flames(1, 1, 1, GFD)], ms: 520 },
+      { head: [0, -1], moves: [JAW], blink: 1, recolor: { F: GFD }, vfx: [["puff", 30, 9, 2], ["dots", SNOW, 33, 7, 32, 11]], ms: 460 },
+      { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, ...beat(GFD) }, ms: 900 },
+    ] },
+    // The user stopped him: he raises the bone palm, flat; the crown's fire goes out in smoke and a
+    // wall of ice grows out of the ground in front of him.
+    stopped: { loop: false, frames: [
+      P(FH([24, 11, CLAW_UP], null), { recolor: { F: GF2 }, glow: 1, vfx: iceFront(3), ms: 140 }),
+      P(FH([24, 9, CLAW_UP], null), { recolor: OUT, vfx: [...iceFront(8), ["puff", 10, -2, 1], ["puff", 20, -2, 1]], ms: 180 }),
+      P(FH([24, 9, CLAW_UP], null), { recolor: { ...OUT, ...beat(GFD) }, vfx: [...iceFront(14), ["puff", 15, -4, 1]], ms: 700 }),
+      P(FH([24, 9, CLAW_UP], null), { recolor: { ...OUT, ...beat(GFD) }, blink: 1, vfx: iceFront(14), ms: 160 }),
+      { ...F, head: [0, 1], recolor: { ...OUT, ...beat(GFD) }, vfx: iceFront(14), ms: 700 },
+    ] },
+
+    // Out of turns until the plan resets: he sets a candle on a little skull at his feet and watches
+    // it burn down, the jar beating slow, the crown at embers.
+    waiting: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [1, 1], blink: k === 4 ? 1 : 0, recolor: { F: k % 3 === 0 ? GF : GFD, ...beat(k === 0 ? GF2 : GFD) },
+      vfx: candle(k), lamp: { x: 29, y: 22, r: 8, c: GF }, fx: k === 2 ? [["zs", 22, -5, ASH]] : [], ms: 440 })) },
+    // The checks passed: his crown's three flames shoot up and burst like fireworks, the claw goes up,
+    // and snow falls bright over him.
+    celebrate: { loop: false, frames: [0, 1, 2, 3, 4].map((k) => P(FH([26, k % 2 ? 1 : 3], [3, k % 2 ? 1 : 3], k % 2 ? -1 : 0), { dy: k % 2 ? -1 : 0,
+      recolor: { F: GF2, e: "#ffffff", ...beat(GF2) }, glow: 1,
+      vfx: [...flamesF(3, 4, 3), ["ring", 15, 16, 3 + k, 2 + k, k % 2 ? GF : GFD, true],
+        ...[[6, 8], [21, 6], [10, -2], [18, -4]].slice(0, k + 1).flatMap(([x, y], i) => chick(x, y - k * 2, (k + i) % 2 === 0, i % 2 ? GFD : GF)),
+        ash(3 + k, 20 + k * 2, 26 - k, 18 + k * 3)],
+      fx: k === 2 ? [["bang", 15, -8, GF]] : [], ms: 230 })).concat([{ ...F, ms: 400 }]) },    // The checks failed: sirens. He draws himself up, perfectly still, and the frost takes him into a
+    // block of ice: only a statue here.
+    cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ head: [0, -1], blink: k !== 3, recolor: { ...OUT, ...beat(GFX), e: GFD },
+      vfx: [...iceBlock(k), ...sirens(k)], fx: k ? [] : [["bang", 14, -7, SIREN]], ms: 200 })) },
+    // An answer about to run out of time: the jar races, his eyes go amber, and he drums the bone
+    // fingers on the air, fast.
+    hurry: { loop: true, frames: [0, 1, 2, 3].map((k) => P(RH(26, k % 2 ? 13 : 12, CLAW_FWD), { head: [1, 0], recolor: { e: AMBER, ...beat(k % 2 ? GF2 : GFD), F: k % 2 ? AMBER : GF }, glow: k % 2,
+      fx: k < 2 ? [["bang", 15, -7, AMBER]] : [["drop", 9, 6, GF]], ms: 140 })) },
+    // His court: the hound, then the herald, then the candelabra.
+    crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+  });
+  // Sleep: he does not sleep, he goes cold. The skull bows, the crown's fire sinks to embers, frost
+  // creeps up his hem, and the jar beats slow, once in a long while; what rises from him is ash.
+  const frost = (n) => ["dots", ICE, ...[[3, 34, 9, 34, 16, 34, 22, 34], [4, 33, 10, 33, 15, 33, 21, 33, 3, 31], [5, 31, 11, 32, 17, 32, 21, 30, 6, 29]].slice(0, n).flat()];
+  SLEEP[NAME] = [
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, vfx: [frost(1)], fx: [["zs", 19, -3, ASH]], ms: 1200 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, vfx: [frost(2)], fx: [["zs", 19, -3, ASH], ["z", 22, -7, ASHD]], ms: 1200 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GF) }, glow: 1, vfx: [frost(3)], fx: [["z", 22, -7, ASHD]], ms: 500 },
+    { head: [0, 2], band: 1, blink: 1, recolor: { F: GFX, G: GFD, ...beat(GFD) }, vfx: [frost(3), ash(14, -3, 17, -5)], ms: 1300 },
+    { head: [0, 2], blink: 1, recolor: { F: GFD, G: GFD, ...beat(GFD) }, vfx: [frost(2)], ms: 700 },
+  ];
+
   // His bird in the flight: the red-headed vulture, its wings edged in ghost-fire, a crown of three
   // flames on the skull, ash falling behind.
   BIRDS[NAME] = {
@@ -277,8 +400,6 @@
     aura: (nx, ny, w, f) => [["dots", ASH, ...scatter(nx, ny + 3, w / 2, 7, 5, f % 5)], ["dots", GFD, ...scatter(nx, ny + 2, w / 2 - 2, 5, 4, 40 + (f % 5))]],
   };
   HEADS[NAME] = { rows: [
-    "..F.F.F..", "..ggggg..", ".ooooooo.", ".oookeoBb", ".ooooooBb", "...qHq...",
-  ], pal: { F: GF, g: GOLDD, o: BONE, k: INK, e: GF, B: BONE, b: BONED, q: "#b84a4a", H: "#b84a4a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
+    "..F.F.F..", ".jgggggn.", ".iiooooou", ".iookeuBb", ".Rqouu.vK", "...qQq...",
+  ], pal: { F: GF, j: "#f0d888", g: "#c8a448", n: "#8a6a28", i: "#f6f0de", o: "#d8ceb2", u: "#a89c7e", k: INK, e: GF, B: "#ece2c8", b: "#b4a888", v: "#7e7258", K: "#2a2420", R: "#e86a58", q: "#c0463e", Q: "#7e2a2a" } };
 }

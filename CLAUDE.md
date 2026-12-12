@@ -62,6 +62,7 @@ vults/
 │   ├── agent-config/     # safe edits of agent configs: strict read, diff, fingerprint, dated backup, atomic write
 │   ├── workspace/        # git and files of a folder, where it is: looks, diffs, commit, push, worktrees, the @ search; the app runs it here, the WSL bridge in a distro
 │   ├── store/            # the local database: one vults.sqlite, numbered migrations, the history of turns, the audit log, consents, traces
+│   ├── packs/            # Vults packs: the pack.json manifest and its checks (ids, licenses, paths, hashes, caps); data only, no IO
 │   ├── connectors/       # Vults Connect: Connector trait + polling runtime (snapshot diffs) + GitHub via gh
 │   ├── platform/         # Linux surface placement (layer-shell + input region), tray, global shortcuts, jump-to-terminal; no Tauri
 │   ├── zeca/             # Zeca's brain: a read-only view of the flock, his memory in git; no vults-core
@@ -163,6 +164,7 @@ node scripts/check-chat-thread.mjs  # edits show their diff, the status line say
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
 node scripts/check-skill-import.mjs  # a SKILL.md (frontmatter, folded description) becomes a skill with a safe name
 node scripts/check-skill-packs.mjs  # skill packs: Install, Update or Remove by what the library has, one at a time, failures in words
+node scripts/check-warriors.mjs  # warriors: every clip, known effects, inside the tile, the same weapon, sheets up to date
 node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
 node scripts/check-engine-branches.mjs  # no new `=== "claude"` in the UI: ask capabilities.gen.ts or engines.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked

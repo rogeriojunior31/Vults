@@ -5,7 +5,7 @@
 import { AGENTS as REGISTRY } from "../../agents";
 import { Bridge, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type VoiceStatus } from "../../bridge";
 import { brandMark } from "../../brands";
-import { CASTS, figureSet, memberByLook, membersOf, onFigureReady, setCast, VULTS, type CastEntry, type CastId, type CastMember } from "../../character/casts";
+import { CASTS, figureSet, loadUserCasts, memberByLook, membersOf, onFigureReady, setCast, VULTS, type CastEntry, type CastId, type CastMember } from "../../character/casts";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { FrameCache, frameAt, type Clip, type SpriteSet } from "../../character/sprites";
@@ -740,7 +740,7 @@ async function start(): Promise<void> {
     zecaLook = s.zecaLook;
     flock = s.flock;
     cast = s.cast;
-    setCast(cast);
+    setCast(cast); void loadUserCasts();
     visitors = s.visitors;
     sounds = s.sounds;
     autostart = s.autostart;

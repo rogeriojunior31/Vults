@@ -100,7 +100,7 @@ impl Runtime {
             };
             let task = Task {
                 connector: Arc::from(c),
-                path: state_dir.join(format!("{id}.json")),
+                path: state_dir.join(format!("{}.json", id.replace(':', "-"))), // `pack:<id>`: a colon opens a Windows stream
                 statuses: statuses.clone(),
                 events: events.clone(),
                 wake: handle.wake.clone(),

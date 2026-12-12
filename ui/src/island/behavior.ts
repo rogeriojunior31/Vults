@@ -53,7 +53,10 @@ export function clipFor(s: SessionView): string {
   if (s.status === "finished" && s.rested === true) return clipFor({ ...s, status: "idle" });
   if (s.status === "idle") return music ? "court" : sunning() ? "sun" : "idle";
   if (s.status !== "working") return BY_STATUS[s.status] ?? "idle";
-  const step = s.activity ? BY_ACTIVITY[s.activity] : "run";
+  let step = s.activity ? BY_ACTIVITY[s.activity] : "run";
+  // While its subagents run, a drawn figure's company works beside it, one for each (up to three),
+  // whatever its own step; a bird plays its step and the scouts in the sky stand for them (sky.ts).
+  if (s.subagents > 0) step = `crew${Math.min(3, s.subagents)}|${step}`;
   // "a|b": a if the figure has it, else b (director.ts, playable): a bird keeps playing its step.
   return (s.context_percent ?? 0) >= HEAVY_AT ? `heavy|${step}` : step;
 }

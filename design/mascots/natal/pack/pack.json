@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "natal",
+  "kind": "character",
+  "version": "1.0.0",
+  "title": "Christmas Flock",
+  "author": "Vults",
+  "license": "MIT",
+  "files": {
+    "caroler.json": "c39b1c76e0ba206b39ba7422c5cd5eaa012f78599ea0c2b0d6ad5cbf013d927a",
+    "cast.json": "da94a2c1bb056c6a18a272451d9b739b782b981d3165da0c2a509b157dcd2be3",
+    "courier.json": "d269752e151c4ffe6ca29b32b47f26a2031bca0d20bdc3dfd28199a49902e777",
+    "tinker.json": "e40efa9ec17ee5e9d6f11a7925aa97211fdaafc2f70d6a14f8d262864751a030"
+  }
+}

@@ -15,11 +15,7 @@
   const SOUL = "#9fe8d0", SOULD = "#5aa890", SOULW = "#e8fff6", BONEW = "#f2ecdc", BONEM = "#d4ccb2", BONED = "#a39a80";
   const GLARE = "#ff8a6a", BLOOD = "#e8463c", INK = "#1a1418", AMBER = "#ffb347", EMBER = "#6b4a2a";
   const COP = "#3a6aff", SIREN = "#ff4a5a", SWEAT = "#8ab4ff", GREEN = "#7ad86a", WOOD = "#5a3a22";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
 
   // His far arm: a sleeve a step lighter than the robe, 3 px, and a leather hand. It drops the arm it
   // replaces (on the spear in profile, hanging in "bare", at your left in "front").

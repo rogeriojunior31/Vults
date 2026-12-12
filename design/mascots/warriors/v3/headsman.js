@@ -19,25 +19,21 @@
   const RH = (dx, dy) => SW(33 + dx, 28.5 + dy, -90);
   const LL = (dx, dy) => ({ rows: [34, 47], cols: [7, 14], chars: "wWiIky", dx, dy });
   const RL = (dx, dy) => ({ rows: [34, 47], cols: [17, 24], chars: "wWiIky", dx, dy });
-  const glove = (x, y) => pix(x, y, [".gg.", "gGGg", "gGGg", ".gg."], { g: "#3a2418", G: "#7e5636" });
+  const glove = (x, y) => pix(x, y, [".gg.", "gGGg", "gGGg", ".gg."], { g: "#4a505e", G: "#767e90" });
   // The free hand out of the drawing, on a drawn arm from his left shoulder.
-  const LF = (hx, hy) => ({ drop: [{ chars: "fFcCgG", rows: [20, 40], cols: [0, 6] }], draw: [["limb", 3, 21, hx, hy, 5, "cinere", "chain"]], vfx: glove(hx - 1, hy - 1) });
+  const LF = (hx, hy) => ({ drop: [{ chars: "fFcCgG", rows: [20, 40], cols: [0, 6] }], draw: [["limb", 3, 21, hx, hy, 5, "iron", "steel"]], vfx: glove(hx - 1, hy - 1) });
   // The axe in a drawn hand: the drawn arm and the axe leave the drawing, the arm comes from the shoulder.
   const SW = (hx, hy, ang) => ({ drop: [{ chars: "xmMqgG", cols: [29, 39] }, { chars: "fFcC", rows: [18, 27], cols: [26, 30] }], draw: armed(27, 19, hx, hy, ang, 4, "chain") });
   // The axe arm as wide as the drawn one, the axe at the grip, the fist over the haft.
-  function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "cinere", lower], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]]; }
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  function armed(sx, sy, hx, hy, ang, w, lower) { return [["limb", sx, sy, hx, hy, w, "iron", "steel"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "iron"]]; }
+  const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
   const SINK = (by) => ({ sink: { by, keep: "xmMqgG", carry: 0, above: 32 } });
   // His profile (war.side, facing right), for the clips that take him across the ground: the near leg,
   // the far leg, the near arm, the near arm drawn out to a hand, the axe in the far hand.
   const SNL = (dx, dy) => ({ rows: [39, 47], cols: [14, 22], chars: "iIky", dx, dy });
   const SFL = (dx, dy) => ({ rows: [39, 47], cols: [6, 13], chars: "iIky", dx, dy });
   const SNA = (dx, dy) => [{ rows: [21, 36], cols: [9, 16], chars: "fFcCgG", dx, dy }];
-  const SLF = (hx, hy) => ({ side: 1, drop: [{ chars: "fFcCgG", rows: [21, 37], cols: [9, 16] }], draw: [["limb", 12, 22, hx, hy, 6, "cinere", "chain"]], vfx: glove(hx - 1, hy - 1) });
+  const SLF = (hx, hy) => ({ side: 1, drop: [{ chars: "fFcCgG", rows: [21, 37], cols: [9, 16] }], draw: [["limb", 12, 22, hx, hy, 6, "iron", "steel"]], vfx: glove(hx - 1, hy - 1) });
   const SSW = (hx, hy, ang) => ({ side: 1, drop: [{ chars: "xmMqgG", cols: [29, 39] }, { chars: "F", rows: [17, 30], cols: [22, 31] }], draw: armed(24, 18, hx, hy, ang, 4, "chain") });
   const S = { side: 1 };
   // A crack in the ground, jagged, dark red in its depth.
@@ -52,10 +48,10 @@
   const meat = (x, y) => pix(x, y, [".rr.", "rRRr", ".rr."], { r: BLOOD, R: BLOODL });
   const log = (x, y, cut) => pix(x, y, cut ? ["..ww..", ".wWWw.", "wWwwWw", "wwwwww"] : [".wwww.", "wWWWWw", "wWwwWw", "wwwwww"], { w: "#5e4024", W: "#ab8456" });
 
-  WEAPONS[NAME] = { name: "headsman's axe", chars: "xmMqgG", cols: [29, 39], pivot: [33, 28.5], angle: -90 };
+  WEAPONS[NAME] = { name: "executioner's sword", chars: "xmMqgG", cols: [29, 39], pivot: [33, 28.5], angle: -90 };
 
   ANIM[NAME] = {
-    head: { chars: "OohHnEepP", rows: [0, 13] }, eyes: { chars: "E", to: "H" }, glow: RED, top: [15, -1],
+    head: { chars: "OohHnEepPd", rows: [0, 14] }, eyes: { chars: "E", to: "H" }, glow: RED, top: [15, -1],
     gear: { chars: "xmMqgG", rows: [0, 47], cols: [29, 39] },
     // Plants the axe a hand higher and drops it: the haft thuds, dust jumps.
     work: [{ ms: 240 }, { ...RH(0, -3), ms: 180 }, { dy: 1, vfx: [["puff", 33, 46, 2]], ms: 120 }, { ms: 300 }],
@@ -63,18 +59,24 @@
 
   // Execution, in profile: a step in, the axe up behind his head, a chop down before him; the ground splits
   // red, the split runs away from him, and chains burst up out of it and fall back into a red mist.
+  const GUIL = (x, by, dim) => [
+    ...pix(x, 4, ["kkkkkkkkkkkkkkkkk", "kWWWWWWWWWWWWWWWk", ...Array.from({ length: 40 }, () => "Wk.............kW")], dim ? { W: "#3a1016", k: "#1e0a0c" } : { W: "#862a30", k: "#3a1016" }),
+    ...pix(x + 2, by, ["KKKKKKKKKKKKK", "KkkkkkkkkkkkK", "SSSSSSSSSSSSS", "SSSSSSSSSSSse", "SSSSSSSSSse..", "SSSSSSSse....", "SSSSSse......", "SSSse........", "Sse.........."], { K: "#22242c", k: "#4a505e", S: "#bcc6d2", e: EDGE }),
+  ];
   ACTIONS[NAME] = [
-    { ...SSW(21, 12, -120), lean: -1, band: -1, moves: SNA(-1, 0), ms: 260 },
-    { ...SSW(19, 9, -165), lean: -1, band: -1, legs: [SNL(1, -1)], moves: SNA(-2, 0), vfx: [["dots", CHAIN, 4, 14, 3, 16]], ms: 180 },
-    { ...SSW(28, 16, -30), lean: 1, legs: [SNL(2, 0)], moves: SNA(1, 0), vfx: [["arc", 22, 13, 24, -165, -30, EDGE, 2]], ms: 70 },
-    { ...SSW(31, 25, 55), lean: 1, dy: 1, ...SINK(2), legs: [SNL(2, 0)], moves: SNA(2, 1), vfx: [crack(42, 52, 1), ["dots", BLOODL, 44, 40, 48, 38, 51, 41, 46, 36]], ms: 120 },
-    { ...SSW(31, 25, 55), lean: 1, ...SINK(1), legs: [SNL(2, 0)], moves: SNA(2, 1), vfx: [crack(42, 66, 2), mist(52, 42, 5, 1), ...chainUp(56, 7)], ms: 110 },
-    { ...SSW(31, 25, 55), lean: 1, legs: [SNL(2, 0)], vfx: [crack(42, 78, 3), mist(60, 40, 6, 2), ...chainUp(56, 13), ...chainUp(64, 9), ...chainUp(72, 5)], ms: 120 },
-    { ...S, legs: [SNL(1, 0)], vfx: [crack(42, 80, 4), mist(64, 36, 8, 3), ...chainUp(56, 15), ...chainUp(64, 14), ...chainUp(72, 11)], ms: 160 },
-    { ...S, vfx: [crack(42, 80, 5), mist(64, 38, 9, 4), ...chainUp(64, 6), ...chainUp(72, 4)], ms: 200 },
-    { ...S, vfx: [mist(64, 42, 7, 5)], ms: 240 },
+    { ...SSW(16, 15, -160), lean: -1, band: -1, moves: SNA(-1, 0), ms: 280 },
+    { ...SSW(14, 14, 175), lean: -1, band: -1, legs: [SNL(1, -1)], moves: SNA(-2, 0), vfx: [["dots", EDGE, 6, 13, 5, 15]], ms: 160 },
+    { ...SSW(30, 19, 0), lean: 1, legs: [SNL(2, 0)], moves: SNA(1, 0), vfx: [["trail", 8, 18, 46, 19, EDGE], ["trail", 12, 21, 42, 21, "#bcc6d2"]], ms: 80 },
+    { ...SSW(31, 19, 0), lean: 1, legs: [SNL(2, 0)], moves: SNA(1, 0), vfx: [...GUIL(46, 6, true), mist(54, 44, 6, 1)], lamp: { x: 54, y: 30, r: 14, c: "#ff3a3a" }, ms: 260 },
+    { ...SSW(31, 19, 0), lean: 1, legs: [SNL(2, 0)], vfx: [...GUIL(46, 6), ["dots", EDGE, 50, 2, 54, 1, 58, 2]], lamp: { x: 54, y: 30, r: 14, c: "#ff3a3a" }, ms: 220 },
+    { ...SSW(31, 19, 0), lean: 1, legs: [SNL(2, 0)], vfx: [...GUIL(46, 22), ["trail", 49, 8, 49, 20, EDGE], ["trail", 59, 8, 59, 20, EDGE]], ms: 60 },
+    { ...SSW(31, 21, 20), lean: 1, dy: 1, legs: [SNL(2, 0)], vfx: [...GUIL(46, 37), crack(40, 70, 1), ["puff", 54, 46, 4], ["dots", BLOODL, 47, 40, 62, 39, 51, 36, 58, 37]], recolor: RED, glow: 1, ms: 160 },
+    { ...S, legs: [SNL(1, 0)], vfx: [...GUIL(46, 37, true), crack(40, 76, 2), mist(56, 40, 8, 3)], recolor: RED, glow: 1, ms: 220 },
+    { ...S, vfx: [crack(40, 76, 3), mist(58, 40, 9, 4)], ms: 240 },
+    { ...S, vfx: [mist(60, 42, 6, 5)], ms: 220 },
     { ms: 380 },
   ];
+
 
   RUN[NAME] = { back: LL(0, 0), front: RL(0, 0), top: 32, dust: [10, 22] };
 
@@ -209,7 +211,7 @@
       { ...LF(10, 18), vfx: [...glove(9, 17), ...meat(9, 14)], ms: 240 },
       { ...LF(10, 12), vfx: [...glove(9, 11), ...meat(13, 2)], ms: 160 },
       { head: [0, -1], vfx: [...meat(14, -3)], ms: 160 },
-      { head: [0, -2], band: -1, vfx: [...meat(14, 6), BEAK], ms: 160 },
+      { head: [0, -1], band: -1, vfx: [...meat(14, 6), BEAK], ms: 160 },
       { head: [0, -1], band: -1, vfx: [["dots", "#5a1a18", 15, 15, 16, 15]], ms: 200 },
       { blink: 1, moves: [...LS(0, -1), ...RS(0, -1)], ms: 220 }, { ms: 400 },
     ] },
@@ -231,7 +233,7 @@
     ] },
     // Sun: he leans back on the planted axe, the hood pushed off his red face, eyes shut; the warmth draws
     // a glint up along the blade and the crow comes down to sun itself on its head.
-    sun: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ lean: 1, head: [1, -2], band: k % 2 ? 0 : -1, moves: LS(0, -1), blink: 1,
+    sun: { loop: true, frames: [0, 1, 2, 3].map((k) => ({ lean: 1, head: [1, -1], band: k % 2 ? 0 : -1, moves: LS(0, -1), blink: 1,
       vfx: [...pix(-1, -7, [".s.s.", "sSSSs", ".SWS.", "sSSSs", ".s.s."], { s: "#d0a64a", S: "#f2d98a", W: "#ffffff" }), ["dots", EDGE, 38, 16 - k * 3, 39, 15 - k * 3],
         ...(k ? crow(31 + (k === 1 ? 4 : 0), k === 1 ? -6 : -3) : []), ["dots", "#f2d98a", 3, k, 6, 1 + k, 9, 2 + k]], ms: 900 })) },
     // Threat, in profile: the axe held out before him in both hands, a crouch, eyes red; blood runs off the edge.
@@ -244,16 +246,16 @@
     // Gaping: a long yawn, the hood thrown back, the free arm stretched up, then a shrug of the shoulders.
     gape: { loop: true, frames: [
       { head: [0, -1], band: -1, ms: 260 },
-      { ...LF(2, -3), head: [0, -2], band: -1, lean: -1, blink: 1, vfx: [...glove(1, -4), BEAK, ["dots", "#2a0a0a", 15, 13, 16, 13]], ms: 520 },
-      { ...LF(2, -3), head: [0, -2], band: -1, lean: -1, blink: 1, vfx: [...glove(1, -4), BEAK], ms: 360 },
+      { ...LF(2, -3), head: [0, -1], band: -1, lean: -1, blink: 1, vfx: [...glove(1, -4), BEAK, ["dots", "#2a0a0a", 15, 13, 16, 13]], ms: 520 },
+      { ...LF(2, -3), head: [0, -1], band: -1, lean: -1, blink: 1, vfx: [...glove(1, -4), BEAK], ms: 360 },
       { moves: [...LS(0, -2), ...RS(0, -2)], ms: 120 }, { ...SINK(1), ms: 120 }, { blink: 1, ms: 120 }, { ms: 500 },
     ] },
     // Editing, in profile: he splits a log on the ground before him, the axe over his head and down; chips fly.
     edit: { loop: true, frames: [
-      { ...SSW(21, 10, -115), lean: -1, band: -1, vfx: log(36, 43), ms: 240 },
+      { ...SSW(9, 13, -120), lean: -1, band: -1, vfx: log(36, 43), ms: 240 },
       { ...SSW(30, 25, 60), lean: 1, ...SINK(2), legs: [SNL(1, 0)], vfx: [...log(36, 43, 1), ["dots", "#ab8456", 35, 39, 40, 38, 43, 41]], ms: 110 },
       { ...SSW(30, 25, 60), lean: 1, ...SINK(1), legs: [SNL(1, 0)], vfx: log(36, 43, 1), ms: 200 },
-      { ...SSW(21, 10, -115), lean: -1, band: -1, vfx: log(36, 43, 1), ms: 220 },
+      { ...SSW(9, 13, -120), lean: -1, band: -1, vfx: log(36, 43, 1), ms: 220 },
       { ...SSW(30, 25, 60), lean: 1, ...SINK(2), legs: [SNL(1, 0)], vfx: [...log(36, 43), ["dots", "#ab8456", 34, 38, 39, 37, 44, 40, 37, 36]], ms: 110 },
       { ...S, head: [1, 1], blink: 1, vfx: log(36, 43), ms: 300 },
     ] },
@@ -285,7 +287,7 @@
   const wrap = (n) => [0, 1, 2, 3].slice(0, n).flatMap((i) => [["dots", CHAIN, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? [] : [6 + 2 * k, 14 + i * 5 + (k >> 1)])).flat()],
     ["dots", IRON, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? [6 + 2 * k, 14 + i * 5 + (k >> 1)] : [])).flat()]]);
   const glass = (x, y, k) => pix(x, y, ["wwwww", ".aaa.", "..a..", ".a.s.", "wwwww"].map((r, i) => (i === 1 && k > 1 ? ".a.a." : i === 3 && k > 1 ? ".aaa." : r)), { w: "#5e4024", a: AMBER, s: AMBER });
-  const HOOD = { h: "#2a2228", H: "#3a3036", n: "#2a2228", p: "#3a3036", P: "#3a3036" };
+  const HOOD = { h: "#4a3322", H: "#74533a", n: "#4a3322", p: "#74533a", P: "#4a3322", d: "#24180f", O: "#4a3322", o: "#74533a" };
   // His crew at the gallows' foot: the crow from his pauldron, a rat that carries off the crumbs, and a
   // death's-head moth drawn to the lantern on his post.
   const RAT = { r: "#6a6070", R: "#8a8090", k: "#1a1418", p: "#d89aa0" };
@@ -320,7 +322,7 @@
     yawn: { loop: false, frames: [
       { ...LF(15, 12), head: [-1, 0], blink: 1, ms: 300 },
       { ...LF(16, 11), head: [-1, 0], blink: 1, ms: 200 },
-      { head: [0, -2], band: -1, blink: 1, moves: LS(0, -1), vfx: [BEAK, ["dots", BLOODL, 15, 11, 16, 11]], ms: 600 },
+      { head: [0, -1], band: -1, blink: 1, moves: LS(0, -1), vfx: [BEAK, ["dots", BLOODL, 15, 11, 16, 11]], ms: 600 },
       { lean: 1, ...SINK(1), head: [1, 2], blink: 1, ms: 900 },
     ] },
     // The user stopped him: the axe comes down and its blade bites the block; his hand comes off the haft
@@ -346,8 +348,8 @@
       { vfx: [...chainUp(2, 6), ...chainUp(37, 6), ["burst", 20, -6, 5, BLOODL], ["dots", "#ffd25a", 6, 18, 34, 14, 12, 8]], fx: [["star", 20, -8, GREEN]], recolor: RED, glow: 1, ms: 260 },
       { vfx: [mist(20, 44, 8, 12)], ms: 300 }, { ms: 400 },
     ] },
-    // The checks failed: sirens. He pulls the hood right down over his face and stands stock still, as a
-    // headsman does on the scaffold: no one here, only the hood.
+    // The checks failed: sirens. He folds his wings round his head and stands stock still, as an
+    // executioner does on the scaffold: no one here, only feathers.
     cops: { loop: true, frames: [0, 1, 2, 3, 4, 5].map((k) => ({ ...LF(14, 6), recolor: HOOD, blink: k === 3 ? 0 : 1,
       vfx: [...glove(13, 5), ...(k === 3 ? [["dots", "#ff4a3a", 13, 8, 18, 8]] : []), ["dots", k % 2 ? SIREN : COP, 0, 0, 1, 0, 0, 1, 1, 1], ["dots", k % 2 ? COP : SIREN, 38, -2, 39, -2, 38, -1, 39, -1]],
       fx: k ? [] : [["bang", 22, -8, SIREN]], ms: 200 })) },

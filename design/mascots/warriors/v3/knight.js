@@ -12,16 +12,12 @@
   const STEEL = "#dfe6ee", STEEL2 = "#bcc6d2", SPARK = "#ffd25a", EMBER = "#ffb347", HOT = "#ffe7a0", WHITE = "#ffffff";
   const DIM = "#a8742a", OUT = "#3a2418", RAGE = "#ff3a2a", AMBER = "#ffb040", RED = "#c8402a", GREEN = "#7ad86a";
   const COP = "#3a6aff", SIREN = "#ff4a5a", CROW = "#2a2630", CROW2 = "#6a6478", BONE = "#e8e0c8", DIRT = "#8a7a5a";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   const EYES = (c) => ({ recolor: { y: c } });
 
   // His arms: a plate arm (3 px, a step lighter than his iron) and a gauntlet; `up` shows the palm. A
   // drawn arm takes the hanging one's place in his "bare" view.
-  const arm = (sx, sy, cols) => (x, y, up) => ({ drop: { chars: "AG", rows: [16, 22], cols }, draw: [["sleeve", sx, sy, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const arm = (sx, sy, cols) => gloveArm("plateS", "iron")(sx, sy, { chars: "AG", rows: [16, 22], cols });
   const LH = arm(6, 15, [4, 8]), RH = arm(20, 15, [18, 22]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
   const RESTL = [6, 21], RESTR = [20, 21];
@@ -30,27 +26,14 @@
   const SW = (hx, hy, ang, one) => ({ side: "bare", hide: "sgq", drop: { chars: "AG", rows: [16, 22], cols: one ? [18, 22] : [4, 22] },
     draw: [...(one ? [] : [["sleeve", 6, 15, hx - 1, hy, "plateS", null, 1]]), ["sleeve", 20, 15, hx, hy, "plateS", null, 1], ["weapon", hx, hy, ang], ["fist", hx, hy, "iron"]] });
   // The far gauntlet off the pommel while the near one keeps it (his drawn view, sword planted).
-  const RHD = (x, y, up) => ({ drop: { chars: "m", rows: [16, 19], cols: [16, 24] }, draw: [["sleeve", 20, 15, x, y, "plateS", null, 1], ["glove", x, y, "iron", up]] });
+  const RHD = gloveArm("plateS", "iron")(20, 15, { chars: "m", rows: [16, 19], cols: [16, 24] });
   const VISOR = (dy) => ({ lift: { chars: "v", rows: [5, 10], dy } });
 
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }, and clips eased between them.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const step = (a, b) => F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, 0.5, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, 0.5, RESTR) : undefined, head: a.head, ms: 80 });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(step(prev, k));
-      const { in: _n, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => [step(a, b)]);
 
   // Props.
   const MAP = { r: "#6b4a2a", p: "#e8dcb8", l: "#a08a60", x: "#c8402a" };

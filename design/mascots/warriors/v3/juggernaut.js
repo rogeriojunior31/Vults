@@ -35,7 +35,7 @@
   WEAPONS[NAME] = { name: "maul", chars: "xmqZM", cols: [19, 29], pivot: [25.5, 21.75], angle: 90 };
 
   ANIM[NAME] = {
-    head: { chars: "hHwEPpuOo", rows: [0, 6] }, eyes: { chars: "E", to: "w" }, glow: { E: ICE }, top: [10, -7],
+    head: { chars: "hHwEPpuOoGg", rows: [0, 6] }, eyes: { chars: "E", to: "w" }, glow: { E: ICE }, top: [10, -7],
     gear: { chars: "xmqZMn", rows: [10, 35], cols: [19, 29] },
     // Lifts the boulder a hand's breadth and drops it: the ground jumps, snow flies off it.
     work: [
@@ -122,17 +122,18 @@
   // lands on his back end, and the snow on the slope above lands on him.
   const STUCK = { gear: [0, 1] };
   const SAT = { ...STUCK, sink: { by: 5, keep: "xmqZMn", carry: 0 } };
+  // dx -1.5 scales to -2 at his size: at -2 (-3 scaled) his left column falls out of the tile.
   FAIL[NAME] = [
     { ...swing(22.5, 10, -120), ms: 200 },
     { dy: 1, ...STUCK, vfx: [...snow(25, 33, 2), ["dots", ROCKD, 20, 34, 30, 34]], ms: 120 },
     { ...STUCK, lean: -1, dx: -1, ms: 220 },
-    { ...STUCK, lean: -1, dx: -2, fx: [["vein", 16, -4]], ms: 200 },
+    { ...STUCK, lean: -1, dx: -1.5, fx: [["vein", 16, -4]], ms: 200 },
     { ...STUCK, lean: -1, dx: -1, ms: 160 },
-    { ...SAT, dx: -2, vfx: [["puff", 6, 34, 1], ["puff", 16, 34, 1]], ms: 160 },
-    { ...SAT, dx: -2, vfx: snow(10, -6, 4), ms: 110 },
-    { ...SAT, dx: -2, vfx: [...snow(10, 2, 5, 1)], ms: 110 },
-    { ...SAT, dx: -2, blink: 1, vfx: [...CAP(3), ...snow(10, 6, 3)], ms: 200 },
-    ...DOWN(9, 2, { ...SAT, dx: -2, vfx: CAP(3) }),
+    { ...SAT, dx: -1.5, vfx: [["puff", 6, 34, 1], ["puff", 16, 34, 1]], ms: 160 },
+    { ...SAT, dx: -1.5, vfx: snow(10, -6, 4), ms: 110 },
+    { ...SAT, dx: -1.5, vfx: [...snow(10, 2, 5, 1)], ms: 110 },
+    { ...SAT, dx: -1.5, blink: 1, vfx: [...CAP(3), ...snow(10, 6, 3)], ms: 200 },
+    ...DOWN(9, 2, { ...SAT, dx: -1.5, vfx: CAP(3) }),
   ];
 
   // Hello: the maul raised high in one hand, snow sliding off it, and a slow nod.
@@ -273,11 +274,7 @@
     // The free hand out of the drawing, on a drawn arm from his left shoulder; snow in it if asked.
     const LD = (hx, hy, full) => ({ drop: [{ chars: "fFbrnN", rows: [16, 34], cols: [0, 6] }], draw: [["limb", 3, 17, hx, hy, 5, "yak", "leather"]], vfx: mitt(hx - 1, hy - 1, full ? SNOW : null) });
     const SW = (hx, hy, ang) => ({ drop: { chars: "xmqZMn", cols: [25, 39] }, draw: [["limb", 29, 16, hx, hy, 5, "yak", "leather"], ["weapon", hx, hy, ang], ["fist", hx + 0.5, hy + 0.5, "leather"]] });
-    const P = (...ps) => ps.reduce((a, p) => {
-      const o = { ...a, ...p };
-      for (const k of ["moves", "legs", "drop", "draw", "vfx", "fx"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-      return o;
-    }, {});
+    const P = mergeOf(["moves", "legs", "drop", "draw", "vfx", "fx"]);
     // Frost off the beak's tip (16, 12), drifting up and away.
     const fog = (k) => [["dots", BREATH, 17 + k, 13 - k, 18 + k, 12 - k, 19 + k, 13 - k], ...(k > 1 ? [["dots", SNOWD, 20 + k, 11 - k]] : [])];
     const fall = (seed, n = 7, y0 = -7, y1 = 30) => ["dots", SNOW, ...Array.from({ length: n }, (_, k) => [Math.round(h01(k, seed) * 42) - 1, Math.round(y0 + h01(seed, k + 3) * (y1 - y0))]).flat()];
@@ -605,6 +602,99 @@
         vfx: [fall(90 + k, 8), ["dots", ROCK, 4 + k * 7, -3 + k * 5, 33 - k * 6, 2 + k * 4], ...(k % 2 ? [] : snow(21, 46, 2))], fx: [B(15, -8)], ms: 180 })) },
       // His crew in the snow beside him: the leopard cub, then the yak calf, then the pika.
       crew1: crewClip(1), crew2: crewClip(2), crew3: crewClip(3),
+    });
+    // His wings. Under the armour he is still the great bird: folded wings that hang to his knees, bare
+    // grey legs and talons. Here the wings open, drawn under him (under: a picture beneath the body), so
+    // his horns and shoulders stay in front of them: raised and spread in the sun, as the real bird
+    // sunbathes after a cold night; mantled in a threat; lifted in the roar; beating in the take-off.
+    const WINGC = { W: "#22180f", Y: "#3e2e20", y: "#6e553c", v: "#8e7356", S: SNOW, s: SNOWD };
+    // A wing as rows: the leading edge rises from the root (w-1, root) to the wrist (0, 0); below the
+    // root the primaries hang, ragged at the tips. Snow lies on the leading edge.
+    const wingRows = (w, h, root, snowy = 1) => Array.from({ length: h }, (_, y) => {
+      const r = y <= root ? Math.round((y / root) * (w - 1)) : Math.max(1, w - 1 - Math.round(((y - root) * (w - 1)) / (h - root)));
+      return Array.from({ length: w }, (_, x) => {
+        if (x > r) return ".";
+        if (y >= h - 3 && (x + y) % 2) return ".";
+        const d = r - x;
+        if (y <= root && d === 0) return snowy ? (y % 3 ? "S" : "s") : "v";
+        if (y <= root + 1 && d <= 2) return d === 1 ? "v" : "y";
+        return x % 2 ? "Y" : "W";
+      }).join("");
+    });
+    const flip = (rows) => rows.map((r) => [...r].reverse().join(""));
+    // Front: both wings up and out behind the horns. open 2 is spread to the full, 1 is half (mantled).
+    const WF = (open, snowy = 1) => {
+      const rows = open > 1 ? wingRows(12, 30, 9, snowy) : wingRows(10, 22, 7, snowy);
+      const y0 = open > 1 ? -8 : -2;
+      return [...pix(-2, y0, rows, WINGC), ...pix(open > 1 ? 22 : 24, y0, flip(rows), WINGC)];
+    };
+    // Front, one wing: the left, lifted to wave.
+    const WL = (open) => pix(-2, open > 1 ? -8 : -2, open > 1 ? wingRows(12, 30, 9) : wingRows(10, 22, 7), WINGC);
+    // Profile: the near wing raised up and back over his back (up 2), or swept down (down: 1).
+    const WS = (up) => (up ? pix(-2, up > 1 ? -8 : -3, up > 1 ? wingRows(16, 34, 15) : wingRows(13, 26, 10), WINGC)
+      : pix(-2, 12, ["......WW", ".....WYW", "....WYWY", "...WYWYW", "..WYWYWY", ".WYWYWYW", "WYWYWYW.", "WYWYWY..", "W.W.W...", "W.W....."], WINGC));
+    // The folded wings move as one: a shrug lifts their tips; in profile the folded wing on his back.
+    const FW = (dx, dy) => [{ rows: [29, 40], cols: [0, 6], chars: "WY", dx, dy }, { rows: [29, 40], cols: [25, 31], chars: "WY", dx: -dx, dy }];
+    const SFW = (dx, dy) => [{ rows: [14, 40], cols: [0, 8], chars: "WY", dx, dy }];
+    // Snow shaken off the wings.
+    const wsnow = (s, side) => ["dots", SNOW, ...Array.from({ length: 8 }, (_, k) => [Math.round(h01(k, s) * (side ? 16 : 46)) - 4, Math.round(h01(s, k + 1) * 14) - 8]).flat()];
+    const withUnder = (f, under) => ({ ...f, under: [...(f.under ?? []), ...under] });
+
+    // Idle: the old idle, and now and then a shrug of the folded wings, the snow sliding off their tips.
+    IDLE[NAME] = idleOf([
+      { band: -1, vfx: fog(0), ms: 320 }, { vfx: fog(2), ms: 300 }, { vfx: fog(4), ms: 240 },
+      { ...RH(0, -2), ms: 200 }, { ...RH(0, 0), dy: 1, vfx: snow(34, 46, 1), ms: 120 },
+      { vfx: [["dots", SNOW, 16, -4]], ms: 240 }, { vfx: [["dots", SNOW, 16, 4]], ms: 240 },
+      { head: [0, 1], vfx: [["dots", SNOW, 16, 13]], ms: 360 }, { head: [0, 1], blink: 1, vfx: [["dots", SNOW, 16, 13]], ms: 140 },
+      { head: [1, -1], vfx: [...snow(19, 12, 1), ...fog(2)], ms: 200 },
+      { moves: [...FW(-1, -2), ...LS(0, -1), ...RS(0, -1)], band: -1, ms: 180 },
+      { moves: [...FW(-1, -1)], vfx: [["dots", SNOW, 0, 38, 2, 40, 30, 38, 28, 41]], ms: 140 },
+      { vfx: [["dots", SNOWD, 0, 44, 30, 45]], ms: 200 },
+      { moves: LS(0, -1), lean: -1, legs: [RL(0, -1)], ms: 260 }, { lean: 1, moves: RS(0, -1), legs: [LL(0, -1)], ms: 260 },
+    ]);
+
+    // Avalanche: as he heaves the boulder up, the wing on his back flares open with it; it sweeps down
+    // with the blow and folds again as the snow rolls away.
+    ACTIONS[NAME] = ACTIONS[NAME].map((f, i) => (i < 2 ? withUnder(f, [...WS(2), ...(i ? [wsnow(3, 1)] : [])])
+      : i === 2 ? withUnder(f, WS(1))
+      : i === 3 ? withUnder(f, WS(0)) : f));
+
+    // Done: the wings come up wide behind the roar.
+    DONE[NAME] = DONE[NAME].map((f, i) => (i === 4 || i === 5 ? withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)] }, WF(2)) : i === 6 ? withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)] }, WF(1, 0)) : f));
+
+    // Hello: the boulder up in one hand, and he waves with a wing.
+    HELLO[NAME] = [
+      { ...SW(30, 18, -95), ms: 160 },
+      { ...SW(30, 17, -95), moves: [FW(0, 30)[0]], under: WL(1), vfx: [...snow(28, -6, 2)], ms: 220 },
+      { ...SW(30, 17, -95), moves: [FW(0, 30)[0]], under: WL(2), vfx: [wsnow(4)], ms: 240 },
+      { ...SW(30, 17, -95), moves: [FW(0, 30)[0]], under: WL(1), vfx: [fall(4, 5, -6, 14)], ms: 220 },
+      { ...SW(30, 17, -95), moves: [FW(0, 30)[0]], under: WL(2), vfx: [fall(5, 5, 4, 28)], ms: 240 },
+      { ...SW(30, 18, -95), head: [0, 2], band: 1, ms: 360 },
+      { ...SW(30, 18, -95), head: [0, 1], blink: 1, ms: 120 }, { ms: 500 },
+    ];
+
+    Object.assign(UNIQUE[NAME], {
+      // Sun: he spreads both wings wide and turns his face up to it, as the real bird does to warm
+      // itself after a night in the snow; the snow on him and on his wings melts and drips away.
+      sun: { loop: true, frames: UNIQUE[NAME].sun.frames.map((f, k) => withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)] },
+        [...WF(2, k < 2 ? 1 : 0), ...(k < 4 ? [["dots", "#a8c8e8", -1, 4 + k * 4, 41, 5 + k * 4]] : [])])) },
+      // Threat: the wings mantled, half open behind him; the boulder up, eyes like ice, frost off the beak.
+      threat: { loop: true, frames: UNIQUE[NAME].threat.frames.map((f) => withUnder(f, WS(1))) },
+      // Preening: he opens his wings and shakes them out; the snow flies off them every way.
+      preen: { loop: false, frames: UNIQUE[NAME].preen.frames.map((f, i) => (i >= 1 && i <= 4
+        ? withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)], vfx: [...(f.vfx ?? []), wsnow(10 + i)] }, WF(i % 2 ? 1 : 2, 0)) : f)) },
+      // Startled: the wings jerk half open.
+      startle: { loop: false, frames: UNIQUE[NAME].startle.frames.map((f, i) => (i < 2 ? withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)] }, WF(1)) : f)) },
+      // Flying: the take-off is a bird's now: a crouch, and the wings beat, down and up, as he heaves into
+      // the air; he lands like an avalanche, wings out to break it.
+      fly: { ...UNIQUE[NAME].fly,
+        frames: UNIQUE[NAME].fly.frames.map((f, i) => (i < 2 ? withUnder(f, WS(1))
+          : withUnder(f, i % 2 ? WS(0) : WS(2)))),
+        land: UNIQUE[NAME].fly.land.map((f, i) => (i < 2 ? withUnder(f, WS(2)) : f)) },
+      // The checks passed: wings up wide under the burst of snow.
+      celebrate: { loop: false, frames: UNIQUE[NAME].celebrate.frames.map((f, i) => (i >= 3 && i <= 4 ? withUnder({ ...f, moves: [...(f.moves ?? []), ...FW(0, 30)] }, WF(2)) : f)) },
+      // Hidden from the sirens: the wings fold round him too, and the snow takes them.
+      cops: { loop: true, frames: UNIQUE[NAME].cops.frames.map((f) => ({ ...f, recolor: { ...f.recolor, W: SNOWD, Y: SNOW } })) },
     });
   }
 }

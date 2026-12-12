@@ -44,12 +44,7 @@
     const h = [hide, s.hide].filter(Boolean).join("");
     return P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, hat ? HAT(hat) : {}, s.vfx ? { vfx: s.vfx } : {}, rest, h ? { hide: h } : {});
   };
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const ease = (t) => t * t * (3 - 2 * t);
   const go = (a, b, n, ms = 80) => Array.from({ length: n }, (_, i) => {
     const t = ease((i + 1) / (n + 1));
@@ -59,16 +54,7 @@
   });
   // A clip from key poses: each key's `in` is how many in-betweens lead to it (from the one before;
   // the first key's from the last, when it loops).
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: the quick draw. He fans the hammer with the flat of his other hand: three shots in a breath,
   // three flashes; then he blows the smoke off the barrel and the straw stands up.
@@ -451,6 +437,4 @@
   HEADS[NAME] = { rows: [
     "...hhh...", "hhhhhhhhh", "..FFFFF..", ".ffkekbbb", ".ffffbbbB", "...RHR...",
   ], pal: { h: "#7e4e26", F: "#3a3a2a", f: "#5a5a44", k: INK, e: "#e8a030", b: "#e8d8b0", B: "#8a7a5a", R: "#b82e2a", H: "#b82e2a" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

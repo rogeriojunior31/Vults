@@ -3,11 +3,7 @@
 const GK = (() => {
   const BRASS = "#e8b84a", BRASS2 = "#fff1a8", FLASH = "#ffd25a", WHITE = "#fff6c8", SMOKE = "#9a9aa4", SMOKE2 = "#6e6e78", EMBER = "#ff7a2a";
   const RED = "#dc4a3a", CASH = "#5a9a50", CASH2 = "#8ac878", GOLD = "#f2cc5a", INK = "#141218";
-  const P = (...ps) => ps.reduce((a, p) => {
-    const o = { ...a, ...p };
-    for (const k of ["drop", "draw", "vfx", "fx", "moves", "legs"]) if (a[k] || p[k]) o[k] = [].concat(a[k] ?? [], p[k] ?? []);
-    return o;
-  }, {});
+  const P = mergeOf(["drop", "draw", "vfx", "fx", "moves", "legs"]);
   // A muzzle flash at (x, y), pointing right; big for a shotgun or a launcher.
   const flash = (x, y, big) => big
     ? [["dots", FLASH, x, y - 1, x, y + 1, x + 1, y - 2, x + 1, y + 2, x + 2, y, x + 3, y, x + 1, y], ["dots", WHITE, x, y, x + 1, y - 1, x + 1, y + 1, x + 2, y - 1, x + 2, y + 1]]

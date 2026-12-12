@@ -379,20 +379,37 @@ The Vults Warriors (Settings → Flock → Type) are drawn whole in a design pag
 folder and nothing else; the Type control, the specialists' and routines' editors, Zeca's looks and
 the core (`crates/core/build.rs` reads the same `cast.json`) all list it from there.
 
+The folder is also a pack: its `pack.json` pins `cast.json` and every sheet by SHA-256
+(`crates/packs` reads it). The app builds each pack in, compressed (`app/build.rs`), and serves a
+sheet to the UI only after checking it against its pin and the size caps (`cast_sheet`,
+`app/src/packs.rs`), the same checks a pack from outside will get. A sheet that fails them is never
+drawn: the bird stays in its place. The Warriors' exporter writes `pack.json`, and
+`check-warriors` fails when it is out of date; a `pack.json` that does not read stops the build.
+A re-exported sheet reaches a running `npm run tauri dev` only once the app rebuilds (save any Rust
+file or restart it): the sheets are in the binary, not in Vite's reach.
+
 - `cast.json` holds the cast's `id` and `label`, `crowns` (whether its oldest session becomes the
   king vulture), its `groups` (the Warriors' eras) and its `members`: each one's `id` (its sheet's
   file name), `look` (stored in a profile's or Zeca's look), `species` (the flock's species it
   stands for), `group` and `label`. The labels are English and need their translations in
-  `ui/src/i18n/`, like any sentence.
+  `ui/src/i18n/`, like any sentence. The Warriors' members are written by their exporter from the
+  page's sources. `retired` lists the looks a cast no longer has, each with `now`, the member in its
+  place (without it, the bird, bare): a profile saved with one still loads. A look id is saved, so it is
+  never a member's again; `build.rs` refuses a cast that breaks this, or whose `now` is not a member.
 
 - The page's exporter writes one JSON per character (`DrawnSheet` in `ui/src/character/drawn/sheet.ts`):
   the drawing as made, a `small` copy resampled to 32 rows over the wire (the island's pill holds 33),
   every clip the island plays, `plan`, `subagent` and `web` (a bird has none and plays `read` or
   `search`: `NEAREST_STEP` in `ui/src/character/director.ts`), the later clips a character has
   (`heavy` over its step when the context is 85% full, `waiting` at a usage limit, where a bird
-  sleeps, `yawn` for its doze, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
+  sleeps, `yawn` for its doze, `crew1` to `crew3` while its subagents run, its company working beside it, one for each, up to three, and `stumble`, `stopped`, `celebrate`, `cops` and `hurry`, not played yet), `takeoff` and `land` when it turns into a bird to fly, and `bird`, the
   flight parts of that bird drawn its own way. `node design/mascots/warriors/v3/export.mjs` writes the
-  warriors' into `ui/src/character/casts/warriors/`.
+  warriors' into `ui/src/character/casts/warriors/`. The clip names are in one list,
+  `ui/src/character/drawn/clips.json`, which the exporter, its checks and the core's tests read.
+- `node scripts/check-warriors.mjs` (CI) runs the page's sources headless and fails on a missing clip, a
+  frame with no time, an effect or mark the page cannot draw, a cell with no colour, a body cut by
+  its tile, a weapon that changes between frames, or a sheet that is not what the sources make now.
+  Frames that predate it are listed in `scripts/warriors-baseline.json`, to fix and never to grow.
 - `drawnPack` (`ui/src/character/drawn/pack.ts`) lists the characters and loads each sheet on first
   use; the bird stands in until it arrives, and `onReady` tells a page to draw again.
   `ui/src/character/casts/index.ts` makes a pack of each cast folder; pages ask it what a figure is
@@ -403,6 +420,28 @@ the core (`crates/core/build.rs` reads the same `cast.json`) all list it from th
   the page has no clip for borrows its nearest (a doze is its yawn or its sleep, a wake its hello).
 - The director plays `takeoff` before a flight and `land` after it; in the air it is its own bird,
   with the wingbeats of its species.
+
+### A cast from a folder
+
+With the Lab *Packs from a folder* on, **Settings → Flock** has **Install a cast from a folder**: a
+cast made outside the app, as a pack, joins the Type list without a new build. The folder holds a
+`pack.json` (kind `character`) and the files it pins. Before anything is shown, the app reads the
+whole pack and checks it (`app/src/user_packs.rs`): every file against its pin and the caps, no link or junction on the
+way to a file, an id that is not a built-in pack's, and its `cast.json` (`crates/packs`,
+`character.rs`): the cast's id is the pack's, each member's look is `<pack id>-<member id>` and its
+sheet is `<member id>.json`, plain labels, no `retired` list. The core then refuses a cast or a
+look another cast already has (`vults_core::flock::check_cast`). The card shows the title, the author,
+the license, the members and the size; **Install** copies only the checked bytes to
+`<data>/packs/<id>/<version>/`, whole or not at all (a step that fails takes the copy away, so the
+install can be tried again), keeps the consent to that exact `pack.json` and a line in the audit
+log, and the cast joins every open window at once. At each start the installed packs are checked
+again, before the settings are read; one that no longer checks, or whose consent is gone, is left out
+and its saved looks fall back to the bird. A pack's labels are its own words: no catalog translates
+them. Removing or updating a pack is not built yet.
+
+`design/mascots/natal/` is such a pack, drawn on the Warriors' engine and kept out of the app: its
+`bodies.js` and `clips.js` are the three Christmas vultures, and `node design/mascots/natal/export.mjs`
+checks every clip as `check-warriors` does and writes the pack to `design/mascots/natal/pack/`.
 
 ## Where the art lives
 

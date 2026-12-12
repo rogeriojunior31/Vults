@@ -26,7 +26,7 @@ export interface Pack<M extends Member> {
   onReady(fn: () => void): () => void;
 }
 
-/** `loaders`: from `import.meta.glob("./*.json", { import: "default" })` next to the sheets, named by id. */
+/** `loaders`: each member's sheet by `./<id>.json` (casts/index.ts asks the app for it). */
 export function drawnPack<M extends Member>(members: readonly M[], loaders: Record<string, () => Promise<DrawnSheet>>): Pack<M> {
   const looks = new Map(members.map((m) => [m.lookId, m]));
   const species = new Map(members.map((m) => [m.species, m]));
@@ -44,7 +44,8 @@ export function drawnPack<M extends Member>(members: readonly M[], loaders: Reco
         sets.set(m.id, wear(sheet, speciesSet(sheet.bird?.species ?? m.species)));
         for (const fn of [...waiting]) fn();
       },
-      () => void loading.delete(m.id),
+      // Refused or unreadable: the bird stays for this run. Trying again would ask on every frame.
+      (e) => console.warn(`${m.id}: its sheet did not load`, e),
     );
     loading.set(m.id, p);
     return p;

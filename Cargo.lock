@@ -7335,6 +7335,8 @@ dependencies = [
 name = "vults-app"
 version = "0.1.10"
 dependencies = [
+ "brotli",
+ "brotli-decompressor",
  "futures-util",
  "gtk",
  "qrcode",
@@ -7365,6 +7367,7 @@ dependencies = [
  "vults-ipc",
  "vults-link",
  "vults-media",
+ "vults-packs",
  "vults-peer",
  "vults-platform",
  "vults-protocol",
@@ -7431,6 +7434,7 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "vults-core",
+ "vults-packs",
  "vults-peer",
  "vults-secrets",
 ]
@@ -7519,6 +7523,16 @@ dependencies = [
  "tokio",
  "windows",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "vults-packs"
+version = "0.1.10"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
 ]
 
 [[package]]

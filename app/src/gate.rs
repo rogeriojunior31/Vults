@@ -188,7 +188,8 @@ pub fn budget(feature: &str) -> usize {
         VOICE_CONSULTATION => VOICE_CONSULTATION_BUDGET,
         VOICE_CODEX_CONSULTATION => VOICE_CODEX_CONSULTATION_BUDGET,
         meeting_assets::FEATURE => meeting_assets::BUDGET,
-        "github" | "gitlab" | "gitea" => CONNECTOR_BUDGET,
+        // Built-in or from a pack: the connectors' registry says, not a list here.
+        f if vults_connectors::is_connector(f) => CONNECTOR_BUDGET,
         _ => 0,
     }
 }

@@ -17,7 +17,7 @@
 
   // His arms in the velvet sleeves (a step lighter than the coat, 3 px), bare fists with gold rings;
   // `up` shows the palm. A drawn arm takes the place of the drawn one, and of whatever it held.
-  const arm = (sx, sy, drop) => (x, y, up) => ({ drop, draw: [["sleeve", sx, sy, x, y, "velvetArm", null, 1], ["glove", x, y, "leather", up]] });
+  const arm = gloveArm("velvetArm", "leather");
   const LH = arm(5, 11, [{ chars: "a", rows: [19, 19], cols: [6, 17], to: "c" }, { chars: "PQHV", rows: [19, 23], cols: [17, 26] }, { chars: "AH", rows: [10, 21], cols: [3, 5] }]);
   const RH = arm(20, 11, [{ chars: "aPQVH", rows: [12, 18], cols: [20, 29] }, { chars: "AH", rows: [10, 21], cols: [20, 23] }]);
   const BARE = { side: "bare" }, FRONT = { side: "front" };
@@ -34,27 +34,13 @@
   // A key pose: { view, lh, rh: [x, y, up], ...any frame field }; `go` makes the in-betweens. His are
   // slow and smooth: three or four in-betweens into a pose, then the hold.
   const F = ({ view, lh, rh, ...rest }) => P(view ?? {}, lh ? LH(...lh) : {}, rh ? RH(...rh) : {}, rest);
-  const mix = (a, b, t, rest) => {
-    if (!a && !b) return undefined;
-    const p = a ?? rest, q = b ?? rest;
-    if (typeof p === "number" || typeof q === "number") return Math.round((p ?? 0) + ((q ?? 0) - (p ?? 0)) * t);
-    return [Math.round(p[0] + (q[0] - p[0]) * t), Math.round(p[1] + (q[1] - p[1]) * t), t < 0.5 ? p[2] : q[2]];
-  };
+  const mix = mixPose;
   const go = (a, b, n, ms = 60) => Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
     return F({ view: a.view, lh: a.lh || b.lh ? mix(a.lh, b.lh, t, RESTL) : undefined, rh: a.rh || b.rh ? mix(a.rh, b.rh, t, RESTR) : undefined,
       head: mix(a.head, b.head, t, [0, 0]), ms });
   });
-  const keys = (loop, ks) => {
-    const out = [];
-    ks.forEach((k, i) => {
-      const prev = i ? ks[i - 1] : loop ? ks.at(-1) : null;
-      if (prev && k.in) out.push(...go(prev, k, k.in, k.inMs));
-      const { in: _n, inMs: _m, ...pose } = k;
-      out.push(F(pose));
-    });
-    return { loop, frames: out };
-  };
+  const keys = (loop, ks) => keyFrames(loop, ks, F, (a, b) => go(a, b, b.in, b.inMs));
 
   // Attack: both gold pistols, one after the other, the brass flying; then a glint runs down each.
   ACTIONS[NAME] = [
@@ -374,6 +360,4 @@
   HEADS[NAME] = { rows: [
     "..RRRR...", ".RRRRRR..", "RRffffff.", ".fZSSZbb.", ".ffffZbbB", "...FHF...",
   ], pal: { R: "#d83a2a", f: "#6a7486", Z: GOLD, S: "#0e0e12", b: "#2b2a33", B: "#3e3632", F: "#e6e6ec", H: "#e6e6ec" } };
-  const war = WARRIORS.find((w) => w.name === NAME);
-  UNIQUE[NAME].fly = transformFly(war, UNIQUE[NAME].fly.frames);
 }

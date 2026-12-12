@@ -1,7 +1,7 @@
 import { Bridge, type ZecaSpeaks } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
 import { LOOK_GROUPS } from "../../../character/looks";
-import { CASTS, figureSet, memberByLook, onFigureReady, setCast, VULTS, type CastId, type CastMember } from "../../../character/casts";
+import { CASTS, figureSet, loadUserCasts, memberByLook, onFigureReady, setCast, VULTS, type CastId, type CastMember } from "../../../character/casts";
 import { drawFrame, FrameCache, frameAt, type Frame, type SpriteSet } from "../../../character/sprites";
 import { perchOf } from "../../../character/zeca";
 import { el } from "../../../dom";
@@ -146,7 +146,7 @@ export function zecaOnRow(ctx: SettingsPageContext): HTMLElement {
 
 export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
-  setCast(state.cast);
+  setCast(state.cast); void loadUserCasts();
   redraw = () => { if (state.page === "zeca") ctx.render(); };
   // He never follows Settings → Flock → Type: a character's look makes him that one, any other keeps
   // his feathers (a black vulture until the user picks otherwise).

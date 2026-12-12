@@ -73,3 +73,18 @@ commit (`branch:owner/repo:ci-failed:<sha>`) is a new alert.
 same topic retires the older alerts, so *checks passed* does not sit next to the failure it fixed.
 Leave it `None` for news that stands alone. Every event is news to the island, even under a key it
 has shown before: a review requested again sounds again.
+
+## A connector from a pack
+
+A service whose news is "an item appeared" or "a field of an item changed" in a few JSON lists can
+be described instead of compiled: a pack of kind `connector` (`crates/packs`, `connector.rs`)
+names the API base, the lists (path, pages, JSON Pointers to each item's key, title, link and the
+fields to watch) and how a token is sent. `crates/connectors/src/declarative.rs` runs it: every GET
+goes through the gate as `pack:<id>` (`is_connector` gives it the connectors' budget), the token
+comes only from the pack's own keyring entry (`Secret::Pack`), links outside the base are dropped,
+and any malformed answer keeps the previous snapshot. A pack reaches one HTTPS host, the one its
+`net:` permission names, never a loopback name or an IP, and only while that name resolves to
+public addresses (never this computer, its network or link-local). Its lists, pages and interval fit
+in the connectors' daily budget, and it holds no logic: a connector that needs
+pagination by cursor, requests per item or rules (Gitea's reviews and checks) stays compiled in. No
+pack connector is offered yet: installing one waits for the packs' catalog.

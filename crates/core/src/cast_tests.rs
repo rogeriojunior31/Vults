@@ -1,5 +1,5 @@
 use super::*;
-use crate::looks::Outfit;
+use crate::looks::{Face, Hat, Outfit};
 
 const CASTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/character/casts");
 
@@ -11,6 +11,18 @@ fn manifests() -> Vec<serde_json::Value> {
             let text = std::fs::read_to_string(format!("{CASTS}/{}/cast.json", d.id)).expect("cast.json");
             serde_json::from_str(&text).expect("cast.json parses")
         })
+        .collect()
+}
+
+/// The clips every drawn figure must have: the island's, then the take-off and the landing.
+fn required_clips() -> Vec<String> {
+    let lists: serde_json::Value =
+        serde_json::from_str(include_str!("../../../ui/src/character/drawn/clips.json"))
+            .expect("clips.json parses");
+    ["required", "fly"]
+        .iter()
+        .flat_map(|k| lists[*k].as_array().expect("a list of clips").iter())
+        .map(|c| c.as_str().expect("a clip name").to_owned())
         .collect()
 }
 
@@ -35,36 +47,14 @@ fn every_member_is_a_species_of_the_flock_with_a_sheet_of_every_clip() {
                     .expect("sheet json");
             // Every clip the island asks a bird for (ui/src/island/behavior.ts and the scene's
             // reactions), so a step never leaves a figure standing still; doze, wake, court and fed
-            // borrow a drawn one (ui/src/character/drawn/sheet.ts).
-            for clip in [
-                "idle",
-                "think",
-                "read",
-                "search",
-                "edit",
-                "run",
-                "approval",
-                "question",
-                "done",
-                "fail",
-                "listen",
-                "speak",
-                "dance",
-                "sleep",
-                "swallow",
-                "preen",
-                "startle",
-                "sun",
-                "threat",
-                "hello",
-                "gape",
-                "signature",
-                "takeoff",
-                "land",
-            ] {
+            // borrow a drawn one (ui/src/character/drawn/sheet.ts). The list is the one the
+            // warriors' exporter and checks read (ui/src/character/drawn/clips.json).
+            for clip in required_clips() {
                 for frames in [&json["clips"], &json["small"]["clips"]] {
                     assert!(
-                        frames[clip]["frames"].as_array().is_some_and(|f| !f.is_empty()),
+                        frames[clip.as_str()]["frames"]
+                            .as_array()
+                            .is_some_and(|f| !f.is_empty()),
                         "{id}/{member}: {clip}"
                     );
                 }
@@ -155,4 +145,105 @@ fn a_retired_warrior_keeps_its_bird_bare() {
             Some(Outfit::None)
         );
     }
+}
+
+#[test]
+fn a_retired_look_is_never_a_hat_or_face() {
+    // parse tries retired looks before hats and faces: one sharing an id would hide the hat.
+    for d in DRAWN {
+        for (old, _) in d.retired {
+            assert_eq!((Hat::parse(old), Face::parse(old)), (None, None), "{old}");
+        }
+    }
+}
+
+#[test]
+fn a_replaced_warrior_becomes_the_one_in_his_place() {
+    // A profile saved with the Brass Mercenary or the Neon Hacker wears the one who took his place.
+    for (old, new) in [
+        ("warrior-mercenary", "warrior-cardsharp"),
+        ("warrior-hacker", "warrior-wing"),
+    ] {
+        assert!(Outfit::parse(new).is_some());
+        assert_eq!(
+            serde_json::from_value::<Outfit>(serde_json::json!(old)).ok(),
+            Outfit::parse(new)
+        );
+    }
+}
+
+fn looks(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(l, s)| ((*l).to_owned(), (*s).to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_packs_cast_joins_and_its_looks_are_worn_and_saved() {
+    let members = looks(&[("snowfolk-courier", "papa"), ("snowfolk-tinker", "neophron")]);
+    let cast = crate::flock::register_cast(&crate::flock::UserCast {
+        id: "snowfolk",
+        crowns: false,
+        looks: &members,
+    })
+    .expect("registers");
+    assert_eq!(Cast::parse("snowfolk"), cast);
+    assert!(Cast::all().any(|c| c == cast));
+    assert!(cast.is_drawn() && !cast.crowns());
+    assert_eq!(
+        serde_json::from_value::<Cast>(serde_json::json!("snowfolk")).ok(),
+        Some(cast)
+    );
+    let look = serde_json::from_value::<Outfit>(serde_json::json!("snowfolk-tinker")).expect("a figure");
+    assert_eq!(look, Outfit::Figure(figure("snowfolk-tinker").expect("figure")));
+    // Loaded again (a restart, a reload): it replaces itself, never a clash with itself.
+    crate::flock::register_cast(&crate::flock::UserCast {
+        id: "snowfolk",
+        crowns: false,
+        looks: &members,
+    })
+    .expect("again");
+    assert_eq!(Cast::all().filter(|c| *c == cast).count(), 1);
+}
+
+#[test]
+fn a_packs_cast_never_takes_what_is_already_worn() {
+    let ok = looks(&[("frostpack-a", "papa")]);
+    let refused = |id: &str, members: &[(String, String)]| {
+        crate::flock::check_cast(&crate::flock::UserCast {
+            id,
+            crowns: false,
+            looks: members,
+        })
+        .is_err()
+    };
+    assert!(refused("warriors", &ok), "a built-in cast's id");
+    assert!(refused("vults", &ok), "the birds' id");
+    assert!(
+        refused("frostpack", &looks(&[("warrior-knight", "papa")])),
+        "a built-in look"
+    );
+    assert!(refused("frostpack", &looks(&[("santa-hat", "papa")])), "a hat");
+    assert!(
+        refused("frostpack", &looks(&[("frostpack-a", "dodo")])),
+        "a species the flock has not"
+    );
+    assert!(
+        refused(
+            "frostpack",
+            &looks(&[("frostpack-a", "papa"), ("frostpack-a", "aura")])
+        ),
+        "one look twice"
+    );
+    assert!(refused("frostpack", &[]), "no members");
+    let first = looks(&[("otherpack-a", "papa")]);
+    crate::flock::register_cast(&crate::flock::UserCast {
+        id: "otherpack",
+        crowns: false,
+        looks: &first,
+    })
+    .expect("registers");
+    assert!(refused("thirdpack", &first), "another pack's look");
+    assert!(!refused("frostpack", &ok));
 }

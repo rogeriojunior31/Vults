@@ -3,31 +3,15 @@
 // its effects), cropped to its ink and kept once however many frames repeat it. The island draws
 // its own marks over a head, so the page's marks (fx) are left out.
 //   node design/mascots/warriors/v3/export.mjs   -> ui/src/character/casts/warriors/<id>.json (cast.json, beside them, lists the members)
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import vm from "node:vm";
+import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { SHEETS as OUT, CLIPS, EXTRA, FLY, LOOP, load, clipSet } from "./load.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, "../../../../ui/src/character/casts/warriors");
-// The same sources, in the same order, as the published page (build.sh).
-const FILES = readFileSync(join(HERE, "build.sh"), "utf8").match(/core\.js[^>]*?page\.html/)[0].split(" ").filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
-// The page's top level is `const`/`function`: one script, and its names read back from inside it.
-const src = FILES.map((f) => readFileSync(join(HERE, `${f}.js`), "utf8")).join("\n");
-const ctx = vm.createContext({ Math, JSON, console, performance: { now: () => 0 } });
-vm.runInContext(`${src}\nglobalThis.__v = { WARRIORS, ACTIONS, RUN, DONE, IDLE, SLEEP, APPROVAL, SEARCH, FAIL, HELLO, UNIQUE, ANIM, BIRDS, FLOCK, bird, FLY_DX, clips, runFrames, render, useSize, get CH() { return CH; }, get M() { return M; }, PADX };`, ctx);
-const V = ctx.__v;
-
-// Each warrior's id (the look id is `warrior-<id>`) is the last word of his name; the flock species he
-// flies as is his bird's.
-const idOf = (name) => name.split(" ").at(-1).toLowerCase();
-// The island's clips, and which of the page's clips plays each. `signature` is the warrior's attack.
-const CLIPS = ["idle", "think", "read", "search", "edit", "run", "approval", "question", "done", "fail", "listen", "speak",
-  "dance", "sleep", "swallow", "preen", "startle", "sun", "threat", "hello", "gape", "plan", "subagent", "web", "signature"];
-// The later clips, exported when a warrior has them: the island plays its nearest clip for one who
-// does not (director.ts, NEAREST_STEP).
-const EXTRA = ["heavy", "stumble", "yawn", "stopped", "waiting", "celebrate", "cops", "hurry"];
-const LOOP = new Set(["idle", "think", "read", "search", "edit", "run", "approval", "question", "listen", "speak", "dance", "sleep", "sun", "threat", "plan", "subagent", "web", "heavy", "waiting", "cops", "hurry"]);
+// The page's sources, run once; the flock species a warrior flies as is his bird's. The clip lists
+// (crew1-3 among the later ones: his company, one per running subagent) are in load.mjs.
+let V;
 // Cells for the palette ('.' is empty): ASCII, then Greek and Cyrillic letters for the effects' many tints.
 // No A, K or z: the island paints A in the agent's band colour and K, z as the line (character/edge.ts).
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).filter((c) => c !== "΢");
@@ -141,7 +125,7 @@ function small(sheet) {
 /** The page's fly, cut where the app takes over: the take-off up to the bird fully formed, and the
  *  warrior forming back out of it after the home glide. The app flies the bird between them. A
  *  frame of the flight itself is the only one with no hold (`dy`) and the body burnt away. */
-function flyEnds(fly) {
+export function flyEnds(fly) {
   const flight = (f) => !("dy" in f) && f.dissolve?.[0] === 1;
   const first = fly.frames.findIndex(flight);
   const last = fly.frames.length - 1 - [...fly.frames].reverse().findIndex(flight);
@@ -190,73 +174,110 @@ function ownBird(name, keyOf) {
   return { species: V.BIRDS[name].id, pad, parts };
 }
 
-mkdirSync(OUT, { recursive: true });
-const index = [], stillCut = [];
-for (const war of V.WARRIORS) {
-  const id = idOf(war.name), species = V.BIRDS[war.name].id;
-  const n = war.name;
-  const set = {
-    signature: { frames: V.ACTIONS[n] }, run: { frames: V.runFrames(V.RUN[n]) }, done: { frames: V.DONE[n] },
-    ...V.clips(V.ANIM[n]), idle: { frames: V.IDLE[n] }, sleep: { frames: V.SLEEP[n] }, approval: { frames: V.APPROVAL[n] },
-    search: { frames: V.SEARCH[n] }, fail: { frames: V.FAIL[n] }, hello: { frames: V.HELLO[n] }, ...(V.UNIQUE[n] ?? {}),
-  };
-  Object.assign(set, flyEnds(set.fly));
-  V.useSize(war);
-  const W = war.size?.[0] ?? 30, H = war.size?.[1] ?? 36;
-  const palette = {}, colorKey = new Map(), parts = {}, partOf = new Map(), clipsOut = {};
-  const keyOf = (c) => {
-    let k = colorKey.get(c);
-    if (!k) {
-      k = KEYS[colorKey.size];
-      if (!k) throw new Error(`${n}: more than ${KEYS.length} colours`);
-      colorKey.set(c, k); palette[k] = c;
-    }
-    return k;
-  };
-  for (const name of [...CLIPS, ...EXTRA.filter((k) => set[k]), "takeoff", "land"]) {
-    const clip = set[name];
-    if (!clip?.frames.length) throw new Error(`${n}: no ${name}`);
-    // The fly's frames stand in the middle of a wide tile: back to the warrior's own columns.
-    const shift = name === "takeoff" || name === "land" ? V.FLY_DX : 0;
-    const frames = [];
-    for (const [i, f0] of clip.frames.entries()) {
-      // Whole-warrior offsets stay in the cells: the island moves only the frame it is given.
-      const f = { ...f0, fx: [] };
-      const cw = clip.cw ?? W + 6;
-      const px = V.render(war, f, i % 2, cw);
-      const cut = fitLoose(px, cw, H);
-      if (cut) stillCut.push(`${n} ${name}#${i} +${cut}`);
-      const CH = px.length / cw;
-      let left = cw, top = CH, right = -1, bottom = -1;
-      for (let p = 0; p < px.length; p++) if (px[p]) {
-        const x = p % cw, y = Math.floor(p / cw);
-        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+/** Every warrior's sheet as the app reads it, by id, from the page's sources (`V`, from load.mjs).
+ *  `seen(name, clip, i)` hears of each frame before it is drawn (the checks count what it drops). */
+export function sheets(sources = load(), seen = () => {}) {
+  V = sources;
+  const out = new Map(), index = [], stillCut = [];
+  for (const war of V.WARRIORS) {
+    const id = war.id, species = V.BIRDS[war.name].id;
+    const n = war.name;
+    const set = clipSet(V, war);
+    Object.assign(set, flyEnds(set.fly));
+    V.useSize(war);
+    const W = war.size?.[0] ?? 30, H = war.size?.[1] ?? 36;
+    const palette = {}, colorKey = new Map(), parts = {}, partOf = new Map(), clipsOut = {};
+    const keyOf = (c) => {
+      let k = colorKey.get(c);
+      if (!k) {
+        k = KEYS[colorKey.size];
+        if (!k) throw new Error(`${n}: more than ${KEYS.length} colours`);
+        colorKey.set(c, k); palette[k] = c;
       }
-      const grid = [];
-      for (let y = top; y <= bottom; y++) {
-        let row = "";
-        for (let x = left; x <= right; x++) { const c = px[y * cw + x]; row += c ? keyOf(c) : "."; }
-        grid.push(row.replace(/\.+$/, ""));
+      return k;
+    };
+    for (const name of [...CLIPS, ...EXTRA.filter((k) => set[k]), ...FLY]) {
+      const clip = set[name];
+      if (!clip?.frames.length) throw new Error(`${n}: no ${name}`);
+      // The fly's frames stand in the middle of a wide tile: back to the warrior's own columns.
+      const shift = name === "takeoff" || name === "land" ? V.FLY_DX : 0;
+      const frames = [];
+      for (const [i, f0] of clip.frames.entries()) {
+        // Whole-warrior offsets stay in the cells: the island moves only the frame it is given.
+        const f = { ...f0, fx: [] };
+        const cw = clip.cw ?? W + 6;
+        seen(n, name, i);
+        const px = V.render(war, f, i % 2, cw);
+        const cut = fitLoose(px, cw, H);
+        if (cut) stillCut.push(`${n} ${name}#${i} +${cut}`);
+        const CH = px.length / cw;
+        let left = cw, top = CH, right = -1, bottom = -1;
+        for (let p = 0; p < px.length; p++) if (px[p]) {
+          const x = p % cw, y = Math.floor(p / cw);
+          left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+        }
+        const grid = [];
+        for (let y = top; y <= bottom; y++) {
+          let row = "";
+          for (let x = left; x <= right; x++) { const c = px[y * cw + x]; row += c ? keyOf(c) : "."; }
+          grid.push(row.replace(/\.+$/, ""));
+        }
+        const sig = grid.join("\n");
+        let part = partOf.get(sig);
+        if (!part) { part = `f${partOf.size}`; partOf.set(sig, part); parts[part] = grid; }
+        // Cells measured from the page's frame origin, the warrior's feet on row PADX-free H + M - 1.
+        frames.push({ ms: f0.ms, dx: 0, dy: 0, layers: [[part, left - V.PADX - shift, top - V.M]] });
       }
-      const sig = grid.join("\n");
-      let part = partOf.get(sig);
-      if (!part) { part = `f${partOf.size}`; partOf.set(sig, part); parts[part] = grid; }
-      // Cells measured from the page's frame origin, the warrior's feet on row PADX-free H + M - 1.
-      frames.push({ ms: f0.ms, dx: 0, dy: 0, layers: [[part, left - V.PADX - shift, top - V.M]] });
+      clipsOut[name] = { loop: LOOP.has(name), frames };
     }
-    clipsOut[name] = { loop: LOOP.has(name), frames };
+    // The palette is shared: the bird keys its colours after the clips.
+    const own = ownBird(n, keyOf);
+    // `perch`: rows from the top-left of the drawing down to the wire under the feet.
+    const full = { id, name: n, species: war.species, flockSpecies: species, era: war.era ?? 1, size: [W, H], perch: H, palette, parts, clips: clipsOut };
+    // The drawing as made, `small` where a scene has little room, and the bird it flies as.
+    const json = JSON.stringify({ ...full, small: small(full), bird: own }) + "\n";
+    out.set(id, json);
+    index.push({ id, name: n, species, frames: partOf.size, kb: Math.round(json.length / 1024) });
   }
-  // The palette is shared: the bird keys its colours after the clips.
-  const own = ownBird(n, keyOf);
-  // `perch`: rows from the top-left of the drawing down to the wire under the feet.
-  const full = { id, name: n, species: war.species, flockSpecies: species, era: war.era ?? 1, size: [W, H], perch: H, palette, parts, clips: clipsOut };
-  // The drawing as made, `small` where a scene has little room, and the bird it flies as.
-  const out = { ...full, small: small(full), bird: own };
-  const json = JSON.stringify(out);
-  writeFileSync(join(OUT, `${id}.json`), json + "\n");
-  index.push({ id, name: n, species, frames: partOf.size, kb: Math.round(json.length / 1024) });
+  return { out, index, stillCut };
 }
-console.table(index);
-// Ink joined to the body that still rises over the pill (a raised arm, a jump): drawn as made.
-if (stillCut.length) console.log(`over the pill, joined to the body: ${stillCut.length} frames`);
-if (process.env.CUT) console.log(stillCut.join("\n"));
+
+/** cast.json (`text`, as on disk) with its members written from the sources, one a line in the page's
+ *  order: id, look, the bird he flies as, era, label. The rest (the cast's name, its eras, the looks it
+ *  retired) is kept as written by hand. */
+export function castJson(V, text) {
+  const q = JSON.stringify, start = text.indexOf('"members": [\n'), end = text.indexOf("\n  ]", start);
+  if (start < 0 || end < 0) throw new Error("cast.json: no members list");
+  const rows = V.WARRIORS.map((w) => `    { "id": ${q(w.id)}, "look": ${q(`warrior-${w.id}`)}, "species": ${q(V.BIRDS[w.name].id)}, "group": ${q(String(w.era ?? 1))}, "label": ${q(`${w.name} · ${w.species}`)} }`);
+  return text.slice(0, start) + '"members": [\n' + rows.join(",\n") + text.slice(end);
+}
+
+/** pack.json for the cast's folder: every file the app serves (`cast.json` and the sheets, `texts`
+ *  by name, as written) pinned by its SHA-256, so the app checks each sheet before drawing it
+ *  (crates/packs). The rest is kept from `prev` (its version is the owner's to raise). */
+export function packJson(texts, prev) {
+  const old = prev ? JSON.parse(prev) : {};
+  const files = Object.fromEntries([...texts.keys()].sort().map((name) => [name, createHash("sha256").update(texts.get(name)).digest("hex")]));
+  const pack = {
+    schema: 1, id: "warriors", kind: "character", version: old.version ?? "1.0.0",
+    title: old.title ?? "Vults Warriors", author: old.author ?? "Vults", license: old.license ?? "MIT", files,
+  };
+  return JSON.stringify(pack, null, 2) + "\n";
+}
+
+// Run, not imported (the checks import it): the real path, so a symlink or a drive letter's case agree.
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const V = load(), { out, index, stillCut } = sheets(V);
+  mkdirSync(OUT, { recursive: true });
+  for (const [id, json] of out) writeFileSync(join(OUT, `${id}.json`), json);
+  const castFile = join(OUT, "cast.json");
+  const castText = castJson(V, readFileSync(castFile, "utf8").replace(/\r\n/g, "\n"));
+  writeFileSync(castFile, castText);
+  const texts = new Map([["cast.json", castText], ...[...out].map(([id, json]) => [`${id}.json`, json])]);
+  const packFile = join(OUT, "pack.json");
+  writeFileSync(packFile, packJson(texts, existsSync(packFile) ? readFileSync(packFile, "utf8") : null));
+  console.table(index);
+  // Ink joined to the body that still rises over the pill (a raised arm, a jump): drawn as made.
+  if (stillCut.length) console.log(`over the pill, joined to the body: ${stillCut.length} frames`);
+  if (process.env.CUT) console.log(stillCut.join("\n"));
+}

@@ -1,10 +1,12 @@
 import { Bridge } from "../../../bridge";
 import { SPECIES, speciesSet } from "../../../character/flock";
-import { CASTS, castNow, figureSet, onFigureReady, setCast, VULTS, type CastEntry, type CastMember } from "../../../character/casts";
+import { CASTS, castNow, figureSet, loadUserCasts, onCastsChanged, onFigureReady, setCast, VULTS, type CastEntry, type CastMember } from "../../../character/casts";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
 import { FLOCK_POOLS, FLOCKS } from "../flock-pools";
 import { castList, figureCard, liveFigures, splitLabel } from "../figures";
+import { labOn } from "../../../labs";
+import { packInstallCard } from "../pack-install";
 import { row, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { segmented } from "./controls";
@@ -51,10 +53,13 @@ function castRoster(cast: CastEntry): HTMLElement {
 let redraw: (() => void) | null = null;
 // A character's sheet arrived: the preview drew its bird in its place.
 onFigureReady(() => redraw?.());
+// A pack's cast joined (installed here or in another window): its Type shows at once.
+onCastsChanged(() => redraw?.());
 
 export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   setCast(state.cast);
+  void loadUserCasts();
   redraw = () => { if (state.page === "flock") ctx.render(); };
   window.clearInterval(state.previews);
   state.previews = undefined;
@@ -131,6 +136,8 @@ export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
         }),
       ),
     ),
+    // A cast from a folder (Lab): checked, shown, installed on a click; it joins Type at once.
+    ...(labOn(state.labs, "pack-folder") ? [packInstallCard(() => ctx.render())] : []),
     flockBirds(ctx),
   ];
 }

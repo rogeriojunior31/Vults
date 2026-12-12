@@ -13,6 +13,9 @@ path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# The built-in packs go in compressed (crates/packs checks them at run time).
+brotli = "9"
+vults-packs.workspace = true
 
 [dependencies]
 vults-brand.workspace = true
@@ -30,6 +33,8 @@ vults-voice = { workspace = true, features = ["meeting-assets"] }
 vults-audio.workspace = true
 vults-dictation.workspace = true
 vults-store.workspace = true
+vults-packs.workspace = true
+brotli-decompressor = "6"
 vults-link.workspace = true
 vults-relay.workspace = true
 # The pairing QR, drawn by Settings from its modules: no image format, no network.
