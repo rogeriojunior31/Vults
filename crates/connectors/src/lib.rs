@@ -7,6 +7,7 @@
 //! differences become events. The first poll ever only records a baseline.
 
 mod contained;
+pub mod declarative;
 pub mod elsewhere;
 pub mod gitea;
 pub mod github;
@@ -255,6 +256,15 @@ pub trait Connector: Send + Sync {
     /// Count actual service objects, excluding connector metadata.
     fn watching(&self, snapshot: &Snapshot) -> usize {
         snapshot.len()
+    }
+}
+
+/// Is `id` a connector's: a built-in one's, or a connector pack's (`pack:<id>`)? The gate gives
+/// these the connectors' budget, so a new connector needs no line in `app/src/gate.rs`.
+pub fn is_connector(id: &str) -> bool {
+    match id.strip_prefix("pack:") {
+        Some(pack) => vults_packs::is_id(pack),
+        None => all().iter().any(|c| c.id() == id),
     }
 }
 

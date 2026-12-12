@@ -262,6 +262,26 @@ after and comparing the JSON byte for byte).
    so it is built and checked against one.
 5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
    registry, consent and audit; port Gitea as the proof (GitHub and GitLab stay CLI-backed).
+
+   **Done (2026-12-11), the base:** a `connector` kind in `crates/packs` (`connector.rs`): the API base
+   (HTTPS, a named host, never loopback or an IP literal), the one `net:<host>` permission it must ask
+   for, a token header with `secret:<id>`, an interval of 60 s to a day, and 1 to 8 lists, each a plain
+   path and query, 1 to 5 pages and JSON Pointers to an item's key, title, link and watched fields; no
+   expression, condition or loop; lists × pages at its interval fit in 3000 requests a day, and a
+   path that pages has no `page=` of its own. The host is read with the URL standard's parser, so
+   `0x7f.1` is the IP it is and refused. `crates/connectors/src/declarative.rs` runs one: each GET admitted
+   by the gate as `pack:<id>`, the token from `Secret::Pack(id)` read off the async workers, no proxy
+   or redirects, a resolver that refuses loopback, private, CGNAT and link-local addresses, every
+   request traced even when the deadline drops it, 1 MiB and 60 s caps, `Declarative::new` checking
+   a manifest again whoever built it, links kept only under the base, duplicate keys or a bad field
+   failing the whole snapshot; news is an item that appears or a watched field that changes, told in
+   the service's words and the pack's label. `gate::budget` asks `vults_connectors::is_connector`
+   instead of listing `"github" | "gitlab" | "gitea"`. Tested against a loopback server. **Gitea stays
+   compiled, on purpose:** its pull requests need a request per item (details, statuses, Actions runs
+   and jobs, reviews) and rules (a stale or dismissed approval never counts, an unknown check never
+   turns green) that a declarative format could only hold by becoming code, which a pack never is.
+   **Not done:** loading connector packs (the catalog), their consent and audit on install, and a
+   switch for each in Settings; nothing the user sees changed.
 6. **Size.** Run-length encode sheets and drop the `small` copy if it can be derived at load; ship big
    casts as downloadable packs on a click instead of bundling all 14 MB.
 

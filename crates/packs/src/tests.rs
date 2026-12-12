@@ -240,3 +240,158 @@ fn the_reader_is_asked_for_no_more_than_the_caps() {
     assert!(verify(&m, read).is_ok());
     assert!(asked.iter().all(|&max| max == MAX_FILE));
 }
+
+fn connector_pack(spec: serde_json::Value, permissions: serde_json::Value) -> String {
+    serde_json::json!({
+        "schema": 1, "id": "forge-notes", "kind": "connector", "version": "1.0.0", "title": "Forge notes",
+        "author": "Example", "license": "MIT", "files": {}, "permissions": permissions, "connector": spec,
+    })
+    .to_string()
+}
+
+fn spec() -> serde_json::Value {
+    serde_json::json!({
+        "base": "https://forge.example/api/v1/", "auth": {"header": "Authorization", "prefix": "token "},
+        "interval": 300,
+        "lists": [{"id": "notes", "path": "notifications?all=false", "key": "/id", "title": "/subject/title", "label": "Notifications"}]
+    })
+}
+
+fn perms() -> serde_json::Value {
+    serde_json::json!(["net:forge.example", "secret:forge-notes"])
+}
+
+#[test]
+fn a_connector_pack_reads() {
+    let m = parse(&connector_pack(spec(), perms())).expect("valid");
+    assert_eq!(m.kind, Kind::Connector);
+    assert_eq!(m.connector.expect("spec").lists[0].pages, 1);
+}
+
+#[test]
+fn a_connector_reaches_only_its_one_https_host() {
+    // Each base asks for its own host, so only the base's own rule can refuse it.
+    for (base, host) in [
+        ("http://forge.example/api/", "forge.example"),
+        ("https://localhost/api/", "localhost"),
+        ("https://127.0.0.1/api/", "127.0.0.1"),
+        ("https://0x7f.1/api/", "0x7f.1"),
+        ("https://1.0x7f/api/", "1.0x7f"),
+        ("https://[::1]/api/", "[::1]"),
+        ("https://app.localhost/api/", "app.localhost"),
+        ("https://forge.example:443/api/", "forge.example:443"),
+        ("https://Forge.example/api/", "Forge.example"),
+        ("https://forge.example/api", "forge.example"),
+        ("https://forge.example/../api/", "forge.example"),
+        ("https://user@forge.example/api/", "forge.example"),
+        ("https://forge/api/", "forge"),
+        ("https://localhost./api/", "localhost."),
+        ("https://forge.example./api/", "forge.example."),
+        ("https://forge.example/?a=/", "forge.example"),
+        ("https://forge.example/#/", "forge.example"),
+        ("https://forge.example:0/api/", "forge.example:0"),
+    ] {
+        let mut s = spec();
+        s["base"] = serde_json::json!(base);
+        let p = serde_json::json!([format!("net:{host}"), "secret:forge-notes"]);
+        assert!(
+            matches!(parse(&connector_pack(s, p)), Err(Error::Connector(_))),
+            "{base}"
+        );
+    }
+    let mut s = spec();
+    s["base"] = serde_json::json!("https://forge.example:8443/api/");
+    let p = serde_json::json!(["net:forge.example:8443", "secret:forge-notes"]);
+    assert!(parse(&connector_pack(s, p)).is_ok());
+    for p in [
+        serde_json::json!(["net:other.example", "secret:forge-notes"]),
+        serde_json::json!(["net:forge.example", "net:other.example", "secret:forge-notes"]),
+        serde_json::json!(["net:forge.example"]),
+        serde_json::json!(["net:forge.example", "secret:other-pack"]),
+        serde_json::json!(["net:forge.example", "secret:forge-notes", "exec:sh"]),
+    ] {
+        assert!(
+            matches!(
+                parse(&connector_pack(spec(), p.clone())),
+                Err(Error::Connector(_))
+            ),
+            "{p}"
+        );
+    }
+    let mut open = spec();
+    open["auth"] = serde_json::Value::Null;
+    assert!(parse(&connector_pack(open, serde_json::json!(["net:forge.example"]))).is_ok());
+}
+
+#[test]
+fn a_connector_spec_holds_no_way_out() {
+    let cases: &[(&str, serde_json::Value)] = &[
+        ("path", serde_json::json!("/etc/passwd")),
+        ("path", serde_json::json!("../admin")),
+        ("path", serde_json::json!("https://evil.example/x")),
+        ("path", serde_json::json!("notes#frag")),
+        ("key", serde_json::json!("id")),
+        ("title", serde_json::json!("")),
+        ("pages", serde_json::json!(6)),
+        ("label", serde_json::json!("a\nb")),
+    ];
+    for (field, value) in cases {
+        let mut s = spec();
+        s["lists"][0][*field] = value.clone();
+        assert!(
+            matches!(parse(&connector_pack(s, perms())), Err(Error::Connector(_))),
+            "{field}: {value}"
+        );
+    }
+    let mut s = spec();
+    s["lists"][0]["path"] = serde_json::json!("notes?page=1");
+    s["lists"][0]["pages"] = serde_json::json!(2);
+    assert!(matches!(
+        parse(&connector_pack(s, perms())),
+        Err(Error::Connector(_))
+    ));
+    // 5 pages a minute would be 7 200 requests a day, over the gate's budget.
+    let mut s = spec();
+    s["interval"] = serde_json::json!(60);
+    s["lists"][0]["pages"] = serde_json::json!(5);
+    assert!(matches!(
+        parse(&connector_pack(s, perms())),
+        Err(Error::Connector(_))
+    ));
+    let mut s = spec();
+    s["lists"][0]["label"] = serde_json::json!("Notifications\u{202e}");
+    assert!(matches!(
+        parse(&connector_pack(s, perms())),
+        Err(Error::Connector(_))
+    ));
+    for (field, value) in [
+        ("interval", serde_json::json!(5)),
+        ("lists", serde_json::json!([])),
+    ] {
+        let mut s = spec();
+        s[field] = value.clone();
+        assert!(
+            matches!(parse(&connector_pack(s, perms())), Err(Error::Connector(_))),
+            "{field}"
+        );
+    }
+    let mut s = spec();
+    s["auth"]["header"] = serde_json::json!("Cookie");
+    assert!(matches!(
+        parse(&connector_pack(s, perms())),
+        Err(Error::Connector(_))
+    ));
+    let mut s = spec();
+    s["lists"][0]["script"] = serde_json::json!("x");
+    assert!(matches!(parse(&connector_pack(s, perms())), Err(Error::Parse(_))));
+}
+
+#[test]
+fn only_a_connector_pack_has_a_spec_and_permissions() {
+    let mut text: serde_json::Value = serde_json::from_str(&manifest(&[("cast.json", b"{}")])).expect("json");
+    text["connector"] = spec();
+    assert!(matches!(parse(&text.to_string()), Err(Error::Connector(_))));
+    let mut bare: serde_json::Value = serde_json::from_str(&connector_pack(spec(), perms())).expect("json");
+    bare.as_object_mut().expect("object").remove("connector");
+    assert!(matches!(parse(&bare.to_string()), Err(Error::Connector(_))));
+}

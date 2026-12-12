@@ -1,5 +1,5 @@
 # Adicionando um conector
-<!-- source: bda38141ab0a -->
+<!-- source: c970cbf6a737 -->
 
 Um conector observa um serviço externo e põe as novidades dele na ilha: uma verificação que falhou, um pull
 request aprovado, uma review esperando por você. O GitHub é o primeiro; adicionar outro leva um arquivo Rust,
@@ -84,3 +84,20 @@ commit (`branch:owner/repo:ci-failed:<sha>`) é um alerta novo.
 mesmo tópico aposenta os alertas mais antigos, para que *checks passed* não fique ao lado da falha que ele corrigiu.
 Deixe `None` para novidades que se sustentam sozinhas. Todo evento é novidade para a ilha, mesmo com uma chave que ela
 já mostrou: uma review pedida de novo toca de novo.
+
+<a id="a-connector-from-a-pack"></a>
+## Um conector de um pacote
+
+Um serviço cujas novidades são "um item apareceu" ou "um campo de um item mudou" em algumas listas
+JSON pode ser descrito em vez de compilado: um pacote do tipo `connector` (`crates/packs`,
+`connector.rs`) dá a base da API, as listas (caminho, páginas, JSON Pointers para a chave, o título,
+o link e os campos a observar de cada item) e como um token é enviado. O
+`crates/connectors/src/declarative.rs` roda ele: cada GET passa pelo gate como `pack:<id>` (o
+`is_connector` dá a ele o orçamento dos conectores), o token vem só da entrada do próprio pacote no
+chaveiro (`Secret::Pack`), links fora da base são descartados e qualquer resposta malformada mantém
+o snapshot anterior. Um pacote alcança um único host HTTPS, o que a permissão `net:` dele nomeia,
+nunca um nome de loopback ou um IP, e só enquanto esse nome resolve para endereços públicos (nunca
+este computador, a rede dele ou link-local). As listas, páginas e o intervalo dele cabem no
+orçamento diário dos conectores, e ele não tem lógica: um conector que precisa de paginação por
+cursor, requisições por item ou regras (as revisões e os checks do Gitea) continua compilado. Nenhum
+conector de pacote é oferecido ainda: instalar um espera o catálogo de pacotes.

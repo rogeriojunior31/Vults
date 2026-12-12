@@ -10,6 +10,8 @@
 //! file, a notice); their section lands with their move onto this manifest.
 use std::collections::BTreeMap;
 
+pub mod connector;
+
 use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 
@@ -43,6 +45,8 @@ pub enum Kind {
     Character,
     /// Skills as text (`SKILL.md` and references), never their scripts.
     Skills,
+    /// A declarative connector (`connector`): its lists, read from one HTTPS host.
+    Connector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -59,9 +63,13 @@ pub struct Manifest {
     /// error, not the last one: a reviewer reading the first would approve other bytes.
     #[serde(deserialize_with = "unique_files")]
     pub files: BTreeMap<String, String>,
-    /// What it may reach beyond its own files; data kinds ask for nothing.
+    /// What it may reach beyond its own files; data kinds ask for nothing, a connector for its
+    /// one host (`net:<host>`) and, with a token, its keyring entry (`secret:<id>`).
     #[serde(default)]
     pub permissions: Vec<String>,
+    /// A connector pack's spec, and only a connector pack's.
+    #[serde(default)]
+    pub connector: Option<connector::Spec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +93,8 @@ pub enum Error {
     Permission(String),
     /// A character pack whose manifest does not list `cast.json`.
     NoCast,
+    /// A connector pack without a spec, a spec on another kind, or a spec that does not hold.
+    Connector(String),
     /// A file the manifest names, missing from the folder.
     Missing(String),
     /// A file whose bytes are not the ones the manifest pinned.
@@ -131,6 +141,7 @@ impl std::fmt::Display for Error {
                 write!(f, "pack permission {p:?} is not one its kind may ask for")
             }
             Error::NoCast => write!(f, "a character pack lists its cast.json"),
+            Error::Connector(e) => write!(f, "pack connector: {e}"),
             Error::Missing(p) => write!(f, "pack file {p:?} is missing"),
             Error::Changed(p) => write!(f, "pack file {p:?} is not the one the manifest pinned"),
             Error::TooBig(p) => write!(f, "pack file {p:?} is over {MAX_FILE} bytes"),
@@ -171,7 +182,8 @@ pub fn parse(text: &str) -> Result<Manifest, Error> {
     if !LICENSES.contains(&m.license.as_str()) {
         return Err(Error::License(m.license));
     }
-    if m.files.is_empty() {
+    // A connector's whole reach is in the manifest; it may bring no file at all.
+    if m.files.is_empty() && m.kind != Kind::Connector {
         return Err(Error::Empty("files"));
     }
     if m.files.len() > MAX_FILES {
@@ -189,9 +201,24 @@ pub fn parse(text: &str) -> Result<Manifest, Error> {
         }
     }
     clashes(m.files.keys())?;
-    // Data kinds reach nothing: a permission there could only be a mistake or a probe.
-    if let Some(p) = m.permissions.first() {
-        return Err(Error::Permission(p.clone()));
+    match (&m.kind, &m.connector) {
+        (Kind::Connector, Some(spec)) => {
+            connector::check(spec, &m.id, &m.permissions).map_err(Error::Connector)?
+        }
+        (Kind::Connector, None) => {
+            return Err(Error::Connector("a connector pack has a connector spec".into()));
+        }
+        (_, Some(_)) => {
+            return Err(Error::Connector(
+                "only a connector pack has a connector spec".into(),
+            ));
+        }
+        // Data kinds reach nothing: a permission there could only be a mistake or a probe.
+        (_, None) => {
+            if let Some(p) = m.permissions.first() {
+                return Err(Error::Permission(p.clone()));
+            }
+        }
     }
     if m.kind == Kind::Character && !m.files.contains_key("cast.json") {
         return Err(Error::NoCast);
@@ -234,7 +261,8 @@ pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn is_id(id: &str) -> bool {
+/// A pack id: lower-case letters, digits and dashes, 2 to 40, no dash at either end.
+pub fn is_id(id: &str) -> bool {
     (2..=40).contains(&id.len())
         && id.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-'))
         && !id.starts_with('-')
@@ -252,8 +280,11 @@ fn is_version(v: &str) -> bool {
         })
 }
 
-fn is_hidden_mark(c: char) -> bool {
-    c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+/// A character that hides or reorders text on screen: a control, a direction mark, a zero-width one.
+pub fn is_hidden_mark(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+        || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// A path the app can join to the pack's folder and stay inside it, the same on every system:
@@ -291,7 +322,7 @@ fn takes(kind: Kind, path: &str) -> bool {
     matches!(upper.as_str(), "LICENSE" | "NOTICE" | "COPYING")
         || matches!(
             (kind, ext.as_deref()),
-            (Kind::Character, Some("json" | "png")) | (Kind::Skills, Some("md" | "txt"))
+            (Kind::Character, Some("json" | "png")) | (Kind::Skills | Kind::Connector, Some("md" | "txt"))
         )
 }
 
