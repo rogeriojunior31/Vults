@@ -260,6 +260,25 @@ after and comparing the JSON byte for byte).
    (`Input::SetCasts`, owned looks; today a cast's members are known at build time, from
    `cast.json`), the Packs page, and skill packs on this manifest. Each waits for a real pack to load,
    so it is built and checked against one.
+   **Done (2026-12-11), the first pack from outside:** the owner chose to try sideloading behind a
+   Lab (*Packs from a folder*), with a cast drawn for it: the Christmas flock (`design/mascots/natal/`,
+   three vultures on the Warriors' engine, every clip, kept out of the app; its exporter checks it as
+   `check-warriors` does and writes `natal/pack/`). `crates/packs` reads a character pack's
+   `cast.json` strictly (`character.rs`: the cast is the pack's, looks are `<pack>-<member>`, every
+   sheet a file of the pack, plain labels, no `retired`). The core keeps its built-in table and takes
+   casts at run time (`flock::register_cast`, looks leaked once into `&'static str` instead of owned
+   ones: a pack is installed a few times in a run at most), refusing a cast id or a look already taken;
+   the generated Outfit union stays built-in only. The app (`user_packs.rs`) reads a folder whole,
+   checks it and shows it (`pack_inspect`); **Install** (`pack_install`) re-reads it, refuses one that
+   changed since it was shown, copies the checked bytes whole or not at all, records the consent to that
+   `pack.json` and an audit line (`pack-install`), registers the cast and tells every window. At
+   start the installed packs are checked again before the settings load and kept only with their
+   consent; each sheet is checked again when served. Broken copies are refused, each for its reason
+   (a changed file, a built-in id, a path with `..`, a file over the cap, a look off the naming). **Not
+   done:** remove and update, the Packs page, the catalog, and skill packs on this manifest. **Debt:**
+   the core reads the registered casts from a process-wide table (a lock taken only when a cast is
+   not a built-in one), not from its State; `Input::SetCasts` with owned looks is the clean path. The
+   installed packs are read and hashed whole on the setup thread at start (fine at a few MB).
 5. **Declarative connectors.** `DeclarativeConnector`, `Secret::Pack`, gate budgets from the pack
    registry, consent and audit; port Gitea as the proof (GitHub and GitLab stay CLI-backed).
 

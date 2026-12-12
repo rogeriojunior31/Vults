@@ -7,7 +7,7 @@ import { actorChat, sharedChat } from "../chat/shared-backend";
 import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
-import { onFigureReady, setCast } from "../character/casts";
+import { loadUserCasts, onCastsChanged, onFigureReady, setCast } from "../character/casts";
 import { resting, setNestHolds, setNestOpen } from "./fsm";
 import { createIsland } from "./render";
 import { moltSeason, setMolt } from "../character/director";
@@ -174,13 +174,16 @@ Bridge.onView((view) => {
   // A card waiting in any of Quick's chats keeps dictation away, shown or not.
   dictation.context(view, island.chats().some(chat => chat.hasWaitingApproval()));
   setZecaLook(view.look ?? null);
-  setCast(view.cast);
+  setCast(view.cast); void loadUserCasts();
   island.render(view);
   dictationViewReady = true;
 });
 // Zeca's stream is his chat's, whichever recipient Quick shows; a specialist's goes to its own.
 // A drawn character's sheet arrived: the bird drawn in its place gives way.
 onFigureReady(() => island.render(island.last()));
+// An installed pack's cast joined (at start, after the first view, or on an install): its members
+// are known now, so a saved Type or look of it is drawn without waiting for the next view.
+onCastsChanged(() => island.render(island.last()));
 Bridge.onChat((d) => island.companion.receive(d));
 Bridge.onChatSync((s) => island.companion.sync(s));
 Bridge.onChatResume(() => { for (const chat of island.chats()) chat.refreshResume(); });

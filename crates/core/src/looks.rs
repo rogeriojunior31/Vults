@@ -406,7 +406,7 @@ impl ts_rs::TS for Outfit {
             "eye-patch",
         ]
         .into_iter()
-        .chain(crate::flock::figures())
+        .chain(crate::flock::built_in_figures())
         .map(|s| format!("{s:?}"))
         .collect::<Vec<_>>()
         .join(" | ");

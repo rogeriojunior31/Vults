@@ -421,6 +421,28 @@ file or restart it): the sheets are in the binary, not in Vite's reach.
 - The director plays `takeoff` before a flight and `land` after it; in the air it is its own bird,
   with the wingbeats of its species.
 
+### A cast from a folder
+
+With the Lab *Packs from a folder* on, **Settings → Flock** has **Install a cast from a folder**: a
+cast made outside the app, as a pack, joins the Type list without a new build. The folder holds a
+`pack.json` (kind `character`) and the files it pins. Before anything is shown, the app reads the
+whole pack and checks it (`app/src/user_packs.rs`): every file against its pin and the caps, no link or junction on the
+way to a file, an id that is not a built-in pack's, and its `cast.json` (`crates/packs`,
+`character.rs`): the cast's id is the pack's, each member's look is `<pack id>-<member id>` and its
+sheet is `<member id>.json`, plain labels, no `retired` list. The core then refuses a cast or a
+look another cast already has (`vults_core::flock::check_cast`). The card shows the title, the author,
+the license, the members and the size; **Install** copies only the checked bytes to
+`<data>/packs/<id>/<version>/`, whole or not at all (a step that fails takes the copy away, so the
+install can be tried again), keeps the consent to that exact `pack.json` and a line in the audit
+log, and the cast joins every open window at once. At each start the installed packs are checked
+again, before the settings are read; one that no longer checks, or whose consent is gone, is left out
+and its saved looks fall back to the bird. A pack's labels are its own words: no catalog translates
+them. Removing or updating a pack is not built yet.
+
+`design/mascots/natal/` is such a pack, drawn on the Warriors' engine and kept out of the app: its
+`bodies.js` and `clips.js` are the three Christmas vultures, and `node design/mascots/natal/export.mjs`
+checks every clip as `check-warriors` does and writes the pack to `design/mascots/natal/pack/`.
+
 ## Where the art lives
 
 - `design/mascots/zeca/zeca.py` is the source: palette, parts (body, head poses, flight frames) and

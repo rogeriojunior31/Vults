@@ -395,3 +395,74 @@ fn only_a_connector_pack_has_a_spec_and_permissions() {
     bare.as_object_mut().expect("object").remove("connector");
     assert!(matches!(parse(&bare.to_string()), Err(Error::Connector(_))));
 }
+
+#[test]
+fn the_christmas_pack_from_outside_reads_verifies_and_its_cast_checks() {
+    // The test pack installed from a folder (design/mascots/natal/export.mjs writes it, outside the app).
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design/mascots/natal/pack");
+    let m = parse(&std::fs::read_to_string(dir.join("pack.json")).expect("pack.json"))
+        .expect("natal's pack.json");
+    let files =
+        verify(&m, |p: &str, _max: u64| std::fs::read(dir.join(p)).ok()).expect("every file as pinned");
+    let cast = character::cast(&m, &files["cast.json"]).expect("its cast");
+    assert_eq!((cast.id.as_str(), cast.members.len()), ("natal", 3));
+    assert!(cast.members.iter().all(|c| c.look == format!("natal-{}", c.id)));
+}
+
+#[test]
+fn a_cast_that_breaks_the_naming_is_refused() {
+    let files: &[(&str, &[u8])] = &[("cast.json", b"{}"), ("snow.json", b"{}")];
+    let mut v: serde_json::Value = serde_json::from_str(&manifest(files)).expect("json");
+    v["id"] = "frost".into();
+    let m = parse(&v.to_string()).expect("valid");
+    let good = serde_json::json!({ "id": "frost", "label": "Frost", "icon": "snow", "groups": [{ "id": "a", "label": "A" }],
+        "members": [{ "id": "snow", "look": "frost-snow", "species": "papa", "group": "a", "label": "Snow" }] });
+    assert!(character::cast(&m, good.to_string().as_bytes()).is_ok());
+    let spoiled = |path: &str, value: serde_json::Value| {
+        let mut c = good.clone();
+        let mut at = &mut c;
+        for key in path.split('/') {
+            at = match key.parse::<usize>() {
+                Ok(i) => &mut at[i],
+                Err(_) => &mut at[key],
+            };
+        }
+        *at = value;
+        character::cast(&m, c.to_string().as_bytes())
+    };
+    assert!(
+        spoiled("id", "other".into())
+            .unwrap_err()
+            .contains("not the pack's")
+    );
+    assert!(
+        spoiled("members/0/look", "warrior-knight".into())
+            .unwrap_err()
+            .contains("its look is")
+    );
+    assert!(
+        spoiled("members/0/id", "ice".into()).is_err(),
+        "no sheet ice.json, and its look no longer matches"
+    );
+    assert!(
+        spoiled("members/0/group", "b".into())
+            .unwrap_err()
+            .contains("group")
+    );
+    assert!(
+        spoiled("members/0/label", "Snow\u{202e}".into())
+            .unwrap_err()
+            .contains("plain")
+    );
+    assert!(spoiled("icon", "ice".into()).unwrap_err().contains("icon"));
+    assert!(
+        spoiled("members/0/extra", true.into())
+            .unwrap_err()
+            .contains("unknown field")
+    );
+    assert!(
+        spoiled("members", serde_json::json!([]))
+            .unwrap_err()
+            .contains("members")
+    );
+}

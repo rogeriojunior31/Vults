@@ -1,0 +1,11 @@
+{
+  "id": "natal",
+  "label": "Christmas Flock",
+  "icon": "courier",
+  "crowns": false,
+  "members": [
+    { "id": "courier", "look": "natal-courier", "species": "papa", "label": "Yule Courier · King vulture" },
+    { "id": "tinker", "look": "natal-tinker", "species": "neophron", "label": "Tinsel Tinker · Egyptian vulture" },
+    { "id": "caroler", "look": "natal-caroler", "species": "gypaetus", "label": "Frost Caroler · Bearded vulture" }
+  ]
+}

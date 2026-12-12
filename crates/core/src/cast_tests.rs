@@ -171,3 +171,79 @@ fn a_replaced_warrior_becomes_the_one_in_his_place() {
         );
     }
 }
+
+fn looks(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(l, s)| ((*l).to_owned(), (*s).to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_packs_cast_joins_and_its_looks_are_worn_and_saved() {
+    let members = looks(&[("snowfolk-courier", "papa"), ("snowfolk-tinker", "neophron")]);
+    let cast = crate::flock::register_cast(&crate::flock::UserCast {
+        id: "snowfolk",
+        crowns: false,
+        looks: &members,
+    })
+    .expect("registers");
+    assert_eq!(Cast::parse("snowfolk"), cast);
+    assert!(Cast::all().any(|c| c == cast));
+    assert!(cast.is_drawn() && !cast.crowns());
+    assert_eq!(
+        serde_json::from_value::<Cast>(serde_json::json!("snowfolk")).ok(),
+        Some(cast)
+    );
+    let look = serde_json::from_value::<Outfit>(serde_json::json!("snowfolk-tinker")).expect("a figure");
+    assert_eq!(look, Outfit::Figure(figure("snowfolk-tinker").expect("figure")));
+    // Loaded again (a restart, a reload): it replaces itself, never a clash with itself.
+    crate::flock::register_cast(&crate::flock::UserCast {
+        id: "snowfolk",
+        crowns: false,
+        looks: &members,
+    })
+    .expect("again");
+    assert_eq!(Cast::all().filter(|c| *c == cast).count(), 1);
+}
+
+#[test]
+fn a_packs_cast_never_takes_what_is_already_worn() {
+    let ok = looks(&[("frostpack-a", "papa")]);
+    let refused = |id: &str, members: &[(String, String)]| {
+        crate::flock::check_cast(&crate::flock::UserCast {
+            id,
+            crowns: false,
+            looks: members,
+        })
+        .is_err()
+    };
+    assert!(refused("warriors", &ok), "a built-in cast's id");
+    assert!(refused("vults", &ok), "the birds' id");
+    assert!(
+        refused("frostpack", &looks(&[("warrior-knight", "papa")])),
+        "a built-in look"
+    );
+    assert!(refused("frostpack", &looks(&[("santa-hat", "papa")])), "a hat");
+    assert!(
+        refused("frostpack", &looks(&[("frostpack-a", "dodo")])),
+        "a species the flock has not"
+    );
+    assert!(
+        refused(
+            "frostpack",
+            &looks(&[("frostpack-a", "papa"), ("frostpack-a", "aura")])
+        ),
+        "one look twice"
+    );
+    assert!(refused("frostpack", &[]), "no members");
+    let first = looks(&[("otherpack-a", "papa")]);
+    crate::flock::register_cast(&crate::flock::UserCast {
+        id: "otherpack",
+        crowns: false,
+        looks: &first,
+    })
+    .expect("registers");
+    assert!(refused("thirdpack", &first), "another pack's look");
+    assert!(!refused("frostpack", &ok));
+}

@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 20859e26514f -->
+<!-- source: 698f9e0ca841 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -453,6 +453,31 @@ qualquer arquivo Rust ou reinicie ele): as fichas estão no binário, fora do al
   para o qual a página não tem clipe usa o mais próximo (um cochilo é o bocejo ou o sono dele, um acordar o seu olá).
 - O diretor toca `takeoff` antes de um voo e `land` depois dele; no ar ele é a sua própria ave,
   com as batidas de asa da sua espécie.
+
+<a id="a-cast-from-a-folder"></a>
+
+### Um elenco de uma pasta
+
+Com o Lab *Packs from a folder* ligado, **Settings → Flock** tem **Install a cast from a folder**: um
+elenco feito fora do app, como pacote, entra na lista Type sem um build novo. A pasta tem um
+`pack.json` (tipo `character`) e os arquivos que ele fixa. Antes de mostrar qualquer coisa, o app lê
+o pacote inteiro e o confere (`app/src/user_packs.rs`): cada arquivo contra o hash fixado e os limites,
+nenhum link ou junção no caminho até um arquivo, um id que não seja o de um pacote embutido, e o `cast.json` dele
+(`crates/packs`, `character.rs`): o id do elenco é o do pacote, o visual de cada membro é
+`<id do pacote>-<id do membro>` e a ficha dele é `<id do membro>.json`, rótulos simples, sem lista
+`retired`. O núcleo então recusa um elenco ou um visual que outro elenco já tem
+(`vults_core::flock::check_cast`). O cartão mostra o título, o autor, a licença, os membros e o
+tamanho; **Install** copia só os bytes conferidos para `<dados>/packs/<id>/<versão>/`, inteiros ou nada (um passo que falha retira a cópia, para a instalação
+poder ser tentada de novo), guarda o
+consentimento àquele `pack.json` exato e uma linha no log de auditoria, e o elenco entra em toda janela
+aberta na hora. A cada abertura os pacotes instalados são conferidos de novo, antes de ler as
+configurações; um que não confere mais, ou cujo consentimento sumiu, fica de fora e os visuais salvos
+dele voltam para a ave. Os rótulos de um pacote são as palavras dele: nenhum catálogo os traduz.
+Remover ou atualizar um pacote ainda não existe.
+
+`design/mascots/natal/` é um pacote assim, desenhado no motor dos Warriors e mantido fora do app: o
+`bodies.js` e o `clips.js` dele são os três urubus de Natal, e `node design/mascots/natal/export.mjs`
+confere cada clipe como o `check-warriors` faz e escreve o pacote em `design/mascots/natal/pack/`.
 
 <a id="where-the-art-lives"></a>
 

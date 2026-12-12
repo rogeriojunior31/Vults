@@ -126,6 +126,7 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "settingsDefaults": return { sounds: true, dictationCaption: true };
       case "windowsShortcuts": return globalThis.settingsTestWindowsBindings ?? null;
       case "questionInstallStatus": return [];
+      case "userCasts": return [];
       case "dictationMicrophones": return new Promise((resolve, reject) => microphoneReads.push({ resolve, reject }));
       case "dictationClear": writes.push([name]); return new Promise((resolve, reject) => pendingErases.push({ resolve, reject }));
       case "openShortcutSettings": writes.push([name]); return new Promise((resolve, reject) => pendingShortcutOpens.push({ resolve, reject }));

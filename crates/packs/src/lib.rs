@@ -10,6 +10,7 @@
 //! file, a notice); their section lands with their move onto this manifest.
 use std::collections::BTreeMap;
 
+pub mod character;
 pub mod connector;
 
 use serde::{Deserialize, Deserializer};

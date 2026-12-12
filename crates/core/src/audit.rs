@@ -58,6 +58,8 @@ pub enum Act {
     RoutineAccess,
     /// The user cleared the log: the first line after the gap, so the gap shows.
     AuditCleared,
+    /// A pack installed from a folder, on the user's click.
+    PackInstall,
 }
 
 impl Actor {
@@ -91,6 +93,7 @@ impl Act {
             Self::ExternalWrite => "external-write",
             Self::RoutineAccess => "routine-access",
             Self::AuditCleared => "audit-cleared",
+            Self::PackInstall => "pack-install",
         }
     }
 }

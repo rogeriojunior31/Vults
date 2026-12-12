@@ -7,6 +7,9 @@ use std::sync::LazyLock;
 
 use vults_packs::{MAX_FILE, Manifest};
 
+#[path = "user_packs.rs"]
+pub(crate) mod user;
+
 pub(crate) struct BuiltIn {
     manifest: &'static str,
     /// Each file's path in the pack and its brotli-compressed bytes.
@@ -29,8 +32,19 @@ static PACKS: LazyLock<Vec<(&'static BuiltIn, Manifest)>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Whether `id` is a pack built into the app: no pack from outside may take its id.
+pub(crate) fn built_in(id: &str) -> bool {
+    BUILT_IN
+        .iter()
+        .any(|b| vults_packs::parse(b.manifest).is_ok_and(|m| m.id == id))
+}
+
 /// One file of a pack, checked: listed in its manifest, under the cap, with the pinned bytes.
+/// A pack the user installed is read from its folder and checked the same way.
 pub(crate) fn file(pack: &str, path: &str) -> Result<Vec<u8>, String> {
+    if let Some(found) = user::file(pack, path) {
+        return found;
+    }
     let (built, manifest) = PACKS
         .iter()
         .find(|(_, m)| m.id == pack)
