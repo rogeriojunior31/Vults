@@ -67,6 +67,8 @@ pub enum Source {
     Line(i64),
     /// One message of an agent's session in the deep memory's index, by its id.
     Message(i64),
+    /// One of the deep memory's items, by its id.
+    Item(i64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -306,6 +308,7 @@ impl Store {
             );
         }
         if let Some(q) = terms.fts().filter(|_| ask.sessions) {
+            lists.push(self.item_hits(&q, DEPTH)?);
             lists.push(self.message_hits(&q, DEPTH)?);
         }
         if !terms.pairs.is_empty() {
@@ -340,6 +343,8 @@ impl Store {
                     || (terms.count() > 0 && terms.matched(&h.text) >= need)
             });
         }
+        // A session's raw line after everything else: an item or the journal says it settled.
+        hits.sort_by_key(|h| matches!(h.source, Source::Message(_)));
         hits.truncate(limit);
         Ok(hits)
     }
@@ -391,6 +396,7 @@ fn fuse(lists: Vec<Vec<Hit>>, limit: usize) -> Vec<Hit> {
                 Source::Summary => format!("summary {}", hit.day),
                 Source::Line(id) => format!("line {id}"),
                 Source::Message(id) => format!("message {id}"),
+                Source::Item(id) => format!("item {id}"),
             };
             scores
                 .entry(key)

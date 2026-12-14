@@ -67,6 +67,9 @@ fn passage(h: Hit) -> Passage {
         // `kind` is the agent and who spoke there: "codex user".
         (Source::Message(_), _) if h.project.is_empty() => format!("session {} {}", h.day, h.kind),
         (Source::Message(_), _) => format!("session {} {} in {}", h.day, h.kind, h.project),
+        // `kind` is "item" and what it is: "item decision".
+        (Source::Item(_), _) if h.project.is_empty() => format!("{} since {}", h.kind, h.day),
+        (Source::Item(_), _) => format!("{} since {} in {}", h.kind, h.day, h.project),
     };
     let text: String = h.text.chars().take(MAX_PASSAGE).collect();
     Passage { source, text }

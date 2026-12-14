@@ -309,6 +309,29 @@ impl Store {
         Ok(tx.commit()?)
     }
 
+    /// Active items matching an FTS query, for recall: none read from outside content, which
+    /// may carry someone else's instructions. `kind` is "item" and the item's kind.
+    pub(crate) fn item_hits(&self, q: &str, depth: i64) -> Result<Vec<crate::recall::Hit>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT i.id, date(i.since_ms / 1000, 'unixepoch', 'localtime'), i.since_ms,
+                    'item ' || i.kind, COALESCE(i.root, ''), i.text
+             FROM memory_items_fts JOIN memory_items i ON i.id = memory_items_fts.rowid
+             WHERE memory_items_fts MATCH ?1 AND i.status = 'active' AND i.outside = 0
+             ORDER BY bm25(memory_items_fts) LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![q, depth], |r| {
+            Ok(crate::recall::Hit {
+                source: crate::recall::Source::Item(r.get(0)?),
+                day: r.get(1)?,
+                ms: Some(r.get(2)?),
+                kind: r.get(3)?,
+                project: r.get(4)?,
+                text: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Items of one project (and the user's), active first then newest; for the Nest.
     pub fn items_of(&self, machine: &MachineId, root: &str) -> Result<Vec<Item>, Error> {
         let mut stmt = self.conn.prepare(&format!(

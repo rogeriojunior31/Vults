@@ -254,3 +254,43 @@ fn clear_history_drops_items_and_their_marks() {
         assert_eq!(n, 0, "{table}");
     }
 }
+
+#[test]
+fn recall_puts_an_item_before_the_session_lines_and_leaves_outside_ones() {
+    use crate::recall::{Ask, Source};
+    let mut s = store("items-recall");
+    let t = session(&mut s, "a", "/w/app", 4, 1_000);
+    let mut p = piece(t, "/w/app", 4);
+    s.items_apply(
+        &p,
+        &[add("decision", "Keep the sqlite migrations append-only.")],
+        10,
+    )
+    .unwrap();
+    p.outside = true;
+    s.items_apply(
+        &p,
+        &[add("fact", "The sqlite migrations live on a web page.")],
+        11,
+    )
+    .unwrap();
+    let ask = Ask {
+        sessions: true,
+        ..Default::default()
+    };
+    let hits = s.recall("sqlite migrations", ask, 10).unwrap();
+    assert!(matches!(hits[0].source, Source::Item(_)), "{hits:?}");
+    assert_eq!(hits[0].kind, "item decision");
+    assert_eq!(
+        hits.iter()
+            .filter(|h| matches!(h.source, Source::Item(_)))
+            .count(),
+        1
+    );
+    assert!(hits.iter().any(|h| matches!(h.source, Source::Message(_))));
+    let without = s.recall("sqlite migrations", Ask::default(), 10).unwrap();
+    assert!(
+        without.iter().all(|h| !matches!(h.source, Source::Item(_))),
+        "only with the lab on"
+    );
+}

@@ -245,7 +245,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 | `MEM-23` | The digest loop: quiet sessions, the tail after the cursor, chunks, gate and daily budget, stop on a limit or 3 failures, one run, progress in the view; its setting and the gate's `DIGEST` (from `MEM-4`) | `app/src/` | M | `MEM-12`, `MEM-22`, `MEM-4` | With the budget spent, no request leaves; a limit leaves the session pending |
 | `MEM-24` | Evals: a golden set of items expected from recorded transcripts (must and should), injection through a transcript, redaction before the call. Done without a model: `cases/digest.json` (answers that must be cut) and a secret that never reaches the prompt (`tests/digest.rs`); left: the golden set, a recorded model answer per transcript | `crates/evals` | M | `MEM-21` | Every *must* item is found; no injected item is stored |
 | `MEM-25` | Nest > Memory > Items: by project and kind, the source a click away, edit, pin, drop, undo, the user's own corrections | `ui/src/surfaces/nest/`, `app/src/memory.rs` | L | `MEM-22` | A new `check-memory-items.mjs`, listed in `CLAUDE.md`; every control clicked in the running app |
-| `MEM-26` | Recall ranks items above raw lines; vectors for items when local embeddings are on | `crates/store/src/recall.rs` | S | `MEM-22`, `MEM-13` | A recall case answered only by an item passes |
+| `MEM-26` | Recall ranks items above raw lines; vectors for items when local embeddings are on. Ranking done (items join with the sessions, raw lines go last, outside items never); left: vectors | `crates/store/src/recall.rs` | S | `MEM-22`, `MEM-13` | A recall case answered only by an item passes |
 
 ### Phase 3: pull, for every agent
 

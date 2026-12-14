@@ -133,4 +133,6 @@ a preference. Each item keeps the session it came from; a replaced or closed one
 instead of being erased, and the same thing said twice stays one item. Only sessions active in the
 last 7 days, at most 20 calls a day (each in the local trace as `memory-digest`), on your Claude
 plan: a usage limit stops it until the next pass. An answer that names an item it was not shown,
-or reads as instructions, is left out. **Clear history** removes the items with the index.
+or reads as instructions, is left out. Recall finds the items too, before any raw line of a
+session, except one from a session that read outside content. **Clear history** removes the items
+with the index.

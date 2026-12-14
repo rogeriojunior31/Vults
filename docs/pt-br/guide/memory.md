@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 16bbb92c13d8 -->
+<!-- source: 7c6e5b169215 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -155,5 +155,6 @@ tarefa aberta ou uma preferência. Cada item guarda a sessão de onde veio; um s
 guarda o motivo em vez de ser apagado, e a mesma coisa dita duas vezes continua sendo um item só.
 Só sessões ativas nos últimos 7 dias, no máximo 20 chamadas por dia (cada uma no trace local como
 `memory-digest`), no seu plano do Claude: um limite de uso o pausa até a próxima rodada. Uma
-resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora.
-**Clear history** apaga os itens junto com o índice.
+resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora. O
+recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os de uma sessão
+que leu conteúdo de fora. **Clear history** apaga os itens junto com o índice.
