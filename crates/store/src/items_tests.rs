@@ -386,7 +386,7 @@ fn an_agent_reads_its_folder_s_items_and_the_user_s_never_outside_ones() {
     .unwrap();
 
     let read: Vec<String> = s
-        .items_for_folder("/w/app", 10)
+        .items_for_folder("/w/app", 10, 1_000)
         .unwrap()
         .into_iter()
         .map(|i| i.text)
@@ -401,7 +401,7 @@ fn an_agent_reads_its_folder_s_items_and_the_user_s_never_outside_ones() {
         "pitfalls, then preferences, then decisions; no outside item, no item from above"
     );
     let found: Vec<String> = s
-        .items_search("migrations", 10)
+        .items_search("migrations", 10, 1_000)
         .unwrap()
         .into_iter()
         .map(|i| i.text)
@@ -409,12 +409,57 @@ fn an_agent_reads_its_folder_s_items_and_the_user_s_never_outside_ones() {
     assert!(!found.iter().any(|t| t.contains("twice")), "{found:?}");
     assert_eq!(found.len(), 3);
 
-    let pitfall = s.items_for_folder("/w/app", 1).unwrap()[0].id;
+    let pitfall = s.items_for_folder("/w/app", 1, 1_000).unwrap()[0].id;
     let (it, evidence) = s.item_evidence(pitfall, 10_000).unwrap().unwrap();
     assert_eq!(it.id, pitfall);
     let evidence = evidence.unwrap();
     assert_eq!((evidence.agent.as_str(), evidence.said.len()), ("claude", 4));
     assert!(evidence.said[0].0, "the first is the user's");
-    let outside = s.items_search("twice", 1).unwrap();
+    let outside = s.items_search("twice", 1, 1_000).unwrap();
     assert!(outside.is_empty());
+}
+
+#[test]
+fn each_use_is_noted_and_an_unused_old_item_ranks_after_its_kind() {
+    use crate::items::Via;
+    let mut s = store("items-uses");
+    let t = session(&mut s, "s", "/w/app", 2, 1_000);
+    s.items_apply(
+        &piece(t, "/w/app", 2),
+        &[add("pitfall", "Never edit a shipped migration.")],
+        10,
+    )
+    .unwrap();
+    s.items_apply(
+        &piece(t, "/w/app", 2),
+        &[add("pitfall", "Never skip the backup before a write.")],
+        20,
+    )
+    .unwrap();
+    let listed = s.items_for_folder("/w/app", 10, 1_000).unwrap();
+    let (newest, older) = (listed[0].id, listed[1].id);
+    let month = 31 * 24 * 60 * 60 * 1000;
+    // A month on, neither was given: newest first still.
+    assert_eq!(s.items_for_folder("/w/app", 10, month).unwrap()[0].id, newest);
+    // The older one given to Codex twice in one answer and once by the chat: it comes first.
+    s.items_used(&[older, older, 9_999], Via::Pull, "codex", None, month - 5)
+        .unwrap();
+    s.items_used(&[older], Via::Chat, "zeca", Some("c1"), month - 1)
+        .unwrap();
+    assert_eq!(s.items_for_folder("/w/app", 10, month).unwrap()[0].id, older);
+    let uses = s.item_uses().unwrap();
+    assert_eq!(uses.len(), 1, "an id that is no item leaves no row");
+    let u = &uses[&older];
+    assert_eq!(
+        (u.count, u.last_ms, u.last_agent.as_str()),
+        (2, month - 1, "zeca")
+    );
+    // Uses older than half a year go with the next note.
+    s.items_used(&[newest], Via::Pull, "claude", None, month * 8)
+        .unwrap();
+    assert!(!s.item_uses().unwrap().contains_key(&older));
+    s.items_used(&[newest], Via::Pull, "claude", None, month * 8)
+        .unwrap();
+    s.clear_all(&crate::temp("items-uses-dir")).unwrap();
+    assert!(s.item_uses().unwrap().is_empty());
 }

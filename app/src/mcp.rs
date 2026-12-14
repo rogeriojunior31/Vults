@@ -411,16 +411,7 @@ fn call(name: &str, args: &Value, folder: &Path, conversation: Option<i64>) -> R
         "recall" => {
             memory()?;
             let query = args["query"].as_str().unwrap_or_default();
-            let today = crate::history::today().iso();
-            // Never migrating: the app owns the schema, and this may be a newer binary.
-            let store =
-                vults_store::Store::open_current(&crate::history::dir()).map_err(|e| e.to_string())?;
-            let ask = vults_store::recall::Ask {
-                chat_before: Some(&today),
-                sessions: crate::recall::sessions_saved(),
-                ..Default::default()
-            };
-            let hits = store.recall(query, ask, RECALL).map_err(|e| e.to_string())?;
+            let hits = crate::recall::from_saved(query, RECALL)?;
             let passages: Vec<Value> = hits
                 .into_iter()
                 .map(|h| json!({ "day": h.day, "kind": h.kind, "project": h.project, "text": h.text }))

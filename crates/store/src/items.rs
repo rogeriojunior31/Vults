@@ -571,6 +571,10 @@ fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<R
 #[path = "items_share.rs"]
 mod share;
 pub use share::{Evidence, in_folder};
+#[path = "items_uses.rs"]
+mod uses;
+pub(crate) use uses::TABLE as USES;
+pub use uses::{Uses, Via};
 
 #[cfg(test)]
 #[path = "items_tests.rs"]

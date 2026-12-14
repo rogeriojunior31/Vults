@@ -59,6 +59,35 @@ pub(crate) fn sessions_saved() -> bool {
     vults_core::labs::on(&crate::settings::peek().labs, vults_core::labs::Lab::DeepMemory)
 }
 
+/// Notes the deep memory's items among `hits` as given to Zeca's chat; a failed note loses only
+/// a count.
+fn noted(store: &mut vults_store::Store, hits: Vec<Hit>) -> Vec<Hit> {
+    let items: Vec<i64> = hits
+        .iter()
+        .filter_map(|h| match h.source {
+            Source::Item(id) => Some(id),
+            _ => None,
+        })
+        .collect();
+    let via = vults_store::items::Via::Chat;
+    let _ = store.items_used(&items, via, "zeca", None, crate::traces::now_ms());
+    hits
+}
+
+/// Recall for the MCP server Zeca's CLI chat runs, by the saved settings: a process of its own.
+pub(crate) fn from_saved(query: &str, limit: usize) -> Result<Vec<Hit>, String> {
+    let today = crate::history::today().iso();
+    // Never migrating: the app owns the schema, and this may be a newer binary.
+    let mut store = vults_store::Store::open_current(&crate::history::dir()).map_err(|e| e.to_string())?;
+    let ask = vults_store::recall::Ask {
+        chat_before: Some(&today),
+        sessions: sessions_saved(),
+        ..Default::default()
+    };
+    let hits = store.recall(query, ask, limit).map_err(|e| e.to_string())?;
+    Ok(noted(&mut store, hits))
+}
+
 fn passage(h: Hit) -> Passage {
     let source = match (&h.source, h.ms) {
         (Source::Summary, _) => format!("summary of {}", h.day),
@@ -87,14 +116,15 @@ pub async fn passages(app: &AppHandle, question: &str, limit: usize, prefetch: b
     let today = crate::history::today().iso();
     let sessions = crate::settings::lab(app, vults_core::labs::Lab::DeepMemory);
     let hits = tauri::async_runtime::spawn_blocking(move || {
-        let store = vults_store::Store::open(&crate::history::dir())?;
+        let mut store = vults_store::Store::open(&crate::history::dir())?;
         let ask = vults_store::recall::Ask {
             vector: vector.as_deref().map(|v| (vults_chat::embed::MODEL, v)),
             chat_before: Some(&today),
             strict: prefetch,
             sessions,
         };
-        store.recall(&question, ask, limit)
+        let hits = store.recall(&question, ask, limit)?;
+        Ok::<_, vults_store::Error>(noted(&mut store, hits))
     })
     .await;
     match hits {

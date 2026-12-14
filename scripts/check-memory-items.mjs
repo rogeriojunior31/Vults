@@ -46,7 +46,7 @@ const part = {
   set: (id, restore) => set.push([id, restore]),
 };
 const item = (id, over) => ({ id, kind: "fact", status: "active", root: "/w/app", text: `Item ${id}`, agent: "claude",
-  sources: 1, sinceMs: 0, untilMs: null, reason: "", outside: false, ...over });
+  sources: 1, sinceMs: 0, untilMs: null, reason: "", outside: false, uses: 0, usedMs: null, usedBy: null, ...over });
 
 assert.equal(itemsPart(null, part), null, "the deep memory off shows nothing");
 
@@ -54,10 +54,10 @@ const empty = itemsPart([], part);
 assert.ok(empty.textContent.includes("Nothing yet."), "an empty list says how items come");
 
 const section = itemsPart([
-  item(1, { kind: "decision", sources: 3 }),
+  item(1, { kind: "decision", sources: 3, uses: 4, usedMs: 0, usedBy: "codex" }),
   item(2, { status: "dropped", reason: "dropped by you" }),
   item(3, { status: "superseded", reason: "nextest dropped" }),
-  item(4, { root: null, kind: "preference" }),
+  item(4, { root: null, kind: "preference", uses: 1, usedMs: 0, usedBy: "zeca" }),
   item(5, { root: "C:\\Users\\me\\site", outside: true, kind: "pitfall" }),
 ], part);
 
@@ -84,5 +84,14 @@ assert.ok(section.textContent.includes("nextest dropped"), "a replaced item keep
 assert.equal(has(section, "memory-item-outside").length, 1, "only the outside item carries the note");
 assert.equal(has(section, "closed").length, 2, "closed items are dimmed");
 assert.ok(has(section, "kind-pitfall").length === 1 && section.textContent.includes("Pitfall"));
+
+const given = has(section, "memory-item-given").map(n => n.textContent);
+assert.equal(given.length, 2, "only an item given to someone says so");
+assert.ok(given[0].startsWith("Given 4 times, last to Codex, "), "uses name the last agent");
+assert.ok(given[1].startsWith("Given once, to Zeca's chat, "), "Zeca's chat is named as such");
+assert.equal(has(section, "memory-items-unused").length, 0, "with every shareable item given, no count");
+const unused = itemsPart([item(7), item(8), item(9, { outside: true }), item(10, { status: "done" })], part);
+assert.ok(has(unused, "memory-items-unused")[0].textContent.startsWith("2 items were never given"),
+  "the active, shareable items no one was given are counted");
 
 console.log("check-memory-items: ok");

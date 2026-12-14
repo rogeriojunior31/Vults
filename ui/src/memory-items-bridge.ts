@@ -18,6 +18,10 @@ export type MemoryItem = {
   reason: string;
   /** Read from an agent's words after outside content: never shared or recalled. */
   outside: boolean;
+  /** How many times an agent or Zeca's chat was given it, the newest, and to whom (an agent id, or "zeca"). */
+  uses: number;
+  usedMs: number | null;
+  usedBy: string | null;
 };
 
 /** The items, or null when the deep memory is off. */

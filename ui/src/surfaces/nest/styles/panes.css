@@ -140,7 +140,7 @@
 .memory-item-kind.kind-task { color: var(--accent); }
 .memory-item-status { color: var(--fg-muted); }
 .memory-item-text { margin: 0; font-size: 12px; line-height: 1.6; color: var(--fg); overflow-wrap: anywhere; }
-.memory-item-reason, .memory-item-outside { margin: 0; font-size: 11px; line-height: 1.5; color: var(--fg-dim); }
+.memory-item-reason, .memory-item-outside, .memory-item-given, .memory-items-unused { margin: 0; font-size: 11px; line-height: 1.5; color: var(--fg-dim); }
 .memory-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--fg-dim); }
 .memory-item-source { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .memory-progress { appearance: none; width: 100%; height: 4px; border: 0; border-radius: 999px; overflow: hidden; background: var(--raised); }

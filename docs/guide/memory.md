@@ -151,7 +151,13 @@ off, the server answers that the memory is not shared. With the Lab on, the same
 **Add the deep memory to your agents**: for Claude Code (`~/.claude.json`) and Codex
 (`~/.codex/config.toml`), **Review setup…** shows the change to the file, and **Write the file**
 writes it with a dated backup beside it; the rest of the file keeps its own text. **Review
-removal…** takes it out the same way. Restart the agent after the change. To add it by hand
+removal…** takes it out the same way. Restart the agent after the change.
+
+The server changes nothing in the memory, but it notes which items it gave and to which agent, as
+Zeca's chat does when its recall brings one. In the Nest each item says how many times it was
+given, and to whom last; the list counts the items no agent was given yet. An item no one was given
+in a month comes after the others of its kind in what the agents read. These notes are kept half a
+year, and **Clear history** removes them. To add it by hand
 instead, for Claude Code run `claude mcp add vults-memory -- <path to vults> --memory-mcp`, and for
 Codex add to `~/.codex/config.toml`:
 

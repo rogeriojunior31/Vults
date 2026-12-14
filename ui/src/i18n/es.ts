@@ -4424,4 +4424,10 @@ export default {
   "Vults shows the change to each agent's config and writes it only when you click, keeping a dated backup. Restart the agent after the change.": "Vults muestra el cambio en la configuración de cada agente y solo lo escribe cuando haces clic, guardando una copia de seguridad con fecha. Reinicia el agente después del cambio.",
   "Could not read the agents' configs. Turn the Lab off and on to try again.": "No se pudieron leer las configuraciones de los agentes. Apaga y enciende el Lab para intentarlo de nuevo.",
   "Could not complete the change. Review the new diff.": "No se pudo completar el cambio. Revisa el nuevo diff.",
+  "Given once, to Zeca's chat, {day}.": "Entregado una vez, al chat de Zeca, {day}.",
+  "Given {n} times, last to Zeca's chat, {day}.": "Entregado {n} veces, la última al chat de Zeca, {day}.",
+  "Given once, to {agent}, {day}.": "Entregado una vez, a {agent}, {day}.",
+  "Given {n} times, last to {agent}, {day}.": "Entregado {n} veces, la última a {agent}, {day}.",
+  "1 item was never given to an agent; after a month such items come after the rest.": "1 elemento nunca se entregó a un agente; después de un mes, esos elementos van después del resto.",
+  "{n} items were never given to an agent; after a month such items come after the rest.": "{n} elementos nunca se entregaron a un agente; después de un mes, esos elementos van después del resto.",
 } satisfies Record<string, string>;

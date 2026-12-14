@@ -50,9 +50,10 @@ fn rank(kind: &str) -> u8 {
 const SHAREABLE: &str = "i.status = 'active' AND i.outside = 0";
 
 impl Store {
-    /// The active items an agent working in `folder` may read: its project's and the user's,
-    /// pitfalls and preferences first, newest first within a kind.
-    pub fn items_for_folder(&self, folder: &str, limit: usize) -> Result<Vec<Item>, Error> {
+    /// The active items an agent working in `folder` may read at `now`: its project's and the
+    /// user's, pitfalls and preferences first; within a kind, one no agent was given in a month
+    /// after the rest, newest first.
+    pub fn items_for_folder(&self, folder: &str, limit: usize, now: i64) -> Result<Vec<Item>, Error> {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {} FROM memory_items i WHERE {SHAREABLE} ORDER BY i.since_ms DESC LIMIT 5000",
             prefixed("i.")
@@ -62,14 +63,16 @@ impl Store {
             .filter_map(Result::ok)
             .filter(|i| i.root.as_deref().is_none_or(|r| in_folder(r, folder)))
             .collect();
+        let stale = self.items_stale(now)?;
         // Stable: newest first stays within a kind.
-        found.sort_by_key(|i| rank(&i.kind));
+        found.sort_by_key(|i| (rank(&i.kind), stale.contains(&i.id)));
         found.truncate(limit);
         Ok(found)
     }
 
-    /// Active items matching `question`, best first.
-    pub fn items_search(&self, question: &str, limit: usize) -> Result<Vec<Item>, Error> {
+    /// Active items matching `question`, best first; one no agent was given in a month after
+    /// the rest.
+    pub fn items_search(&self, question: &str, limit: usize, now: i64) -> Result<Vec<Item>, Error> {
         let Some(q) = Terms::of(question).fts() else {
             return Ok(Vec::new());
         };
@@ -80,7 +83,10 @@ impl Store {
             prefixed("i.")
         ))?;
         let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], item)?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        let mut found: Vec<Item> = rows.collect::<Result<_, _>>()?;
+        let stale = self.items_stale(now)?;
+        found.sort_by_key(|i| stale.contains(&i.id));
+        Ok(found)
     }
 
     /// One shareable item and the words of the newest piece that said it, at most `max_chars`

@@ -217,6 +217,8 @@ const MIGRATIONS: &[&str] = &[
     items::TABLE,
     // 50: the outside mark per message, not per session.
     transcripts::MESSAGE_OUTSIDE,
+    // 51: which items were given to which agent, and how.
+    items::USES,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two
@@ -343,7 +345,8 @@ impl Store {
              DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors; DELETE FROM meetings;
              DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
              DELETE FROM scheduled_runs; DELETE FROM transcript_messages; DELETE FROM transcripts;
-             DELETE FROM memory_items; DELETE FROM memory_item_sources; DELETE FROM memory_digests;",
+             DELETE FROM memory_items; DELETE FROM memory_item_sources; DELETE FROM memory_digests;
+             DELETE FROM memory_uses;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;

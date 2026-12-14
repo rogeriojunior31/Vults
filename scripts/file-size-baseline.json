@@ -8,7 +8,7 @@
   "app/src/machines/chat.rs": 1073,
   "app/src/machines/page.rs": 888,
   "app/src/machines/workspace.rs": 869,
-  "app/src/mcp.rs": 878,
+  "app/src/mcp.rs": 869,
   "app/src/memory.rs": 959,
   "app/src/questions.rs": 904,
   "app/src/questions/tests.rs": 1043,

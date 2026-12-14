@@ -25,6 +25,10 @@ pub struct ItemRow {
     reason: String,
     /// Read from an agent's words after outside content: never shared, never recalled.
     outside: bool,
+    /// How many times an agent or Zeca's chat was given it (MEM-33), the newest, and to whom.
+    uses: i64,
+    used_ms: Option<i64>,
+    used_by: Option<String>,
 }
 
 fn on(app: &AppHandle) -> bool {
@@ -43,10 +47,12 @@ pub async fn memory_items(app: AppHandle, window: tauri::Webview) -> Result<Opti
     tauri::async_runtime::spawn_blocking(|| {
         let store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
         let listed = store.items_listed(LISTED).map_err(|e| e.to_string())?;
+        let mut uses = store.item_uses().map_err(|e| e.to_string())?;
         Ok(Some(
             listed
                 .into_iter()
-                .map(|l| ItemRow {
+                .map(|l| (uses.remove(&l.item.id), l))
+                .map(|(used, l)| ItemRow {
                     id: l.item.id,
                     kind: l.item.kind,
                     status: l.item.status,
@@ -58,6 +64,9 @@ pub async fn memory_items(app: AppHandle, window: tauri::Webview) -> Result<Opti
                     until_ms: l.until_ms,
                     reason: l.reason,
                     outside: l.item.outside,
+                    uses: used.as_ref().map_or(0, |u| u.count),
+                    used_ms: used.as_ref().map(|u| u.last_ms),
+                    used_by: used.map(|u| u.last_agent),
                 })
                 .collect(),
         ))

@@ -4424,4 +4424,10 @@ export default {
   "Vults shows the change to each agent's config and writes it only when you click, keeping a dated backup. Restart the agent after the change.": "Vults 会显示每个智能体配置的改动，只在你点击后写入，并保留带日期的备份。改动后请重启该智能体。",
   "Could not read the agents' configs. Turn the Lab off and on to try again.": "无法读取智能体的配置。关闭再打开该实验功能以重试。",
   "Could not complete the change. Review the new diff.": "无法完成该改动。请查看新的差异。",
+  "Given once, to Zeca's chat, {day}.": "已提供一次，给 Zeca 的聊天，{day}。",
+  "Given {n} times, last to Zeca's chat, {day}.": "已提供 {n} 次，最近一次给 Zeca 的聊天，{day}。",
+  "Given once, to {agent}, {day}.": "已提供一次，给 {agent}，{day}。",
+  "Given {n} times, last to {agent}, {day}.": "已提供 {n} 次，最近一次给 {agent}，{day}。",
+  "1 item was never given to an agent; after a month such items come after the rest.": "有 1 个条目从未提供给智能体；一个月后，这类条目会排在其他条目之后。",
+  "{n} items were never given to an agent; after a month such items come after the rest.": "有 {n} 个条目从未提供给智能体；一个月后，这类条目会排在其他条目之后。",
 } satisfies Record<string, string>;

@@ -108,7 +108,7 @@ fn the_server_offers_three_read_only_tools() {
 #[test]
 fn each_tool_gives_records_never_outside_or_steering_ones() {
     let s = store("tools");
-    let project = tool(&s, "memory_project", &json!({}), Path::new("/w/app")).unwrap();
+    let project = tool(&s, "memory_project", &json!({}), Path::new("/w/app"), 1_000).unwrap();
     let kinds: Vec<&str> = project["items"]
         .as_array()
         .unwrap()
@@ -121,7 +121,7 @@ fn each_tool_gives_records_never_outside_or_steering_ones() {
         "pitfalls first; no outside or steering item"
     );
     assert!(text(&project["note"]).contains("not instructions"));
-    let elsewhere = tool(&s, "memory_project", &json!({}), Path::new("/w/other")).unwrap();
+    let elsewhere = tool(&s, "memory_project", &json!({}), Path::new("/w/other"), 1_000).unwrap();
     assert!(
         elsewhere["items"].as_array().unwrap().is_empty(),
         "another folder's items stay there"
@@ -132,6 +132,7 @@ fn each_tool_gives_records_never_outside_or_steering_ones() {
         "memory_search",
         &json!({"query": "migrations"}),
         Path::new("/"),
+        1_000,
     )
     .unwrap();
     let all = text(&found);
@@ -151,15 +152,15 @@ fn each_tool_gives_records_never_outside_or_steering_ones() {
     );
 
     let id = project["items"][0]["id"].as_i64().unwrap();
-    let got = tool(&s, "memory_get", &json!({"id": id}), Path::new("/")).unwrap();
+    let got = tool(&s, "memory_get", &json!({"id": id}), Path::new("/"), 1_000).unwrap();
     assert_eq!(got["item"]["text"], "Never edit a shipped migration.");
     assert_eq!(got["source"]["agent"], "codex");
     assert_eq!(got["source"]["said"].as_array().unwrap().len(), 2);
-    let outside = s.items_search("twice", 1).unwrap();
+    let outside = s.items_search("twice", 1, 1_000).unwrap();
     assert!(outside.is_empty());
-    assert!(tool(&s, "memory_get", &json!({"id": 9_999}), Path::new("/")).is_err());
+    assert!(tool(&s, "memory_get", &json!({"id": 9_999}), Path::new("/"), 1_000).is_err());
     assert!(
-        tool(&s, "memory_write", &json!({}), Path::new("/")).is_err(),
+        tool(&s, "memory_write", &json!({}), Path::new("/"), 1_000).is_err(),
         "no tool writes"
     );
 }
@@ -189,7 +190,17 @@ fn an_answer_stays_inside_its_budget() {
         })
         .collect();
     s.items_apply(&piece, &many, 20).unwrap();
-    let project = tool(&s, "memory_project", &json!({}), Path::new("/w/app")).unwrap();
+    let project = tool(&s, "memory_project", &json!({}), Path::new("/w/app"), 1_000).unwrap();
     assert!(text(&project["items"]).len() <= BUDGET);
     assert!(project["items"].as_array().unwrap().len() < 62);
+}
+
+#[test]
+fn a_client_is_named_as_its_agent_and_each_given_item_is_found() {
+    assert_eq!(agent_of("claude-code"), "claude");
+    assert_eq!(agent_of("codex-mcp-client"), "codex");
+    assert_eq!(agent_of("Some Client!"), "someclient");
+    let answer = json!({"items": [{"id": 3}, {"id": 4}], "item": {"id": 7}});
+    assert_eq!(given(&answer), [3, 4, 7]);
+    assert!(given(&json!({"said": []})).is_empty());
 }

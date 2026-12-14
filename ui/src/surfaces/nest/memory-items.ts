@@ -38,11 +38,25 @@ function project(root: string | null): string {
   return parts[parts.length - 1] ?? root;
 }
 
+/** Who was last given it: an agent by name, or Zeca's chat. */
+function givenLine(item: MemoryItem): string | null {
+  if (!item.uses || item.usedMs === null || !item.usedBy) return null;
+  const when = day(item.usedMs);
+  if (item.usedBy === "zeca") {
+    return item.uses === 1 ? t("Given once, to Zeca's chat, {day}.", { day: when })
+      : t("Given {n} times, last to Zeca's chat, {day}.", { n: item.uses, day: when });
+  }
+  const agent = NAME_BY_ID[item.usedBy] ?? item.usedBy;
+  return item.uses === 1 ? t("Given once, to {agent}, {day}.", { agent, day: when })
+    : t("Given {n} times, last to {agent}, {day}.", { n: item.uses, agent, day: when });
+}
+
 function row(item: MemoryItem, part: ItemsPart): HTMLElement {
   const agent = NAME_BY_ID[item.agent] ?? item.agent;
   const said = item.sources > 1 ? t("{agent}, {day}, said {n} times", { agent, day: day(item.sinceMs), n: item.sources })
     : t("{agent}, {day}", { agent, day: day(item.sinceMs) });
   const closed = item.status === "active" ? null : t(CLOSED[item.status]);
+  const given = givenLine(item);
   const button = item.status === "active" ? part.action(`item:${item.id}`, t("Drop"), () => part.set(item.id, false))
     : item.status === "superseded" ? null : part.action(`item:${item.id}`, t("Restore"), () => part.set(item.id, true));
   return el("article", { class: `memory-item${item.status === "active" ? "" : " closed"}` },
@@ -52,6 +66,7 @@ function row(item: MemoryItem, part: ItemsPart): HTMLElement {
     el("p", { class: "memory-item-text", text: item.text }),
     item.reason && item.status !== "active" ? el("p", { class: "memory-item-reason",
       text: item.reason === "dropped by you" ? t("Dropped by you.") : item.reason }) : null,
+    given ? el("p", { class: "memory-item-given", text: given }) : null,
     el("footer", { class: "memory-item-foot" },
       el("span", { class: "memory-item-source" }, brandMark(item.agent, agent, 14), el("span", { text: said })),
       button),
@@ -62,6 +77,7 @@ function row(item: MemoryItem, part: ItemsPart): HTMLElement {
 export function itemsPart(items: MemoryItem[] | null, part: ItemsPart): HTMLElement | null {
   if (!items) return null;
   const active = items.filter(i => i.status === "active").length;
+  const unused = items.filter(i => i.status === "active" && !i.outside && !i.uses).length;
   const groups = new Map<string, MemoryItem[]>();
   for (const item of items) {
     const key = item.root ?? "";
@@ -79,5 +95,7 @@ export function itemsPart(items: MemoryItem[] | null, part: ItemsPart): HTMLElem
   return el("section", { class: "memory-part memory-items" },
     el("h4", {}, el("span", { text: t("From your agents' sessions") }), el("span", { class: "memory-count", text: String(active) })),
     el("p", { class: "memory-items-lede", text: t("What a small model kept from your agents' sessions, by project. Zeca's recall finds these; drop what is wrong.") }),
+    unused && active ? el("p", { class: "memory-items-unused", text: unused === 1 ? t("1 item was never given to an agent; after a month such items come after the rest.")
+      : t("{n} items were never given to an agent; after a month such items come after the rest.", { n: unused }) }) : null,
     ...(sections.length ? sections : [el("p", { class: "memory-empty", text: t("Nothing yet. Items come once a session has been quiet for half an hour, with Deep memory digest on in Labs.") })]));
 }

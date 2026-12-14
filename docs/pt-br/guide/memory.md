@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: ec57184c361c -->
+<!-- source: 7dae8fe93392 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -174,7 +174,13 @@ compartilhada. Com o Lab ligado, a mesma página mostra **Add the deep memory to
 o Claude Code (`~/.claude.json`) e o Codex (`~/.codex/config.toml`), **Review setup…** mostra a
 mudança no arquivo, e **Write the file** a grava com um backup datado ao lado; o resto do arquivo
 mantém o próprio texto. **Review removal…** a retira do mesmo jeito. Reinicie o agente depois da
-mudança. Para adicionar à mão, no Claude Code rode
+mudança.
+
+O servidor não muda nada na memória, mas anota quais itens entregou e a qual agente, como faz o
+chat do Zeca quando o recall dele traz um. No Nest cada item diz quantas vezes foi entregue, e a
+quem por último; a lista conta os itens que nenhum agente recebeu ainda. Um item que ninguém
+recebeu em um mês vem depois dos outros do mesmo tipo no que os agentes leem. Essas anotações
+ficam meio ano, e **Clear history** as apaga. Para adicionar à mão, no Claude Code rode
 `claude mcp add vults-memory -- <caminho do vults> --memory-mcp`, e no Codex acrescente ao
 `~/.codex/config.toml`:
 
