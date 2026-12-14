@@ -6,5 +6,10 @@
   {"text": "git clone https://me:tok3n@example.com/r.git", "gone": ["tok3n"], "kept": ["git clone", "example.com/r.git"], "out": "git clone https://me:[redacted]@example.com/r.git"},
   {"text": "cargo test -p vults-core --max_tokens=500", "gone": [], "kept": ["cargo test -p vults-core --max_tokens=500"], "out": "cargo test -p vults-core --max_tokens=500"},
   {"text": "TOKEN=\"a b c\" make deploy", "gone": ["a b c"], "kept": ["make deploy"], "out": "TOKEN=\"[redacted]\" make deploy"},
-  {"text": "export API_SECRET=s3cr3t && npm publish", "gone": ["s3cr3t"], "kept": ["&& npm publish"], "out": "export API_SECRET=[redacted] && npm publish"}
+  {"text": "export API_SECRET=s3cr3t && npm publish", "gone": ["s3cr3t"], "kept": ["&& npm publish"], "out": "export API_SECRET=[redacted] && npm publish"},
+  {"text": "DATABASE_URL=postgres://app:s3cret@db.local:5432/app npm start", "gone": ["s3cret"], "kept": ["db.local:5432/app npm start"], "out": "DATABASE_URL=postgres://app:[redacted]@db.local:5432/app npm start"},
+  {"text": "< Set-Cookie: session=abc123def; Path=/; HttpOnly", "gone": ["abc123def"], "kept": ["Path=/; HttpOnly"], "out": "< Set-Cookie: session=[redacted]; Path=/; HttpOnly"},
+  {"text": "the card was 4111 1111 1111 1111 and it failed", "gone": ["4111 1111 1111 1111"], "kept": ["and it failed"], "out": "the card was [redacted] and it failed"},
+  {"text": "wire it to GB82 WEST 1234 5698 7654 32 by Friday", "gone": ["GB82 WEST 1234 5698 7654 32"], "kept": ["by Friday"], "out": "wire it to [redacted] by Friday"},
+  {"text": "release 2026 1214 0930 0001 is tagged", "gone": [], "kept": ["release 2026 1214 0930 0001 is tagged"], "out": "release 2026 1214 0930 0001 is tagged"}
 ]

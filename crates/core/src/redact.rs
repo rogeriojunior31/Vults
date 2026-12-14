@@ -1,5 +1,6 @@
-//! Secrets out of text the app keeps (the audit log; later the journal and traces). A guard, not a
-//! promise: an unusual secret may still pass, which is why what is kept stays on this machine.
+//! Secrets out of text the app keeps (the audit log, the journal, traces; agents' transcripts for
+//! the deep memory). A guard, not a promise: an unusual secret may still pass, which is why what is
+//! kept stays on this machine.
 //!
 //! Only the secret itself is replaced, never what follows it: `TOKEN=x; rm -rf ~` keeps the `rm`,
 //! or the log could be made to hide a command.
@@ -28,6 +29,9 @@ pub fn secrets(text: &str) -> String {
     assignments(text, &mut spans);
     words(text, &mut spans);
     url_passwords(text, &mut spans);
+    cookies(text, &mut spans);
+    cards(text, &mut spans);
+    ibans(text, &mut spans);
     replace(text, spans)
 }
 
@@ -301,6 +305,154 @@ fn url_passwords(text: &str, spans: &mut Vec<(usize, usize)>) {
     }
 }
 
+/// `Cookie:` and `Set-Cookie:` headers (a `curl -v` in a transcript): every value of the first,
+/// the cookie's own of the second (its attributes, `Path=/`, say nothing). A session cookie is a
+/// sign-in.
+fn cookies(text: &str, spans: &mut Vec<(usize, usize)>) {
+    let lower = text.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(i) = lower[from..].find("cookie:") {
+        let set = lower[..from + i].ends_with("set-");
+        let start = from + i + 7;
+        let line_end = text[start..].find('\n').map_or(text.len(), |j| start + j);
+        let values = text[start..line_end]
+            .match_indices('=')
+            .take(if set { 1 } else { usize::MAX });
+        for (j, _) in values {
+            if let Some((a, b)) = value_at(text, start + j + 1) {
+                spans.push((a, b.min(line_end)));
+            }
+        }
+        from = start;
+    }
+}
+
+/// Whether the byte before `i` ends a word (or there is none).
+fn starts_word(bytes: &[u8], i: usize) -> bool {
+    i == 0 || !bytes[i - 1].is_ascii_alphanumeric()
+}
+
+/// Card numbers as people write them, `4111 1111 1111 1111` or `3782-822463-10005`, that start
+/// like a card network's and pass the Luhn check. A bare run of digits is left: it is far more
+/// often an id or a timestamp.
+fn cards(text: &str, spans: &mut Vec<(usize, usize)>) {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if !bytes[i].is_ascii_digit() || !starts_word(bytes, i) {
+            i += 1;
+            continue;
+        }
+        let mut groups = Vec::new();
+        let mut at = i;
+        let mut sep = None;
+        loop {
+            let run = bytes[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+            groups.push(run);
+            at += run;
+            let next = bytes.get(at).copied();
+            let more = matches!(next, Some(b' ' | b'-'))
+                && sep.is_none_or(|s| Some(s) == next)
+                && bytes.get(at + 1).is_some_and(u8::is_ascii_digit)
+                && groups.len() < 5;
+            if !more {
+                break;
+            }
+            sep = next;
+            at += 1;
+        }
+        let ends = bytes.get(at).is_none_or(|b| !b.is_ascii_alphanumeric());
+        if ends && issued(&groups, &text[i..at]) && luhn(&text[i..at]) {
+            spans.push((i, at));
+        }
+        i = at.max(i + 1);
+    }
+}
+
+/// Whether the groups and the first four digits are a card network's: Visa, Mastercard (51-55,
+/// 2221-2720), Discover and the like in four fours, American Express (34, 37) in 4-6-5. A date or
+/// a build number in four groups passes Luhn one time in ten; it rarely starts like a card.
+fn issued(groups: &[usize], number: &str) -> bool {
+    // The first group is at least four digits whenever the shape below matches.
+    let Some(n) = number.get(..4).and_then(|f| f.parse::<u32>().ok()) else {
+        return false;
+    };
+    match groups {
+        [4, 4, 4, 4] => matches!(n / 1000, 4 | 6) || (5100..5600).contains(&n) || (2221..2721).contains(&n),
+        [4, 6, 5] => matches!(n / 100, 34 | 37),
+        _ => false,
+    }
+}
+
+fn luhn(number: &str) -> bool {
+    let digits: Vec<u32> = number.chars().filter_map(|c| c.to_digit(10)).collect();
+    let sum: u32 = digits
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(k, &d)| match (k % 2, d * 2) {
+            (0, _) => d,
+            (_, x) if x > 9 => x - 9,
+            (_, x) => x,
+        })
+        .sum();
+    sum.is_multiple_of(10)
+}
+
+/// IBANs, whole or in groups of four, that pass their mod-97 check.
+fn ibans(text: &str, spans: &mut Vec<(usize, usize)>) {
+    let bytes = text.as_bytes();
+    let part = |b: &u8| b.is_ascii_uppercase() || b.is_ascii_digit();
+    let mut i = 0;
+    while i + 4 <= bytes.len() {
+        let head = &bytes[i..i + 4];
+        if !starts_word(bytes, i)
+            || !head[..2].iter().all(u8::is_ascii_uppercase)
+            || !head[2..].iter().all(u8::is_ascii_digit)
+        {
+            i += 1;
+            continue;
+        }
+        let mut at = i + bytes[i..].iter().take_while(|b| part(b)).count();
+        if at == i + 4 {
+            // Grouped: `GB82 WEST 1234 ...`, each group four long but the last.
+            while bytes.get(at) == Some(&b' ') {
+                let run = bytes[at + 1..].iter().take_while(|b| part(b)).count();
+                if run == 0 || run > 4 {
+                    break;
+                }
+                at += 1 + run;
+                if run < 4 {
+                    break;
+                }
+            }
+        }
+        let iban: String = text[i..at].chars().filter(|c| *c != ' ').collect();
+        let ends = bytes.get(at).is_none_or(|b| !b.is_ascii_alphanumeric());
+        if ends && (15..=34).contains(&iban.len()) && mod97(&iban) == Some(1) {
+            spans.push((i, at));
+            i = at;
+        } else {
+            i += 1;
+        }
+    }
+}
+
+/// The IBAN check: the first four characters moved to the end, letters as 10..35, mod 97.
+fn mod97(iban: &str) -> Option<u32> {
+    let (head, tail) = iban.split_at(4);
+    let mut rem = 0u32;
+    for c in tail.chars().chain(head.chars()) {
+        let v = c.to_digit(36)?;
+        rem = if v < 10 {
+            (rem * 10 + v) % 97
+        } else {
+            (rem * 100 + v) % 97
+        };
+    }
+    Some(rem)
+}
+
 #[cfg(test)]
 mod tests {
     use super::secrets;
@@ -434,6 +586,47 @@ mod tests {
                 "git clone https://me:[redacted]@example.com/r.git",
             ),
         ]);
+    }
+
+    #[test]
+    fn what_a_transcript_holds_goes() {
+        same(&[
+            // A tool's output in a transcript: `cat .env`, `curl -v`, a connection string.
+            (
+                "DATABASE_URL=postgres://app:s3cret@db.local:5432/app",
+                "DATABASE_URL=postgres://app:[redacted]@db.local:5432/app",
+            ),
+            (
+                "< Set-Cookie: session=abc123def; Path=/; HttpOnly\n< x",
+                "< Set-Cookie: session=[redacted]; Path=/; HttpOnly\n< x",
+            ),
+            (
+                "> Cookie: sid=xyz789; theme=dark",
+                "> Cookie: sid=[redacted]; theme=[redacted]",
+            ),
+            // The test numbers every payment provider publishes.
+            ("card 4111 1111 1111 1111 ok", "card [redacted] ok"),
+            ("amex 3782-822463-10005.", "amex [redacted]."),
+            (
+                "pay to GB82 WEST 1234 5698 7654 32 today",
+                "pay to [redacted] today",
+            ),
+            ("iban DE89370400440532013000", "iban [redacted]"),
+        ]);
+    }
+
+    #[test]
+    fn numbers_that_only_look_like_cards_or_ibans_stay() {
+        for text in [
+            "1234 5678 9012 3456",
+            "ts 1734200000000 and 4111111111111111",
+            "v1.2.3 build 2026 1214 0930 0001",
+            "GB82 WEST 1234 5698 7654 33",
+            "AB12 is a part number",
+            "US10 is a highway",
+        ] {
+            assert_eq!(secrets(text), text, "{text}");
+        }
     }
 
     #[test]

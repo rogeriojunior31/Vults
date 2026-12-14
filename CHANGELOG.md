@@ -4,6 +4,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+### Changed
+
+- **Privacy**: what the app keeps (the audit log, the journal, traces) now hides card numbers, IBANs and cookies too, beside the keys, tokens and passwords it already hid.
+
 ## 0.1.10 (2026-12-10)
 
 ### Added
