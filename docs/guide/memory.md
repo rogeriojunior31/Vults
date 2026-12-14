@@ -134,6 +134,8 @@ a preference. Each item keeps the session it came from; a replaced or closed one
 instead of being erased, and the same thing said twice stays one item. Only sessions active in the
 last 7 days, at most 20 calls a day (each in the local trace as `memory-digest`), on your Claude
 plan: a usage limit stops it until the next pass. An answer that names an item it was not shown,
-or reads as instructions, is left out. Recall finds the items too, before any raw line of a
+or reads as instructions, is left out. The Nest's **Memory** lists them under **From your agents'
+sessions**, by project, each with its kind, the agent that said it last and when: **Drop** takes one
+out of recall (said again later, it stays dropped), **Restore** brings it back. Recall finds the items too, before any raw line of a
 session, except one read from an agent's words after outside content. **Clear history** removes the items
 with the index.

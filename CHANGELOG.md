@@ -7,7 +7,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 ### Added
 
 - **Labs**: **Deep memory**. With Zeca's memory on, what you and your agents said in Claude Code's and Codex's sessions on this computer is read into a local index, secrets hidden, kept 90 days; what an agent said after its session read the web or an MCP tool is kept apart, your own words stay. Zeca's recall searches it beside his journal, and **Clear history** removes it.
-- **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased; at most 20 calls a day, stopped by a usage limit.
+- **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased; at most 20 calls a day, stopped by a usage limit. The Nest's **Memory** lists them by project under **From your agents' sessions**, with **Drop** and **Restore**.
 
 ### Changed
 

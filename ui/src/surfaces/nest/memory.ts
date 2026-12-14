@@ -4,12 +4,17 @@
 import type { MemoryView } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
+import type { MemoryItem } from "../../memory-items-bridge";
+import { itemsPart } from "./memory-items";
 import { viewState } from "./view-state";
 
 export interface MemoryBackend {
   load(): Promise<MemoryView>;
   decide(id: number, accept: boolean): Promise<void>;
   undo(id: string): Promise<void>;
+  /** The deep memory's items; null when it is off. */
+  items?(): Promise<MemoryItem[] | null>;
+  itemSet?(id: number, restore: boolean): Promise<void>;
 }
 
 const PLACES: Record<string, string> = {
@@ -27,6 +32,8 @@ function place(p: string): string {
 /** The errors the memory's commands give back in English, translated here. */
 const ERRORS = new Set([
   tk("That proposal is gone."),
+  tk("That item changed since the list was read."),
+  tk("The deep memory is off."),
   tk("Zeca's memory is off."),
   tk("Only a change Vults made can be undone here."),
 ]);
@@ -63,7 +70,8 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
   const disclosures = new Map<string, HTMLDetailsElement>();
   let asked = 0;
   let loaded: MemoryView | null = null;
-  let note: "saved" | "declined" | "undone" | null = null;
+  let items: MemoryItem[] | null = null;
+  let note: "saved" | "declined" | "undone" | "dropped" | "restored" | null = null;
   let mutationError: { undo: boolean; reason: string; known: boolean } | null = null;
   let failed = false;
   let loading = false;
@@ -84,7 +92,7 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
   const count = (n: number) => el("span", { class: "memory-count", text: String(n) });
   const heading = (label: string, n: number) => el("h4", {}, el("span", { text: label }), count(n));
 
-  const act = (work: () => Promise<void>, kind: "change" | "reject" | "undo" = "change") => {
+  const act = (work: () => Promise<void>, kind: "change" | "reject" | "undo" | "dropped" | "restored" = "change") => {
     if (acting || loading || failed) return;
     acting = true;
     note = null;
@@ -92,7 +100,7 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
     disclosures.delete("mutation-error");
     paint();
     void Promise.resolve().then(work).then(() => {
-      note = kind === "undo" ? "undone" : kind === "reject" ? "declined" : "saved";
+      note = kind === "undo" ? "undone" : kind === "reject" ? "declined" : kind === "change" ? "saved" : kind;
     }).catch((error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
       mutationError = { undo: kind === "undo", reason, known: ERRORS.has(reason) };
@@ -155,7 +163,8 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
     state.setAttribute("role", "status");
     if (acting) state.append(el("p", { text: t("Saving…") }));
     else if (loading && !loaded) state.append(viewState("loading", t("Loading")));
-    if (note) state.append(el("p", { class: "memory-note memory-success", text: note === "undone" ? t("Memory change undone.") : note === "declined" ? t("Memory proposal declined.") : t("Memory updated.") }));
+    if (note) state.append(el("p", { class: "memory-note memory-success", text: note === "undone" ? t("Memory change undone.") : note === "declined" ? t("Memory proposal declined.")
+      : note === "dropped" ? t("Item dropped.") : note === "restored" ? t("Item restored.") : t("Memory updated.") }));
     if (mutationError) {
       const review = t("Refresh the current memory and review it before trying the change again. Refreshing does not repeat the change.");
       const errorPanel = viewState("error", mutationError.undo ? t("Could not confirm the undo.") : t("Could not confirm the memory change."),
@@ -180,7 +189,13 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
     if (loaded?.on) {
       const overnight = night(loaded);
       const changes = history(loaded);
+      const sessions = itemsPart(items, {
+        action: (id, text, run) => action(id, text, run),
+        keep,
+        set: (id, restore) => act(() => backend.itemSet ? backend.itemSet(id, restore) : Promise.resolve(), restore ? "restored" : "dropped"),
+      });
       parts.push(pending(loaded), files(loaded));
+      if (sessions) parts.push(sessions);
       if (overnight) parts.push(keep("night", overnight));
       if (changes) parts.push(changes);
     } else if (loaded) parts.push(viewState("empty", t("Zeca's memory is off. Turn it on in Settings, Memory."), undefined,
@@ -200,9 +215,10 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
     loading = true;
     paint();
     try {
-      const next = await backend.load();
+      const [next, kept] = await Promise.all([backend.load(), backend.items ? backend.items() : Promise.resolve(null)]);
       if (mine !== asked) return;
       loaded = next;
+      items = kept;
       failed = false;
     } catch {
       if (mine !== asked) return;

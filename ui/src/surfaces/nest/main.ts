@@ -20,6 +20,8 @@ import { restoreNavigation } from "./navigation";
 import { shownKeys } from "../../island/views";
 import { moltSeason, setMolt } from "../../character/director";
 import { followClock, onDayPart } from "../../island/daypart";
+import { memoryItems, memoryItemSet } from "../../memory-items-bridge";
+
 
 let asked = location.hash.slice(1);
 watchChatTextSize();
@@ -126,6 +128,8 @@ const nest = createNest(
       load: () => Bridge.memoryView(),
       decide: (id, accept) => Bridge.memoryDecide(id, accept),
       undo: (id) => Bridge.memoryUndo(id),
+      items: memoryItems,
+      itemSet: memoryItemSet,
     },
     dictation: {
       commandCheck: Bridge.commandCheck,

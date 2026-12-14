@@ -152,6 +152,26 @@ pub struct Pending {
     pub upto_seq: i64,
 }
 
+/// An item as the Nest lists it: where it came from last, and how many pieces said it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub item: Item,
+    pub reason: String,
+    pub until_ms: Option<i64>,
+    /// The agent of the newest piece that said it.
+    pub agent: String,
+    pub sources: i64,
+}
+
+/// What the user does to an item in the Nest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserSet {
+    /// No longer true or not worth keeping: out of recall, kept in the list.
+    Drop,
+    /// Back to active, from dropped or done.
+    Restore,
+}
+
 /// How many operations [`Store::items_apply`] applied, and why it refused the rest.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Applied {
@@ -347,6 +367,47 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Every item, active first then newest, at most `limit`; for the Nest.
+    pub fn items_listed(&self, limit: usize) -> Result<Vec<Listed>, Error> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {}, i.reason, i.until_ms,
+                    COALESCE((SELECT s.agent FROM memory_item_sources s WHERE s.item = i.id
+                              ORDER BY s.ms DESC LIMIT 1), ''),
+                    (SELECT COUNT(*) FROM memory_item_sources s WHERE s.item = i.id)
+             FROM memory_items i
+             ORDER BY i.status = 'active' DESC, i.since_ms DESC LIMIT ?1",
+            prefixed("i.")
+        ))?;
+        let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
+            Ok(Listed {
+                item: item(r)?,
+                reason: r.get(10)?,
+                until_ms: r.get(11)?,
+                agent: r.get(12)?,
+                sources: r.get(13)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The user's own change to an item. A replaced item stays replaced: its successor holds
+    /// what is true now. False when nothing changed.
+    pub fn item_user_set(&mut self, id: i64, set: UserSet, now_ms: i64) -> Result<bool, Error> {
+        let changed = match set {
+            UserSet::Drop => self.conn.execute(
+                "UPDATE memory_items SET status = 'dropped', until_ms = ?2, reason = 'dropped by you'
+                 WHERE id = ?1 AND status = 'active'",
+                params![id, now_ms],
+            )?,
+            UserSet::Restore => self.conn.execute(
+                "UPDATE memory_items SET status = 'active', until_ms = NULL, reason = ''
+                 WHERE id = ?1 AND status IN ('dropped', 'done')",
+                [id],
+            )?,
+        };
+        Ok(changed == 1)
+    }
+
     /// Items of one project (and the user's), active first then newest; for the Nest.
     pub fn items_of(&self, machine: &MachineId, root: &str) -> Result<Vec<Item>, Error> {
         let mut stmt = self.conn.prepare(&format!(
@@ -434,8 +495,9 @@ fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<R
             let root = (!about_user).then_some(piece.root.as_str());
             let same: Option<i64> = tx
                 .prepare(
-                    "SELECT id, text FROM memory_items WHERE status = 'active' AND kind = ?1
-                     AND root IS ?2 AND machine = ?3",
+                    // One the user dropped stays dropped when a later session says it again.
+                    "SELECT id, text FROM memory_items WHERE kind = ?1 AND root IS ?2 AND machine = ?3
+                     AND (status = 'active' OR (status = 'dropped' AND reason = 'dropped by you'))",
                 )?
                 .query_map(params![kind, root, piece.machine.to_string()], |r| {
                     Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))

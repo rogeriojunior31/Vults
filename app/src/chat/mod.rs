@@ -104,6 +104,8 @@ macro_rules! chat_commands {
 
 // *Check before done* belongs to the chat's hand-offs; its command sits with them, off lib.rs.
 use crate::profiles;
+// The deep memory's items sit beside the chat's memory in the Nest; off lib.rs too.
+use crate::journal::items as memory_items;
 
 chat_commands![
     actor::chat_draft,
@@ -145,6 +147,8 @@ chat_commands![
     provider_status::provider_snapshots,
     specialist_ops::specialist_chat_choice_set,
     profiles::set_specialist_check,
+    memory_items::memory_items,
+    memory_items::memory_item_set,
     specialist_pick::specialist_chat_pick,
     specialist_delete::agent_profile_delete,
     specialist_pick::specialist_chat_switch,

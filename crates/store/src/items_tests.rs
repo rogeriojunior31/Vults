@@ -295,3 +295,44 @@ fn recall_puts_an_item_before_the_session_lines_and_leaves_outside_ones() {
         "only with the lab on"
     );
 }
+
+#[test]
+fn the_user_drops_and_restores_but_never_revives_a_replaced_item() {
+    let mut s = store("items-user-set");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    let p = piece(t, "/w/app", 2);
+    s.items_apply(&p, &[add("fact", "Tests run with nextest.")], 10)
+        .unwrap();
+    let id = active(&s, "/w/app")[0].id;
+    s.items_apply(&p, &[ItemOp::Confirm { id }], 20).unwrap();
+    let listed = s.items_listed(10).unwrap();
+    assert_eq!((listed[0].agent.as_str(), listed[0].sources), ("claude", 2));
+
+    assert!(s.item_user_set(id, UserSet::Drop, 30).unwrap());
+    assert!(active(&s, "/w/app").is_empty());
+    assert!(
+        !s.item_user_set(id, UserSet::Drop, 31).unwrap(),
+        "already dropped"
+    );
+    s.items_apply(&p, &[add("fact", "Tests run with nextest.")], 32)
+        .unwrap();
+    assert!(active(&s, "/w/app").is_empty(), "said again, it stays dropped");
+    assert_eq!(s.items_listed(10).unwrap()[0].reason, "dropped by you");
+    assert!(s.item_user_set(id, UserSet::Restore, 40).unwrap());
+    assert_eq!(active(&s, "/w/app").len(), 1);
+
+    s.items_apply(
+        &p,
+        &[ItemOp::Supersede {
+            id,
+            text: "Tests run with cargo test.".into(),
+            reason: "nextest dropped".into(),
+        }],
+        50,
+    )
+    .unwrap();
+    assert!(
+        !s.item_user_set(id, UserSet::Restore, 60).unwrap(),
+        "its successor is what is true"
+    );
+}

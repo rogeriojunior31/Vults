@@ -14,6 +14,8 @@ use vults_store::journal::{Entry, MAX_SUMMARY};
 mod digest;
 #[path = "memory_index.rs"]
 mod index;
+#[path = "memory_items.rs"]
+pub(crate) mod items;
 
 /// Days summed up per pass at most: after a long time away, the newest first.
 const DAYS_PER_PASS: u32 = 3;
