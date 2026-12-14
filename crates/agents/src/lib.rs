@@ -33,6 +33,7 @@ pub mod rename;
 pub mod resets;
 pub mod servers;
 pub mod skills;
+pub mod transcript;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;

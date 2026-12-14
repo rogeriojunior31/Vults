@@ -215,15 +215,13 @@ starts before `MEM-0`. The per-agent tasks (`MEM-15`, `MEM-32`, `MEM-40`) run be
 ### Base
 
 - [ ] MEM-0 · ADR 0009: how an item is saved, how memory reaches a watched agent, retention, WSL, the digest's model, *Clear history* (`D1`..`D6`), in both languages · P1 · S
-- [ ] MEM-2 · One transcript model and a reader per agent in `crates/agents`; Claude Code and Codex move out of `app/src/session_transcript.rs` · P1 · M
 - [ ] MEM-4 · Lab `deep-memory`, the three switches, gate feature `DIGEST` with a daily budget, the rows in Settings > Zeca · P1 · M · Needs: MEM-0
-- [ ] MEM-5 · Vults' own model calls carry one folder and marker, and no reader reads them back · P1 · S · Needs: MEM-2
 
 ### Raw index (no model)
 
 - [ ] MEM-10 · Migration: transcripts, their messages and a trigger-kept FTS index; 90-day prune; in *Clear history* · P1 · M · Needs: MEM-0
 - [ ] MEM-11 · The floor: the hook's prompt and tool events become messages for an agent with no reader, where its payload carries the text · P1 · M · Needs: MEM-10
-- [ ] MEM-12 · The scan loop: incremental by offset, idle, low priority, `outside` carried over · P1 · M · Needs: MEM-2, MEM-5, MEM-10
+- [ ] MEM-12 · The scan loop: incremental by offset, idle, low priority, `outside` carried over; the chat's own conversations skipped by id · P1 · M · Needs: MEM-2, MEM-10
 - [ ] MEM-13 · Recall fuses the index as one more list; hit@3 stays at 0.8 or more · P1 · M · Needs: MEM-10
 - [ ] MEM-14 · Transcript hits in the Nest's records search and in `vults-zeca`'s `recall` · P1 · M · Needs: MEM-13
 - [ ] MEM-15 · A reader per remaining agent (Antigravity, OpenCode, Qwen Code, Gemini CLI, Copilot CLI, Cursor, Factory Droid, Kimi Code, Grok Build, Hermes Agent): spike, fixture, reader, row · P2 · S to M each · Needs: MEM-2

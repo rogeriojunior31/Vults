@@ -1,0 +1,106 @@
+#![allow(clippy::unwrap_used)]
+
+use super::*;
+
+fn home(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("vults-agents-transcript-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+const CLAUDE: [&str; 6] = [
+    r#"{"type":"user","timestamp":"2026-12-14T10:00:00.000Z","message":{"role":"user","content":"Fix the login bug"}}"#,
+    r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Looking at auth.rs"},{"type":"tool_use","name":"Read","input":{}}]}}"#,
+    r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"secret file"}]}}"#,
+    r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"a subagent"}}"#,
+    r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"a reminder the agent added"}}"#,
+    r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Fixed"}]}}"#,
+];
+
+#[test]
+fn a_claude_transcript_gives_words_not_tools_or_subagents() {
+    let got = messages("claude", &CLAUDE.join("\n"));
+    let said: Vec<(Role, &str)> = got.iter().map(|m| (m.role, m.text.as_str())).collect();
+    assert_eq!(
+        said,
+        [
+            (Role::User, "Fix the login bug"),
+            (Role::Agent, "Looking at auth.rs"),
+            (Role::Agent, "Fixed"),
+        ]
+    );
+    assert_eq!(got[0].at.as_deref(), Some("2026-12-14T10:00:00.000Z"));
+    assert_eq!(got[1].at, None);
+}
+
+#[test]
+fn a_codex_transcript_skips_its_injected_blocks() {
+    let text = [
+        r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>cwd</environment_context>"}]}}"#,
+        r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a test"}]}}"#,
+        r#"{"type":"response_item","payload":{"type":"function_call","name":"shell"}}"#,
+        r#"{"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"rules"}]}}"#,
+        r#"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Added it"}]}}"#,
+    ]
+    .join("\n");
+    let said: Vec<String> = messages("codex", &text).into_iter().map(|m| m.text).collect();
+    assert_eq!(said, ["Add a test", "Added it"]);
+    assert!(
+        messages("cursor", &text).is_empty(),
+        "an agent it can't read gives nothing"
+    );
+}
+
+#[test]
+fn files_are_found_where_the_agents_variables_say() {
+    let h = home("files");
+    let moved = h.join("elsewhere");
+    let claude = moved.join("projects/C--w");
+    std::fs::create_dir_all(&claude).unwrap();
+    std::fs::write(claude.join("abc-1.jsonl"), "").unwrap();
+    let codex = h.join(".codex/sessions/2026/12/14");
+    std::fs::create_dir_all(&codex).unwrap();
+    std::fs::write(codex.join("rollout-2026-12-14T10-00-00-th-9.jsonl"), "").unwrap();
+
+    let dirs = Dirs::new(&h, |name| {
+        (name == "CLAUDE_CONFIG_DIR").then(|| moved.clone().into())
+    });
+    assert!(file(&dirs, "claude", "abc-1").is_some());
+    assert!(
+        file(&Dirs::home_only(&h), "claude", "abc-1").is_none(),
+        "not in ~/.claude"
+    );
+    assert!(file(&dirs, "codex", "th-9").is_some());
+    assert!(
+        file(&dirs, "codex", "h-9").is_none(),
+        "a short id never matches another's end"
+    );
+    assert!(
+        file(&dirs, "claude", "../abc-1").is_none(),
+        "an id is never a path"
+    );
+    let _ = std::fs::remove_dir_all(&h);
+}
+
+#[test]
+fn a_step_reads_only_what_was_added() {
+    let h = home("step");
+    std::fs::create_dir_all(&h).unwrap();
+    let path = h.join("s.jsonl");
+    std::fs::write(&path, format!("{}\n{}\n", CLAUDE[0], CLAUDE[1])).unwrap();
+    let first = step("claude", &path, 0).unwrap();
+    assert_eq!(first.messages.len(), 2);
+
+    let again = step("claude", &path, first.next).unwrap();
+    assert!(again.messages.is_empty());
+    assert_eq!(again.next, first.next);
+
+    // A line still being written waits; once whole, it is read.
+    let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+    std::io::Write::write_all(&mut f, CLAUDE[5].as_bytes()).unwrap();
+    assert!(step("claude", &path, first.next).unwrap().messages.is_empty());
+    std::io::Write::write_all(&mut f, b"\n").unwrap();
+    let last = step("claude", &path, first.next).unwrap();
+    assert_eq!(last.messages[0].text, "Fixed");
+    let _ = std::fs::remove_dir_all(&h);
+}

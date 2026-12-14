@@ -245,10 +245,10 @@ pub(crate) async fn build_context(
         Vec::new()
     } else {
         tauri::async_runtime::spawn_blocking(move || {
-            let home = paths::home();
+            let dirs = paths::agent_dirs();
             sessions
                 .iter()
-                .filter_map(|(agent, id)| crate::session_transcript::excerpt(&home, agent, id))
+                .filter_map(|(agent, id)| crate::session_transcript::excerpt(&dirs, agent, id))
                 .collect::<Vec<_>>()
         })
         .await

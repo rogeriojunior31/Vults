@@ -218,7 +218,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 | `MEM-2` | One transcript model: `Message {role, text, ms}` and a reader per agent that steps a file from an offset. Claude Code and Codex move out of `app/src/session_transcript.rs`, which then calls it, and use `Dirs` instead of a fixed home | `crates/agents/src/transcript/` | M | `@session` reads the same text as before, from fixtures |
 | `MEM-3` | Redaction covers what transcripts hold: tool output previews, bearer and JWT shapes, database URLs, `.env` lines, card and IBAN shapes; each with a case | `crates/core/src/redact.rs`, `crates/evals` | S | The redaction eval passes with the new cases; `check-secret-fixtures.sh` stays green |
 | `MEM-4` | The switches and their gate: Lab `deep-memory`; settings `memory_index`, `memory_digest`, `memory_share`; gate feature `DIGEST` with a daily budget; the rows in Settings > Zeca | `crates/core/src/labs.rs`, `app/src/settings/`, `app/src/gate.rs`, `ui/` | M | Everything off by default; the gate refuses `DIGEST` with any switch off |
-| `MEM-5` | Vults' own model calls are recognisable: one folder and one marker for every internal `claude -p`, and a reader rule that skips them | `crates/chat`, `crates/agents/src/transcript/` | S | A test digests nothing from a summary's own session |
+| `MEM-5` | ~~Vults' own model calls recognisable~~ Found true on 2026-12-14: every internal one-shot already runs with `--no-session-persistence` (Claude) or `--ephemeral` (Codex), so none leaves a transcript; `crates/chat/src/summary.rs`, `btw.rs` and `claude_account.rs` test it, `consult_codex.rs` sets it without a test. What is left (the chat's own conversations) moved to `MEM-12` | `crates/chat` | - | Closed |
 
 ### Phase 1: the raw index (L0, no model)
 
@@ -226,7 +226,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 |---|---|---|---|---|---|
 | `MEM-10` | Migration: `transcripts`, `transcript_messages`, `transcript_fts` with triggers; 90-day prune; in `clear_all` | `crates/store` | M | `MEM-0` | Prune and clear leave nothing in the index |
 | `MEM-11` | The floor: prompts and tool steps from the hook's events become messages for an agent whose row says `Events` | `app/src/runtime.rs`, `crates/store` | M | `MEM-10` | A fixture session of each such agent is searchable |
-| `MEM-12` | The scan loop: incremental, idle, low priority, offsets in the store, a session's `outside` mark carried over | `app/src/` | M | `MEM-2`, `MEM-5`, `MEM-10` | A second pass over unchanged files reads zero bytes |
+| `MEM-12` | The scan loop: incremental, idle, low priority, offsets in the store, a session's `outside` mark carried over. A transcript whose session is one of Vults' own conversations (Zeca's or a specialist's, `conversation_engines`) is not read as a watched session: the journal already holds it | `app/src/` | M | `MEM-2`, `MEM-10` | A second pass over unchanged files reads zero bytes; a chat conversation's transcript is skipped |
 | `MEM-13` | Recall fuses the index as one more list; a passage says where it came from | `crates/store/src/recall.rs`, `app/src/recall.rs` | M | `MEM-10` | `recall.json` keeps hit@3 at 0.8 or more with the new cases |
 | `MEM-14` | The Nest's records search shows transcript hits and opens their session; `vults-zeca`'s `recall` returns them | `ui/src/surfaces/nest/records.ts`, `app/src/mcp.rs` | M | `MEM-13` | `check-record-search.mjs` covers it; checked in the running app |
 | `MEM-15` | A reader per remaining agent: Antigravity, OpenCode, Qwen Code, Gemini CLI, Copilot CLI, Cursor, Factory Droid, Kimi Code, Grok Build, Hermes Agent. Each: a spike, a fixture, the reader, its row to `Transcript` | `crates/agents/src/transcript/` | S to M each | `MEM-2` | The fixture reads back the recorded conversation |
@@ -296,5 +296,5 @@ the agents the owner uses most.
 | The prompt hook slows an agent | Its own short deadline, an answer in process, a measured p95, and nothing printed on a miss |
 | Items rot | Supersede with a reason, uses counted, unused items rank lower, sleep proposes the clean-up |
 | A reader breaks when an agent changes its log | A fixture per agent from a real recording; a reader that fails falls back to `Events` |
-| Vults reads its own model calls | One folder and marker for them (`MEM-5`), checked by a test |
+| Vults reads its own model calls | They leave no transcript (`--no-session-persistence`, `--ephemeral`); the chat's own conversations are skipped by id (`MEM-12`) |
 | The store grows | 90 days of raw text; a size line in the Nest; the prune in the hourly loop |
