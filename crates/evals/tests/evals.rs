@@ -86,6 +86,7 @@ fn prompts_sent_to_models() {
     let mut failures = Vec::new();
     let mut prompts = vults_chat::prompts();
     prompts.extend(vults_zeca::context::prompts());
+    prompts.extend(vults_zeca::digest::prompts());
     // A snapshot left after its prompt went fails too: it would vouch for nothing.
     for entry in std::fs::read_dir(cases().join("prompts")).unwrap() {
         let file = entry.unwrap().file_name().into_string().unwrap();

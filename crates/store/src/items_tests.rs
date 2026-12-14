@@ -1,0 +1,256 @@
+#![allow(clippy::unwrap_used)]
+
+use super::*;
+use crate::transcripts::{Role, Said, Session, Source};
+
+fn store(name: &str) -> Store {
+    Store::open(&crate::temp(name)).unwrap()
+}
+
+/// A session of `root` with `n` messages, quiet at `ms`; returns its transcript id.
+fn session(s: &mut Store, id: &str, root: &str, n: usize, ms: i64) -> i64 {
+    let said: Vec<Said> = (0..n)
+        .map(|i| Said {
+            role: if i % 2 == 0 { Role::User } else { Role::Agent },
+            text: format!("message {i} about the sqlite migrations"),
+            ms,
+        })
+        .collect();
+    let session = Session {
+        machine: MachineId::local(),
+        agent: "claude".into(),
+        session: id.into(),
+        root: root.into(),
+        path: String::new(),
+        source: Source::Reader,
+    };
+    s.transcript_append(&session, &said, 1, false, ms).unwrap();
+    s.conn
+        .query_row("SELECT id FROM transcripts WHERE session = ?1", [id], |r| {
+            r.get(0)
+        })
+        .unwrap()
+}
+
+fn piece(transcript: i64, root: &str, to_seq: i64) -> Piece {
+    Piece {
+        transcript,
+        machine: MachineId::local(),
+        agent: "claude".into(),
+        session: "s".into(),
+        root: root.into(),
+        from_seq: 1,
+        to_seq,
+        outside: false,
+    }
+}
+
+fn add(kind: &str, text: &str) -> ItemOp {
+    ItemOp::Add {
+        kind: kind.into(),
+        about_user: false,
+        text: text.into(),
+        keywords: vec!["sqlite".into()],
+    }
+}
+
+fn active(s: &Store, root: &str) -> Vec<Item> {
+    s.items_of(&MachineId::local(), root)
+        .unwrap()
+        .into_iter()
+        .filter(|i| i.status == "active")
+        .collect()
+}
+
+#[test]
+fn a_digest_moves_the_mark_and_pending_follows_it() {
+    let mut s = store("items-pending");
+    let t = session(&mut s, "a", "/w/app", 4, 1_000);
+    let pending = s.digest_pending(2_000, 0, 10).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].upto_seq, 0);
+    assert!(s.digest_pending(500, 0, 10).unwrap().is_empty(), "not quiet yet");
+
+    let piece_text = s.digest_piece(t, 0, 80).unwrap();
+    assert_eq!(piece_text.len(), 2, "cut to the budget");
+    assert!(piece_text[0].1, "the first is the user's");
+
+    s.items_apply(&piece(t, "/w/app", 4), &[], 3_000).unwrap();
+    assert!(
+        s.digest_pending(2_000, 0, 10).unwrap().is_empty(),
+        "nothing left past the mark"
+    );
+}
+
+#[test]
+fn the_same_text_twice_is_one_item_with_two_sources() {
+    let mut s = store("items-repeat");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    let p = piece(t, "/w/app", 2);
+    s.items_apply(&p, &[add("decision", "Migrations are append-only.")], 10)
+        .unwrap();
+    s.items_apply(&p, &[add("decision", "migrations  are APPEND-ONLY")], 20)
+        .unwrap();
+    let items = active(&s, "/w/app");
+    assert_eq!(items.len(), 1);
+    let sources: i64 = s
+        .conn
+        .query_row("SELECT COUNT(*) FROM memory_item_sources", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(sources, 2);
+}
+
+#[test]
+fn supersede_and_close_keep_the_history() {
+    let mut s = store("items-history");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    let p = piece(t, "/w/app", 2);
+    s.items_apply(
+        &p,
+        &[add("fact", "Tests run with nextest."), add("task", "Pin sqlite.")],
+        10,
+    )
+    .unwrap();
+    let id = |text: &str| active(&s, "/w/app").iter().find(|i| i.text == text).unwrap().id;
+    let (task, fact) = (id("Pin sqlite."), id("Tests run with nextest."));
+    let done = s
+        .items_apply(
+            &p,
+            &[
+                ItemOp::Supersede {
+                    id: fact,
+                    text: "Tests run with cargo test.".into(),
+                    reason: "nextest dropped".into(),
+                },
+                ItemOp::Close {
+                    id: task,
+                    done: true,
+                    reason: "pinned".into(),
+                },
+            ],
+            20,
+        )
+        .unwrap();
+    assert_eq!(done.applied, 2, "{:?}", done.refused);
+    let all = s.items_of(&MachineId::local(), "/w/app").unwrap();
+    let status = |id: i64| all.iter().find(|i| i.id == id).unwrap().status.clone();
+    assert_eq!(status(fact), "superseded");
+    assert_eq!(status(task), "done");
+    let now: Vec<String> = active(&s, "/w/app").into_iter().map(|i| i.text).collect();
+    assert_eq!(now, ["Tests run with cargo test."]);
+    let by: i64 = s
+        .conn
+        .query_row(
+            "SELECT superseded_by FROM memory_items WHERE id = ?1",
+            [fact],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(by > fact);
+}
+
+#[test]
+fn the_store_refuses_what_no_answer_may_do() {
+    let mut s = store("items-rules");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    let other = session(&mut s, "b", "/w/other", 2, 1_000);
+    s.items_apply(
+        &piece(other, "/w/other", 2),
+        &[add("fact", "Other project fact.")],
+        10,
+    )
+    .unwrap();
+    let foreign = s.items_of(&MachineId::local(), "/w/other").unwrap()[0].id;
+    s.conn
+        .execute(
+            "INSERT INTO memory_items (machine, root, kind, status, origin, text, since_ms)
+             VALUES ('local', '/w/app', 'preference', 'active', 'user', 'Answer in Portuguese.', 1)",
+            [],
+        )
+        .unwrap();
+    let mine = s.conn.last_insert_rowid();
+    let done = s
+        .items_apply(
+            &piece(t, "/w/app", 2),
+            &[
+                ItemOp::Close {
+                    id: foreign,
+                    done: true,
+                    reason: "x".into(),
+                },
+                ItemOp::Supersede {
+                    id: mine,
+                    text: "Answer in English.".into(),
+                    reason: "x".into(),
+                },
+                ItemOp::Confirm { id: mine },
+                add("fact", "export TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789"),
+            ],
+            20,
+        )
+        .unwrap();
+    assert_eq!(done.applied, 2, "a confirm of the user's item and an add pass");
+    assert_eq!(done.refused.len(), 2, "{:?}", done.refused);
+    let texts: Vec<String> = active(&s, "/w/app").into_iter().map(|i| i.text).collect();
+    assert!(texts.contains(&"Answer in Portuguese.".to_string()));
+    assert!(
+        texts.contains(&"export TOKEN=[redacted]".to_string()),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn candidates_are_the_project_s_and_the_user_s_only() {
+    let mut s = store("items-candidates");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    let other = session(&mut s, "b", "/w/other", 2, 1_000);
+    s.items_apply(
+        &piece(t, "/w/app", 2),
+        &[add("fact", "The app pins sqlite 3.46.")],
+        10,
+    )
+    .unwrap();
+    s.items_apply(
+        &piece(t, "/w/app", 2),
+        &[ItemOp::Add {
+            kind: "preference".into(),
+            about_user: true,
+            text: "Prefers small commits.".into(),
+            keywords: vec![],
+        }],
+        11,
+    )
+    .unwrap();
+    s.items_apply(
+        &piece(other, "/w/other", 2),
+        &[add("fact", "Other pins sqlite too.")],
+        12,
+    )
+    .unwrap();
+    let found = s
+        .item_candidates(&MachineId::local(), "/w/app", "which sqlite version", 10)
+        .unwrap();
+    let texts: Vec<&str> = found.iter().map(|i| i.text.as_str()).collect();
+    assert_eq!(texts, ["The app pins sqlite 3.46.", "Prefers small commits."]);
+}
+
+#[test]
+fn clear_history_drops_items_and_their_marks() {
+    let mut s = store("items-clear");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    s.items_apply(&piece(t, "/w/app", 2), &[add("fact", "A fact.")], 10)
+        .unwrap();
+    s.clear_all(&crate::temp("items-clear-dir")).unwrap();
+    for table in [
+        "memory_items",
+        "memory_item_sources",
+        "memory_digests",
+        "memory_items_fts",
+    ] {
+        let n: i64 = s
+            .conn
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+}

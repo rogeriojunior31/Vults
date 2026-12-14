@@ -5,8 +5,8 @@ studied against current `main` and the sibling app's memory package on 2026-12-1
 are in [ROADMAP.md](ROADMAP.md), section 11; this page is their detail.
 
 Status: **accepted** (ADR 0009, 2026-12-14: the proposed answer of every decision in section 3).
-Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12`, `MEM-13` and the Lab of `MEM-4`;
-`MEM-5` was found already true.
+Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12`, `MEM-13`, `MEM-20`, `MEM-21`, `MEM-22`
+and the Lab of `MEM-4`; `MEM-5` was found already true.
 
 ## 1. What it is for
 
@@ -138,7 +138,9 @@ memory_uses(id, ms, item, via, agent, session)                         -- via: c
 
 Rules the store enforces, not the model: text at most 400 characters and redacted; an `origin =
 user` item is never superseded or dropped by a digest; `superseded` and `done` keep the row and its
-reason; an item with no source left and `origin = observed` is removed.
+reason; an op only names an active item of the piece's project or the user's; the same text twice
+(letters compared, case and punctuation aside) is one item with two sources. An item outlives the
+90 days of its raw messages (D3): its source keeps the agent, session and messages it came from.
 
 ### 4.3 The digest
 

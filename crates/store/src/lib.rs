@@ -13,7 +13,9 @@ pub mod conversations;
 pub mod devices;
 pub mod dictations;
 pub mod history;
+pub mod items;
 pub mod journal;
+mod machine;
 pub mod meetings;
 pub mod money;
 pub mod profiles;
@@ -188,7 +190,7 @@ const MIGRATIONS: &[&str] = &[
     // 36: each engine's own session in a conversation it left (handoff v2).
     conversations::ENGINE_SESSIONS,
     // 37: the machine each row is of, this computer for every row before it (docs/dev/wsl.md).
-    MACHINE,
+    machine::MACHINE,
     // 38: the project record: what the user set on a Chat project (section 4, step 1).
     projects::TABLE,
     // 39: the project record's other fields: title, defaults, instructions, actions, picks.
@@ -211,51 +213,9 @@ const MIGRATIONS: &[&str] = &[
     skills::QUALIFIED,
     // 48: the deep memory's raw index: every agent's sessions, a row per message (ADR 0009).
     transcripts::TABLE,
+    // 49: the deep memory's items, where each came from, and how far each session was digested.
+    items::TABLE,
 ];
-
-/// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
-/// tables are built again, since the machine is part of their keys: a distro's hour of a model is
-/// not this computer's, and its log at `/home/me/…` is not another distro's. Adding a column
-/// changes no row, so the audit log's guards stay as they are.
-const MACHINE: &str = "
-    ALTER TABLE turns ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    ALTER TABLE audit ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    ALTER TABLE conversations ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    ALTER TABLE journal ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    ALTER TABLE memory_proposals ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    ALTER TABLE dictations ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
-    CREATE TABLE usage_hours_by_machine (
-        machine TEXT NOT NULL DEFAULT 'local',
-        hour INTEGER NOT NULL,
-        provider TEXT NOT NULL,
-        model TEXT NOT NULL,
-        input INTEGER NOT NULL DEFAULT 0,
-        cache_read INTEGER NOT NULL DEFAULT 0,
-        cache_write_5m INTEGER NOT NULL DEFAULT 0,
-        cache_write_1h INTEGER NOT NULL DEFAULT 0,
-        output INTEGER NOT NULL DEFAULT 0,
-        reasoning INTEGER NOT NULL DEFAULT 0,
-        replies INTEGER NOT NULL DEFAULT 0,
-        reported_usd REAL NOT NULL DEFAULT 0,
-        reported_replies INTEGER NOT NULL DEFAULT 0,
-        PRIMARY KEY (machine, hour, provider, model)
-    );
-    INSERT INTO usage_hours_by_machine (hour, provider, model, input, cache_read, cache_write_5m,
-        cache_write_1h, output, reasoning, replies, reported_usd, reported_replies)
-        SELECT hour, provider, model, input, cache_read, cache_write_5m, cache_write_1h, output,
-            reasoning, replies, reported_usd, reported_replies FROM usage_hours;
-    DROP TABLE usage_hours;
-    ALTER TABLE usage_hours_by_machine RENAME TO usage_hours;
-    CREATE TABLE usage_logs_by_machine (
-        machine TEXT NOT NULL DEFAULT 'local',
-        path TEXT NOT NULL,
-        offset INTEGER NOT NULL,
-        state TEXT NOT NULL DEFAULT '',
-        PRIMARY KEY (machine, path)
-    );
-    INSERT INTO usage_logs_by_machine (path, offset, state) SELECT path, offset, state FROM usage_logs;
-    DROP TABLE usage_logs;
-    ALTER TABLE usage_logs_by_machine RENAME TO usage_logs;";
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two
 /// writers apart.
@@ -380,7 +340,8 @@ impl Store {
              DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints; DELETE FROM conversations;
              DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors; DELETE FROM meetings;
              DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
-             DELETE FROM scheduled_runs; DELETE FROM transcript_messages; DELETE FROM transcripts;",
+             DELETE FROM scheduled_runs; DELETE FROM transcript_messages; DELETE FROM transcripts;
+             DELETE FROM memory_items; DELETE FROM memory_item_sources; DELETE FROM memory_digests;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;
