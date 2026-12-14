@@ -365,3 +365,63 @@ pub static ALL_SURFACES: [SurfaceEntry; 8] = [
 pub fn surface_caps(id: &str) -> Option<SurfaceCaps> {
     ALL_SURFACES.iter().find(|s| s.id == id).map(|s| s.caps)
 }
+
+/// What the deep memory (docs/adr/0009-deep-memory.md) reads of an agent's sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MemoryRead {
+    /// Its transcript on disk: the user's words and the agent's.
+    Transcript,
+    /// Only the prompt text its hook relays, cut at the hook's field limit.
+    Events,
+    No,
+}
+
+/// How the memory could reach a session of the agent without its asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MemoryPush {
+    /// Its hook takes context both at session start and at each prompt.
+    StartAndPrompt,
+    /// Only at session start.
+    Start,
+    No,
+}
+
+/// What the deep memory does with one agent. Each value is what a recording proved, as for
+/// [`Caps`]: `Events` only where a recorded session carries the prompt's text, and nothing pulls
+/// or is pushed until the memory's server and the hook's context reply exist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCaps {
+    pub read: MemoryRead,
+    /// It can ask the memory itself, through an MCP entry in its config.
+    pub pull: bool,
+    pub push: MemoryPush,
+}
+
+impl MemoryCaps {
+    const NONE: Self = Self {
+        read: MemoryRead::No,
+        pull: false,
+        push: MemoryPush::No,
+    };
+}
+
+/// The memory row of a registry agent, by id; None for an id the memory does not know. Every
+/// agent Settings lists has one (a test holds it).
+pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
+    let read = match id {
+        // `app/src/session_transcript.rs` reads both today, for `@session`.
+        "claude" | "codex" => MemoryRead::Transcript,
+        // Their recorded sessions (tests/fixtures) carry the prompt's text.
+        "qwen" | "copilot" | "kimi" => MemoryRead::Events,
+        // Not recorded with the prompt's text, or no prompt event at all (Cursor, Hermes).
+        "antigravity" | "opencode" | "hermes" | "cursor" | "droid" | "grok" | "gemini" => MemoryRead::No,
+        _ => return None,
+    };
+    Some(MemoryCaps {
+        read,
+        ..MemoryCaps::NONE
+    })
+}

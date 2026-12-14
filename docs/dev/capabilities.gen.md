@@ -34,6 +34,24 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 | `grok` | Grok Build | - | - | - | - | yes | yes | - | - |
 | `api` | API Provider | - | - | - | - | - | - | - | yes |
 
+## Memory Capabilities
+
+What the deep memory reads of each agent's sessions and how it reaches them (docs/adr/0009-deep-memory.md).
+
+| ID | Agent | Read | Pull | Push |
+|---|---|---|---|---|
+| `claude` | Claude Code | transcript | - | - |
+| `codex` | Codex | transcript | - | - |
+| `antigravity` | Antigravity | - | - | - |
+| `opencode` | OpenCode | - | - | - |
+| `hermes` | Hermes Agent | - | - | - |
+| `qwen` | Qwen Code | events | - | - |
+| `copilot` | Copilot CLI | events | - | - |
+| `cursor` | Cursor | - | - | - |
+| `droid` | Factory Droid | - | - | - |
+| `kimi` | Kimi Code | events | - | - |
+| `grok` | Grok Build | - | - | - |
+
 ## Surface Capabilities
 
 | ID | Surface | Approvals | Questions | Text reply | Option hotkeys | Plan revision | File drop | Chat |
