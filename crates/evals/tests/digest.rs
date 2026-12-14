@@ -74,6 +74,7 @@ fn a_secret_in_a_session_never_reaches_the_prompt() {
             role: Role::User,
             text: (*t).into(),
             ms: 1_000,
+            outside: false,
         })
         .collect();
     let session = Session {
@@ -92,7 +93,7 @@ fn a_secret_in_a_session_never_reaches_the_prompt() {
         &shown(),
         &piece
             .into_iter()
-            .map(|(_, _, t)| (Speaker::User, t))
+            .map(|l| (Speaker::User, l.text))
             .collect::<Vec<_>>(),
     );
     for leaked in [

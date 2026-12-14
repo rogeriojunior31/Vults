@@ -129,6 +129,16 @@ pub struct Piece {
     pub outside: bool,
 }
 
+/// One message of a piece to digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PieceLine {
+    pub seq: i64,
+    pub user: bool,
+    pub text: String,
+    /// Said after the session read outside content: an item from the piece carries the mark.
+    pub outside: bool,
+}
+
 /// A session with words not digested yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pending {
@@ -215,15 +225,15 @@ impl Store {
     }
 
     /// The session's messages after `after_seq`, oldest first, as many as fit in `max_chars`
-    /// (one at least, so a long message never stalls the digest): `(seq, is_user, text)`.
+    /// (one at least, so a long message never stalls the digest).
     pub fn digest_piece(
         &self,
         transcript: i64,
         after_seq: i64,
         max_chars: usize,
-    ) -> Result<Vec<(i64, bool, String)>, Error> {
+    ) -> Result<Vec<PieceLine>, Error> {
         let mut stmt = self.conn.prepare(
-            "SELECT seq, role = 'user', text FROM transcript_messages
+            "SELECT seq, role = 'user', text, outside FROM transcript_messages
              WHERE transcript = ?1 AND seq > ?2 ORDER BY seq",
         )?;
         let mut rows = stmt.query(params![transcript, after_seq])?;
@@ -234,7 +244,12 @@ impl Store {
                 break;
             }
             used += text.len();
-            out.push((r.get(0)?, r.get(1)?, text));
+            out.push(PieceLine {
+                seq: r.get(0)?,
+                user: r.get(1)?,
+                text,
+                outside: r.get(3)?,
+            });
         }
         Ok(out)
     }

@@ -22,6 +22,7 @@ fn said(role: Role, text: &str, ms: i64) -> Said {
         role,
         text: text.into(),
         ms,
+        outside: false,
     }
 }
 
@@ -96,10 +97,11 @@ fn a_secret_never_reaches_the_index() {
 fn a_session_that_read_outside_content_stays_out_of_search() {
     let mut s = store("transcripts-outside");
     let one = session("th-3");
-    s.transcript_append(&one, &[said(Role::User, "deploy the website", 1)], 10, true, 0)
-        .unwrap();
+    let mut fetched = said(Role::Agent, "deploy the website", 1);
+    fetched.outside = true;
+    s.transcript_append(&one, &[fetched], 10, true, 0).unwrap();
     // A later piece read clean does not clear the mark.
-    s.transcript_append(&one, &[said(Role::User, "deploy it again", 2)], 20, false, 0)
+    s.transcript_append(&one, &[said(Role::Agent, "deploy it again", 2)], 20, false, 0)
         .unwrap();
     assert!(s.transcript_search("deploy", 5).unwrap().is_empty());
 }
@@ -202,5 +204,39 @@ fn recall_finds_a_session_s_words_only_when_asked() {
     assert_eq!(
         (hits[0].kind.as_str(), hits[0].project.as_str()),
         ("codex user", "/w/app")
+    );
+}
+
+#[test]
+fn only_an_agent_s_words_after_an_outside_read_are_left_out() {
+    let mut s = store("transcripts-outside-per-message");
+    let mut fetched = said(Role::Agent, "the page says the gizmo ships on friday", 2_000);
+    fetched.outside = true;
+    let first = [
+        said(Role::User, "when does the gizmo ship", 1_000),
+        said(Role::Agent, "let me look up the gizmo", 1_500),
+        fetched,
+    ];
+    s.transcript_append(&session("g"), &first, 10, true, 2_000)
+        .unwrap();
+    // A later piece of the same session: its agent words stay marked, the user's do not.
+    let later = [
+        said(Role::User, "thanks, the gizmo date is fine", 3_000),
+        said(Role::Agent, "noted the gizmo date", 3_500),
+    ];
+    s.transcript_append(&session("g"), &later, 20, false, 3_500)
+        .unwrap();
+    let found: Vec<String> = s
+        .transcript_search("gizmo", 10)
+        .unwrap()
+        .into_iter()
+        .map(|h| h.text)
+        .collect();
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert!(found.contains(&"let me look up the gizmo".to_string()));
+    assert!(
+        !found
+            .iter()
+            .any(|t| t.contains("friday") || t == "noted the gizmo date")
     );
 }

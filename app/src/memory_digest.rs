@@ -83,10 +83,12 @@ async fn one(app: &AppHandle, p: &Pending, dir: &std::path::Path) -> Outcome {
     let (Some(first), Some(last)) = (piece.first(), piece.last()) else {
         return Outcome::Done;
     };
-    let (from_seq, to_seq) = (first.0, last.0);
+    let (from_seq, to_seq) = (first.seq, last.seq);
+    // Words said after an outside read mark what comes of them; the rest of the session does not.
+    let outside = piece.iter().any(|l| l.outside);
     let words: String = piece
         .iter()
-        .map(|(_, _, t)| t.as_str())
+        .map(|l| l.text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
     let (machine, root) = (p.machine.clone(), p.root.clone());
@@ -103,7 +105,7 @@ async fn one(app: &AppHandle, p: &Pending, dir: &std::path::Path) -> Outcome {
         .collect();
     let said: Vec<(Speaker, String)> = piece
         .into_iter()
-        .map(|(_, user, text)| (if user { Speaker::User } else { Speaker::Agent }, text))
+        .map(|l| (if l.user { Speaker::User } else { Speaker::Agent }, l.text))
         .collect();
     let project = if p.root.is_empty() {
         "(unknown folder)"
@@ -145,7 +147,7 @@ async fn one(app: &AppHandle, p: &Pending, dir: &std::path::Path) -> Outcome {
         root: p.root.clone(),
         from_seq,
         to_seq,
-        outside: p.outside,
+        outside,
     };
     let refused = parsed.refused.len();
     match store(move |s| s.items_apply(&piece, &ops, crate::traces::now_ms())).await {

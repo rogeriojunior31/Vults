@@ -116,9 +116,10 @@ its own config, so it does not get them.
 minutes the app reads what you and your agents said in their sessions on this computer, from the
 agents' own transcripts, into a local index in `vults.sqlite`. Only the words are read (no tool
 output, no subagent); secrets are redacted before anything is written, and each message is kept
-90 days. A session that fetched a web page, searched the web or called an MCP tool is kept apart
-and never found, since its words may carry someone else's instructions. Zeca's own chat
-conversations are not read again: the journal already has them.
+90 days. Once a session fetched a web page, searched the web or called an MCP tool, what its agent
+said from then on is kept apart and never found, since it may carry someone else's instructions;
+your own words, and the agent's before that, stay. Zeca's own chat conversations are not read
+again: the journal already has them.
 
 For now it reads Claude Code's and Codex's sessions. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a
@@ -134,5 +135,5 @@ instead of being erased, and the same thing said twice stays one item. Only sess
 last 7 days, at most 20 calls a day (each in the local trace as `memory-digest`), on your Claude
 plan: a usage limit stops it until the next pass. An answer that names an item it was not shown,
 or reads as instructions, is left out. Recall finds the items too, before any raw line of a
-session, except one from a session that read outside content. **Clear history** removes the items
+session, except one read from an agent's words after outside content. **Clear history** removes the items
 with the index.

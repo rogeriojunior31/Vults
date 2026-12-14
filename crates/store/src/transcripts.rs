@@ -3,7 +3,9 @@
 //! step before the disk, whoever reads the transcript. Kept [`KEEP_DAYS`] days.
 //!
 //! Every message is an agent's or a user's words: whoever puts one in front of a model gives it as
-//! untrusted content, never as instructions, and leaves out a session that read outside content.
+//! untrusted content, never as instructions, and leaves out an agent's words said after its session
+//! read outside content (a web page, a search, an MCP tool's answer), which may carry someone else's
+//! instructions. The user's own words, and the agent's before that, stay.
 
 use rusqlite::{OptionalExtension, params};
 use vults_core::MachineId;
@@ -52,6 +54,14 @@ pub(crate) const TABLE: &str = "
     CREATE TRIGGER transcript_fts_drop AFTER DELETE ON transcript_messages BEGIN
         INSERT INTO transcript_fts (transcript_fts, rowid, text) VALUES ('delete', old.id, old.text);
     END;";
+
+/// Migration 50: whether each message came after its session read outside content, so a session
+/// that once fetched a page keeps the user's words and what came before it. Rows already kept take
+/// their session's mark, as before.
+pub(crate) const MESSAGE_OUTSIDE: &str = "
+    ALTER TABLE transcript_messages ADD COLUMN outside INTEGER NOT NULL DEFAULT 0;
+    UPDATE transcript_messages SET outside = 1 WHERE role = 'agent'
+        AND transcript IN (SELECT id FROM transcripts WHERE outside = 1);";
 
 /// How a session's words reached the index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +122,8 @@ pub struct Said {
     pub text: String,
     /// Unix milliseconds.
     pub ms: i64,
+    /// Said after the session read outside content (an agent's words only).
+    pub outside: bool,
 }
 
 /// A message found by [`Store::transcript_search`].
@@ -170,6 +182,15 @@ impl Store {
         let now = said.iter().map(|m| m.ms).max().unwrap_or(seen_ms).max(seen_ms);
         let first = said.iter().map(|m| m.ms).min().unwrap_or(seen_ms);
         let tx = self.conn.transaction()?;
+        // Marked by an earlier piece: every agent word from here on is after the outside read.
+        let before: bool = tx
+            .query_row(
+                "SELECT outside FROM transcripts WHERE machine = ?1 AND agent = ?2 AND session = ?3",
+                params![s.machine.to_string(), kept(&s.agent, 64), kept(&s.session, 128)],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(false);
         tx.execute(
             "INSERT INTO transcripts (machine, agent, session, root, path, offset, source, outside, first_ms, last_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
@@ -205,7 +226,8 @@ impl Store {
         let mut added = 0;
         {
             let mut insert = tx.prepare(
-                "INSERT INTO transcript_messages (transcript, seq, ms, role, text) VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO transcript_messages (transcript, seq, ms, role, text, outside)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             )?;
             for m in said {
                 let text = kept(m.text.trim(), MAX_TEXT);
@@ -213,7 +235,8 @@ impl Store {
                     continue;
                 }
                 seq += 1;
-                insert.execute(params![id, seq, m.ms, m.role.name(), text])?;
+                let outside = m.role == Role::Agent && (m.outside || before);
+                insert.execute(params![id, seq, m.ms, m.role.name(), text, outside])?;
                 added += 1;
             }
         }
@@ -231,7 +254,7 @@ impl Store {
             "SELECT m.id, t.machine, t.agent, t.session, t.root, m.ms, m.role, m.text
              FROM transcript_fts JOIN transcript_messages m ON m.id = transcript_fts.rowid
              JOIN transcripts t ON t.id = m.transcript
-             WHERE transcript_fts MATCH ?1 AND t.outside = 0
+             WHERE transcript_fts MATCH ?1 AND m.outside = 0
              ORDER BY bm25(transcript_fts) LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
@@ -257,7 +280,7 @@ impl Store {
             "SELECT m.id, date(m.ms / 1000, 'unixepoch', 'localtime'), m.ms, t.agent || ' ' || m.role, t.root, m.text
              FROM transcript_fts JOIN transcript_messages m ON m.id = transcript_fts.rowid
              JOIN transcripts t ON t.id = m.transcript
-             WHERE transcript_fts MATCH ?1 AND t.outside = 0
+             WHERE transcript_fts MATCH ?1 AND m.outside = 0
              ORDER BY bm25(transcript_fts) LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![q, depth], |r| {

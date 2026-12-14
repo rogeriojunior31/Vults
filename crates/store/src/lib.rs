@@ -215,6 +215,8 @@ const MIGRATIONS: &[&str] = &[
     transcripts::TABLE,
     // 49: the deep memory's items, where each came from, and how far each session was digested.
     items::TABLE,
+    // 50: the outside mark per message, not per session.
+    transcripts::MESSAGE_OUTSIDE,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two

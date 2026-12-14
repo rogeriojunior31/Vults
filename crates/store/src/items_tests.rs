@@ -14,6 +14,7 @@ fn session(s: &mut Store, id: &str, root: &str, n: usize, ms: i64) -> i64 {
             role: if i % 2 == 0 { Role::User } else { Role::Agent },
             text: format!("message {i} about the sqlite migrations"),
             ms,
+            outside: false,
         })
         .collect();
     let session = Session {
@@ -73,7 +74,7 @@ fn a_digest_moves_the_mark_and_pending_follows_it() {
 
     let piece_text = s.digest_piece(t, 0, 80).unwrap();
     assert_eq!(piece_text.len(), 2, "cut to the budget");
-    assert!(piece_text[0].1, "the first is the user's");
+    assert!(piece_text[0].user, "the first is the user's");
 
     s.items_apply(&piece(t, "/w/app", 4), &[], 3_000).unwrap();
     assert!(

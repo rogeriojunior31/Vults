@@ -28,6 +28,9 @@ pub struct Message {
     pub text: String,
     /// When, in Unix milliseconds; none when its line has no time.
     pub ms: Option<i64>,
+    /// An agent's words after the session, in this step, took in outside content; the user's
+    /// own words never are.
+    pub outside: bool,
 }
 
 /// What one [`step`] read.
@@ -132,8 +135,12 @@ pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
         if step.cwd.is_none() {
             step.cwd = cwd(agent, &v);
         }
+        // The line's own words were written before what it calls came back.
+        if let Some(mut m) = message_of(agent, &v) {
+            m.outside = step.outside && m.role == Role::Agent;
+            step.messages.push(m);
+        }
         step.outside |= outside(agent, &v);
-        step.messages.extend(message_of(agent, &v));
     }
     Ok(step)
 }
@@ -184,7 +191,12 @@ pub fn message(agent: &str, line: &str) -> Option<Message> {
 
 fn message_of(agent: &str, v: &Value) -> Option<Message> {
     let (role, content) = match agent {
-        "claude" if v["isSidechain"] != true && v["isMeta"] != true => {
+        // Only its turn lines: other kinds (a request's copy, a title) repeat or describe them.
+        "claude"
+            if matches!(v["type"].as_str(), Some("user" | "assistant"))
+                && v["isSidechain"] != true
+                && v["isMeta"] != true =>
+        {
             (v["message"]["role"].as_str()?, &v["message"]["content"])
         }
         "codex" if v["type"] == "response_item" && v["payload"]["type"] == "message" => {
@@ -197,17 +209,38 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         "assistant" => Role::Agent,
         _ => return None,
     };
-    let text = text_of(content);
+    let text = if role == Role::User && has_tool_result(content) {
+        // A tool's return: text beside it was added by the client, save what the user typed
+        // mid-turn, which arrives there inside a wrapper.
+        mid_turn(&text_of(content))?
+    } else {
+        text_of(content)
+    };
     let text = text.trim();
-    // An agent's own injected block, never something the user or the model said.
-    if text.is_empty() || text.starts_with('<') {
+    // An agent's own injected block or note, never something the user or the model said.
+    if text.is_empty() || text.starts_with('<') || text.starts_with("[Request interrupted by user") {
         return None;
     }
     Some(Message {
         role,
         text: text.to_owned(),
         ms: v["timestamp"].as_str().and_then(time_ms),
+        outside: false,
     })
+}
+
+fn has_tool_result(content: &Value) -> bool {
+    content
+        .as_array()
+        .is_some_and(|parts| parts.iter().any(|p| p["type"] == "tool_result"))
+}
+
+/// What the user typed while a Claude Code turn ran, out of the wrapper that carries it.
+fn mid_turn(text: &str) -> Option<String> {
+    const HEAD: &str = "The user sent a new message while you were working:";
+    const TAIL: &str = "\n\nThis is how Claude Code surfaces";
+    let rest = &text[text.find(HEAD)? + HEAD.len()..];
+    Some(rest[..rest.find(TAIL).unwrap_or(rest.len())].to_owned())
 }
 
 /// The text parts of a message's content; tool calls and their results are not text.

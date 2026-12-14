@@ -99,8 +99,10 @@ from. That is what makes a lesson from one agent reach another.
 
 **Evidence, belief, and what crosses.** L0 and L1 are evidence: what was said and what a model read
 in it. L2 is belief: what the user accepted. Evidence is never shown to a model as instruction, and
-never crosses to another agent if its session read outside content (`outside`, as recall already
-refuses) or if `facts::scan` finds steering text in it.
+never crosses to another agent if it was said after its session read outside content (`outside`,
+marked per message since migration 50: the user's words and the agent's before the read stay;
+marking whole sessions left out 59% of a real index) or if `facts::scan` finds steering text in
+it.
 
 ### 4.1 Where each part lives
 

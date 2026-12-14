@@ -17,23 +17,30 @@ use vults_store::transcripts::{KEEP_DAYS, Role, Said, Session, Source};
 /// After start-up settles, then every ten minutes.
 const FIRST: Duration = Duration::from_secs(90);
 const EVERY: Duration = Duration::from_secs(600);
-/// Most bytes one pass reads in all: a first pass over a large history spreads over passes.
+/// Most bytes one pass reads in all (about two seconds): a first read of a large history goes in
+/// passes, the next one soon after, so the app never holds the store long.
 const PASS_BYTES: u64 = 128 * 1024 * 1024;
+const BEHIND: Duration = Duration::from_secs(5);
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST).await;
         loop {
+            let mut wait = EVERY;
             if on(&app) {
-                let done = tauri::async_runtime::spawn_blocking(pass).await;
-                if let Ok(Err(e)) = done {
-                    tracing::warn!(error = %e, "memory index");
+                match tauri::async_runtime::spawn_blocking(pass).await {
+                    Ok(Ok(true)) => wait = BEHIND,
+                    Ok(Err(e)) => tracing::warn!(error = %e, "memory index"),
+                    _ => {}
                 }
-                // After the index's pass, never beside it: the digest reads what it wrote.
-                super::digest::pass(&app).await;
+                // After the index's pass, never beside it: the digest reads what it wrote, and
+                // waits for a first read to finish so it digests the newest sessions first.
+                if wait == EVERY {
+                    super::digest::pass(&app).await;
+                }
             }
-            tokio::time::sleep(EVERY).await;
+            tokio::time::sleep(wait).await;
         }
     });
 }
@@ -48,8 +55,9 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// One pass: prune, then read each transcript touched inside the kept days, newest first.
-fn pass() -> Result<(), String> {
+/// One pass: prune, then read each transcript touched inside the kept days, newest first. True
+/// when it stopped at its budget with more to read.
+fn pass() -> Result<bool, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let cutoff = now_ms() - KEEP_DAYS * DAY_MS;
     store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
@@ -68,7 +76,7 @@ fn pass() -> Result<(), String> {
     let mut budget = PASS_BYTES;
     for (modified, kind, path) in logs {
         if budget == 0 {
-            break;
+            return Ok(true);
         }
         match read_one(&mut store, kind, &path, modified, &own, budget) {
             Ok(read) => budget = budget.saturating_sub(read),
@@ -76,7 +84,7 @@ fn pass() -> Result<(), String> {
             Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 fn modified_ms(path: &Path) -> Option<i64> {
@@ -137,6 +145,7 @@ fn read_one(
                 text: m.text,
                 // A line with no time is as old as the file's last change.
                 ms: m.ms.unwrap_or(modified),
+                outside: m.outside,
             })
             .collect();
         store

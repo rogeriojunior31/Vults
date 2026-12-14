@@ -146,3 +146,50 @@ fn session_ids_come_from_file_names() {
     assert_eq!(session_id("codex", &p("/h/notes.jsonl")), None);
     assert_eq!(session_id("cursor", &p("/h/abc.jsonl")), None);
 }
+
+#[test]
+fn claude_s_copies_and_injected_texts_are_not_said() {
+    let text = [
+        r#"{"type":"user","message":{"role":"user","content":"Fix the build"},"timestamp":"2026-12-14T10:00:00Z"}"#,
+        r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#,
+        // The same turn, copied into a request record.
+        r#"{"type":"api-request-blob","message":{"role":"user","content":"Fix the build"}}"#,
+        // The client's note beside a tool's return.
+        r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"},{"type":"text","text":"Tool loaded."}]}}"#,
+        // A message typed mid-turn, in its wrapper.
+        r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"},{"type":"text","text":"The user sent a new message while you were working:\nstop the server first\n\nThis is how Claude Code surfaces messages the user sends mid-turn."}]}}"#,
+    ]
+    .join("\n");
+    let said: Vec<String> = messages("claude", &text).into_iter().map(|m| m.text).collect();
+    assert_eq!(said, ["Fix the build", "stop the server first"]);
+}
+
+#[test]
+fn an_agent_s_words_are_marked_from_the_outside_read_on() {
+    let dir = home("transcript-outside-order");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("s.jsonl");
+    let lines = [
+        r#"{"type":"user","message":{"role":"user","content":"check the docs"}}"#,
+        r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Looking it up."},{"type":"tool_use","name":"WebFetch","input":{}}]}}"#,
+        r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The docs say so."}]}}"#,
+        r#"{"type":"user","message":{"role":"user","content":"great"}}"#,
+    ];
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    let step = step("claude", &path, 0).unwrap();
+    let marks: Vec<(&str, bool)> = step
+        .messages
+        .iter()
+        .map(|m| (m.text.as_str(), m.outside))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("check the docs", false),
+            ("Looking it up.", false),
+            ("The docs say so.", true),
+            ("great", false)
+        ]
+    );
+    assert!(step.outside);
+}

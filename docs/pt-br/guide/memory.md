@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 7c6e5b169215 -->
+<!-- source: 154841bebd45 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -137,10 +137,11 @@ roda e apaga quando fecha, e as chamadas do diário leem o `vults.sqlite` sem nu
 minutos o app lê o que você e os seus agentes disseram nas sessões deste computador, das
 transcrições dos próprios agentes, para um índice local no `vults.sqlite`. Só as palavras são lidas
 (nenhuma saída de ferramenta, nenhum subagente); os segredos são redigidos antes de qualquer coisa
-ser gravada, e cada mensagem fica guardada por 90 dias. Uma sessão que abriu uma página da web,
-buscou na web ou chamou uma ferramenta MCP fica à parte e nunca é encontrada, já que as palavras
-dela podem trazer instruções de outra pessoa. As conversas do próprio chat do Zeca não são lidas de
-novo: o diário já as tem.
+ser gravada, e cada mensagem fica guardada por 90 dias. Depois que uma sessão abriu uma página da
+web, buscou na web ou chamou uma ferramenta MCP, o que o agente dela disse dali em diante fica à
+parte e nunca é encontrado, já que pode trazer instruções de outra pessoa; as suas próprias
+palavras, e as do agente antes disso, continuam. As conversas do próprio chat do Zeca não são lidas
+de novo: o diário já as tem.
 
 Por enquanto ele lê as sessões do Claude Code e do Codex. O recall também busca no índice: antes de
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
@@ -156,5 +157,5 @@ guarda o motivo em vez de ser apagado, e a mesma coisa dita duas vezes continua 
 Só sessões ativas nos últimos 7 dias, no máximo 20 chamadas por dia (cada uma no trace local como
 `memory-digest`), no seu plano do Claude: um limite de uso o pausa até a próxima rodada. Uma
 resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora. O
-recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os de uma sessão
-que leu conteúdo de fora. **Clear history** apaga os itens junto com o índice.
+recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os tirados de falas
+de um agente depois de conteúdo de fora. **Clear history** apaga os itens junto com o índice.
