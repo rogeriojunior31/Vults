@@ -139,3 +139,20 @@ sessions**, by project, each with its kind, the agent that said it last and when
 out of recall (said again later, it stays dropped), **Restore** brings it back. Recall finds the items too, before any raw line of a
 session, except one read from an agent's words after outside content. **Clear history** removes the items
 with the index.
+
+**Settings → Labs → Deep memory for your agents**, which needs Deep memory on, lets your coding
+agents ask the memory themselves through the `vults-memory` MCP server, the Vults program run with
+`--memory-mcp` in the agent's folder. It is read-only and has three tools: `memory_project` (the
+items of the project the agent works in, and yours, pitfalls first), `memory_search` (items, then
+what was said in any session) and `memory_get` (one item with the words it came from). Nothing said
+after a session read outside content is given, nor anything that reads as instructions or holds a
+key; each answer is at most 8,000 characters, marked as records rather than instructions. Turned
+off, the server answers that the memory is not shared. Vults does not add the server to your agents
+yet; to add it yourself, for Claude Code run `claude mcp add vults-memory -- <path to vults>
+--memory-mcp`, and for Codex add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.vults-memory]
+command = "<path to vults>"
+args = ["--memory-mcp"]
+```

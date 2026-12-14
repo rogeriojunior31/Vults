@@ -228,10 +228,9 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Pull: every agent can ask
 
-- [ ] MEM-30 · The read-only `vults-memory` MCP server (`memory_project`, `memory_search`, `memory_get`), budgets, untrusted marking, and its switch · P2 · M
-- [ ] MEM-31 · One writer for an MCP entry per config format, grown out of the questions entry (rule 3); Claude Code and Codex first · P2 · M · Needs: MEM-30
+- [ ] MEM-31 · One writer for an MCP entry per config format, grown out of the questions entry (rule 3); Claude Code and Codex first · P2 · M
 - [ ] MEM-32 · The entry for each remaining agent, with a spike of the tool called in a real session · P2 · S each · Needs: MEM-31
-- [ ] MEM-33 · What was given to which agent, what helps, what is never used; unused items rank lower · P2 · M · Needs: MEM-30
+- [ ] MEM-33 · What was given to which agent, what helps, what is never used; unused items rank lower · P2 · M
 
 ### Push: agents are told
 
@@ -246,7 +245,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 - [ ] MEM-50 · Sleep promotes recurring items to proposals for the curated facts; never a write without the click · P3 · M · Needs: MEM-33
 - [ ] MEM-51 · What the user keeps asking for becomes a skill proposal. Decide first · P3 · M
-- [ ] MEM-52 · Guide and safety pages in both languages: what is read, kept and given, and how to turn off and clear each · P2 · M · Needs: MEM-30
+- [ ] MEM-52 · Guide and safety pages in both languages: what is read, kept and given, and how to turn off and clear each · P2 · M
 - [ ] ACC-MEM · One live turn per agent: a fact said to one agent is found by another, by pull and by push where it has it · P2 · S each · Needs: MEM-32, MEM-44
 
 ---

@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 7e9a82bb3fa5 -->
+<!-- source: f84aaa3ad61d -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -161,3 +161,21 @@ resposta que cita um item que não lhe foi mostrado, ou que soa como instruçõe
 agente que o disse por último e quando: **Descartar** tira um item do recall (dito de novo depois,
 ele continua descartado), **Restaurar** o traz de volta. O recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os tirados de falas
 de um agente depois de conteúdo de fora. **Clear history** apaga os itens junto com o índice.
+
+**Settings → Labs → Deep memory for your agents**, que precisa da Deep memory ligada, deixa os seus
+agentes de código consultarem a memória eles mesmos pelo servidor MCP `vults-memory`, o programa do
+Vults rodado com `--memory-mcp` na pasta do agente. Ele só lê e tem três ferramentas:
+`memory_project` (os itens do projeto em que o agente trabalha, e os seus, com as armadilhas
+primeiro), `memory_search` (itens, depois o que foi dito em qualquer sessão) e `memory_get` (um item
+com as falas de onde veio). Nada dito depois que uma sessão leu conteúdo de fora é entregue, nem
+nada que soe como instrução ou tenha uma chave; cada resposta tem no máximo 8.000 caracteres,
+marcada como registro e não como instrução. Desligado, o servidor responde que a memória não está
+compartilhada. O Vults ainda não adiciona o servidor aos seus agentes; para adicionar você mesmo,
+no Claude Code rode `claude mcp add vults-memory -- <caminho do vults> --memory-mcp`, e no Codex
+acrescente ao `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.vults-memory]
+command = "<caminho do vults>"
+args = ["--memory-mcp"]
+```

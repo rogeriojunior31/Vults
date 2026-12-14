@@ -198,7 +198,7 @@ fn norm(text: &str) -> String {
         .join(" ")
 }
 
-fn item(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
+pub(crate) fn item(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
     Ok(Item {
         id: r.get(0)?,
         machine: r.get::<_, String>(1)?.parse().unwrap_or_default(),
@@ -420,7 +420,7 @@ impl Store {
     }
 }
 
-fn prefixed(p: &str) -> String {
+pub(crate) fn prefixed(p: &str) -> String {
     COLUMNS
         .split(", ")
         .map(|c| format!("{p}{c}"))
@@ -567,6 +567,10 @@ fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<R
     }
     Ok(Ok(()))
 }
+
+#[path = "items_share.rs"]
+mod share;
+pub use share::{Evidence, in_folder};
 
 #[cfg(test)]
 #[path = "items_tests.rs"]

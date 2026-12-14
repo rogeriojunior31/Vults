@@ -389,8 +389,9 @@ pub enum MemoryPush {
 }
 
 /// What the deep memory does with one agent. Each value is what a recording proved, as for
-/// [`Caps`]: `Events` only where a recorded session carries the prompt's text, and nothing pulls
-/// or is pushed until the memory's server and the hook's context reply exist.
+/// [`Caps`]: `Events` only where a recorded session carries the prompt's text, `pull` only where
+/// a real session called the `vults-memory` server, and nothing is pushed until the hook's context
+/// reply exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryCaps {
@@ -422,6 +423,9 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
     };
     Some(MemoryCaps {
         read,
+        // Each called `memory_project` from a real session (`claude -p --mcp-config`, `codex exec`
+        // with the server in `-c mcp_servers`), 2026-12-14.
+        pull: matches!(id, "claude" | "codex"),
         ..MemoryCaps::NONE
     })
 }

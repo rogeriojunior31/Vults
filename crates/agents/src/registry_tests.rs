@@ -43,14 +43,11 @@ fn every_listed_agent_has_a_memory_row() {
         assert!(memory_caps(e.id).is_some(), "{} has no memory row", e.id);
     }
     assert!(memory_caps("nobody").is_none());
-    // Nothing pulls or is pushed before the memory's server and the hook's reply exist.
+    // Only what a real session proved: Claude Code and Codex pull, nothing is pushed yet.
     for e in &ALL {
         let Some(m) = memory_caps(e.id) else { continue };
-        assert!(
-            !m.pull && m.push == MemoryPush::No,
-            "{} claims more than is built",
-            e.id
-        );
+        assert_eq!(m.pull, matches!(e.id, "claude" | "codex"), "{} pull", e.id);
+        assert_eq!(m.push, MemoryPush::No, "{} claims more than is built", e.id);
     }
 }
 

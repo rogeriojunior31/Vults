@@ -4418,4 +4418,6 @@ export default {
   "The deep memory is off.": "La memoria profunda está desactivada.",
   "Item dropped.": "Elemento descartado.",
   "Item restored.": "Elemento restaurado.",
+  "Deep memory for your agents": "Memoria profunda para tus agentes",
+  "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.": "Permite que tus agentes de código consulten la memoria profunda por su servidor MCP, solo lectura: los elementos del proyecto en el que trabajan y una búsqueda en tus sesiones. Lo dicho después de que una sesión leyera contenido de fuera nunca se entrega, y cada respuesta se marca como registro, no como instrucción.",
 } satisfies Record<string, string>;

@@ -38,6 +38,8 @@ pub enum Lab {
     /// decisions, facts, lessons and open tasks as items (requests on the user's behalf, through
     /// the gate). Off, no session goes to a model for it.
     DeepMemoryDigest,
+    /// The deep memory's MCP server answers the agents it is installed in (read-only).
+    DeepMemoryShare,
 }
 
 /// One row of Settings → Labs.
@@ -141,6 +143,14 @@ pub const LABS: &[Entry] = &[
         id: "deep-memory-digest",
         name: "Deep memory digest",
         about: "Once a session has been quiet for half an hour, your Claude Code's small model reads what was said in it, secrets hidden, and keeps the decisions, facts, lessons, pitfalls, open tasks and preferences worth remembering, each traced to its session. Only sessions of the last 7 days, at most 20 a day, on your Claude plan; a usage limit stops it until later.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
+    },
+    Entry {
+        lab: Lab::DeepMemoryShare,
+        id: "deep-memory-share",
+        name: "Deep memory for your agents",
+        about: "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.",
         restart: false,
         requires: Some(Lab::DeepMemory),
     },

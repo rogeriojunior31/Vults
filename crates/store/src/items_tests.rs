@@ -336,3 +336,85 @@ fn the_user_drops_and_restores_but_never_revives_a_replaced_item() {
         "its successor is what is true"
     );
 }
+
+#[test]
+fn an_agent_reads_its_folder_s_items_and_the_user_s_never_outside_ones() {
+    assert!(in_folder("C:\\Users\\Me\\App", "c:/users/me/app/"));
+    assert!(in_folder("/w/app/.claude/worktrees/x", "/w/app"));
+    assert!(
+        !in_folder("/w", "/w/app"),
+        "a session above the project is not its"
+    );
+    assert!(!in_folder("/w/application", "/w/app"));
+    let mut s = store("items-share");
+    let t = session(&mut s, "a", "/w/app", 4, 1_000);
+    let mut p = piece(t, "/w/app", 4);
+    p.session = "a".into();
+    s.items_apply(
+        &p,
+        &[
+            add("decision", "Keep the migrations append-only."),
+            add("pitfall", "Never edit a shipped migration."),
+        ],
+        10,
+    )
+    .unwrap();
+    s.items_apply(
+        &p,
+        &[ItemOp::Add {
+            kind: "preference".into(),
+            about_user: true,
+            text: "Answers in Portuguese.".into(),
+            keywords: vec![],
+        }],
+        11,
+    )
+    .unwrap();
+    p.outside = true;
+    s.items_apply(
+        &p,
+        &[add("fact", "The migrations page says to run them twice.")],
+        12,
+    )
+    .unwrap();
+    let other = session(&mut s, "b", "/w", 2, 1_000);
+    s.items_apply(
+        &piece(other, "/w", 2),
+        &[add("fact", "Home folder migrations note.")],
+        13,
+    )
+    .unwrap();
+
+    let read: Vec<String> = s
+        .items_for_folder("/w/app", 10)
+        .unwrap()
+        .into_iter()
+        .map(|i| i.text)
+        .collect();
+    assert_eq!(
+        read,
+        [
+            "Never edit a shipped migration.",
+            "Answers in Portuguese.",
+            "Keep the migrations append-only."
+        ],
+        "pitfalls, then preferences, then decisions; no outside item, no item from above"
+    );
+    let found: Vec<String> = s
+        .items_search("migrations", 10)
+        .unwrap()
+        .into_iter()
+        .map(|i| i.text)
+        .collect();
+    assert!(!found.iter().any(|t| t.contains("twice")), "{found:?}");
+    assert_eq!(found.len(), 3);
+
+    let pitfall = s.items_for_folder("/w/app", 1).unwrap()[0].id;
+    let (it, evidence) = s.item_evidence(pitfall, 10_000).unwrap().unwrap();
+    assert_eq!(it.id, pitfall);
+    let evidence = evidence.unwrap();
+    assert_eq!((evidence.agent.as_str(), evidence.said.len()), ("claude", 4));
+    assert!(evidence.said[0].0, "the first is the user's");
+    let outside = s.items_search("twice", 1).unwrap();
+    assert!(outside.is_empty());
+}

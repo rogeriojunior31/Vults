@@ -4418,4 +4418,6 @@ export default {
   "The deep memory is off.": "深度记忆已关闭。",
   "Item dropped.": "条目已舍弃。",
   "Item restored.": "条目已恢复。",
+  "Deep memory for your agents": "为你的智能体开放深度记忆",
+  "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.": "让你的编码智能体通过深度记忆的 MCP 服务器只读查询：它们所在项目的条目，以及对你的会话的搜索。会话读取外部内容之后说过的话绝不会提供，每个回答都标记为记录而非指令。",
 } satisfies Record<string, string>;

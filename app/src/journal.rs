@@ -16,6 +16,17 @@ mod digest;
 mod index;
 #[path = "memory_items.rs"]
 pub(crate) mod items;
+#[path = "memory_mcp.rs"]
+mod memory_mcp;
+
+/// Runs this binary as the deep memory's MCP server when `argument` asks for it: true when it did.
+pub fn serve_memory_mcp(argument: Option<&str>) -> bool {
+    let asked = argument == Some(memory_mcp::ARG);
+    if asked {
+        memory_mcp::run();
+    }
+    asked
+}
 
 /// Days summed up per pass at most: after a long time away, the newest first.
 const DAYS_PER_PASS: u32 = 3;

@@ -1,0 +1,147 @@
+//! What an agent may read from the deep memory (docs/adr/0009-deep-memory.md, MEM-30): its
+//! project's items and the user's, a search over items, and one item with the words it came
+//! from. Never an item or a message read after outside content; whoever hands these to a model
+//! gives them as untrusted records.
+
+use rusqlite::params;
+
+use super::{Item, item, prefixed};
+use crate::recall::Terms;
+use crate::{Error, Store};
+
+/// An item's source piece, as `memory_get` shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Evidence {
+    pub agent: String,
+    pub session: String,
+    pub ms: i64,
+    /// `(is_user, text)`, oldest first, none said after outside content.
+    pub said: Vec<(bool, String)>,
+}
+
+/// A folder as compared: one separator, no trailing one, and case folded for a Windows path.
+fn norm(path: &str) -> String {
+    let windows = path.contains('\\') || path.get(1..2) == Some(":");
+    let p = path.replace('\\', "/");
+    let p = p.trim_end_matches('/');
+    if windows { p.to_lowercase() } else { p.to_owned() }
+}
+
+/// Whether an item kept for `root` belongs to an agent working in `folder`: the same folder, or
+/// one inside it (a subfolder, a worktree). Never a folder above it: a session run from the home
+/// folder is not every project's.
+pub fn in_folder(root: &str, folder: &str) -> bool {
+    let (root, folder) = (norm(root), norm(folder));
+    !folder.is_empty() && (root == folder || root.starts_with(&format!("{folder}/")))
+}
+
+/// The order an agent reads a project's items in: what to avoid and how the user works first.
+fn rank(kind: &str) -> u8 {
+    match kind {
+        "pitfall" => 0,
+        "preference" => 1,
+        "decision" => 2,
+        "task" => 3,
+        "lesson" => 4,
+        _ => 5,
+    }
+}
+
+const SHAREABLE: &str = "i.status = 'active' AND i.outside = 0";
+
+impl Store {
+    /// The active items an agent working in `folder` may read: its project's and the user's,
+    /// pitfalls and preferences first, newest first within a kind.
+    pub fn items_for_folder(&self, folder: &str, limit: usize) -> Result<Vec<Item>, Error> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {} FROM memory_items i WHERE {SHAREABLE} ORDER BY i.since_ms DESC LIMIT 5000",
+            prefixed("i.")
+        ))?;
+        let mut found: Vec<Item> = stmt
+            .query_map([], item)?
+            .filter_map(Result::ok)
+            .filter(|i| i.root.as_deref().is_none_or(|r| in_folder(r, folder)))
+            .collect();
+        // Stable: newest first stays within a kind.
+        found.sort_by_key(|i| rank(&i.kind));
+        found.truncate(limit);
+        Ok(found)
+    }
+
+    /// Active items matching `question`, best first.
+    pub fn items_search(&self, question: &str, limit: usize) -> Result<Vec<Item>, Error> {
+        let Some(q) = Terms::of(question).fts() else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {} FROM memory_items_fts JOIN memory_items i ON i.id = memory_items_fts.rowid
+             WHERE memory_items_fts MATCH ?1 AND {SHAREABLE}
+             ORDER BY bm25(memory_items_fts) LIMIT ?2",
+            prefixed("i.")
+        ))?;
+        let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], item)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// One shareable item and the words of the newest piece that said it, at most `max_chars`
+    /// of them (the messages it pointed at may be pruned: an item outlives its raw words).
+    pub fn item_evidence(
+        &self,
+        id: i64,
+        max_chars: usize,
+    ) -> Result<Option<(Item, Option<Evidence>)>, Error> {
+        let found = self
+            .conn
+            .prepare(&format!(
+                "SELECT {} FROM memory_items i WHERE i.id = ?1 AND {SHAREABLE}",
+                prefixed("i.")
+            ))?
+            .query_map([id], item)?
+            .next()
+            .transpose()?;
+        let Some(found) = found else {
+            return Ok(None);
+        };
+        let source: Option<(String, String, String, i64, i64, i64)> = self
+            .conn
+            .prepare(
+                "SELECT agent, session, machine, from_seq, to_seq, ms FROM memory_item_sources
+                 WHERE item = ?1 ORDER BY ms DESC LIMIT 1",
+            )?
+            .query_map([id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+            })?
+            .next()
+            .transpose()?;
+        let Some((agent, session, machine, from, to, ms)) = source else {
+            return Ok(Some((found, None)));
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT m.role = 'user', m.text FROM transcript_messages m
+             JOIN transcripts t ON t.id = m.transcript
+             WHERE t.machine = ?1 AND t.agent = ?2 AND t.session = ?3
+               AND m.seq BETWEEN ?4 AND ?5 AND m.outside = 0 ORDER BY m.seq",
+        )?;
+        let mut said = Vec::new();
+        let mut used = 0;
+        for row in stmt.query_map(params![machine, agent, session, from, to], |r| {
+            Ok((r.get::<_, bool>(0)?, r.get::<_, String>(1)?))
+        })? {
+            let (user, text) = row?;
+            if used + text.len() > max_chars {
+                break;
+            }
+            used += text.len();
+            said.push((user, text));
+        }
+        Ok(Some((
+            found,
+            Some(Evidence {
+                agent,
+                session,
+                ms,
+                said,
+            }),
+        )))
+    }
+}
