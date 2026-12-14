@@ -4,8 +4,8 @@ The plan for a memory that learns from every agent's sessions and gives it back 
 studied against current `main` and the sibling app's memory package on 2026-12-14. The task lines
 are in [ROADMAP.md](ROADMAP.md), section 11; this page is their detail.
 
-Status: **proposed**. Nothing here is built. The decisions in section 3 are the owner's and are
-recorded by `MEM-0` (ADR 0009) before any other task starts.
+Status: **accepted** (ADR 0009, 2026-12-14: the proposed answer of every decision in section 3).
+Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`; `MEM-5` was found already true.
 
 ## 1. What it is for
 

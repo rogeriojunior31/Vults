@@ -1,9 +1,8 @@
 # 0009. Memória profunda, para todos os agentes
-<!-- source: f2ee16d74eac -->
+<!-- source: c82e418b7f50 -->
 
-**Status:** Proposta, 2026-12-14. Aguarda o dono nas seis decisões abaixo; cada uma tem uma
-resposta proposta. As tarefas da base que não dependem delas (`MEM-1`, `MEM-2`, `MEM-3`) seguem.
-O plano e as suas tarefas estão em `docs/dev/memory.md`.
+**Status:** Aceita, 2026-12-14. O dono ficou com a resposta proposta (A) de cada uma das seis
+decisões abaixo. O plano e as suas tarefas estão em `docs/dev/memory.md`.
 
 <a id="context"></a>
 
@@ -34,6 +33,8 @@ com mais do que uma decisão (regra 1: nunca bloquear um agente).
 <a id="decisions"></a>
 
 ## Decisões
+
+Cada uma lista as suas opções; A, a proposta, é a escolhida.
 
 <a id="d1-how-an-extracted-item-is-saved"></a>
 

@@ -209,17 +209,16 @@ CHANGELOG line. Every config write follows rule 3.
 ## 11. Deep memory, for every agent
 
 One memory per project, fed by every agent's sessions and handed back to every agent. The plan,
-the data, the per-agent table and each task's *done when* are in [memory.md](memory.md). Nothing
-starts before `MEM-0`. The per-agent tasks (`MEM-15`, `MEM-32`, `MEM-40`) run beside the phases.
+the data, the per-agent table and each task's *done when* are in [memory.md](memory.md); the
+decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-15`, `MEM-32`,
+`MEM-40`) run beside the phases.
 
 ### Base
 
-- [ ] MEM-0 · ADR 0009: how an item is saved, how memory reaches a watched agent, retention, WSL, the digest's model, *Clear history* (`D1`..`D6`), in both languages · P1 · S
-- [ ] MEM-4 · Lab `deep-memory`, the three switches, gate feature `DIGEST` with a daily budget, the rows in Settings > Zeca · P1 · M · Needs: MEM-0
+- [ ] MEM-4 · Lab `deep-memory`, the three switches, gate feature `DIGEST` with a daily budget, the rows in Settings > Zeca · P1 · M
 
 ### Raw index (no model)
 
-- [ ] MEM-10 · Migration: transcripts, their messages and a trigger-kept FTS index; 90-day prune; in *Clear history* · P1 · M · Needs: MEM-0
 - [ ] MEM-11 · The floor: the hook's prompt and tool events become messages for an agent with no reader, where its payload carries the text · P1 · M · Needs: MEM-10
 - [ ] MEM-12 · The scan loop: incremental by offset, idle, low priority, `outside` carried over; the chat's own conversations skipped by id · P1 · M · Needs: MEM-2, MEM-10
 - [ ] MEM-13 · Recall fuses the index as one more list; hit@3 stays at 0.8 or more · P1 · M · Needs: MEM-10
@@ -230,7 +229,7 @@ starts before `MEM-0`. The per-agent tasks (`MEM-15`, `MEM-32`, `MEM-40`) run be
 ### Items
 
 - [ ] MEM-20 · Migration: items, their sources, their FTS index and the digest cursor; in *Clear history* · P2 · M · Needs: MEM-10
-- [ ] MEM-21 · `zeca::digest`: the prompt, the candidates, the operations (`add`, `confirm`, `supersede`, `close`) and their strict parse, in the prompt snapshots · P2 · M · Needs: MEM-0
+- [ ] MEM-21 · `zeca::digest`: the prompt, the candidates, the operations (`add`, `confirm`, `supersede`, `close`) and their strict parse, in the prompt snapshots · P2 · M
 - [ ] MEM-22 · Applying operations in one transaction: repeat guard, supersede with history, the user's own items untouchable · P2 · M · Needs: MEM-20, MEM-21
 - [ ] MEM-23 · The digest loop: quiet sessions, the tail after the cursor, gate and budget, stop on a limit or three failures, one run · P2 · M · Needs: MEM-4, MEM-12, MEM-22
 - [ ] MEM-24 · Evals: a golden set of expected items, injection through a transcript, redaction before the call · P2 · M · Needs: MEM-21
@@ -268,7 +267,6 @@ starts before `MEM-0`. The per-agent tasks (`MEM-15`, `MEM-32`, `MEM-40`) run be
 - FF10 · Screen capture for agents (Screenshot portal to the clipboard): yes or no
 - FF11 · Zeca reacts to the machine (CPU, temperature, battery): yes or no on tone
 - X9-GNOME · Ship a GNOME Shell extension or not
-- MEM-0 · Deep memory's six decisions ([memory.md](memory.md) section 3): each has a proposed answer waiting for the owner
 - Wake word stays declined
 
 ## How to work a task

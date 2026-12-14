@@ -1,8 +1,7 @@
 # 0009. Deep memory, for every agent
 
-**Status:** Proposed, 2026-12-14. Waits on the owner for the six decisions below; each has a
-proposed answer. The base tasks that do not depend on them (`MEM-1`, `MEM-2`, `MEM-3`) go ahead.
-The plan and its tasks are in `docs/dev/memory.md`.
+**Status:** Accepted, 2026-12-14. The owner took the proposed answer (A) of each of the six
+decisions below. The plan and its tasks are in `docs/dev/memory.md`.
 
 ## Context
 
@@ -28,6 +27,8 @@ config (rule 3), and answering an agent's hook with more than a decision (rule 1
 agent).
 
 ## Decisions
+
+Each lists its options; A, the proposed one, is the one taken.
 
 ### D1. How an extracted item is saved
 
