@@ -29,8 +29,8 @@ fn a_claude_transcript_gives_words_not_tools_or_subagents() {
             (Role::Agent, "Fixed"),
         ]
     );
-    assert_eq!(got[0].at.as_deref(), Some("2026-12-14T10:00:00.000Z"));
-    assert_eq!(got[1].at, None);
+    assert_eq!(got[0].ms, Some(1_797_242_400_000));
+    assert_eq!(got[1].ms, None);
 }
 
 #[test]
@@ -103,4 +103,46 @@ fn a_step_reads_only_what_was_added() {
     let last = step("claude", &path, first.next).unwrap();
     assert_eq!(last.messages[0].text, "Fixed");
     let _ = std::fs::remove_dir_all(&h);
+}
+
+#[test]
+fn a_step_says_where_the_session_works_and_whether_it_read_outside() {
+    let h = home("cwd");
+    std::fs::create_dir_all(&h).unwrap();
+    let path = h.join("abc-1.jsonl");
+    let lines = [
+        r#"{"type":"user","cwd":"/w/app","message":{"role":"user","content":"Read the docs page"}}"#,
+        r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Read","input":{}}]}}"#,
+    ];
+    std::fs::write(&path, format!("{}\n", lines.join("\n"))).unwrap();
+    let read = step("claude", &path, 0).unwrap();
+    assert_eq!(read.cwd.as_deref(), Some("/w/app"));
+    assert!(!read.outside, "a local tool brings nothing from outside");
+
+    let fetch = r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"WebFetch","input":{}}]}}"#;
+    let mcp = r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"mcp__github__get_issue","input":{}}]}}"#;
+    for line in [fetch, mcp] {
+        std::fs::write(&path, format!("{line}\n")).unwrap();
+        assert!(step("claude", &path, 0).unwrap().outside, "{line}");
+    }
+    let _ = std::fs::remove_dir_all(&h);
+}
+
+#[test]
+fn session_ids_come_from_file_names() {
+    let p = |s: &str| PathBuf::from(s);
+    assert_eq!(
+        session_id("claude", &p("/h/.claude/projects/C--w/abc-1.jsonl")).as_deref(),
+        Some("abc-1")
+    );
+    assert_eq!(
+        session_id(
+            "codex",
+            &p("/h/.codex/sessions/2026/12/14/rollout-2026-12-14T10-00-00-th-9.jsonl")
+        )
+        .as_deref(),
+        Some("th-9")
+    );
+    assert_eq!(session_id("codex", &p("/h/notes.jsonl")), None);
+    assert_eq!(session_id("cursor", &p("/h/abc.jsonl")), None);
 }

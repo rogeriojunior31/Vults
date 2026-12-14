@@ -46,6 +46,7 @@ fn what_was_said_is_found_and_the_cursor_moves_with_it() {
             ],
             120,
             false,
+            0,
         )
         .unwrap();
     assert_eq!(kept, 2, "an empty message is not kept");
@@ -76,6 +77,7 @@ fn a_secret_never_reaches_the_index() {
         )],
         10,
         false,
+        0,
     )
     .unwrap();
     let text: String = s
@@ -94,10 +96,10 @@ fn a_secret_never_reaches_the_index() {
 fn a_session_that_read_outside_content_stays_out_of_search() {
     let mut s = store("transcripts-outside");
     let one = session("th-3");
-    s.transcript_append(&one, &[said(Role::User, "deploy the website", 1)], 10, true)
+    s.transcript_append(&one, &[said(Role::User, "deploy the website", 1)], 10, true, 0)
         .unwrap();
     // A later piece read clean does not clear the mark.
-    s.transcript_append(&one, &[said(Role::User, "deploy it again", 2)], 20, false)
+    s.transcript_append(&one, &[said(Role::User, "deploy it again", 2)], 20, false, 0)
         .unwrap();
     assert!(s.transcript_search("deploy", 5).unwrap().is_empty());
 }
@@ -110,6 +112,7 @@ fn prune_and_clear_leave_nothing_in_the_index() {
         &[said(Role::User, "an old plan", 100)],
         10,
         false,
+        0,
     )
     .unwrap();
     s.transcript_append(
@@ -120,6 +123,7 @@ fn prune_and_clear_leave_nothing_in_the_index() {
         ],
         10,
         false,
+        0,
     )
     .unwrap();
     s.transcript_prune(1_000).unwrap();
@@ -148,9 +152,9 @@ fn a_distro_s_session_is_another_session() {
         machine: MachineId::wsl("Ubuntu").unwrap(),
         ..session("same")
     };
-    s.transcript_append(&here, &[said(Role::User, "on this computer", 1)], 5, false)
+    s.transcript_append(&here, &[said(Role::User, "on this computer", 1)], 5, false, 0)
         .unwrap();
-    s.transcript_append(&there, &[said(Role::User, "inside the distro", 1)], 7, false)
+    s.transcript_append(&there, &[said(Role::User, "inside the distro", 1)], 7, false, 0)
         .unwrap();
     assert_eq!(
         s.transcript_offset(&here.machine, "codex", "same").unwrap(),
@@ -162,4 +166,16 @@ fn a_distro_s_session_is_another_session() {
     );
     let hits = s.transcript_search("distro", 5).unwrap();
     assert_eq!(hits[0].machine.to_string(), "wsl:Ubuntu");
+}
+
+#[test]
+fn a_piece_with_no_message_keeps_its_cursor_through_the_prune() {
+    let mut s = store("transcripts-quiet");
+    let quiet = session("quiet");
+    assert_eq!(s.transcript_append(&quiet, &[], 40, false, 5_000).unwrap(), 0);
+    s.transcript_prune(1_000).unwrap();
+    assert_eq!(
+        s.transcript_offset(&quiet.machine, "codex", "quiet").unwrap(),
+        Some(40)
+    );
 }

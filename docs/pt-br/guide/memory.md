@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 302db401a1b2 -->
+<!-- source: 4c79a29cf6d4 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -128,3 +128,20 @@ uma proposta ainda espera na aba Memory. Essas chamadas não marcam a conversa c
 conteúdo de fora. O servidor é este app rodando de novo (`vults --zeca-mcp`), e não envia nada a
 lugar nenhum: o `flock_list` lê um retrato redigido das sessões da ilha que o app mantém enquanto
 roda e apaga quando fecha, e as chamadas do diário leem o `vults.sqlite` sem nunca atualizá-lo. O Codex só lê servidores MCP da própria configuração, então não os recebe.
+
+<a id="deep-memory-labs"></a>
+
+## Memória profunda (Labs)
+
+**Settings → Labs → Deep memory** vai além do diário: com a memória do Zeca ligada, a cada dez
+minutos o app lê o que você e os seus agentes disseram nas sessões deste computador, das
+transcrições dos próprios agentes, para um índice local no `vults.sqlite`. Só as palavras são lidas
+(nenhuma saída de ferramenta, nenhum subagente); os segredos são redigidos antes de qualquer coisa
+ser gravada, e cada mensagem fica guardada por 90 dias. Uma sessão que abriu uma página da web,
+buscou na web ou chamou uma ferramenta MCP fica à parte e nunca é encontrada, já que as palavras
+dela podem trazer instruções de outra pessoa. As conversas do próprio chat do Zeca não são lidas de
+novo: o diário já as tem.
+
+Por enquanto ele lê as sessões do Claude Code e do Codex, não envia nada a lugar nenhum e nenhum
+modelo lê o índice; os próximos passos o colocam na busca e no recall, e o entregam a todos os
+agentes. **Clear history** o apaga.

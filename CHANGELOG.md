@@ -4,6 +4,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+### Added
+
+- **Labs**: **Deep memory**. With Zeca's memory on, what you and your agents said in Claude Code's and Codex's sessions on this computer is read into a local index, secrets hidden, kept 90 days; a session that read the web or an MCP tool is kept apart. Nothing is sent anywhere yet, and **Clear history** removes it.
+
 ### Changed
 
 - **Privacy**: what the app keeps (the audit log, the journal, traces) now hides card numbers, IBANs and cookies too, beside the keys, tokens and passwords it already hid.

@@ -10,6 +10,9 @@ use tauri::AppHandle;
 use vults_core as core;
 use vults_store::journal::{Entry, MAX_SUMMARY};
 
+#[path = "memory_index.rs"]
+mod index;
+
 /// Days summed up per pass at most: after a long time away, the newest first.
 const DAYS_PER_PASS: u32 = 3;
 /// How often it looks for a day to sum up; the first look waits for the app to settle.
@@ -154,6 +157,7 @@ fn local_time(ms: i64) -> String {
 /// is past its days (whatever the switches say), then does nothing more unless both switches are
 /// on; each model call asks the gate first.
 pub fn start(app: AppHandle) {
+    index::start(app.clone());
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST).await;
         let mut tries = HashMap::new();

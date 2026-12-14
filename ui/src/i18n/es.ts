@@ -4393,4 +4393,6 @@ export default {
   "This pack's id belongs to a pack built into Vults.": "El id de este paquete es el de un paquete que ya viene en Vults.",
   "Turn on Packs from a folder in Labs first.": "Primero activa Paquetes desde una carpeta en Labs.",
   "The pack changed since you looked: review it again.": "El paquete cambió desde que lo miraste: revísalo de nuevo.",
+  "Deep memory": "Memoria profunda",
+  "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Nothing is sent anywhere and no model reads it yet. Clear history removes it.": "Con la memoria de Zeca activada, lee lo que tú y tus agentes dijeron en sus sesiones de este ordenador (por ahora Claude Code y Codex) en un índice local, con los secretos ocultos, guardado 90 días. No se envía nada a ningún sitio y ningún modelo lo lee todavía. Borrar historial lo borra.",
 } satisfies Record<string, string>;

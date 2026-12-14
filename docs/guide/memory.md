@@ -109,3 +109,17 @@ app run again (`vults --zeca-mcp`), and sends nothing anywhere: `flock_list` rea
 snapshot of the island's sessions the app keeps while it runs and removes when it quits, and the
 journal calls read `vults.sqlite` without ever upgrading it. Codex reads MCP servers only from
 its own config, so it does not get them.
+
+## Deep memory (Labs)
+
+**Settings → Labs → Deep memory** goes further than the journal: with Zeca's memory on, every ten
+minutes the app reads what you and your agents said in their sessions on this computer, from the
+agents' own transcripts, into a local index in `vults.sqlite`. Only the words are read (no tool
+output, no subagent); secrets are redacted before anything is written, and each message is kept
+90 days. A session that fetched a web page, searched the web or called an MCP tool is kept apart
+and never found, since its words may carry someone else's instructions. Zeca's own chat
+conversations are not read again: the journal already has them.
+
+For now it reads Claude Code's and Codex's sessions, sends nothing anywhere and no model reads the
+index; the next steps put it in search and recall, and give it to every agent. **Clear history**
+removes it.

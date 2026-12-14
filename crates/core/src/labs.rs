@@ -30,6 +30,10 @@ pub enum Lab {
     /// click on what it holds (docs/dev/architecture-audit.md, 3.1). Off, no folder is read; packs
     /// already installed stay.
     PackFolder,
+    /// The deep memory (docs/adr/0009-deep-memory.md): what every agent said in its sessions,
+    /// read from their transcripts on this computer into a local index. Off, no transcript is
+    /// read for it.
+    DeepMemory,
 }
 
 /// One row of Settings → Labs.
@@ -117,6 +121,14 @@ pub const LABS: &[Entry] = &[
         id: "pack-folder",
         name: "Packs from a folder",
         about: "Install a drawn cast from a folder on this computer, in Settings → Flock. Vults checks every file against the pack's list before it shows what the pack holds, and installs it only when you click Install. A pack is pictures and names: it runs nothing and reaches nothing.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::DeepMemory,
+        id: "deep-memory",
+        name: "Deep memory",
+        about: "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Nothing is sent anywhere and no model reads it yet. Clear history removes it.",
         restart: false,
         requires: None,
     },

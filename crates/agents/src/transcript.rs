@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::Dirs;
-use crate::usage_scan::new_lines;
+use crate::usage_scan::{new_lines, time_ms};
 
 /// How many directory entries the Codex search reads at most.
 const WALK: usize = 20_000;
@@ -26,8 +26,8 @@ pub enum Role {
 pub struct Message {
     pub role: Role,
     pub text: String,
-    /// When, as the agent wrote it (RFC 3339); none when its line has no time.
-    pub at: Option<String>,
+    /// When, in Unix milliseconds; none when its line has no time.
+    pub ms: Option<i64>,
 }
 
 /// What one [`step`] read.
@@ -36,6 +36,11 @@ pub struct Step {
     pub messages: Vec<Message>,
     /// Where the next step starts; the same as the offset asked when nothing was new.
     pub next: u64,
+    /// The folder the session works in, when a line read says it.
+    pub cwd: Option<String>,
+    /// A line read shows the session took in outside content: a web page or search, or an MCP
+    /// tool's answer. Its words may carry someone else's instructions.
+    pub outside: bool,
 }
 
 /// The agents whose transcript this reads, by registry id.
@@ -119,15 +124,65 @@ pub fn messages(agent: &str, text: &str) -> Vec<Message> {
 /// the next step; a file shorter than `offset` was replaced and is read from its start.
 pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
     let (lines, next) = new_lines(path, offset)?;
-    Ok(Step {
-        messages: lines.iter().filter_map(|l| message(agent, l)).collect(),
+    let mut step = Step {
         next,
-    })
+        ..Step::default()
+    };
+    for v in lines.iter().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+        if step.cwd.is_none() {
+            step.cwd = cwd(agent, &v);
+        }
+        step.outside |= outside(agent, &v);
+        step.messages.extend(message_of(agent, &v));
+    }
+    Ok(step)
+}
+
+/// The session id a transcript's file name holds: Claude Code's `<id>.jsonl`, Codex's
+/// `rollout-<YYYY-MM-DDTHH-MM-SS>-<id>.jsonl`.
+pub fn session_id(agent: &str, path: &Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?;
+    let id = match agent {
+        "claude" => stem,
+        "codex" => stem.strip_prefix("rollout-")?.get(20..)?,
+        _ => return None,
+    };
+    is_session_id(id).then(|| id.to_owned())
+}
+
+fn cwd(agent: &str, v: &Value) -> Option<String> {
+    let cwd = match agent {
+        "claude" => &v["cwd"],
+        "codex" if matches!(v["type"].as_str(), Some("session_meta" | "turn_context")) => {
+            &v["payload"]["cwd"]
+        }
+        _ => return None,
+    };
+    cwd.as_str().filter(|c| !c.is_empty()).map(str::to_owned)
+}
+
+fn outside(agent: &str, v: &Value) -> bool {
+    match agent {
+        "claude" => v["message"]["content"].as_array().is_some_and(|parts| {
+            parts.iter().any(|p| {
+                p["type"] == "tool_use"
+                    && p["name"]
+                        .as_str()
+                        .is_some_and(|n| matches!(n, "WebFetch" | "WebSearch") || n.starts_with("mcp__"))
+            })
+        }),
+        // Codex's MCP calls are not told apart from its own tools in the log yet: only search.
+        "codex" => v["type"] == "response_item" && v["payload"]["type"] == "web_search_call",
+        _ => false,
+    }
 }
 
 /// One line's message, if it is one.
 pub fn message(agent: &str, line: &str) -> Option<Message> {
-    let v: Value = serde_json::from_str(line).ok()?;
+    message_of(agent, &serde_json::from_str(line).ok()?)
+}
+
+fn message_of(agent: &str, v: &Value) -> Option<Message> {
     let (role, content) = match agent {
         "claude" if v["isSidechain"] != true && v["isMeta"] != true => {
             (v["message"]["role"].as_str()?, &v["message"]["content"])
@@ -151,7 +206,7 @@ pub fn message(agent: &str, line: &str) -> Option<Message> {
     Some(Message {
         role,
         text: text.to_owned(),
-        at: v["timestamp"].as_str().map(str::to_owned),
+        ms: v["timestamp"].as_str().and_then(time_ms),
     })
 }
 

@@ -376,12 +376,11 @@ impl Store {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(
-            "DELETE FROM turns; DELETE FROM days; DELETE FROM traces;
-             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints;
-             DELETE FROM conversations; DELETE FROM journal; DELETE FROM journal_days;
-             DELETE FROM recall_vectors; DELETE FROM meetings; DELETE FROM memory_proposals;
-             DELETE FROM sleep_runs; DELETE FROM dictations; DELETE FROM scheduled_runs;
-             DELETE FROM transcript_messages; DELETE FROM transcripts;",
+            "DELETE FROM turns; DELETE FROM days; DELETE FROM traces; DELETE FROM chat_messages;
+             DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints; DELETE FROM conversations;
+             DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors; DELETE FROM meetings;
+             DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
+             DELETE FROM scheduled_runs; DELETE FROM transcript_messages; DELETE FROM transcripts;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;

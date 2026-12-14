@@ -1,0 +1,197 @@
+//! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): now and then, what was said in
+//! Claude Code's and Codex's sessions on this computer is read from their transcripts, from where
+//! the last pass left each one, into the store (`vults_store::transcripts`, which redacts). Local
+//! files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
+//! memory and the *Deep memory* lab are both on.
+
+use std::collections::HashSet;
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use tauri::AppHandle;
+use vults_agents::transcript;
+use vults_agents::usage_scan::{self, Kind};
+use vults_protocol::MachineId;
+use vults_store::transcripts::{KEEP_DAYS, Role, Said, Session, Source};
+
+/// After start-up settles, then every ten minutes.
+const FIRST: Duration = Duration::from_secs(90);
+const EVERY: Duration = Duration::from_secs(600);
+/// Most bytes one pass reads in all: a first pass over a large history spreads over passes.
+const PASS_BYTES: u64 = 128 * 1024 * 1024;
+const DAY_MS: i64 = 24 * 3600 * 1000;
+
+pub fn start(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(FIRST).await;
+        loop {
+            if on(&app) {
+                let done = tauri::async_runtime::spawn_blocking(pass).await;
+                if let Ok(Err(e)) = done {
+                    tracing::warn!(error = %e, "memory index");
+                }
+            }
+            tokio::time::sleep(EVERY).await;
+        }
+    });
+}
+
+fn on(app: &AppHandle) -> bool {
+    crate::settings::memory(app) && crate::settings::lab(app, vults_core::labs::Lab::DeepMemory)
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// One pass: prune, then read each transcript touched inside the kept days, newest first.
+fn pass() -> Result<(), String> {
+    let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
+    let cutoff = now_ms() - KEEP_DAYS * DAY_MS;
+    store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
+    let own = store.chat_sessions().map_err(|e| e.to_string())?;
+    let mut logs: Vec<(i64, Kind, std::path::PathBuf)> =
+        usage_scan::machine_logs(&crate::paths::agent_dirs())
+            .into_iter()
+            .filter_map(|(kind, path)| {
+                // A transcript untouched since the cutoff would only bring back words the prune
+                // just dropped.
+                let modified = modified_ms(&path)?;
+                (modified >= cutoff).then_some((modified, kind, path))
+            })
+            .collect();
+    logs.sort_by_key(|l| std::cmp::Reverse(l.0));
+    let mut budget = PASS_BYTES;
+    for (modified, kind, path) in logs {
+        if budget == 0 {
+            break;
+        }
+        match read_one(&mut store, kind, &path, modified, &own, budget) {
+            Ok(read) => budget = budget.saturating_sub(read),
+            // One unreadable file is passed over, not the end of the pass.
+            Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
+        }
+    }
+    Ok(())
+}
+
+fn modified_ms(path: &Path) -> Option<i64> {
+    let at = std::fs::metadata(path).ok()?.modified().ok()?;
+    let ms = at.duration_since(UNIX_EPOCH).ok()?.as_millis();
+    i64::try_from(ms).ok()
+}
+
+/// Reads one transcript from its cursor, as far as `budget` allows. Returns the bytes read.
+fn read_one(
+    store: &mut vults_store::Store,
+    kind: Kind,
+    path: &Path,
+    modified: i64,
+    own: &HashSet<String>,
+    budget: u64,
+) -> Result<u64, String> {
+    let agent = match kind {
+        Kind::Claude => "claude",
+        Kind::Codex => "codex",
+    };
+    let Some(id) = transcript::session_id(agent, path) else {
+        return Ok(0);
+    };
+    if own.contains(&id) {
+        return Ok(0);
+    }
+    let here = MachineId::local();
+    let mut offset = store
+        .transcript_offset(&here, agent, &id)
+        .map_err(|e| e.to_string())?
+        .unwrap_or(0);
+    let mut session = Session {
+        machine: here,
+        agent: agent.to_owned(),
+        session: id,
+        root: String::new(),
+        path: path.to_string_lossy().into_owned(),
+        source: Source::Reader,
+    };
+    let mut read = 0;
+    loop {
+        let step = transcript::step(agent, path, offset).map_err(|e| e.to_string())?;
+        if step.next == offset {
+            return Ok(read);
+        }
+        if let Some(cwd) = step.cwd {
+            session.root = cwd;
+        }
+        let said: Vec<Said> = step
+            .messages
+            .into_iter()
+            .map(|m| Said {
+                role: match m.role {
+                    transcript::Role::User => Role::User,
+                    transcript::Role::Agent => Role::Agent,
+                },
+                text: m.text,
+                // A line with no time is as old as the file's last change.
+                ms: m.ms.unwrap_or(modified),
+            })
+            .collect();
+        store
+            .transcript_append(&session, &said, step.next, step.outside, modified)
+            .map_err(|e| e.to_string())?;
+        read += step.next.abs_diff(offset);
+        offset = step.next;
+        if read >= budget {
+            return Ok(read);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn a_transcript_is_read_once_and_the_chat_s_own_is_skipped() {
+        let dir = std::env::temp_dir().join(format!("vults-memory-index-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut store = vults_store::Store::open(&dir.join("store")).unwrap();
+        let path = dir.join("abc-1.jsonl");
+        std::fs::write(
+            &path,
+            concat!(
+                r#"{"type":"user","cwd":"/w/app","timestamp":"2026-12-14T10:00:00Z","message":{"role":"user","content":"Rename the migrations folder"}}"#,
+                "\n",
+                r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Renamed it"}]}}"#,
+                "\n"
+            ),
+        )
+        .unwrap();
+        let none = HashSet::new();
+        let read = read_one(&mut store, Kind::Claude, &path, 5, &none, u64::MAX).unwrap();
+        assert!(read > 0);
+        assert_eq!(
+            read_one(&mut store, Kind::Claude, &path, 5, &none, u64::MAX).unwrap(),
+            0
+        );
+        let hits = store.transcript_search("migrations folder", 5).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            (hits[0].session.as_str(), hits[0].root.as_str()),
+            ("abc-1", "/w/app")
+        );
+
+        let own = HashSet::from(["chat-1".to_string()]);
+        let chat = dir.join("chat-1.jsonl");
+        std::fs::copy(&path, &chat).unwrap();
+        assert_eq!(
+            read_one(&mut store, Kind::Claude, &chat, 5, &own, u64::MAX).unwrap(),
+            0
+        );
+        assert_eq!(store.transcript_search("migrations folder", 5).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

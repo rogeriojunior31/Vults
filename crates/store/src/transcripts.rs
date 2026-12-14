@@ -155,17 +155,20 @@ impl Store {
 
     /// Keeps what was said after the session's cursor and moves the cursor to `offset`, in one
     /// transaction: a crash never keeps a message without its cursor, so none is kept twice.
-    /// `outside` only ever turns on: a session that read outside content stays marked. Returns
-    /// how many messages were kept (an empty text is not).
+    /// `outside` only ever turns on: a session that read outside content stays marked.
+    /// `seen_ms` is when the transcript last changed: a piece with no message still counts as
+    /// the session's activity, or the prune would drop its cursor. Returns how many messages
+    /// were kept (an empty text is not).
     pub fn transcript_append(
         &mut self,
         s: &Session,
         said: &[Said],
         offset: u64,
         outside: bool,
+        seen_ms: i64,
     ) -> Result<usize, Error> {
-        let now = said.iter().map(|m| m.ms).max().unwrap_or(0);
-        let first = said.iter().map(|m| m.ms).min().unwrap_or(now);
+        let now = said.iter().map(|m| m.ms).max().unwrap_or(seen_ms).max(seen_ms);
+        let first = said.iter().map(|m| m.ms).min().unwrap_or(seen_ms);
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO transcripts (machine, agent, session, root, path, offset, source, outside, first_ms, last_ms)
@@ -243,6 +246,17 @@ impl Store {
                 text: r.get(7)?,
             })
         })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The engine sessions of Vults' own conversations (Zeca's and the specialists'): their
+    /// transcripts are the chat's, which the journal already keeps, never a watched session.
+    pub fn chat_sessions(&self) -> Result<std::collections::HashSet<String>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT session FROM conversations WHERE session IS NOT NULL
+             UNION SELECT session FROM conversation_engines WHERE session IS NOT NULL",
+        )?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 

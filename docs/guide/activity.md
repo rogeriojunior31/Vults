@@ -212,7 +212,8 @@ and is asked through `gh` once when the tab opens, then kept an hour in memory, 
 - **Clear history…** asks once, then removes the turns and days, the audit log of your answers,
   the local trace of requests (Zeca's turns and every request made on your behalf), Zeca's saved
   conversations, his journal, the day summaries and their recall data, the memory proposals and
-  the sleep's runs, saved dictation transcripts and the snapshot of the flock kept for Zeca's MCP
+  the sleep's runs, the [deep memory](memory.md#deep-memory-labs)'s index of your agents' sessions,
+  saved dictation transcripts and the snapshot of the flock kept for Zeca's MCP
   server, in one go, leaving one line in the audit log: that you cleared it, and when.
   What stays: what Zeca remembers (his memory files, **Settings → Memory**), the
   policies you accepted, your paired phones, recorded agent costs, measured dictation totals and

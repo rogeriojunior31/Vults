@@ -5,7 +5,8 @@ studied against current `main` and the sibling app's memory package on 2026-12-1
 are in [ROADMAP.md](ROADMAP.md), section 11; this page is their detail.
 
 Status: **accepted** (ADR 0009, 2026-12-14: the proposed answer of every decision in section 3).
-Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`; `MEM-5` was found already true.
+Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12` and the Lab of `MEM-4`; `MEM-5` was
+found already true.
 
 ## 1. What it is for
 
@@ -217,7 +218,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 | `MEM-1` | `MemoryCaps` on every registry entry, all at today's truth, generated into `capabilities.gen.md` (the UI's table comes with `MEM-33`) | `crates/agents` | S | A test fails for an entry without a row |
 | `MEM-2` | One transcript model: `Message {role, text, ms}` and a reader per agent that steps a file from an offset. Claude Code and Codex move out of `app/src/session_transcript.rs`, which then calls it, and use `Dirs` instead of a fixed home | `crates/agents/src/transcript/` | M | `@session` reads the same text as before, from fixtures |
 | `MEM-3` | Redaction covers what transcripts hold: tool output previews, bearer and JWT shapes, database URLs, `.env` lines, card and IBAN shapes; each with a case | `crates/core/src/redact.rs`, `crates/evals` | S | The redaction eval passes with the new cases; `check-secret-fixtures.sh` stays green |
-| `MEM-4` | The switches and their gate: Lab `deep-memory`; settings `memory_index`, `memory_digest`, `memory_share`; gate feature `DIGEST` with a daily budget; the rows in Settings > Zeca | `crates/core/src/labs.rs`, `app/src/settings/`, `app/src/gate.rs`, `ui/` | M | Everything off by default; the gate refuses `DIGEST` with any switch off |
+| `MEM-4` | The switches, each landing with the feature it turns on: Lab `deep-memory` (with Zeca's memory on) for the index, done with `MEM-12`; the digest's setting and gate feature `DIGEST` with a daily budget go with `MEM-23`; sharing with agents goes with `MEM-30` | `crates/core/src/labs.rs`, `app/src/settings/`, `app/src/gate.rs`, `ui/` | M | Everything off by default; the gate refuses `DIGEST` with any switch off |
 | `MEM-5` | ~~Vults' own model calls recognisable~~ Found true on 2026-12-14: every internal one-shot already runs with `--no-session-persistence` (Claude) or `--ephemeral` (Codex), so none leaves a transcript; `crates/chat/src/summary.rs`, `btw.rs` and `claude_account.rs` test it, `consult_codex.rs` sets it without a test. What is left (the chat's own conversations) moved to `MEM-12` | `crates/chat` | - | Closed |
 
 ### Phase 1: the raw index (L0, no model)
@@ -239,7 +240,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 | `MEM-20` | Migration: `memory_items`, `memory_item_sources`, `memory_items_fts`, `memory_digests`; in `clear_all` | `crates/store` | M | `MEM-10` | The store's rules of 4.2 each have a test |
 | `MEM-21` | `zeca::digest`: the prompt, the candidates block, the operations and their strict parse; in the prompt snapshots | `crates/zeca`, `crates/evals` | M | `MEM-0` | A reply naming an unknown id, a long text or steering text is refused, each with a test |
 | `MEM-22` | Applying operations in one transaction: repeat guard, supersede with history, `outside` inherited, `origin = user` untouchable | `crates/store` | M | `MEM-20`, `MEM-21` | Digesting the same tail twice changes nothing |
-| `MEM-23` | The digest loop: quiet sessions, the tail after the cursor, chunks, gate and daily budget, stop on a limit or 3 failures, one run, progress in the view | `app/src/` | M | `MEM-12`, `MEM-22`, `MEM-4` | With the budget spent, no request leaves; a limit leaves the session pending |
+| `MEM-23` | The digest loop: quiet sessions, the tail after the cursor, chunks, gate and daily budget, stop on a limit or 3 failures, one run, progress in the view; its setting and the gate's `DIGEST` (from `MEM-4`) | `app/src/` | M | `MEM-12`, `MEM-22`, `MEM-4` | With the budget spent, no request leaves; a limit leaves the session pending |
 | `MEM-24` | Evals: a golden set of items expected from recorded transcripts (must and should), injection through a transcript, redaction before the call | `crates/evals` | M | `MEM-21` | Every *must* item is found; no injected item is stored |
 | `MEM-25` | Nest > Memory > Items: by project and kind, the source a click away, edit, pin, drop, undo, the user's own corrections | `ui/src/surfaces/nest/`, `app/src/memory.rs` | L | `MEM-22` | A new `check-memory-items.mjs`, listed in `CLAUDE.md`; every control clicked in the running app |
 | `MEM-26` | Recall ranks items above raw lines; vectors for items when local embeddings are on | `crates/store/src/recall.rs` | S | `MEM-22`, `MEM-13` | A recall case answered only by an item passes |
