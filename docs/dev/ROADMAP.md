@@ -222,7 +222,6 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Items
 
-- [ ] MEM-23 · The digest loop, its setting and gate feature `DIGEST` with a daily budget: quiet sessions, the tail after the cursor, gate and budget, stop on a limit or three failures, one run · P2 · M
 - [ ] MEM-24 · Evals: a golden set of expected items, injection through a transcript, redaction before the call · P2 · M
 - [ ] MEM-25 · Nest > Memory > Items: by project and kind, source, edit, pin, drop, undo, corrections; `check-memory-items.mjs` · P2 · L
 - [ ] MEM-26 · Recall ranks items above raw lines; vectors for items with local embeddings on · P2 · S

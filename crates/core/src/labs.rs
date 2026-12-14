@@ -34,6 +34,10 @@ pub enum Lab {
     /// read from their transcripts on this computer into a local index. Off, no transcript is
     /// read for it.
     DeepMemory,
+    /// The deep memory's digest: a small model reads each quiet session's new words and keeps
+    /// decisions, facts, lessons and open tasks as items (requests on the user's behalf, through
+    /// the gate). Off, no session goes to a model for it.
+    DeepMemoryDigest,
 }
 
 /// One row of Settings → Labs.
@@ -131,6 +135,14 @@ pub const LABS: &[Entry] = &[
         about: "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Zeca's recall searches it too, so a passage from it can go to the chat's provider with your message. Clear history removes it.",
         restart: false,
         requires: None,
+    },
+    Entry {
+        lab: Lab::DeepMemoryDigest,
+        id: "deep-memory-digest",
+        name: "Deep memory digest",
+        about: "Once a session has been quiet for half an hour, your Claude Code's small model reads what was said in it, secrets hidden, and keeps the decisions, facts, lessons, pitfalls, open tasks and preferences worth remembering, each traced to its session. Only sessions of the last 7 days, at most 20 a day, on your Claude plan; a usage limit stops it until later.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
     },
 ];
 

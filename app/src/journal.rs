@@ -10,6 +10,8 @@ use tauri::AppHandle;
 use vults_core as core;
 use vults_store::journal::{Entry, MAX_SUMMARY};
 
+#[path = "memory_digest.rs"]
+mod digest;
 #[path = "memory_index.rs"]
 mod index;
 

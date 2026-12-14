@@ -5,8 +5,8 @@ studied against current `main` and the sibling app's memory package on 2026-12-1
 are in [ROADMAP.md](ROADMAP.md), section 11; this page is their detail.
 
 Status: **accepted** (ADR 0009, 2026-12-14: the proposed answer of every decision in section 3).
-Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12`, `MEM-13`, `MEM-20`, `MEM-21`, `MEM-22`
-and the Lab of `MEM-4`; `MEM-5` was found already true.
+Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12`, `MEM-13`, `MEM-20`, `MEM-21`, `MEM-22`,
+`MEM-23` and the Lab of `MEM-4`; `MEM-5` was found already true.
 
 ## 1. What it is for
 
@@ -220,7 +220,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 | `MEM-1` | `MemoryCaps` on every registry entry, all at today's truth, generated into `capabilities.gen.md` (the UI's table comes with `MEM-33`) | `crates/agents` | S | A test fails for an entry without a row |
 | `MEM-2` | One transcript model: `Message {role, text, ms}` and a reader per agent that steps a file from an offset. Claude Code and Codex move out of `app/src/session_transcript.rs`, which then calls it, and use `Dirs` instead of a fixed home | `crates/agents/src/transcript/` | M | `@session` reads the same text as before, from fixtures |
 | `MEM-3` | Redaction covers what transcripts hold: tool output previews, bearer and JWT shapes, database URLs, `.env` lines, card and IBAN shapes; each with a case | `crates/core/src/redact.rs`, `crates/evals` | S | The redaction eval passes with the new cases; `check-secret-fixtures.sh` stays green |
-| `MEM-4` | The switches, each landing with the feature it turns on: Lab `deep-memory` (with Zeca's memory on) for the index, done with `MEM-12`; the digest's setting and gate feature `DIGEST` with a daily budget go with `MEM-23`; sharing with agents goes with `MEM-30` | `crates/core/src/labs.rs`, `app/src/settings/`, `app/src/gate.rs`, `ui/` | M | Everything off by default; the gate refuses `DIGEST` with any switch off |
+| `MEM-4` | The switches, each landing with the feature it turns on: Lab `deep-memory` (with Zeca's memory on) for the index, done with `MEM-12`; the digest's Lab `deep-memory-digest` (needs `deep-memory`) and gate feature `DIGEST`, 20 a day, done with `MEM-23`; sharing with agents goes with `MEM-30` | `crates/core/src/labs.rs`, `app/src/settings/`, `app/src/gate.rs`, `ui/` | M | Everything off by default; the gate refuses `DIGEST` with any switch off |
 | `MEM-5` | ~~Vults' own model calls recognisable~~ Found true on 2026-12-14: every internal one-shot already runs with `--no-session-persistence` (Claude) or `--ephemeral` (Codex), so none leaves a transcript; `crates/chat/src/summary.rs`, `btw.rs` and `claude_account.rs` test it, `consult_codex.rs` sets it without a test. What is left (the chat's own conversations) moved to `MEM-12` | `crates/chat` | - | Closed |
 
 ### Phase 1: the raw index (L0, no model)

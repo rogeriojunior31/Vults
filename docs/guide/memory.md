@@ -124,3 +124,13 @@ For now it reads Claude Code's and Codex's sessions. Recall searches the index t
 message, a passage from what an agent said can be one of the three that join it, marked as a
 session's and sent to the chat's provider with your message, as journal passages are; the
 `recall` tools search it as well. **Clear history** removes it.
+
+**Settings → Labs → Deep memory digest**, which needs Deep memory on, keeps what is worth
+remembering. Once a session has said nothing for half an hour, your Claude Code's smallest model
+reads the part of it not read yet, with the items already known about its project, and answers with
+what to add, confirm, replace or close: a decision, a fact, a lesson, a pitfall, an open task or
+a preference. Each item keeps the session it came from; a replaced or closed one keeps its reason
+instead of being erased, and the same thing said twice stays one item. Only sessions active in the
+last 7 days, at most 20 calls a day (each in the local trace as `memory-digest`), on your Claude
+plan: a usage limit stops it until the next pass. An answer that names an item it was not shown,
+or reads as instructions, is left out. **Clear history** removes the items with the index.

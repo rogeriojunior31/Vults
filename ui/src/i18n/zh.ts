@@ -4395,4 +4395,6 @@ export default {
   "The pack changed since you looked: review it again.": "你查看之后这个包已经变了：请重新检查。",
   "Deep memory": "深度记忆",
   "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Zeca's recall searches it too, so a passage from it can go to the chat's provider with your message. Clear history removes it.": "开启 Zeca 的记忆后，把你和你的智能体在这台电脑上的会话里说过的话（目前是 Claude Code 和 Codex）读入本地索引，隐藏机密，保留 90 天。Zeca 的回忆也会搜索它，因此其中的片段可能会随你的消息发送给聊天的提供方。清除历史会删除它。",
+  "Deep memory digest": "深度记忆整理",
+  "Once a session has been quiet for half an hour, your Claude Code's small model reads what was said in it, secrets hidden, and keeps the decisions, facts, lessons, pitfalls, open tasks and preferences worth remembering, each traced to its session. Only sessions of the last 7 days, at most 20 a day, on your Claude plan; a usage limit stops it until later.": "会话安静半小时后，你的 Claude Code 的小模型会读取其中说过的话（隐藏机密），并保留值得记住的决定、事实、教训、陷阱、未完成的任务和偏好，每一条都关联到它的会话。只处理最近 7 天的会话，每天最多 20 个，使用你的 Claude 套餐；遇到用量上限时会暂停，稍后再继续。",
 } satisfies Record<string, string>;

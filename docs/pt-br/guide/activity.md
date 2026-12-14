@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 5ae3b6172d04 -->
+<!-- source: 1cb6fea39998 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -240,7 +240,7 @@ hora na memória, nunca em disco.
 - **Clear history…** pergunta uma vez, depois apaga os turnos e dias, o log de auditoria das suas
   respostas, o trace local de pedidos (os turnos do Zeca e cada pedido feito em seu nome), as
   conversas salvas do Zeca, o diário dele, os resumos dos dias e os dados de lembrança deles, as
-  propostas de memória, as execuções do sono, o índice das sessões dos seus agentes da
+  propostas de memória, as execuções do sono, o índice das sessões dos seus agentes e os itens da
   [memória profunda](memory.md#deep-memory-labs), as transcrições salvas de ditado e o retrato do bando
   guardado para o servidor MCP do
   Zeca, tudo de uma vez, deixando uma linha no log de

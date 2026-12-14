@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 41e4383b0e35 -->
+<!-- source: 16bbb92c13d8 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -146,3 +146,14 @@ Por enquanto ele lê as sessões do Claude Code e do Codex. O recall também bus
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
 de uma sessão e enviado ao provedor do chat junto com a sua mensagem, como os trechos do diário; as
 ferramentas `recall` também buscam nele. **Clear history** o apaga.
+
+**Settings → Labs → Deep memory digest**, que precisa da Deep memory ligada, guarda o que vale ser
+lembrado. Quando uma sessão fica meia hora sem dizer nada, o menor modelo do seu Claude Code lê a
+parte dela ainda não lida, junto com os itens já conhecidos do projeto, e responde com o que
+acrescentar, confirmar, substituir ou fechar: uma decisão, um fato, uma lição, uma armadilha, uma
+tarefa aberta ou uma preferência. Cada item guarda a sessão de onde veio; um substituído ou fechado
+guarda o motivo em vez de ser apagado, e a mesma coisa dita duas vezes continua sendo um item só.
+Só sessões ativas nos últimos 7 dias, no máximo 20 chamadas por dia (cada uma no trace local como
+`memory-digest`), no seu plano do Claude: um limite de uso o pausa até a próxima rodada. Uma
+resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora.
+**Clear history** apaga os itens junto com o índice.

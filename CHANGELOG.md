@@ -7,6 +7,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 ### Added
 
 - **Labs**: **Deep memory**. With Zeca's memory on, what you and your agents said in Claude Code's and Codex's sessions on this computer is read into a local index, secrets hidden, kept 90 days; a session that read the web or an MCP tool is kept apart. Zeca's recall searches it beside his journal, and **Clear history** removes it.
+- **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased; at most 20 calls a day, stopped by a usage limit.
 
 ### Changed
 

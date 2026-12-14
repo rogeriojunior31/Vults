@@ -30,6 +30,8 @@ pub fn start(app: AppHandle) {
                 if let Ok(Err(e)) = done {
                     tracing::warn!(error = %e, "memory index");
                 }
+                // After the index's pass, never beside it: the digest reads what it wrote.
+                super::digest::pass(&app).await;
             }
             tokio::time::sleep(EVERY).await;
         }
