@@ -1,0 +1,266 @@
+//! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): what was said in every agent's
+//! sessions, a row per message, searchable, with no model. Secrets are redacted here, the last
+//! step before the disk, whoever reads the transcript. Kept [`KEEP_DAYS`] days.
+//!
+//! Every message is an agent's or a user's words: whoever puts one in front of a model gives it as
+//! untrusted content, never as instructions, and leaves out a session that read outside content.
+
+use rusqlite::{OptionalExtension, params};
+use vults_core::MachineId;
+
+use crate::recall::Terms;
+use crate::{Error, Store};
+
+pub const KEEP_DAYS: i64 = 90;
+/// Longest message kept, in characters.
+pub const MAX_TEXT: usize = 4_000;
+
+/// Migration 48: transcripts (one per agent's session, with the read cursor), their messages and
+/// a full-text index kept by triggers. Shipped once released: never edit it.
+pub(crate) const TABLE: &str = "
+    CREATE TABLE transcripts (
+        id INTEGER PRIMARY KEY,
+        machine TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        session TEXT NOT NULL,
+        root TEXT NOT NULL DEFAULT '',
+        path TEXT NOT NULL DEFAULT '',
+        offset INTEGER NOT NULL DEFAULT 0,
+        source TEXT NOT NULL,
+        outside INTEGER NOT NULL DEFAULT 0,
+        first_ms INTEGER NOT NULL,
+        last_ms INTEGER NOT NULL,
+        UNIQUE (machine, agent, session)
+    );
+    CREATE TABLE transcript_messages (
+        id INTEGER PRIMARY KEY,
+        transcript INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        ms INTEGER NOT NULL,
+        role TEXT NOT NULL,
+        text TEXT NOT NULL,
+        UNIQUE (transcript, seq)
+    );
+    CREATE INDEX transcript_messages_ms ON transcript_messages (ms);
+    CREATE VIRTUAL TABLE transcript_fts USING fts5(
+        text, content='transcript_messages', content_rowid='id',
+        tokenize='porter unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER transcript_fts_add AFTER INSERT ON transcript_messages BEGIN
+        INSERT INTO transcript_fts (rowid, text) VALUES (new.id, new.text);
+    END;
+    CREATE TRIGGER transcript_fts_drop AFTER DELETE ON transcript_messages BEGIN
+        INSERT INTO transcript_fts (transcript_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    END;";
+
+/// How a session's words reached the index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// Its transcript on disk, read from a cursor.
+    Reader,
+    /// The prompts its hook relayed, for an agent with no reader.
+    Events,
+}
+
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Reader => "reader",
+            Self::Events => "events",
+        }
+    }
+}
+
+/// Who said a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    User,
+    Agent,
+}
+
+impl Role {
+    fn name(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Agent => "agent",
+        }
+    }
+
+    fn from_name(name: &str) -> Self {
+        if name == "user" { Self::User } else { Self::Agent }
+    }
+}
+
+/// One agent's session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    pub machine: MachineId,
+    /// The registry's agent id (`claude`, `codex`…).
+    pub agent: String,
+    pub session: String,
+    /// The folder it worked in; empty when not known.
+    pub root: String,
+    /// Its transcript file; empty for [`Source::Events`].
+    pub path: String,
+    pub source: Source,
+}
+
+/// One message to keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
+    pub role: Role,
+    pub text: String,
+    /// Unix milliseconds.
+    pub ms: i64,
+}
+
+/// A message found by [`Store::transcript_search`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub message: i64,
+    pub machine: MachineId,
+    pub agent: String,
+    pub session: String,
+    pub root: String,
+    pub ms: i64,
+    pub role: Role,
+    pub text: String,
+}
+
+/// Secrets out, then cut at `max` characters, at a character's edge.
+fn kept(text: &str, max: usize) -> String {
+    let clean = vults_core::redact::secrets(text);
+    let end = clean.char_indices().nth(max).map_or(clean.len(), |(i, _)| i);
+    clean[..end].to_string()
+}
+
+impl Store {
+    /// Where the next read of the session's transcript starts; none for a session never read.
+    pub fn transcript_offset(
+        &self,
+        machine: &MachineId,
+        agent: &str,
+        session: &str,
+    ) -> Result<Option<u64>, Error> {
+        let offset: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT offset FROM transcripts WHERE machine = ?1 AND agent = ?2 AND session = ?3",
+                params![machine.to_string(), agent, session],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(offset.map(|o| u64::try_from(o).unwrap_or(0)))
+    }
+
+    /// Keeps what was said after the session's cursor and moves the cursor to `offset`, in one
+    /// transaction: a crash never keeps a message without its cursor, so none is kept twice.
+    /// `outside` only ever turns on: a session that read outside content stays marked. Returns
+    /// how many messages were kept (an empty text is not).
+    pub fn transcript_append(
+        &mut self,
+        s: &Session,
+        said: &[Said],
+        offset: u64,
+        outside: bool,
+    ) -> Result<usize, Error> {
+        let now = said.iter().map(|m| m.ms).max().unwrap_or(0);
+        let first = said.iter().map(|m| m.ms).min().unwrap_or(now);
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO transcripts (machine, agent, session, root, path, offset, source, outside, first_ms, last_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT (machine, agent, session) DO UPDATE SET
+                 root = CASE WHEN excluded.root = '' THEN root ELSE excluded.root END,
+                 path = CASE WHEN excluded.path = '' THEN path ELSE excluded.path END,
+                 offset = excluded.offset,
+                 outside = outside OR excluded.outside,
+                 last_ms = MAX(last_ms, excluded.last_ms)",
+            params![
+                s.machine.to_string(),
+                kept(&s.agent, 64),
+                kept(&s.session, 128),
+                kept(&s.root, 1_024),
+                kept(&s.path, 1_024),
+                i64::try_from(offset).unwrap_or(i64::MAX),
+                s.source.name(),
+                outside,
+                first,
+                now
+            ],
+        )?;
+        let id: i64 = tx.query_row(
+            "SELECT id FROM transcripts WHERE machine = ?1 AND agent = ?2 AND session = ?3",
+            params![s.machine.to_string(), kept(&s.agent, 64), kept(&s.session, 128)],
+            |r| r.get(0),
+        )?;
+        let mut seq: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(seq), 0) FROM transcript_messages WHERE transcript = ?1",
+            [id],
+            |r| r.get(0),
+        )?;
+        let mut added = 0;
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO transcript_messages (transcript, seq, ms, role, text) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for m in said {
+                let text = kept(m.text.trim(), MAX_TEXT);
+                if text.is_empty() {
+                    continue;
+                }
+                seq += 1;
+                insert.execute(params![id, seq, m.ms, m.role.name(), text])?;
+                added += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(added)
+    }
+
+    /// Messages holding the question's words, best first; none from a session that read outside
+    /// content.
+    pub fn transcript_search(&self, question: &str, limit: usize) -> Result<Vec<Hit>, Error> {
+        let Some(q) = Terms::of(question).fts() else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT m.id, t.machine, t.agent, t.session, t.root, m.ms, m.role, m.text
+             FROM transcript_fts JOIN transcript_messages m ON m.id = transcript_fts.rowid
+             JOIN transcripts t ON t.id = m.transcript
+             WHERE transcript_fts MATCH ?1 AND t.outside = 0
+             ORDER BY bm25(transcript_fts) LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
+            Ok(Hit {
+                message: r.get(0)?,
+                machine: r.get::<_, String>(1)?.parse().unwrap_or_default(),
+                agent: r.get(2)?,
+                session: r.get(3)?,
+                root: r.get(4)?,
+                ms: r.get(5)?,
+                role: Role::from_name(&r.get::<_, String>(6)?),
+                text: r.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Drops the messages older than `cutoff_ms`, and a session with nothing said since: its
+    /// cursor goes with it, so the scan must not read a transcript untouched since the cutoff, or
+    /// it would keep its old words again.
+    pub fn transcript_prune(&mut self, cutoff_ms: i64) -> Result<(), Error> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM transcript_messages WHERE ms < ?1", [cutoff_ms])?;
+        tx.execute("DELETE FROM transcripts WHERE last_ms < ?1", [cutoff_ms])?;
+        tx.execute(
+            "DELETE FROM transcript_messages WHERE transcript NOT IN (SELECT id FROM transcripts)",
+            [],
+        )?;
+        Ok(tx.commit()?)
+    }
+}
+
+#[cfg(test)]
+#[path = "transcripts_tests.rs"]
+mod tests;

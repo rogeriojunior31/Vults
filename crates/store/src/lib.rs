@@ -28,6 +28,7 @@ pub mod sleep;
 pub mod spend;
 pub mod styles;
 pub mod traces;
+pub mod transcripts;
 pub mod usage;
 pub mod words;
 
@@ -208,6 +209,8 @@ const MIGRATIONS: &[&str] = &[
     skills::PACKS,
     // 47: a pack's skills named with the pack first, so two packs can share a name.
     skills::QUALIFIED,
+    // 48: the deep memory's raw index: every agent's sessions, a row per message (ADR 0009).
+    transcripts::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
@@ -366,7 +369,7 @@ impl Store {
     }
 
     /// Settings → Activity → Clear history: the history, the audit log, the traces, Zeca's
-    /// conversations and his journal, in one transaction (all go, or none), then compacted; the
+    /// conversations, his journal and the agents' indexed sessions, in one transaction (all go, or none), then compacted; the
     /// 0.1.x files too if any are left. Dictation text goes too; usage totals and quota admissions stay.
     pub fn clear_all(&mut self, dir: &Path) -> Result<(), Error> {
         let tx = self
@@ -377,7 +380,8 @@ impl Store {
              DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints;
              DELETE FROM conversations; DELETE FROM journal; DELETE FROM journal_days;
              DELETE FROM recall_vectors; DELETE FROM meetings; DELETE FROM memory_proposals;
-             DELETE FROM sleep_runs; DELETE FROM dictations; DELETE FROM scheduled_runs;",
+             DELETE FROM sleep_runs; DELETE FROM dictations; DELETE FROM scheduled_runs;
+             DELETE FROM transcript_messages; DELETE FROM transcripts;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;

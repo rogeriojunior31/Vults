@@ -308,13 +308,13 @@ fn cjk(c: char) -> bool {
 
 /// A question's terms: its words (stop words out) and the character pairs of its CJK runs.
 #[derive(Debug, Default, PartialEq)]
-struct Terms {
+pub(crate) struct Terms {
     words: Vec<String>,
     pairs: Vec<String>,
 }
 
 impl Terms {
-    fn of(question: &str) -> Self {
+    pub(crate) fn of(question: &str) -> Self {
         let folded = fold(question);
         let mut runs: Vec<(bool, String)> = Vec::new();
         for c in folded.chars() {
@@ -352,7 +352,7 @@ impl Terms {
     }
 
     /// The words as an FTS5 query: each quoted (no operator of FTS5's can slip in), any matching.
-    fn fts(&self) -> Option<String> {
+    pub(crate) fn fts(&self) -> Option<String> {
         (!self.words.is_empty()).then(|| {
             self.words
                 .iter()
