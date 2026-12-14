@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 4c79a29cf6d4 -->
+<!-- source: 41e4383b0e35 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -142,6 +142,7 @@ buscou na web ou chamou uma ferramenta MCP fica à parte e nunca é encontrada, 
 dela podem trazer instruções de outra pessoa. As conversas do próprio chat do Zeca não são lidas de
 novo: o diário já as tem.
 
-Por enquanto ele lê as sessões do Claude Code e do Codex, não envia nada a lugar nenhum e nenhum
-modelo lê o índice; os próximos passos o colocam na busca e no recall, e o entregam a todos os
-agentes. **Clear history** o apaga.
+Por enquanto ele lê as sessões do Claude Code e do Codex. O recall também busca no índice: antes de
+cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
+de uma sessão e enviado ao provedor do chat junto com a sua mensagem, como os trechos do diário; as
+ferramentas `recall` também buscam nele. **Clear history** o apaga.

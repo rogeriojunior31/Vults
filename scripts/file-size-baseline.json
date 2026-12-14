@@ -46,7 +46,6 @@
   "crates/ipc/src/lib.rs": 809,
   "crates/protocol/src/bridge.rs": 1214,
   "crates/protocol/src/bridge/ops.rs": 1420,
-  "crates/store/src/recall.rs": 835,
   "crates/workspace/src/git.rs": 1684,
   "crates/wsl/src/lib.rs": 1537,
   "crates/wsl/src/service.rs": 1109,

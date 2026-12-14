@@ -4394,5 +4394,5 @@ export default {
   "Turn on Packs from a folder in Labs first.": "请先在 Labs 中开启“从文件夹安装的包”。",
   "The pack changed since you looked: review it again.": "你查看之后这个包已经变了：请重新检查。",
   "Deep memory": "深度记忆",
-  "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Nothing is sent anywhere and no model reads it yet. Clear history removes it.": "开启 Zeca 的记忆后，把你和你的智能体在这台电脑上的会话里说过的话（目前是 Claude Code 和 Codex）读入本地索引，隐藏机密，保留 90 天。不会发送到任何地方，目前也没有模型读取它。清除历史会删除它。",
+  "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Zeca's recall searches it too, so a passage from it can go to the chat's provider with your message. Clear history removes it.": "开启 Zeca 的记忆后，把你和你的智能体在这台电脑上的会话里说过的话（目前是 Claude Code 和 Codex）读入本地索引，隐藏机密，保留 90 天。Zeca 的回忆也会搜索它，因此其中的片段可能会随你的消息发送给聊天的提供方。清除历史会删除它。",
 } satisfies Record<string, string>;

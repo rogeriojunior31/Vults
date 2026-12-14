@@ -179,3 +179,28 @@ fn a_piece_with_no_message_keeps_its_cursor_through_the_prune() {
         Some(40)
     );
 }
+
+#[test]
+fn recall_finds_a_session_s_words_only_when_asked() {
+    let mut s = store("transcripts-recall");
+    s.transcript_append(
+        &session("th-9"),
+        &[said(Role::User, "Pin the sqlite version in the workspace", 1)],
+        10,
+        false,
+        0,
+    )
+    .unwrap();
+    let ask = |sessions| crate::recall::Ask {
+        sessions,
+        ..Default::default()
+    };
+    assert!(s.recall("sqlite version", ask(false), 5).unwrap().is_empty());
+    let hits = s.recall("sqlite version", ask(true), 5).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert!(matches!(hits[0].source, crate::recall::Source::Message(_)));
+    assert_eq!(
+        (hits[0].kind.as_str(), hits[0].project.as_str()),
+        ("codex user", "/w/app")
+    );
+}

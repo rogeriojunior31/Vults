@@ -128,7 +128,7 @@ pub const LABS: &[Entry] = &[
         lab: Lab::DeepMemory,
         id: "deep-memory",
         name: "Deep memory",
-        about: "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Nothing is sent anywhere and no model reads it yet. Clear history removes it.",
+        about: "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Zeca's recall searches it too, so a passage from it can go to the chat's provider with your message. Clear history removes it.",
         restart: false,
         requires: None,
     },

@@ -216,8 +216,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 ### Raw index (no model)
 
 - [ ] MEM-11 · The floor: the hook's prompt and tool events become messages for an agent with no reader, where its payload carries the text · P1 · M
-- [ ] MEM-13 · Recall fuses the index as one more list; hit@3 stays at 0.8 or more · P1 · M
-- [ ] MEM-14 · Transcript hits in the Nest's records search and in `vults-zeca`'s `recall` · P1 · M · Needs: MEM-13
+- [ ] MEM-14 · Transcript hits in the Nest's records search and in `vults-zeca`'s `recall` · P1 · M
 - [ ] MEM-15 · A reader per remaining agent (Antigravity, OpenCode, Qwen Code, Gemini CLI, Copilot CLI, Cursor, Factory Droid, Kimi Code, Grok Build, Hermes Agent): spike, fixture, reader, row · P2 · S to M each
 - [ ] MEM-16 · A WSL distro's sessions: the bridge reads there and redacted text crosses · P2 · M
 
@@ -229,7 +228,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 - [ ] MEM-23 · The digest loop, its setting and gate feature `DIGEST` with a daily budget: quiet sessions, the tail after the cursor, gate and budget, stop on a limit or three failures, one run · P2 · M · Needs: MEM-22
 - [ ] MEM-24 · Evals: a golden set of expected items, injection through a transcript, redaction before the call · P2 · M · Needs: MEM-21
 - [ ] MEM-25 · Nest > Memory > Items: by project and kind, source, edit, pin, drop, undo, corrections; `check-memory-items.mjs` · P2 · L · Needs: MEM-22
-- [ ] MEM-26 · Recall ranks items above raw lines; vectors for items with local embeddings on · P2 · S · Needs: MEM-13, MEM-22
+- [ ] MEM-26 · Recall ranks items above raw lines; vectors for items with local embeddings on · P2 · S · Needs: MEM-22
 
 ### Pull: every agent can ask
 

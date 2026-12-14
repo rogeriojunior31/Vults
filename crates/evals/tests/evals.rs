@@ -158,6 +158,7 @@ fn recall_hit_at_3() {
         vector: None,
         chat_before: Some(today),
         strict: true,
+        sessions: false,
     };
     let questions = case["questions"].as_array().unwrap();
     let mut misses = Vec::new();

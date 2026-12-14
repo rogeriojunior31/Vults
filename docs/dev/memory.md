@@ -5,8 +5,8 @@ studied against current `main` and the sibling app's memory package on 2026-12-1
 are in [ROADMAP.md](ROADMAP.md), section 11; this page is their detail.
 
 Status: **accepted** (ADR 0009, 2026-12-14: the proposed answer of every decision in section 3).
-Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12` and the Lab of `MEM-4`; `MEM-5` was
-found already true.
+Built so far: `MEM-1`, `MEM-2`, `MEM-3`, `MEM-10`, `MEM-12`, `MEM-13` and the Lab of `MEM-4`;
+`MEM-5` was found already true.
 
 ## 1. What it is for
 

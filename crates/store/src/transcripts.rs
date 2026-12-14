@@ -249,6 +249,30 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Recall's list of messages for an FTS query (built by recall), best first: `kind` is the
+    /// agent and who spoke, `project` the session's folder. None from a session that read outside
+    /// content.
+    pub(crate) fn message_hits(&self, q: &str, depth: i64) -> Result<Vec<crate::recall::Hit>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT m.id, date(m.ms / 1000, 'unixepoch', 'localtime'), m.ms, t.agent || ' ' || m.role, t.root, m.text
+             FROM transcript_fts JOIN transcript_messages m ON m.id = transcript_fts.rowid
+             JOIN transcripts t ON t.id = m.transcript
+             WHERE transcript_fts MATCH ?1 AND t.outside = 0
+             ORDER BY bm25(transcript_fts) LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![q, depth], |r| {
+            Ok(crate::recall::Hit {
+                source: crate::recall::Source::Message(r.get(0)?),
+                day: r.get(1)?,
+                ms: Some(r.get(2)?),
+                kind: r.get(3)?,
+                project: r.get(4)?,
+                text: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// The engine sessions of Vults' own conversations (Zeca's and the specialists'): their
     /// transcripts are the chat's, which the journal already keeps, never a watched session.
     pub fn chat_sessions(&self) -> Result<std::collections::HashSet<String>, Error> {
