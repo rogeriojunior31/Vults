@@ -21,6 +21,7 @@ pub mod grok_usage;
 mod hermes;
 pub mod install;
 mod kimi;
+pub mod mcp_entry;
 pub mod metrics;
 mod opencode;
 mod other;

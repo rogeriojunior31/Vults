@@ -4420,4 +4420,8 @@ export default {
   "Item restored.": "Item restaurado.",
   "Deep memory for your agents": "Memória profunda para os seus agentes",
   "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.": "Deixa os seus agentes de código consultarem a memória profunda pelo servidor MCP dela, só para leitura: os itens do projeto em que trabalham e uma busca nas suas sessões. O que foi dito depois que uma sessão leu conteúdo de fora nunca é entregue, e cada resposta é marcada como registro, não como instrução.",
+  "Add the deep memory to your agents": "Adicionar a memória profunda aos seus agentes",
+  "Vults shows the change to each agent's config and writes it only when you click, keeping a dated backup. Restart the agent after the change.": "O Vults mostra a mudança na configuração de cada agente e só a grava quando você clica, guardando um backup datado. Reinicie o agente depois da mudança.",
+  "Could not read the agents' configs. Turn the Lab off and on to try again.": "Não foi possível ler as configurações dos agentes. Desligue e ligue o Lab para tentar de novo.",
+  "Could not complete the change. Review the new diff.": "Não foi possível concluir a mudança. Revise o novo diff.",
 } satisfies Record<string, string>;

@@ -10,8 +10,11 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased; at most 20 calls a day, stopped by a usage limit. The Nest's **Memory** lists them by project under **From your agents' sessions**, with **Drop** and **Restore**.
 - **Labs**: **Deep memory for your agents**. The `vults-memory` MCP server (`vults --memory-mcp`) lets Claude Code, Codex and any agent with an MCP entry read the deep memory: the project's items, a search, one item with its source. Read-only, nothing said after outside content, at most 8,000 characters an answer.
 
+- **Labs**: Settings → Labs adds the `vults-memory` server to Claude Code and Codex on this computer, or removes it, after showing the diff, with a dated backup.
+
 ### Changed
 
+- **Agent configs**: an edit of a JSON config (the question server's entry included) keeps every line it did not change as the file wrote it, so Claude Code's `~/.claude.json` no longer shows rewritten numbers, escapes or a final newline in the diff.
 - **Privacy**: what the app keeps (the audit log, the journal, traces) now hides card numbers, IBANs and cookies too, beside the keys, tokens and passwords it already hid.
 
 ## 0.1.10 (2026-12-10)

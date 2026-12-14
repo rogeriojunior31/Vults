@@ -147,9 +147,13 @@ items of the project the agent works in, and yours, pitfalls first), `memory_sea
 what was said in any session) and `memory_get` (one item with the words it came from). Nothing said
 after a session read outside content is given, nor anything that reads as instructions or holds a
 key; each answer is at most 8,000 characters, marked as records rather than instructions. Turned
-off, the server answers that the memory is not shared. Vults does not add the server to your agents
-yet; to add it yourself, for Claude Code run `claude mcp add vults-memory -- <path to vults>
---memory-mcp`, and for Codex add to `~/.codex/config.toml`:
+off, the server answers that the memory is not shared. With the Lab on, the same page shows
+**Add the deep memory to your agents**: for Claude Code (`~/.claude.json`) and Codex
+(`~/.codex/config.toml`), **Review setup…** shows the change to the file, and **Write the file**
+writes it with a dated backup beside it; the rest of the file keeps its own text. **Review
+removal…** takes it out the same way. Restart the agent after the change. To add it by hand
+instead, for Claude Code run `claude mcp add vults-memory -- <path to vults> --memory-mcp`, and for
+Codex add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.vults-memory]

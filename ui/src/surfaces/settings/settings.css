@@ -251,6 +251,10 @@ body.still #settings .page-enter { animation: none; }
 #settings .question-agents .path { overflow-wrap: anywhere; }
 #settings .question-agents > .card { margin-block: 16px; }
 #settings .question-agents details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#settings .memory-agents .path { overflow-wrap: anywhere; }
+#settings .memory-agents details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#settings .memory-agent { margin-block-start: 16px; }
+#settings .memory-agent-head { display: flex; align-items: center; gap: 8px; }
 
 #settings .realtime-settings.card { padding-bottom: 16px; }
 #settings .realtime-settings :is(select, .realtime-budget) { width: 220px; max-width: 100%; }

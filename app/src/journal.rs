@@ -18,6 +18,8 @@ mod index;
 pub(crate) mod items;
 #[path = "memory_mcp.rs"]
 mod memory_mcp;
+#[path = "memory_share.rs"]
+pub(crate) mod share;
 
 /// Runs this binary as the deep memory's MCP server when `argument` asks for it: true when it did.
 pub fn serve_memory_mcp(argument: Option<&str>) -> bool {

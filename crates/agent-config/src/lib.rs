@@ -5,6 +5,7 @@
 //! dated backup. Anything we cannot read or parse is refused, never treated as empty:
 //! that is how a whole settings file gets replaced by our three lines.
 
+mod faithful;
 pub mod flat;
 mod hooks;
 pub mod json_bundle;
@@ -147,7 +148,7 @@ pub fn preview(path: &Path, change: impl FnOnce(&Value) -> Value) -> Result<Prev
         // The file's BOM and CRLF are kept on write (`styled_as`): not a change, so not shown.
         let before = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
         let before = String::from_utf8_lossy(before).replace("\r\n", "\n");
-        diff(&before, &rendered(&next), path)
+        diff(&before, &faithful::like(&bytes, rendered(&next)), path)
     };
     Ok(Preview {
         diff,
@@ -173,7 +174,7 @@ pub fn apply(
     }
     replace(
         path,
-        &styled_as(&bytes, &rendered(&change(&current))),
+        &styled_as(&bytes, &faithful::like(&bytes, rendered(&change(&current)))),
         now,
         Backups::Beside,
     )
@@ -410,9 +411,7 @@ fn parse_json(bytes: &[u8], path: &Path) -> Result<Value, Error> {
 /// The exact text a write puts in the file. Keys keep their order (serde_json's
 /// `preserve_order`): a config is the user's, not ours to sort.
 fn rendered(v: &Value) -> String {
-    let mut text = serde_json::to_string_pretty(v).unwrap_or_default();
-    text.push('\n');
-    text
+    format!("{}\n", serde_json::to_string_pretty(v).unwrap_or_default())
 }
 
 /// `new` with its keys in `old`'s order wherever both have them: an entry of ours that the user

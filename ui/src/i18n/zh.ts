@@ -4420,4 +4420,8 @@ export default {
   "Item restored.": "条目已恢复。",
   "Deep memory for your agents": "为你的智能体开放深度记忆",
   "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.": "让你的编码智能体通过深度记忆的 MCP 服务器只读查询：它们所在项目的条目，以及对你的会话的搜索。会话读取外部内容之后说过的话绝不会提供，每个回答都标记为记录而非指令。",
+  "Add the deep memory to your agents": "把深度记忆添加到你的智能体",
+  "Vults shows the change to each agent's config and writes it only when you click, keeping a dated backup. Restart the agent after the change.": "Vults 会显示每个智能体配置的改动，只在你点击后写入，并保留带日期的备份。改动后请重启该智能体。",
+  "Could not read the agents' configs. Turn the Lab off and on to try again.": "无法读取智能体的配置。关闭再打开该实验功能以重试。",
+  "Could not complete the change. Review the new diff.": "无法完成该改动。请查看新的差异。",
 } satisfies Record<string, string>;

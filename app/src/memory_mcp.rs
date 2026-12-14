@@ -11,8 +11,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 use vults_core::labs::{Lab, on};
 
-pub const ARG: &str = "--memory-mcp";
-pub const NAME: &str = "vults-memory";
+pub const ARG: &str = vults_agents::mcp_entry::MEMORY.arg;
+pub const NAME: &str = vults_agents::mcp_entry::MEMORY.name;
 /// The most characters one answer carries, all passages together.
 const BUDGET: usize = 8_000;
 /// One passage of a session at most.
