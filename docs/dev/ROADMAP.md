@@ -206,12 +206,73 @@ CHANGELOG line. Every config write follows rule 3.
 
 ---
 
+## 11. Deep memory, for every agent
+
+One memory per project, fed by every agent's sessions and handed back to every agent. The plan,
+the data, the per-agent table and each task's *done when* are in [memory.md](memory.md). Nothing
+starts before `MEM-0`. The per-agent tasks (`MEM-15`, `MEM-32`, `MEM-40`) run beside the phases.
+
+### Base
+
+- [ ] MEM-0 · ADR 0009: how an item is saved, how memory reaches a watched agent, retention, WSL, the digest's model, *Clear history* (`D1`..`D6`), in both languages · P1 · S
+- [ ] MEM-1 · `MemoryCaps` (read, pull, push) on every registry entry at today's truth, generated into `capabilities.gen.md` · P1 · S · Needs: MEM-0
+- [ ] MEM-2 · One transcript model and a reader per agent in `crates/agents`; Claude Code and Codex move out of `app/src/session_transcript.rs` · P1 · M
+- [ ] MEM-3 · Redaction covers what transcripts hold (tool output, bearer and JWT shapes, database URLs, `.env` lines), each with an eval case · P1 · S
+- [ ] MEM-4 · Lab `deep-memory`, the three switches, gate feature `DIGEST` with a daily budget, the rows in Settings > Zeca · P1 · M · Needs: MEM-0
+- [ ] MEM-5 · Vults' own model calls carry one folder and marker, and no reader reads them back · P1 · S · Needs: MEM-2
+
+### Raw index (no model)
+
+- [ ] MEM-10 · Migration: transcripts, their messages and a trigger-kept FTS index; 90-day prune; in *Clear history* · P1 · M · Needs: MEM-0
+- [ ] MEM-11 · The floor: the hook's prompt and tool events become messages for an agent with no reader, where its payload carries the text · P1 · M · Needs: MEM-10
+- [ ] MEM-12 · The scan loop: incremental by offset, idle, low priority, `outside` carried over · P1 · M · Needs: MEM-2, MEM-5, MEM-10
+- [ ] MEM-13 · Recall fuses the index as one more list; hit@3 stays at 0.8 or more · P1 · M · Needs: MEM-10
+- [ ] MEM-14 · Transcript hits in the Nest's records search and in `vults-zeca`'s `recall` · P1 · M · Needs: MEM-13
+- [ ] MEM-15 · A reader per remaining agent (Antigravity, OpenCode, Qwen Code, Gemini CLI, Copilot CLI, Cursor, Factory Droid, Kimi Code, Grok Build, Hermes Agent): spike, fixture, reader, row · P2 · S to M each · Needs: MEM-2
+- [ ] MEM-16 · A WSL distro's sessions: the bridge reads there and redacted text crosses · P2 · M · Needs: MEM-12
+
+### Items
+
+- [ ] MEM-20 · Migration: items, their sources, their FTS index and the digest cursor; in *Clear history* · P2 · M · Needs: MEM-10
+- [ ] MEM-21 · `zeca::digest`: the prompt, the candidates, the operations (`add`, `confirm`, `supersede`, `close`) and their strict parse, in the prompt snapshots · P2 · M · Needs: MEM-0
+- [ ] MEM-22 · Applying operations in one transaction: repeat guard, supersede with history, the user's own items untouchable · P2 · M · Needs: MEM-20, MEM-21
+- [ ] MEM-23 · The digest loop: quiet sessions, the tail after the cursor, gate and budget, stop on a limit or three failures, one run · P2 · M · Needs: MEM-4, MEM-12, MEM-22
+- [ ] MEM-24 · Evals: a golden set of expected items, injection through a transcript, redaction before the call · P2 · M · Needs: MEM-21
+- [ ] MEM-25 · Nest > Memory > Items: by project and kind, source, edit, pin, drop, undo, corrections; `check-memory-items.mjs` · P2 · L · Needs: MEM-22
+- [ ] MEM-26 · Recall ranks items above raw lines; vectors for items with local embeddings on · P2 · S · Needs: MEM-13, MEM-22
+
+### Pull: every agent can ask
+
+- [ ] MEM-30 · The read-only `vults-memory` MCP server (`memory_project`, `memory_search`, `memory_get`), budgets, untrusted marking · P2 · M · Needs: MEM-22
+- [ ] MEM-31 · One writer for an MCP entry per config format, grown out of the questions entry (rule 3); Claude Code and Codex first · P2 · M · Needs: MEM-30
+- [ ] MEM-32 · The entry for each remaining agent, with a spike of the tool called in a real session · P2 · S each · Needs: MEM-31
+- [ ] MEM-33 · What was given to which agent, what helps, what is never used; unused items rank lower · P2 · M · Needs: MEM-30
+
+### Push: agents are told
+
+- [ ] MEM-40 · A spike per agent: does its hook take context at session start and at a prompt; the answer in its row · P2 · S each · Needs: MEM-1
+- [ ] MEM-41 · Protocol 10: `Reply::Context` with a deadline of its own; nothing printed on any miss (rule 1); reference in both languages · P2 · M · Needs: MEM-40
+- [ ] MEM-42 · The reply's path: formatter per agent, the server's handle, the WSL relay · P2 · M · Needs: MEM-41
+- [ ] MEM-43 · `zeca::deliver`: gates, budgets, the per-session shown set; p95 under 50 ms · P2 · M · Needs: MEM-22, MEM-42
+- [ ] MEM-44 · Lab `memory-context` and a switch per agent; `check-memory-context.mjs` · P2 · S · Needs: MEM-43
+- [ ] MEM-45 · Evals: nothing for an unrelated prompt, no steering text delivered, no tainted item crosses · P2 · M · Needs: MEM-43
+
+### Consolidation
+
+- [ ] MEM-50 · Sleep promotes recurring items to proposals for the curated facts; never a write without the click · P3 · M · Needs: MEM-33
+- [ ] MEM-51 · What the user keeps asking for becomes a skill proposal. Decide first · P3 · M · Needs: MEM-22
+- [ ] MEM-52 · Guide and safety pages in both languages: what is read, kept and given, and how to turn off and clear each · P2 · M · Needs: MEM-30
+- [ ] ACC-MEM · One live turn per agent: a fact said to one agent is found by another, by pull and by push where it has it · P2 · S each · Needs: MEM-32, MEM-44
+
+---
+
 ## To decide
 
 - B4 · Agent access to the preview browser (`vults-zeca` MCP): ADR before any step
 - FF10 · Screen capture for agents (Screenshot portal to the clipboard): yes or no
 - FF11 · Zeca reacts to the machine (CPU, temperature, battery): yes or no on tone
 - X9-GNOME · Ship a GNOME Shell extension or not
+- MEM-0 · Deep memory's six decisions ([memory.md](memory.md) section 3): each has a proposed answer waiting for the owner
 - Wake word stays declined
 
 ## How to work a task
