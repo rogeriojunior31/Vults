@@ -222,7 +222,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Items
 
-- [ ] MEM-24 · Evals: a golden set of expected items, injection through a transcript, redaction before the call · P2 · M
+- [ ] MEM-24 · Evals: the golden set of expected items, from a recorded model answer per transcript (injection and redaction before the call are done) · P2 · M
 - [ ] MEM-25 · Nest > Memory > Items: by project and kind, source, edit, pin, drop, undo, corrections; `check-memory-items.mjs` · P2 · L
 - [ ] MEM-26 · Recall ranks items above raw lines; vectors for items with local embeddings on · P2 · S
 
