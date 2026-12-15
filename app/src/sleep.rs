@@ -100,7 +100,8 @@ async fn night(app: &AppHandle) {
         .unwrap_or(0);
     // The deep memory's items that keep coming back, with its Lab on (no model).
     let recurring = if deep_memory(app) {
-        tauri::async_runtime::spawn_blocking(items::propose_recurring)
+        let lang = crate::settings::lang(app);
+        tauri::async_runtime::spawn_blocking(move || items::propose_recurring(lang))
             .await
             .unwrap_or_else(|e| Err(e.to_string()))
             .inspect_err(|e| tracing::warn!(error = %e, "the sleep could not read the deep memory"))

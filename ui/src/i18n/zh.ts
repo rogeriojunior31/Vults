@@ -4421,6 +4421,7 @@ export default {
   "Written by you, {day}": "由你写于 {day}",
   "Kind": "类型",
   "What your agents should know": "你的智能体应该知道的事",
+  "Deep memory item {id}": "深度记忆条目 {id}",
   "By you": "由你",
   "Add an item": "添加条目",
   "That machine is not known.": "未知的机器。",

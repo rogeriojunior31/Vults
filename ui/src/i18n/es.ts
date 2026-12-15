@@ -4421,6 +4421,7 @@ export default {
   "Written by you, {day}": "Escrito por ti, {day}",
   "Kind": "Tipo",
   "What your agents should know": "Lo que tus agentes deben saber",
+  "Deep memory item {id}": "Elemento {id} de la memoria profunda",
   "By you": "Por ti",
   "Add an item": "Añadir un elemento",
   "That machine is not known.": "Esa máquina no es conocida.",

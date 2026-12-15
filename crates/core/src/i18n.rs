@@ -504,6 +504,42 @@ pub fn specialist_ask(lang: Lang, name: &str) -> String {
     }
 }
 
+/// Why Zeca's sleep proposes keeping a deep memory item (MEM-50), naming it: what made it come
+/// back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recurs {
+    /// Said in this many sessions of the user's agents.
+    Said(i64),
+    /// Given to an agent or Zeca's chat this many times.
+    Given(i64),
+    Pinned,
+}
+
+pub fn sleep_item_reason(lang: Lang, id: i64, why: Recurs) -> String {
+    match (lang, why) {
+        (Lang::En, Recurs::Said(n)) => format!("Deep memory item {id}: said in {n} sessions of your agents."),
+        (Lang::En, Recurs::Given(n)) => format!("Deep memory item {id}: given to your agents {n} times."),
+        (Lang::En, Recurs::Pinned) => format!("Deep memory item {id}: you pinned it."),
+        (Lang::PtBr, Recurs::Said(n)) => {
+            format!("Item {id} da memória profunda: dito em {n} sessões dos seus agentes.")
+        }
+        (Lang::PtBr, Recurs::Given(n)) => {
+            format!("Item {id} da memória profunda: entregue aos seus agentes {n} vezes.")
+        }
+        (Lang::PtBr, Recurs::Pinned) => format!("Item {id} da memória profunda: você o fixou."),
+        (Lang::Es, Recurs::Said(n)) => {
+            format!("Elemento {id} de la memoria profunda: dicho en {n} sesiones de tus agentes.")
+        }
+        (Lang::Es, Recurs::Given(n)) => {
+            format!("Elemento {id} de la memoria profunda: entregado a tus agentes {n} veces.")
+        }
+        (Lang::Es, Recurs::Pinned) => format!("Elemento {id} de la memoria profunda: lo fijaste."),
+        (Lang::Zh, Recurs::Said(n)) => format!("深度记忆条目 {id}：在你的智能体的 {n} 个会话中出现过。"),
+        (Lang::Zh, Recurs::Given(n)) => format!("深度记忆条目 {id}：已提供给你的智能体 {n} 次。"),
+        (Lang::Zh, Recurs::Pinned) => format!("深度记忆条目 {id}：你置顶了它。"),
+    }
+}
+
 /// Added to a hand-off's card when the specialist has *Check before done* on (SPEC-2).
 pub fn specialist_check(lang: Lang, name: &str, checker: &str) -> String {
     match lang {

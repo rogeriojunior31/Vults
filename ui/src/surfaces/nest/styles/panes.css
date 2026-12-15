@@ -719,3 +719,4 @@
 .memory-item-line, .memory-item-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--fg-dim); overflow-wrap: anywhere; white-space: pre-wrap; }
 .memory-item-line.user { color: var(--fg); }
 .memory-item-who { font-weight: 600; margin-right: 6px; }
+.memory-item-id { margin-left: auto; color: var(--fg-muted); font-variant-numeric: tabular-nums; }

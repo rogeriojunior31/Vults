@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use serde_json::Value;
+use vults_core::i18n::{Lang, Recurs};
 use vults_store::proposals::New;
 
 /// An item said in this many sessions, or given this many times, keeps coming back.
@@ -17,15 +18,16 @@ const READ: usize = 50;
 /// Items about the user the sleep's model reads.
 pub(crate) const ABOUT_USER: usize = 20;
 
-/// Why, naming the item: the user reads it on the proposal.
-fn reason(r: &vults_store::items::Recurring) -> String {
-    if r.item.pinned && r.sessions < SESSIONS && r.uses < USES {
-        return format!("Deep memory item {}: you pinned it.", r.item.id);
-    }
-    format!(
-        "Deep memory item {}: said in {} sessions of your agents, given {} times.",
-        r.item.id, r.sessions, r.uses
-    )
+/// Why, naming the item, in the user's language: they read it on the proposal.
+fn reason(r: &vults_store::items::Recurring, lang: Lang) -> String {
+    let why = if r.sessions >= SESSIONS {
+        Recurs::Said(r.sessions)
+    } else if r.uses >= USES {
+        Recurs::Given(r.uses)
+    } else {
+        Recurs::Pinned
+    };
+    vults_core::i18n::sleep_item_reason(lang, r.item.id, why)
 }
 
 /// The place an item goes: a preference about the user to what Zeca knows of them, anything else
@@ -42,12 +44,12 @@ fn place(item: &vults_store::items::Item) -> Option<&'static str> {
 
 /// Proposes the items that keep coming back; the number proposed. Each is proposed once: after a
 /// no it never comes back.
-pub(crate) fn propose_recurring() -> Result<usize, String> {
+pub(crate) fn propose_recurring(lang: Lang) -> Result<usize, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
-    propose_in(&mut store)
+    propose_in(&mut store, lang)
 }
 
-fn propose_in(store: &mut vults_store::Store) -> Result<usize, String> {
+fn propose_in(store: &mut vults_store::Store, lang: Lang) -> Result<usize, String> {
     let recurring = store
         .items_recurring(SESSIONS, USES, READ)
         .map_err(|e| e.to_string())?;
@@ -75,7 +77,7 @@ fn propose_in(store: &mut vults_store::Store) -> Result<usize, String> {
             place: target.place,
             old: String::new(),
             new: r.item.text.clone(),
-            reason: reason(&r),
+            reason: reason(&r, lang),
             source: "sleep".into(),
             folder: target.folder,
         };
@@ -221,34 +223,32 @@ mod tests {
                 .unwrap();
         }
 
-        assert_eq!(propose_in(&mut store).unwrap(), 2);
+        assert_eq!(propose_in(&mut store, Lang::En).unwrap(), 2);
         let waiting = store.proposals_pending().unwrap();
         let project = waiting.iter().find(|p| p.new.new.contains("nextest")).unwrap();
         assert!(project.new.file.starts_with("roosts/"), "{}", project.new.file);
         assert!(
-            project.new.reason.starts_with("Deep memory item "),
-            "{}",
-            project.new.reason
-        );
-        assert!(
-            project.new.reason.contains("said in 3 sessions"),
+            project.new.reason.starts_with("Deep memory item ")
+                && project
+                    .new
+                    .reason
+                    .ends_with(": said in 3 sessions of your agents."),
             "{}",
             project.new.reason
         );
         assert_eq!(project.new.source, "sleep");
         let user = waiting.iter().find(|p| p.new.new.contains("Portuguese")).unwrap();
         assert_eq!(user.new.file, "system/USER.md");
-        assert!(
-            user.new.reason.contains(&format!("item {user_item}:")),
-            "{}",
-            user.new.reason
+        assert_eq!(
+            user.new.reason,
+            format!("Deep memory item {user_item}: given to your agents 5 times.")
         );
 
         // Turned down: never again, though it keeps coming back.
         for p in &waiting {
             store.proposal_decide(p.id, "rejected", None, 3_000).unwrap();
         }
-        assert_eq!(propose_in(&mut store).unwrap(), 0);
+        assert_eq!(propose_in(&mut store, Lang::En).unwrap(), 0);
         drop(store);
         let _ = std::fs::remove_dir_all(base);
     }

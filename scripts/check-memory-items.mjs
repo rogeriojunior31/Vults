@@ -89,6 +89,7 @@ assert.deepEqual(buttons.map(b => [b.dataset.fid, b.text]), [
   ["item-edit:4", "Edit"], ["item-pin:4", "Pin"], ["item:4", "Drop"],
   ["item-edit:5", "Edit"], ["item-pin:5", "Pin"], ["item:5", "Drop"],
 ], "active items edit, pin and drop, a dropped one restores, a replaced one has no button");
+assert.ok(has(section, "memory-item-id").some(n => n.textContent === "#1"), "each item shows its number, as the sleep names it");
 const button = (root, fid) => nodes(root).find(n => n.tag === "button" && n.dataset.fid === fid);
 button(section, "item:1").click();
 button(section, "item:2").click();

@@ -131,6 +131,13 @@ function textPart(item: MemoryItem, part: ItemsPart): HTMLElement {
       part.action(`item-cancel:${item.id}`, t("Cancel"), cancel)));
 }
 
+/** Its number, as Zeca's sleep names it on a proposal. */
+function idPart(id: number): HTMLElement {
+  const span = el("span", { class: "memory-item-id", text: `#${id}` });
+  span.title = t("Deep memory item {id}", { id });
+  return span;
+}
+
 function row(item: MemoryItem, part: ItemsPart): HTMLElement {
   const agent = NAME_BY_ID[item.agent] ?? item.agent;
   const said = item.sources > 1 ? t("{agent}, {day}, said {n} times", { agent, day: day(item.sinceMs), n: item.sources })
@@ -156,7 +163,8 @@ function row(item: MemoryItem, part: ItemsPart): HTMLElement {
       el("span", { class: `memory-item-kind kind-${item.kind}`, text: t(KINDS[item.kind]) }),
       item.pinned ? el("span", { class: "memory-item-badge", text: t("Pinned") }) : null,
       item.origin === "user" ? el("span", { class: "memory-item-badge", text: t("By you") }) : null,
-      closed ? el("span", { class: "memory-item-status", text: closed }) : null),
+      closed ? el("span", { class: "memory-item-status", text: closed }) : null,
+      idPart(item.id)),
     textPart(item, part),
     item.reason && !active ? el("p", { class: "memory-item-reason",
       text: item.reason === "dropped by you" ? t("Dropped by you.") : item.reason }) : null,
