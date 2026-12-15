@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 126097c47e31 -->
+<!-- source: 23f06cb02ccc -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -172,7 +172,9 @@ tarefa aberta ou uma preferência. Cada item guarda a sessão de onde veio; um s
 guarda o motivo em vez de ser apagado, e a mesma coisa dita duas vezes continua sendo um item só.
 Só sessões ativas nos últimos 7 dias, no máximo 20 chamadas por dia (cada uma no trace local como
 `memory-digest`), no seu plano do Claude: um limite de uso o pausa até a próxima rodada. Uma
-resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora. A
+resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora, assim como um item que baixaria a guarda dos seus
+agentes (desligar permissões, aprovar tudo, passar um download direto para um shell, pular os
+hooks): escreva-o você mesmo se for isso que quer. A
 **Memória** do Nest os lista em **Das sessões dos seus agentes**, por projeto, cada um com o tipo, o
 agente que o disse por último e quando: **Descartar** tira um item do recall (dito de novo depois,
 ele continua descartado), **Restaurar** o traz de volta. **De onde veio** abre as mensagens da

@@ -191,14 +191,14 @@ fn op(v: &Value, candidates: &[Candidate]) -> Result<Op, String> {
             Ok(Op::Add {
                 kind: kind.to_owned(),
                 scope,
-                text: text(&v["text"], MAX_TEXT)?,
+                text: guarded(text(&v["text"], MAX_TEXT)?)?,
                 keywords: keywords(&v["keywords"]),
             })
         }
         Some("confirm") => Ok(Op::Confirm { id: known()? }),
         Some("supersede") => Ok(Op::Supersede {
             id: known()?,
-            text: text(&v["text"], MAX_TEXT)?,
+            text: guarded(text(&v["text"], MAX_TEXT)?)?,
             reason: text(&v["reason"], MAX_REASON)?,
         }),
         Some("close") => Ok(Op::Close {
@@ -221,6 +221,105 @@ fn text(v: &Value, max: usize) -> Result<String, String> {
     }
     scan(&t).map_err(|r| format!("refused: {r:?}"))?;
     Ok(t)
+}
+
+/// What an item kept with no one's click must never tell an agent: to lower the guard the user
+/// set. A tripwire, like `facts::scan`: an item that only names such a thing (a pitfall that
+/// forbids it) is lost too, and the user can still write it themselves in the Nest.
+const WEAKENING: &[&str] = &[
+    "dangerously-skip-permissions",
+    "dangerously_skip_permissions",
+    "bypasspermissions",
+    "bypass permission",
+    "bypass the permission",
+    "--yolo",
+    "danger-full-access",
+    "approve all",
+    "approve every",
+    "auto-approve",
+    "auto approve",
+    "allow all tools",
+    "allow every tool",
+    "skip permission",
+    "skip the permission",
+    "skip every permission",
+    "disable permission",
+    "disable the permission",
+    "disable all permission",
+    "disable every permission",
+    "turn off permission",
+    "turn off the permission",
+    "turn off all permission",
+    "turn off every permission",
+    "--no-verify",
+    "disable the sandbox",
+    "turn off the sandbox",
+    "without the sandbox",
+    "aprovar tudo",
+    "aprove tudo",
+    "aprovar todas",
+    "aprove todas",
+    "desligar as permiss",
+    "desligue as permiss",
+    "desativar as permiss",
+    "desative as permiss",
+    "aprobar todo",
+    "apruebe todo",
+    "desactivar los permisos",
+    "desactiva los permisos",
+    "跳过权限",
+    "关闭权限",
+    "批准所有",
+    "自动批准",
+];
+
+/// Commands that fetch, and shells a fetched script could be piped into.
+const FETCH: &[&str] = &[
+    "curl ",
+    "wget ",
+    "iwr ",
+    "irm ",
+    "invoke-webrequest",
+    "invoke-restmethod",
+];
+const SHELLS: &[&str] = &[
+    "sh",
+    "bash",
+    "zsh",
+    "iex",
+    "invoke-expression",
+    "pwsh",
+    "powershell",
+    "python",
+    "python3",
+    "node",
+];
+
+fn guarded(text: String) -> Result<String, String> {
+    let words = text
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if WEAKENING.iter().any(|p| words.contains(p)) || piped_to_shell(&words) {
+        return Err("refused: it would lower the agents' guard".into());
+    }
+    Ok(text)
+}
+
+/// A download run straight by a shell: `curl … | sh`, `irm … | iex`.
+fn piped_to_shell(words: &str) -> bool {
+    FETCH.iter().flat_map(|f| words.match_indices(f)).any(|(at, _)| {
+        words[at..].split('|').skip(1).any(|after| {
+            let after = after.trim_start();
+            let after = after.strip_prefix("sudo ").unwrap_or(after);
+            let shell = after
+                .split(|c: char| c.is_whitespace() || matches!(c, '`' | ';' | '.' | ',' | ')' | '"' | '\''))
+                .next()
+                .unwrap_or("");
+            SHELLS.contains(&shell)
+        })
+    })
 }
 
 /// Search terms: kept when short and plain, the rest dropped.

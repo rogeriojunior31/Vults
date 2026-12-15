@@ -295,7 +295,7 @@ the agents the owner uses most.
 
 | Risk | Guard |
 |---|---|
-| Memory becomes an injection path between agents | Evidence is always marked untrusted; `outside` never crosses; `facts::scan` before any delivery; `MEM-24` and `MEM-45` |
+| Memory becomes an injection path between agents | Evidence is always marked untrusted; `outside` never crosses; `facts::scan` before any delivery; a digest item that would lower the agents' guard (permissions off, approve all, a download piped into a shell, `--no-verify`) is refused (`digest::guarded`); `MEM-24` and `MEM-45` |
 | A secret is indexed | Redaction in the store's write (`MEM-3`), never in a reader; the fixtures check |
 | The digest spends the user's plan | Off by default, the gate, a daily budget, newest first, 7 days, stop on a limit |
 | The prompt hook slows an agent | Its own short deadline, an answer in process, a measured p95, and nothing printed on a miss |
