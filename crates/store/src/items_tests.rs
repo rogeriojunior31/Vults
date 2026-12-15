@@ -185,7 +185,7 @@ fn the_store_refuses_what_no_answer_may_do() {
                     reason: "x".into(),
                 },
                 ItemOp::Confirm { id: mine },
-                add("fact", "export TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789"),
+                add("fact", &format!("export TOKEN=ghp_{}", "ab".repeat(18))),
             ],
             20,
         )

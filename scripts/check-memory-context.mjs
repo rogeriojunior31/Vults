@@ -68,7 +68,7 @@ function card(context) {
   const saved = [];
   let fail = false;
   const card = createMemoryAgents({
-    status: async () => ["claude", "codex"].map(agent => ({ agent, path: `/home/u/${agent}.json`, installed: false, error: null, context })),
+    status: async () => ["claude", "codex", "opencode"].map(agent => ({ agent, path: `/home/u/${agent}.json`, installed: false, error: null, context, contextAtStart: agent !== "opencode" })),
     preview: async () => ({ diff: "+ vults-memory", fingerprint: "f" }),
     apply: async () => null,
     context: async (agent, on) => { if (fail) throw new Error("disk full"); saved.push([agent, on]); },
@@ -106,10 +106,13 @@ const texts = element => all(element).map(n => n.text).filter(Boolean);
   const { card: c } = card(false);
   const element = c.show(true);
   await tick(); await tick();
-  assert.equal(switches(element).length, 2);
+  assert.equal(switches(element).length, 3);
   assert.ok(switches(element).every(s => !s.checked), "an agent turned off reads off");
   assert.ok(texts(element).includes("Add the deep memory to your agents"));
-  assert.equal(texts(element).filter(t => t === "Review setup…").length, 2);
+  assert.equal(texts(element).filter(t => t === "Review setup…").length, 3);
+  // What each is told follows the app's word, not its name: a session's start or only a prompt.
+  assert.equal(texts(element).filter(t => t.startsWith("Given the project's items when a session starts")).length, 2);
+  assert.equal(texts(element).filter(t => t === "Given the items a prompt is about as it is sent.").length, 1);
 }
 
 // The context Lab off: the config edit only.

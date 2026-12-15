@@ -36,6 +36,9 @@ pub struct Status {
     error: Option<String>,
     /// Whether it takes the memory's context at each prompt; none with Lab `memory-context` off.
     context: Option<bool>,
+    /// Whether that context also comes when a session starts: only Claude Code's and Codex's
+    /// hooks take it then.
+    context_at_start: bool,
 }
 
 #[derive(Serialize)]
@@ -80,6 +83,7 @@ pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>,
                 error,
                 context: (lab && CONTEXT_AGENTS.contains(&agent))
                     .then(|| crate::settings::memory_context(window.app_handle(), agent)),
+                context_at_start: matches!(agent, "claude" | "codex"),
             })
         })
         .collect())

@@ -69,13 +69,11 @@ fn what_was_said_is_found_and_the_cursor_moves_with_it() {
 #[test]
 fn a_secret_never_reaches_the_index() {
     let mut s = store("transcripts-secret");
+    // Built here, so no commit holds a token-shaped literal.
+    let fake = format!("ghp_{}", "ab".repeat(18));
     s.transcript_append(
         &session("th-2"),
-        &[said(
-            Role::Agent,
-            "export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-            1,
-        )],
+        &[said(Role::Agent, &format!("export GITHUB_TOKEN={fake}"), 1)],
         10,
         false,
         0,
@@ -86,11 +84,7 @@ fn a_secret_never_reaches_the_index() {
         .query_row("SELECT text FROM transcript_messages", [], |r| r.get(0))
         .unwrap();
     assert_eq!(text, "export GITHUB_TOKEN=[redacted]");
-    assert!(
-        s.transcript_search("ghp_abcdefghijklmnopqrstuvwxyz0123456789", 5)
-            .unwrap()
-            .is_empty()
-    );
+    assert!(s.transcript_search(&fake, 5).unwrap().is_empty());
 }
 
 #[test]

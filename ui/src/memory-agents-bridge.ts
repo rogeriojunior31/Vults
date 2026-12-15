@@ -8,6 +8,8 @@ export type MemoryAgentStatus = {
   agent: string; path: string; installed: boolean; error: string | null;
   /** Whether it takes the memory's context at each prompt; null with Lab memory-context off. */
   context: boolean | null;
+  /** Whether that context also comes when a session starts. */
+  contextAtStart: boolean;
 };
 
 export const memoryAgentsStatus = () => invoke<MemoryAgentStatus[]>("memory_agents_status");
