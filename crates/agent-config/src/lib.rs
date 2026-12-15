@@ -776,8 +776,7 @@ mod tests {
         assert_eq!(read_json(&other).unwrap(), json!({ "model": "opus" }));
         assert_eq!(temps_beside(&path), Vec::<String>::new());
 
-        // Shorter than before: cut to its own length, no old tail left. The file had no final
-        // newline, and its own end is kept (`faithful`).
+        // Shorter: cut to its length, no old tail; its own end (no final newline) is kept.
         let plan = preview(&path, |_| json!({})).unwrap();
         apply(&path, &plan.fingerprint, |_| json!({}), SystemTime::now()).unwrap();
         assert_eq!(std::fs::read(&other).unwrap(), b"{}");
