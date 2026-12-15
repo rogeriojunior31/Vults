@@ -16,6 +16,7 @@ import { money, tokens } from "../../cost";
 import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
+import { sessionHits, type SessionsBackend } from "./session-hits";
 
 export interface RecordsBackend {
   history(): Promise<HistoryView>;
@@ -25,6 +26,8 @@ export interface RecordsBackend {
   query?: (tab: "history" | "audit", query?: string) => Promise<string>;
   /** Opens the rules and policies the log records (Settings > Approvals). */
   rules?: () => void;
+  /** The deep memory's sessions, searched with History (MEM-14). */
+  sessions?: SessionsBackend;
 }
 
 const AGENT: Record<string, string> = { ...NAME_BY_ID, other: tk("Another tool"), zeca: tk("Zeca's chat") };
@@ -442,7 +445,9 @@ function groupedRows<T extends { project: string }>(rows: T[], draw: (r: T) => H
     : [viewState("empty", t("No results"), t("No records match. Clear filters to see all records."))];
 }
 
-export function createHistory(load: () => Promise<HistoryView>, query?: RecordsBackend["query"]) {
+export function createHistory(load: () => Promise<HistoryView>, query?: RecordsBackend["query"], sessions?: SessionsBackend) {
+  // With the deep memory on, the search also finds what was said in the agents' sessions.
+  const found = sessions ? sessionHits(sessions) : null;
   return tab("history", load, (h, query) => {
     return [
       heading(t("History"), h.on
@@ -467,6 +472,7 @@ export function createHistory(load: () => Promise<HistoryView>, query?: RecordsB
         : [
             viewState("empty", h.on ? t("No finished turn is kept yet.") : t("History is off"), h.on ? t("Finished agent turns will appear here.") : undefined),
           ]),
+      ...(found ? [found.update(query)] : []),
     ];
   }, true, query);
 }

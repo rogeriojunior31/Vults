@@ -21,6 +21,7 @@ import { shownKeys } from "../../island/views";
 import { moltSeason, setMolt } from "../../character/director";
 import { followClock, onDayPart } from "../../island/daypart";
 import { memoryItems, memoryItemSet } from "../../memory-items-bridge";
+import { memorySessionAround, memorySessionsSearch } from "../../memory-sessions-bridge";
 
 
 let asked = location.hash.slice(1);
@@ -157,6 +158,7 @@ const nest = createNest(
       traces: () => Bridge.nestTraces(),
       audit: () => Bridge.nestAudit(),
       rules: () => void Bridge.openSettings("approvals"),
+      sessions: { search: memorySessionsSearch, around: memorySessionAround },
     },
     week: {
       activity: (monday) => Bridge.activity(monday),

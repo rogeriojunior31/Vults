@@ -88,6 +88,14 @@ pub(crate) fn from_saved(query: &str, limit: usize) -> Result<Vec<Hit>, String> 
     Ok(noted(&mut store, hits))
 }
 
+/// A hit as the MCP server's `recall` gives it: where it came from in words, as Zeca's chat reads
+/// it (a session's message says its agent, who spoke and its project), and its fields.
+pub(crate) fn for_server(h: Hit) -> Value {
+    let (day, kind, project) = (h.day.clone(), h.kind.clone(), h.project.clone());
+    let p = passage(h);
+    json!({ "source": p.source, "day": day, "kind": kind, "project": project, "text": p.text })
+}
+
 fn passage(h: Hit) -> Passage {
     let source = match (&h.source, h.ms) {
         (Source::Summary, _) => format!("summary of {}", h.day),
@@ -225,5 +233,21 @@ mod tests {
             passage(hit(Source::Line(1), "")).source,
             "journal 2026-10-08 chat"
         );
+    }
+
+    #[test]
+    fn the_server_s_recall_says_a_session_message_came_from_a_session() {
+        let hit = Hit {
+            source: Source::Message(4),
+            day: "2026-12-15".into(),
+            ms: Some(0),
+            kind: "codex user".into(),
+            project: "/w/app".into(),
+            text: "Pin the sqlite version".into(),
+        };
+        let given = for_server(hit);
+        assert_eq!(given["source"], "session 2026-12-15 codex user in /w/app");
+        assert_eq!(given["kind"], "codex user");
+        assert_eq!(given["text"], "Pin the sqlite version");
     }
 }

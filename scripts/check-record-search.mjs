@@ -23,6 +23,11 @@ class Element {
   hasAttribute(name) { return name in this.attributes; }
   matches(tags) { return tags.split(",").some(tag => tag.trim() === this.tag); }
   focus() { globalThis.focused = document.activeElement = this; }
+  querySelector(selector) {
+    const message = /data-message="(\d+)"/.exec(selector)?.[1];
+    const all = node => [node, ...node.children.flatMap(all)];
+    return all(this).slice(1).find(node => node.className === "session-hit-open" && (!message || node.dataset.message === message)) ?? null;
+  }
 }
 globalThis.document = { createElementNS: (_ns, tag) => new Element(tag), createElement: tag => new Element(tag) };
 const root = fileURLToPath(new URL("../ui/", import.meta.url));
@@ -332,3 +337,66 @@ for (const [create, label, value] of [
   assert.equal(reads, 1, "Clearing stays on the already loaded records");
 }
 console.log("check-record-search: prototype-specific History/Audit search labels, empty-clear state, IME-safe Escape, retained focus, ordered clear persistence and no extra record queries");
+
+// MEM-14: with the deep memory on, History's search also finds what was said in the agents'
+// sessions, below the turns; a hit opens on the messages around it, an outside one without words.
+{
+  const asked = [];
+  const sessions = {
+    search: async query => {
+      asked.push(query);
+      if (query === "broken") throw new Error("store busy");
+      if (query === "off now") return null;
+      return query === "sqlite pin"
+        ? [{ message: 7, agent: "codex", project: "app", root: "/w/app", machineName: "Ubuntu", ms: 1000, user: true, text: "Pin the sqlite version" }]
+        : [];
+    },
+    around: async message => message === 7 ? [
+      { message: 6, ms: 900, user: false, text: "Ready.", outside: false },
+      { message: 7, ms: 1000, user: true, text: "Pin the sqlite version", outside: false },
+      { message: 8, ms: 1100, user: false, text: "", outside: true },
+    ] : null,
+  };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 300));
+  const found = createHistory(async () => ({ on: true, turns }), undefined, sessions);
+  found.refresh();
+  await tick();
+  const box = nodes(found.element).find(node => node.tag === "input");
+  const type = async query => { box.value = query; box.listeners.input(); await wait(); await tick(); };
+  const section = () => nodes(found.element).find(node => (node.className ?? "").includes("session-hits"));
+  await type("sq");
+  assert.equal(asked.length, 0, "two letters ask nothing");
+  assert.ok(section().hidden);
+  box.value = "sqlite"; box.listeners.input();
+  await type("sqlite pin");
+  assert.deepEqual(asked, ["sqlite pin"], "typing waits for a pause: one search");
+  const text = found.element.textContent;
+  assert.ok(text.includes("In the agents' sessions") && text.includes("1 message"));
+  assert.ok(text.includes("You, to Codex") && text.includes("app · WSL distro Ubuntu") && text.includes("Pin the sqlite version"));
+  assert.ok(text.includes("No records match"), "the turns still say none of them matches");
+  const opener = () => nodes(found.element).find(node => node.className === "session-hit-open");
+  assert.equal(opener().attributes["aria-expanded"], "false");
+  opener().listeners.click();
+  await tick(); await tick();
+  assert.equal(opener().attributes["aria-expanded"], "true");
+  assert.equal(globalThis.focused, opener(), "the opened hit keeps the keyboard");
+  assert.equal(nodes(found.element).filter(node => node.tag === "li").length, 3, "the hit and its neighbours");
+  assert.ok(found.element.textContent.includes("Hidden: said after the session read outside content."));
+  assert.ok(nodes(found.element).some(node => node.attributes?.["aria-current"] === "true" && node.textContent.includes("Pin the sqlite")), "the hit is marked among its neighbours");
+  opener().listeners.click();
+  await tick();
+  assert.equal(opener().attributes["aria-expanded"], "false", "a second click closes it");
+  await type("nothing here");
+  assert.ok(found.element.textContent.includes("No message in the agents' sessions matches."));
+  await type("broken");
+  assert.ok(found.element.textContent.includes("Could not search the agents' sessions."));
+  await type("off now");
+  assert.ok(section().hidden, "with the deep memory off, nothing shows");
+  await type("");
+  assert.ok(section().hidden);
+  const before = asked.length;
+  found.refresh();
+  await tick();
+  assert.equal(asked.length, before, "a refresh with the same search asks nothing again");
+  console.log("check-record-search: the agents' sessions (pause, min length, hit, open, outside, none, failure, off)");
+}

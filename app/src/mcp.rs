@@ -412,10 +412,7 @@ fn call(name: &str, args: &Value, folder: &Path, conversation: Option<i64>) -> R
             memory()?;
             let query = args["query"].as_str().unwrap_or_default();
             let hits = crate::recall::from_saved(query, RECALL)?;
-            let passages: Vec<Value> = hits
-                .into_iter()
-                .map(|h| json!({ "day": h.day, "kind": h.kind, "project": h.project, "text": h.text }))
-                .collect();
+            let passages: Vec<Value> = hits.into_iter().map(crate::recall::for_server).collect();
             Ok(json!({ "passages": passages, "untrusted": true }))
         }
         "journal_day" => {

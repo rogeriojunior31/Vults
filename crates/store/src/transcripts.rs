@@ -63,6 +63,14 @@ pub(crate) const MESSAGE_OUTSIDE: &str = "
     UPDATE transcript_messages SET outside = 1 WHERE role = 'agent'
         AND transcript IN (SELECT id FROM transcripts WHERE outside = 1);";
 
+/// Migration 52: Claude Code writes the summary of a compacted session as a user's message
+/// (`isCompactSummary`); the reader skips it now, and the ones read before go. Its opening is
+/// Claude Code's own fixed sentence, so a user's words are never matched.
+pub(crate) const NO_COMPACT_SUMMARIES: &str = "
+    DELETE FROM transcript_messages WHERE role = 'user'
+        AND text LIKE 'This session is being continued from a previous conversation that ran out of context.%'
+        AND transcript IN (SELECT id FROM transcripts WHERE agent = 'claude');";
+
 /// How a session's words reached the index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -137,6 +145,27 @@ pub struct Hit {
     pub ms: i64,
     pub role: Role,
     pub text: String,
+}
+
+/// A message's session and what was said around it, for the Nest (MEM-14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Around {
+    pub machine: MachineId,
+    pub agent: String,
+    pub session: String,
+    pub root: String,
+    pub lines: Vec<Line>,
+}
+
+/// One message of [`Around`]: an agent's words said after its session read outside content come
+/// without their text, so they are never shown as if they were the agent's own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    pub message: i64,
+    pub ms: i64,
+    pub role: Role,
+    pub text: String,
+    pub outside: bool,
 }
 
 /// Secrets out, then cut at `max` characters, at a character's edge.
@@ -247,9 +276,22 @@ impl Store {
     /// Messages holding the question's words, best first; none from a session that read outside
     /// content.
     pub fn transcript_search(&self, question: &str, limit: usize) -> Result<Vec<Hit>, Error> {
-        let Some(q) = Terms::of(question).fts() else {
-            return Ok(Vec::new());
-        };
+        match Terms::of(question).fts() {
+            Some(q) => self.transcript_hits(&q, limit),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Messages holding every one of the search's words, best first, as the Nest's History
+    /// search finds them; none from a session that read outside content.
+    pub fn transcript_find(&self, search: &str, limit: usize) -> Result<Vec<Hit>, Error> {
+        match Terms::of(search).fts_all() {
+            Some(q) => self.transcript_hits(&q, limit),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    fn transcript_hits(&self, q: &str, limit: usize) -> Result<Vec<Hit>, Error> {
         let mut stmt = self.conn.prepare(
             "SELECT m.id, t.machine, t.agent, t.session, t.root, m.ms, m.role, m.text
              FROM transcript_fts JOIN transcript_messages m ON m.id = transcript_fts.rowid
@@ -270,6 +312,53 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The session of `message` and the `span` messages before and after it, in order; none for
+    /// a message no longer kept.
+    pub fn transcript_around(&self, message: i64, span: i64) -> Result<Option<Around>, Error> {
+        let found = self
+            .conn
+            .query_row(
+                "SELECT t.id, m.seq, t.machine, t.agent, t.session, t.root
+                 FROM transcript_messages m JOIN transcripts t ON t.id = m.transcript WHERE m.id = ?1",
+                [message],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, String>(4)?,
+                        r.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((transcript, seq, machine, agent, session, root)) = found else {
+            return Ok(None);
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT id, ms, role, text, outside FROM transcript_messages
+             WHERE transcript = ?1 AND seq BETWEEN ?2 AND ?3 ORDER BY seq",
+        )?;
+        let lines = stmt.query_map(params![transcript, seq - span, seq + span], |r| {
+            let outside: bool = r.get(4)?;
+            Ok(Line {
+                message: r.get(0)?,
+                ms: r.get(1)?,
+                role: Role::from_name(&r.get::<_, String>(2)?),
+                text: if outside { String::new() } else { r.get(3)? },
+                outside,
+            })
+        })?;
+        Ok(Some(Around {
+            machine: machine.parse().unwrap_or_default(),
+            agent,
+            session,
+            root,
+            lines: lines.collect::<Result<_, _>>()?,
+        }))
     }
 
     /// Recall's list of messages for an FTS query (built by recall), best first: `kind` is the

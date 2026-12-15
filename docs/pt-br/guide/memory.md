@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 997c0fdb2989 -->
+<!-- source: f8a662d60c47 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -147,6 +147,12 @@ Por enquanto ele lê as sessões do Claude Code e do Codex. O recall também bus
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
 de uma sessão e enviado ao provedor do chat junto com a sua mensagem, como os trechos do diário; as
 ferramentas `recall` também buscam nele. **Clear history** o apaga.
+
+O **Activity → Log → Agents** do Nest também busca nele: abaixo dos turnos, **In the agents'
+sessions** lista até 20 mensagens que têm todas as palavras que você digitou (três letras no
+mínimo), cada uma com o agente, o projeto e a hora. Clique em uma para abrir o que foi dito em volta
+dela, três mensagens antes e três depois; as palavras de um agente ditas depois de conteúdo de fora
+aparecem como ocultas. O resumo de uma sessão compactada do Claude Code não é lido como seu.
 
 **Settings → Labs → Deep memory digest**, que precisa da Deep memory ligada, guarda o que vale ser
 lembrado. Quando uma sessão fica meia hora sem dizer nada, o menor modelo do seu Claude Code lê a

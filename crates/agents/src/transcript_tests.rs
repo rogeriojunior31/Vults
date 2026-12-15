@@ -8,13 +8,14 @@ fn home(name: &str) -> PathBuf {
     dir
 }
 
-const CLAUDE: [&str; 6] = [
+const CLAUDE: [&str; 7] = [
     r#"{"type":"user","timestamp":"2026-12-14T10:00:00.000Z","message":{"role":"user","content":"Fix the login bug"}}"#,
     r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Looking at auth.rs"},{"type":"tool_use","name":"Read","input":{}}]}}"#,
     r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"secret file"}]}}"#,
     r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"a subagent"}}"#,
     r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"a reminder the agent added"}}"#,
     r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Fixed"}]}}"#,
+    r#"{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued from a previous conversation"}}"#,
 ];
 
 #[test]

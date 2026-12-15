@@ -106,6 +106,7 @@ macro_rules! chat_commands {
 use crate::profiles;
 // The deep memory's items sit beside the chat's memory in the Nest; off lib.rs too.
 use crate::journal::items as memory_items;
+use crate::journal::sessions as memory_sessions;
 use crate::journal::share as memory_share;
 
 chat_commands![
@@ -150,6 +151,8 @@ chat_commands![
     profiles::set_specialist_check,
     memory_items::memory_items,
     memory_items::memory_item_set,
+    memory_sessions::memory_sessions_search,
+    memory_sessions::memory_session_around,
     memory_share::memory_agents_status,
     memory_share::memory_agents_preview,
     memory_share::memory_agents_apply,

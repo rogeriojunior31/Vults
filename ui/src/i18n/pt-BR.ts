@@ -4434,4 +4434,13 @@ export default {
   "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.": "O Claude Code e o Codex recebem os itens do projeto em que trabalham quando uma sessão começa, e os poucos de que um pedido trata quando ele é enviado, cada um uma vez por sessão. O que foi dito depois que uma sessão leu conteúdo de fora nunca vai, e cada um chega marcado como registro, não como instrução.",
   "The deep memory for each agent": "A memória profunda para cada agente",
   "Given the project's items when a session starts, and the ones a prompt is about as it is sent.": "Recebe os itens do projeto quando uma sessão começa, e os de que um pedido trata quando ele é enviado.",
+  "In the agents' sessions": "Nas sessões dos agentes",
+  "1 message": "1 mensagem",
+  "{n} messages": "{n} mensagens",
+  "Could not search the agents' sessions.": "Não foi possível buscar nas sessões dos agentes.",
+  "No message in the agents' sessions matches.": "Nenhuma mensagem nas sessões dos agentes corresponde.",
+  "You, to {agent}": "Você, para o {agent}",
+  "Could not open this session. Try again.": "Não foi possível abrir esta sessão. Tente de novo.",
+  "This message is no longer kept.": "Esta mensagem não está mais guardada.",
+  "Hidden: said after the session read outside content.": "Oculto: dito depois de a sessão ler conteúdo de fora.",
 } satisfies Record<string, string>;

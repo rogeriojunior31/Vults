@@ -126,6 +126,12 @@ message, a passage from what an agent said can be one of the three that join it,
 session's and sent to the chat's provider with your message, as journal passages are; the
 `recall` tools search it as well. **Clear history** removes it.
 
+The Nest's **Activity → Log → Agents** searches it too: below the turns, **In the agents' sessions**
+lists up to 20 messages holding every word you typed (three letters at least), each with its
+agent, project and time. Click one to open what was said around it, three messages before and
+three after; an agent's words said after outside content show as hidden. A compacted Claude Code
+session's summary is not read as yours.
+
 **Settings → Labs → Deep memory digest**, which needs Deep memory on, keeps what is worth
 remembering. Once a session has said nothing for half an hour, your Claude Code's smallest model
 reads the part of it not read yet, with the items already known about its project, and answers with

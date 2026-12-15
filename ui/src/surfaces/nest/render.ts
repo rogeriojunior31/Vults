@@ -310,7 +310,7 @@ export function createNest(
     week: createWeek(backend.week),
     "dictation-statistics": createDictationStatistics(backend.dictation.statistics, () => backend.settings("dictation")),
     projects: createRoosts({ ...backend.roosts, chatHere: (path) => { void chatIn(path); } }),
-    history: createHistory(backend.records.history, backend.records.query),
+    history: createHistory(backend.records.history, backend.records.query, backend.records.sessions),
     cost: (() => {
       const usage = createUsage(backend.records.usage);
       return costPart(backend.spend, usage, () => backend.settings("activity"), backend.usageLocal ? createUsagePage(backend.usageLocal) : null);

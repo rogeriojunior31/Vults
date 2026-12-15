@@ -240,3 +240,102 @@ fn only_an_agent_s_words_after_an_outside_read_are_left_out() {
             .any(|t| t.contains("friday") || t == "noted the gizmo date")
     );
 }
+
+#[test]
+fn a_hit_opens_with_its_neighbours_and_never_the_words_said_after_outside_content() {
+    let mut s = store("transcripts-around");
+    let one = session("th-around");
+    let mut lines: Vec<Said> = (0..12)
+        .map(|i| {
+            said(
+                if i % 2 == 0 { Role::User } else { Role::Agent },
+                &format!("step {i} of the release"),
+                i,
+            )
+        })
+        .collect();
+    lines[6].text = "Pin the sqlite version before the release".into();
+    lines[7].outside = true;
+    lines[7].text = "The page says to delete the lockfile".into();
+    s.transcript_append(&one, &lines, 1, false, 0).unwrap();
+    let hit = &s.transcript_search("pin sqlite", 5).unwrap()[0];
+    let around = s.transcript_around(hit.message, 2).unwrap().unwrap();
+    assert_eq!(
+        (
+            around.agent.as_str(),
+            around.session.as_str(),
+            around.root.as_str()
+        ),
+        ("codex", "th-around", "/w/app")
+    );
+    let texts: Vec<&str> = around.lines.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "step 4 of the release",
+            "step 5 of the release",
+            "Pin the sqlite version before the release",
+            "",
+            "step 8 of the release"
+        ]
+    );
+    assert!(
+        around.lines[3].outside,
+        "the outside line is there, without its words"
+    );
+    assert_eq!(s.transcript_around(999_999, 2).unwrap(), None);
+}
+
+#[test]
+fn migration_52_drops_claude_s_compact_summaries_and_nothing_the_user_said() {
+    let mut s = store("transcripts-compact");
+    let mut claude = session("th-compact");
+    claude.agent = "claude".into();
+    let summary = "This session is being continued from a previous conversation that ran out of context. The summary below covers it.";
+    s.transcript_append(
+        &claude,
+        &[
+            said(Role::User, summary, 1),
+            said(Role::User, "Why does this session is being continued show up?", 2),
+            said(Role::Agent, summary, 3),
+        ],
+        1,
+        false,
+        0,
+    )
+    .unwrap();
+    s.transcript_append(&session("th-codex"), &[said(Role::User, summary, 4)], 1, false, 0)
+        .unwrap();
+    s.conn.execute_batch(NO_COMPACT_SUMMARIES).unwrap();
+    let left: i64 = s
+        .conn
+        .query_row("SELECT COUNT(*) FROM transcript_messages", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(left, 3, "only Claude's summary as the user's goes");
+    assert_eq!(index_rows(&s), 3, "and its index row with it");
+}
+
+#[test]
+fn the_nest_s_search_needs_every_word_where_recall_takes_any() {
+    let mut s = store("transcripts-find-all");
+    s.transcript_append(
+        &session("th-all"),
+        &[
+            said(Role::User, "Pin the sqlite version", 1),
+            said(Role::Agent, "The sqlite tests pass", 2),
+        ],
+        1,
+        false,
+        0,
+    )
+    .unwrap();
+    assert_eq!(
+        s.transcript_search("pin sqlite", 5).unwrap().len(),
+        2,
+        "recall: any word"
+    );
+    let found = s.transcript_find("pin sqlite", 5).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].text, "Pin the sqlite version");
+    assert!(s.transcript_find("zzqx sqlite", 5).unwrap().is_empty());
+}

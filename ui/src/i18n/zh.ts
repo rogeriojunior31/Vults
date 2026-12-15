@@ -4434,4 +4434,13 @@ export default {
   "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.": "Claude Code 和 Codex 会在会话开始时收到所在项目的条目，并在发送提问时收到与该提问相关的少数条目，每条每个会话只发送一次。会话读取外部内容之后说过的话绝不会发送，每条都标记为记录而非指令。",
   "The deep memory for each agent": "每个智能体的深度记忆",
   "Given the project's items when a session starts, and the ones a prompt is about as it is sent.": "会话开始时收到项目的条目，发送提问时收到与该提问相关的条目。",
+  "In the agents' sessions": "在智能体的会话中",
+  "1 message": "1 条消息",
+  "{n} messages": "{n} 条消息",
+  "Could not search the agents' sessions.": "无法搜索智能体的会话。",
+  "No message in the agents' sessions matches.": "智能体的会话中没有匹配的消息。",
+  "You, to {agent}": "你对 {agent} 说",
+  "Could not open this session. Try again.": "无法打开此会话。请重试。",
+  "This message is no longer kept.": "此消息已不再保留。",
+  "Hidden: said after the session read outside content.": "已隐藏：在会话读取外部内容之后所说。",
 } satisfies Record<string, string>;

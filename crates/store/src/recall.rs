@@ -173,12 +173,21 @@ impl Terms {
 
     /// The words as an FTS5 query: each quoted (no operator of FTS5's can slip in), any matching.
     pub(crate) fn fts(&self) -> Option<String> {
+        self.fts_joined(" OR ")
+    }
+
+    /// The same, every word matching: what a search box means.
+    pub(crate) fn fts_all(&self) -> Option<String> {
+        self.fts_joined(" AND ")
+    }
+
+    fn fts_joined(&self, by: &str) -> Option<String> {
         (!self.words.is_empty()).then(|| {
             self.words
                 .iter()
                 .map(|w| format!("\"{w}\""))
                 .collect::<Vec<_>>()
-                .join(" OR ")
+                .join(by)
         })
     }
 

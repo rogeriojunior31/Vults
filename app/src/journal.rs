@@ -20,6 +20,8 @@ pub(crate) mod items;
 mod memory_mcp;
 #[path = "memory_push.rs"]
 mod push;
+#[path = "memory_sessions.rs"]
+pub(crate) mod sessions;
 #[path = "memory_share.rs"]
 pub(crate) mod share;
 

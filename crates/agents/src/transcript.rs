@@ -195,7 +195,9 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         "claude"
             if matches!(v["type"].as_str(), Some("user" | "assistant"))
                 && v["isSidechain"] != true
-                && v["isMeta"] != true =>
+                && v["isMeta"] != true
+                // A compacted session's summary, written as the user's: Claude Code's words.
+                && v["isCompactSummary"] != true =>
         {
             (v["message"]["role"].as_str()?, &v["message"]["content"])
         }
