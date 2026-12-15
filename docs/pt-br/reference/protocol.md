@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: e5e22a88644e -->
+<!-- source: 14678441ef1e -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -149,6 +149,17 @@ mostrou que o lê, Claude Code 2.1.346 e Codex 0.177.4):
 ```json
 {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Vults memory: …"}}
 ```
+
+O Antigravity só o aceita no primeiro `PreInvocation` de um turno (`invocationNum` 0), no formato
+estrito dele, como uma mensagem de sistema que o modelo lê (ele mostrou que a lê, Antigravity 1.5.31):
+
+```json
+{"injectSteps":[{"systemMessage":{"systemMessage":"Vults memory: …"}}]}
+```
+
+O evento dele não traz o prompt: o app lê o pedido do turno no log da própria conversa, achado pelo
+`conversationId`. O Grok Build não aceita nenhum: ele descarta o que um hook `UserPromptSubmit` que
+deixa passar imprime, e no `SessionStart` lê só um `systemMessage` para o usuário.
 
 O hook transforma uma decisão no formato que cada agente espera. O Claude Code e o Codex leem a mesma
 saída de `PermissionRequest`:

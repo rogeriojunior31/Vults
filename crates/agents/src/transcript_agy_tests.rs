@@ -152,3 +152,25 @@ fn the_web_or_a_subagent_that_read_it_marks_what_follows() {
     );
     let _ = std::fs::remove_dir_all(&h);
 }
+
+#[test]
+fn the_last_request_is_read_by_the_conversation_s_id_only() {
+    let h = home("last");
+    log(
+        &h,
+        MAIN,
+        &[
+            r#"{"step_index":1,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>first ask</USER_REQUEST>"}"#,
+            r#"{"step_index":2,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"done"}"#,
+            r#"{"step_index":3,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\nrun the nextest suite\n</USER_REQUEST>"}"#,
+            r#"{"step_index":4,"source":"SYSTEM","type":"SYSTEM_MESSAGE","status":"DONE","content":"<USER_REQUEST>not the user</USER_REQUEST>"}"#,
+        ],
+    );
+    let dirs = Dirs::home_only(&h);
+    assert_eq!(
+        last_request(&dirs, MAIN).as_deref(),
+        Some("run the nextest suite")
+    );
+    assert_eq!(last_request(&dirs, KID), None, "no log");
+    assert_eq!(last_request(&dirs, "../../etc"), None, "an id, never a path");
+}

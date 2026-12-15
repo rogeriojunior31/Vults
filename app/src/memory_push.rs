@@ -19,9 +19,17 @@ fn shown() -> &'static Mutex<Shown> {
     &SHOWN
 }
 
+/// The agent as Settings and the uses name it: an agent that is not built in by its own name.
+fn agent(event: &Event) -> &str {
+    match (event.agent, event.agent_name.as_deref()) {
+        (vults_protocol::AgentKind::Other, Some(name)) => name,
+        (kind, _) => kind.name(),
+    }
+}
+
 /// The Lab (which needs the deep memory's), and the agent not turned off in Settings.
 fn on(app: &AppHandle, event: &Event) -> bool {
-    !event.zeca && crate::settings::memory_context(app, event.agent.name())
+    !event.zeca && crate::settings::memory_context(app, agent(event))
 }
 
 /// Answers the hook server's context asks for as long as the app runs.
@@ -62,14 +70,23 @@ fn context(event: &Event, now: i64) -> Result<String, String> {
         .cwd
         .as_deref()
         .or_else(|| str_of(&event.payload, "cwd"))
+        .or_else(|| event.payload.pointer("/workspacePaths/0").and_then(Value::as_str))
         .ok_or("no folder")?;
-    let session = str_of(&event.payload, "session_id").unwrap_or_default();
+    let session = str_of(&event.payload, "session_id")
+        .or_else(|| str_of(&event.payload, "conversationId"))
+        .unwrap_or_default();
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let (moment, items) = match event.event.as_str() {
         "SessionStart" => (Moment::Start, store.items_for_folder(folder, 50, now)),
         "UserPromptSubmit" => {
             let prompt = str_of(&event.payload, "prompt").unwrap_or_default();
             (Moment::Prompt, store.items_about(prompt, folder, 10, now))
+        }
+        // Antigravity's turn starts with no prompt in the event: its log has it by then.
+        "PreInvocation" if agent(event) == "antigravity" => {
+            let prompt = vults_agents::transcript_agy::last_request(&crate::paths::agent_dirs(), session)
+                .unwrap_or_default();
+            (Moment::Prompt, store.items_about(&prompt, folder, 10, now))
         }
         _ => return Ok(String::new()),
     };
@@ -78,13 +95,13 @@ fn context(event: &Event, now: i64) -> Result<String, String> {
         .into_iter()
         .map(record)
         .collect();
-    let key = format!("{}:{session}", event.agent.name());
+    let key = format!("{}:{session}", agent(event));
     let given = shown()
         .lock()
         .map(|mut s| s.pick(&key, moment, candidates, Instant::now()))
         .unwrap_or_default();
     let ids: Vec<i64> = given.iter().map(|r| r.id).collect();
     // A failed note loses only a count.
-    let _ = store.items_used(&ids, Via::Push, event.agent.name(), Some(session), now);
+    let _ = store.items_used(&ids, Via::Push, agent(event), Some(session), now);
     Ok(vults_zeca::deliver::text(&given))
 }

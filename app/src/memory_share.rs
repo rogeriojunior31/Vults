@@ -13,8 +13,9 @@ use tauri::{AppHandle, Manager};
 use vults_agent_config as config;
 use vults_agents::mcp_entry::{self, MEMORY, MEMORY_AGENTS};
 
-/// The agents whose hook can give the memory's context at each prompt (MEM-41).
-const CONTEXT_AGENTS: [&str; 2] = ["claude", "codex"];
+/// The agents whose hook can give the memory's context (MEM-41, MEM-40): Antigravity at each
+/// prompt only.
+const CONTEXT_AGENTS: [&str; 3] = ["claude", "codex", "antigravity"];
 
 struct Plan {
     path: PathBuf,
@@ -63,7 +64,8 @@ pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>,
         .into_iter()
         .filter_map(|agent| {
             let path = target(agent).ok()?;
-            let here = CONTEXT_AGENTS.contains(&agent) || path.parent().is_some_and(std::path::Path::is_dir);
+            let here =
+                matches!(agent, "claude" | "codex") || path.parent().is_some_and(std::path::Path::is_dir);
             if !here {
                 return None;
             }
@@ -158,7 +160,7 @@ pub async fn memory_context_set(
 ) -> Result<(), String> {
     crate::settings_page(&window)?;
     if !CONTEXT_AGENTS.contains(&agent.as_str()) {
-        return Err("Only Claude Code and Codex take the memory's context at each prompt.".into());
+        return Err("Only Claude Code, Codex and Antigravity take the memory's context.".into());
     }
     crate::settings::edit(&app, |s| {
         if on {

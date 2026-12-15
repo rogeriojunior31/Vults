@@ -411,7 +411,9 @@ pub fn build_event(
         agent_name: args.agent_name.clone(),
         wants_reply,
         // Zeca's own chat has its recall; a waiting event already waits for a human.
-        wants_context: !zeca && !wants_reply && context::wants(args.agent, &event),
+        wants_context: !zeca
+            && !wants_reply
+            && context::wants(args.agent, args.agent_name.as_deref(), &event, &payload),
         zeca,
         event,
         terminal,

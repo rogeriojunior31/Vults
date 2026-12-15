@@ -4446,6 +4446,7 @@ export default {
   "Deep memory at each prompt": "每次提问时的深度记忆",
   "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.": "Claude Code 和 Codex 会在会话开始时收到所在项目的条目，并在发送提问时收到与该提问相关的少数条目，每条每个会话只发送一次。会话读取外部内容之后说过的话绝不会发送，每条都标记为记录而非指令。",
   "The deep memory for each agent": "每个智能体的深度记忆",
+  "Given the items a prompt is about as it is sent.": "在发送提示时，获得与该提示相关的条目。",
   "Given the project's items when a session starts, and the ones a prompt is about as it is sent.": "会话开始时收到项目的条目，发送提问时收到与该提问相关的条目。",
   "In the agents' sessions": "在智能体的会话中",
   "1 message": "1 条消息",

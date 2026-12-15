@@ -139,6 +139,17 @@ showed reading it, Claude Code 2.1.346 and Codex 0.177.4):
 {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Vults memory: …"}}
 ```
 
+Antigravity takes it only at a turn's first `PreInvocation` (`invocationNum` 0), in its strict
+shape, as a system message the model reads (it showed reading it, Antigravity 1.5.31):
+
+```json
+{"injectSteps":[{"systemMessage":{"systemMessage":"Vults memory: …"}}]}
+```
+
+Its event carries no prompt: the app reads the turn's request from the conversation's own log,
+found by its `conversationId`. Grok Build takes none: it drops what an allowing
+`UserPromptSubmit` hook prints, and reads only a `systemMessage` for the user at `SessionStart`.
+
 The hook turns a decision into the format each agent expects. Claude Code and Codex read the same
 `PermissionRequest` output:
 

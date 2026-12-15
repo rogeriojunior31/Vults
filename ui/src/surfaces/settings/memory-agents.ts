@@ -75,8 +75,11 @@ export function createMemoryAgents(backend: Backend) {
       else part.replaceChildren(head);
       if (s.context !== null) {
         const control = toggle(s.context, async (on) => { await backend.context(s.agent, on); s.context = on; });
-        part.append(row(t("Deep memory at each prompt"),
-          t("Given the project's items when a session starts, and the ones a prompt is about as it is sent."), control));
+        // Antigravity's hooks take context at a turn's start, not at a session's.
+        const said = s.agent === "antigravity"
+          ? t("Given the items a prompt is about as it is sent.")
+          : t("Given the project's items when a session starts, and the ones a prompt is about as it is sent.");
+        part.append(row(t("Deep memory at each prompt"), said, control));
         // After row(), which keys the control by its title: each agent's switch saves on its own.
         control.dataset.setting = `memory-context-${s.agent}`;
       }

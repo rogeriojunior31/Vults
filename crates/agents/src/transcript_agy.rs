@@ -53,6 +53,43 @@ pub(crate) fn message(v: &Value) -> Option<Message> {
     })
 }
 
+/// Bytes from the end of a conversation's log read for its last request: a turn's start is near the
+/// end when the hook asks.
+const TAIL: u64 = 256 * 1024;
+
+/// The last request the user typed in conversation `id`, for the context its next model call is
+/// given (MEM-40). The log is found by the id, under `brain/`, never by a path the hook was sent.
+pub fn last_request(dirs: &Dirs, id: &str) -> Option<String> {
+    use std::io::{Seek, SeekFrom};
+    if !crate::transcript::is_session_id(id) {
+        return None;
+    }
+    let brain = brain(dirs).canonicalize().ok()?;
+    let log = brain
+        .join(id)
+        .join(".system_generated")
+        .join("logs")
+        .join("transcript.jsonl")
+        .canonicalize()
+        .ok()?;
+    if !log.starts_with(&brain) {
+        return None;
+    }
+    let mut file = std::fs::File::open(&log).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
+    let mut bytes = Vec::new();
+    file.take(TAIL).read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    // A cut first line does not parse, and is skipped like any other that is not a request.
+    text.lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|v| message(&v))
+        .find(|m| m.role == Role::User)
+        .map(|m| m.text)
+}
+
 /// What the user typed, out of the `<USER_REQUEST>` block beside Antigravity's own metadata.
 fn request(content: &str) -> Option<String> {
     const HEAD: &str = "<USER_REQUEST>";

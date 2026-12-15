@@ -118,7 +118,8 @@ fn relay(event: Event, raw: &[u8]) -> Option<String> {
         .get("tool_name")
         .and_then(|t| t.as_str())
         .map(str::to_owned);
-    let antigravity = event.agent_name.as_deref() == Some("antigravity");
+    let agent_name = event.agent_name.clone();
+    let antigravity = agent_name.as_deref() == Some("antigravity");
     let (tx, rx) = mpsc::channel();
     // Its starter gone, nobody reads this hook's answer: end it, and the card goes with the
     // connection. Windows may kill only the shell between the agent and this hook.
@@ -168,7 +169,9 @@ fn relay(event: Event, raw: &[u8]) -> Option<String> {
         Some(Outcome::Answers(answers)) => {
             original_input(raw).and_then(|input| output::answers_output(agent, &input, answers))
         }
-        Some(Outcome::Context(text)) => vults_hook::context::output(agent, &name, &text),
+        Some(Outcome::Context(text)) => {
+            vults_hook::context::output(agent, agent_name.as_deref(), &name, &text)
+        }
         _ => None,
     }
 }
