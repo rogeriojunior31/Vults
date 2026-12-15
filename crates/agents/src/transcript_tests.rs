@@ -236,3 +236,48 @@ fn a_claude_subagent_that_read_the_web_marks_what_comes_back_from_it() {
     assert!(web.outside);
     let _ = std::fs::remove_dir_all(&h);
 }
+
+#[test]
+fn grok_gives_what_the_user_typed_and_marks_any_tool_not_known_local() {
+    let h = home("grok");
+    let session =
+        h.join(".grok/agent-host/projects/C-w-app/agent-transcripts/f61d7e89-e480-46e3-a132-75f044f128c5");
+    std::fs::create_dir_all(&session).unwrap();
+    let path = session.join("f61d7e89-e480-46e3-a132-75f044f128c5.jsonl");
+    std::fs::write(
+        &path,
+        [
+            r#"{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>Sunday, Dec 6, 2026</timestamp>\n<user_query>\nList the migrations\n</user_query>"}]}}"#,
+            r#"{"role":"assistant","message":{"content":[{"type":"text","text":"Reading them"},{"type":"tool_use","id":"t1","name":"Glob","input":{}}]}}"#,
+            r#"{"role":"user","message":{"content":[{"type":"text","text":"<system_reminder>keep going</system_reminder>"}]}}"#,
+            r#"{"role":"assistant","message":{"content":[{"type":"text","text":"Checking the docs"},{"type":"tool_use","id":"t2","name":"CallDynamicTool","input":{}}]}}"#,
+            r#"{"role":"assistant","message":{"content":[{"type":"text","text":"Five of them"}]}}"#,
+            "",
+        ]
+        .join("\n"),
+    )
+    .unwrap();
+    let dirs = crate::Dirs::new(&h, |_| None);
+    assert_eq!(grok_logs(&dirs), std::slice::from_ref(&path));
+    assert_eq!(
+        session_id("grok", &path).as_deref(),
+        Some("f61d7e89-e480-46e3-a132-75f044f128c5")
+    );
+    let step = step("grok", &path, 0).unwrap();
+    let said: Vec<(Role, &str, bool)> = step
+        .messages
+        .iter()
+        .map(|m| (m.role, m.text.as_str(), m.outside))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (Role::User, "List the migrations", false),
+            (Role::Agent, "Reading them", false),
+            (Role::Agent, "Checking the docs", false),
+            (Role::Agent, "Five of them", true),
+        ]
+    );
+    assert!(step.outside);
+    let _ = std::fs::remove_dir_all(&h);
+}

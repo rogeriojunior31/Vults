@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use super::*;
+use crate::transcript_db::SessionDb;
 use serde_json::json;
 
 /// OpenCode 2.5.1's session tables, the columns read here, as a recorded session holds them.

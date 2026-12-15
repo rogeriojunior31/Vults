@@ -10,6 +10,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::transcript::{Message, Role};
+use crate::transcript_db::{Session, SessionDb, Step};
 
 /// OpenCode's own tools that read or change only the user's machine. Any other (its web tools, an
 /// MCP server's) brings outside content: what the agent says after it may carry someone else's
@@ -37,26 +38,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "write",
 ];
 
-/// A main session, as the reader lists them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Session {
-    pub id: String,
-    /// The folder it works in.
-    pub cwd: String,
-    pub updated_ms: i64,
-}
-
-/// What one [`OpenCode::step`] read of a session.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Step {
-    pub messages: Vec<Message>,
-    /// The last message read, by its `seq`: where the next step starts. The same as asked when
-    /// nothing was new.
-    pub next: u64,
-    /// The session took in outside content in this step.
-    pub outside: bool,
-}
-
 /// OpenCode's database, opened read-only.
 #[derive(Debug)]
 pub struct OpenCode(Connection);
@@ -70,8 +51,28 @@ impl OpenCode {
             .map(Self)
     }
 
+    fn parts(&self, message: &str) -> Result<Vec<Value>, String> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT data FROM session_part WHERE message_id = ?1 ORDER BY ordinal")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([message], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        Ok(rows
+            .flatten()
+            .map(|d| serde_json::from_str(&d).unwrap_or_default())
+            .collect())
+    }
+}
+
+impl SessionDb for OpenCode {
+    fn agent(&self) -> &'static str {
+        "opencode"
+    }
+
     /// The main sessions updated at or after `since_ms`, newest first.
-    pub fn sessions(&self, since_ms: i64, limit: usize) -> Result<Vec<Session>, String> {
+    fn sessions(&self, since_ms: i64, limit: usize) -> Result<Vec<Session>, String> {
         let mut stmt = self
             .0
             .prepare(
@@ -94,7 +95,7 @@ impl OpenCode {
     /// The session's messages after `after` (a `seq`), at most `limit`; `outside` says the
     /// session already took in outside content before them. A reply still being written stops
     /// the step before it, so its words are read once it is whole.
-    pub fn step(&self, session: &str, after: u64, limit: usize, outside: bool) -> Result<Step, String> {
+    fn step(&self, session: &str, after: u64, limit: usize, outside: bool) -> Result<Step, String> {
         let mut stmt = self
             .0
             .prepare(
@@ -182,7 +183,7 @@ impl OpenCode {
     }
 
     /// Whether a session this one started (at any depth) used a tool that brings outside content.
-    pub fn children_outside(&self, session: &str) -> Result<bool, String> {
+    fn children_outside(&self, session: &str) -> Result<bool, String> {
         let mut stmt = self
             .0
             .prepare(
@@ -199,20 +200,6 @@ impl OpenCode {
         Ok(names.flatten().any(|n| {
             n.is_none_or(|n| !LOCAL_TOOLS.contains(&n.as_str()) && !matches!(n.as_str(), "subagent" | "task"))
         }))
-    }
-
-    fn parts(&self, message: &str) -> Result<Vec<Value>, String> {
-        let mut stmt = self
-            .0
-            .prepare("SELECT data FROM session_part WHERE message_id = ?1 ORDER BY ordinal")
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map([message], |r| r.get::<_, String>(0))
-            .map_err(|e| e.to_string())?;
-        Ok(rows
-            .flatten()
-            .map(|d| serde_json::from_str(&d).unwrap_or_default())
-            .collect())
     }
 }
 

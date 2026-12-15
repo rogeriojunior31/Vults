@@ -190,6 +190,7 @@ pub fn session_id(agent: &str, path: &Path) -> Option<String> {
     let id = match agent {
         "claude" => stem,
         "codex" => stem.strip_prefix("rollout-")?.get(20..)?,
+        "grok" => stem,
         _ => return None,
     };
     is_session_id(id).then(|| id.to_owned())
@@ -218,6 +219,13 @@ fn outside(agent: &str, v: &Value) -> bool {
         }),
         // Codex's MCP calls are not told apart from its own tools in the log yet: only search.
         "codex" => v["type"] == "response_item" && v["payload"]["type"] == "web_search_call",
+        // Grok's tools go by other names than its docs give, so any tool not known to stay on
+        // this computer counts: its web tools, an MCP server's (CallDynamicTool), a subagent.
+        "grok" => v["message"]["content"].as_array().is_some_and(|parts| {
+            parts.iter().any(|p| {
+                p["type"] == "tool_use" && !p["name"].as_str().is_some_and(|n| GROK_LOCAL_TOOLS.contains(&n))
+            })
+        }),
         _ => false,
     }
 }
@@ -241,6 +249,26 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         }
         "codex" if v["type"] == "response_item" && v["payload"]["type"] == "message" => {
             (v["payload"]["role"].as_str()?, &v["payload"]["content"])
+        }
+        "grok" => {
+            let content = &v["message"]["content"];
+            return match v["role"].as_str()? {
+                "user" => grok_query(&text_of(content)).map(|text| Message {
+                    role: Role::User,
+                    text,
+                    ms: None,
+                    outside: false,
+                }),
+                "assistant" => Some(text_of(content).trim().to_owned())
+                    .filter(|t| !t.is_empty())
+                    .map(|text| Message {
+                        role: Role::Agent,
+                        text,
+                        ms: None,
+                        outside: false,
+                    }),
+                _ => None,
+            };
         }
         _ => return None,
     };
@@ -267,6 +295,51 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         ms: v["timestamp"].as_str().and_then(time_ms),
         outside: false,
     })
+}
+
+/// Grok Build's tools that read or change only this computer (2.0.13, as its transcripts name them).
+const GROK_LOCAL_TOOLS: &[&str] = &[
+    "Delete",
+    "Edit",
+    "GetDynamicTools",
+    "Glob",
+    "Grep",
+    "LS",
+    "Read",
+    "Shell",
+    "StrReplace",
+    "TodoWrite",
+    "Write",
+];
+
+/// What the user typed, out of the `<user_query>` Grok wraps it in beside its own blocks.
+fn grok_query(text: &str) -> Option<String> {
+    const HEAD: &str = "<user_query>";
+    let rest = &text[text.find(HEAD)? + HEAD.len()..];
+    let said = rest[..rest.find("</user_query>").unwrap_or(rest.len())].trim();
+    (!said.is_empty()).then(|| said.to_owned())
+}
+
+/// Grok Build's transcripts: `<grok>/agent-host/projects/<folder>/agent-transcripts/<id>/<id>.jsonl`.
+pub fn grok_logs(dirs: &Dirs) -> Vec<PathBuf> {
+    let root = dirs
+        .agent("GROK_HOME", ".grok")
+        .join("agent-host")
+        .join("projects");
+    let dirs_in = |p: PathBuf| -> Vec<PathBuf> {
+        std::fs::read_dir(p)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default()
+    };
+    dirs_in(root)
+        .into_iter()
+        .flat_map(|project| dirs_in(project.join("agent-transcripts")))
+        .filter_map(|session| {
+            let id = session.file_name()?.to_str()?.to_owned();
+            let file = session.join(format!("{id}.jsonl"));
+            (is_session_id(&id) && file.is_file()).then_some(file)
+        })
+        .collect()
 }
 
 fn has_tool_result(content: &Value) -> bool {

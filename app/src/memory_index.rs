@@ -1,7 +1,7 @@
 //! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): now and then, what was said in
-//! Claude Code's and Codex's sessions on this computer is read from their transcripts, and
-//! OpenCode's from its database, from where the last pass left each one, into the store (`vults_store::transcripts`, which redacts). Local
-//! files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
+//! Claude Code's, Codex's and Grok Build's sessions on this computer is read from their transcripts, and
+//! OpenCode's and Hermes Agent's from their databases, from where the last pass left each one,
+//! into the store (`vults_store::transcripts`, which redacts). Local files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
 //! memory and the *Deep memory* lab are both on.
 
 use std::collections::HashSet;
@@ -10,8 +10,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::AppHandle;
 use vults_agents::transcript;
-use vults_agents::transcript_opencode::OpenCode;
+use vults_agents::transcript_db::{self, SessionDb};
 use vults_agents::usage_scan::{self, Kind};
+
 use vults_protocol::MachineId;
 use vults_store::transcripts::{KEEP_DAYS, Role, Said, Session, Source};
 
@@ -64,39 +65,55 @@ fn pass() -> Result<bool, String> {
     store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
     let own = store.chat_sessions().map_err(|e| e.to_string())?;
     repair_once(&mut store);
-    let mut logs: Vec<(i64, Kind, std::path::PathBuf)> =
-        usage_scan::machine_logs(&crate::paths::agent_dirs())
-            .into_iter()
-            .filter_map(|(kind, path)| {
-                // A transcript untouched since the cutoff would only bring back words the prune
-                // just dropped.
-                let modified = modified_ms(&path)?;
-                (modified >= cutoff).then_some((modified, kind, path))
-            })
-            .collect();
+    let dirs = crate::paths::agent_dirs();
+    let chat = grok_folder(&crate::paths::chat_dir());
+    // Grok's sessions run by the chat (or its model list) live under the chat's folder; a deleted
+    // conversation's are no longer in `own`.
+    let grok = transcript::grok_logs(&dirs)
+        .into_iter()
+        .filter(move |p| {
+            !p.ancestors()
+                .nth(3)
+                .and_then(|d| d.file_name())
+                .is_some_and(|f| f.to_string_lossy().trim_start_matches('-').starts_with(&chat))
+        })
+        .map(|p| ("grok", p));
+    let mut logs: Vec<(i64, &'static str, std::path::PathBuf)> = usage_scan::machine_logs(&dirs)
+        .into_iter()
+        .map(|(kind, p)| (agent_of(kind), p))
+        .chain(grok)
+        .filter_map(|(agent, path)| {
+            // A transcript untouched since the cutoff would only bring back words the prune
+            // just dropped.
+            let modified = modified_ms(&path)?;
+            (modified >= cutoff).then_some((modified, agent, path))
+        })
+        .collect();
     logs.sort_by_key(|l| std::cmp::Reverse(l.0));
     let mut budget = PASS_BYTES;
-    for (modified, kind, path) in logs {
+    for (modified, agent, path) in logs {
         if budget == 0 {
             return Ok(true);
         }
-        match read_one(&mut store, kind, &path, modified, &own, budget) {
+        match read_one(&mut store, agent, &path, modified, &own, budget) {
             Ok(read) => budget = budget.saturating_sub(read),
             // One unreadable file is passed over, not the end of the pass.
             Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
         }
     }
-    let db = crate::paths::agent_data_home()
-        .join("opencode")
-        .join("opencode.db");
-    match OpenCode::open(&db).map(|oc| read_opencode(&mut store, &oc, cutoff, &own, budget)) {
-        Some(Ok(0)) => Ok(true),
-        Some(Err(e)) => {
-            tracing::debug!(error = %e, "memory index: opencode");
-            Ok(false)
+    for db in databases() {
+        match read_db(&mut store, db.as_ref(), cutoff, &own, budget) {
+            Ok(0) => return Ok(true),
+            Ok(left) => budget = left,
+            Err(e) => tracing::debug!(error = %e, agent = db.agent(), "memory index"),
         }
-        _ => Ok(false),
     }
+    Ok(false)
+}
+
+/// The session databases of this computer's agents that exist, opened read-only.
+fn databases() -> Vec<Box<dyn SessionDb>> {
+    transcript_db::machine(&crate::paths::agent_dirs(), &crate::paths::agent_data_home())
 }
 
 /// Once: sessions kept before the readers knew a subagent's answer carries what it read get
@@ -114,13 +131,10 @@ fn repair_once(store: &mut vults_store::Store) {
             tainted.push(("claude", session));
         }
     }
-    let db = crate::paths::agent_data_home()
-        .join("opencode")
-        .join("opencode.db");
-    if let Some(oc) = OpenCode::open(&db) {
-        for (session, _) in store.transcript_sessions("opencode").unwrap_or_default() {
-            if oc.children_outside(&session).unwrap_or(true) {
-                tainted.push(("opencode", session));
+    for db in databases() {
+        for (session, _) in store.transcript_sessions(db.agent()).unwrap_or_default() {
+            if db.children_outside(&session).unwrap_or(true) {
+                tainted.push((db.agent(), session));
             }
         }
     }
@@ -137,11 +151,11 @@ fn repair_once(store: &mut vults_store::Store) {
     }
 }
 
-/// OpenCode's main sessions updated since `cutoff`, newest first, each from its cursor (the last
-/// message's `seq`). A message counts as its text's bytes against `budget`; returns what is left.
-fn read_opencode(
+/// A database's main sessions updated since `cutoff`, newest first, each from its cursor (its last
+/// message read). A message counts as its text's bytes against `budget`; returns what is left.
+fn read_db(
     store: &mut vults_store::Store,
-    oc: &OpenCode,
+    db: &dyn SessionDb,
     cutoff: i64,
     own: &HashSet<String>,
     mut budget: u64,
@@ -149,13 +163,13 @@ fn read_opencode(
     const SESSIONS: usize = 500;
     const MESSAGES: usize = 200;
     let here = MachineId::local();
-    for s in oc.sessions(cutoff, SESSIONS)? {
+    for s in db.sessions(cutoff, SESSIONS)? {
         if own.contains(&s.id) {
             continue;
         }
         let session = Session {
             machine: here.clone(),
-            agent: "opencode".into(),
+            agent: db.agent().into(),
             session: s.id,
             root: s.cwd,
             path: String::new(),
@@ -163,14 +177,14 @@ fn read_opencode(
         };
         // The store marks an agent's words after an earlier outside read itself.
         let mut after = store
-            .transcript_offset(&here, "opencode", &session.session)
+            .transcript_offset(&here, db.agent(), &session.session)
             .map_err(|e| e.to_string())?
             .unwrap_or(0);
         loop {
             if budget == 0 {
                 return Ok(0);
             }
-            let step = oc.step(&session.session, after, MESSAGES, false)?;
+            let step = db.step(&session.session, after, MESSAGES, false)?;
             if step.next == after {
                 break;
             }
@@ -205,18 +219,35 @@ fn modified_ms(path: &Path) -> Option<i64> {
 }
 
 /// Reads one transcript from its cursor, as far as `budget` allows. Returns the bytes read.
+/// The folder name Grok keeps a working folder's sessions under: each run of other characters
+/// than letters and digits becomes one `-` (compared without a leading or trailing one).
+fn grok_folder(dir: &Path) -> String {
+    let mut out = String::new();
+    for c in dir.to_string_lossy().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.trim_matches('-').to_owned()
+}
+
+fn agent_of(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Claude => "claude",
+        Kind::Codex => "codex",
+    }
+}
+
 fn read_one(
     store: &mut vults_store::Store,
-    kind: Kind,
+    agent: &str,
     path: &Path,
     modified: i64,
     own: &HashSet<String>,
     budget: u64,
 ) -> Result<u64, String> {
-    let agent = match kind {
-        Kind::Claude => "claude",
-        Kind::Codex => "codex",
-    };
     let Some(id) = transcript::session_id(agent, path) else {
         return Ok(0);
     };
@@ -293,10 +324,10 @@ mod tests {
         )
         .unwrap();
         let none = HashSet::new();
-        let read = read_one(&mut store, Kind::Claude, &path, 5, &none, u64::MAX).unwrap();
+        let read = read_one(&mut store, "claude", &path, 5, &none, u64::MAX).unwrap();
         assert!(read > 0);
         assert_eq!(
-            read_one(&mut store, Kind::Claude, &path, 5, &none, u64::MAX).unwrap(),
+            read_one(&mut store, "claude", &path, 5, &none, u64::MAX).unwrap(),
             0
         );
         let hits = store.transcript_search("migrations folder", 5).unwrap();
@@ -310,10 +341,22 @@ mod tests {
         let chat = dir.join("chat-1.jsonl");
         std::fs::copy(&path, &chat).unwrap();
         assert_eq!(
-            read_one(&mut store, Kind::Claude, &chat, 5, &own, u64::MAX).unwrap(),
+            read_one(&mut store, "claude", &chat, 5, &own, u64::MAX).unwrap(),
             0
         );
         assert_eq!(store.transcript_search("migrations folder", 5).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn grok_names_a_folder_by_its_letters_and_digits() {
+        assert_eq!(
+            grok_folder(Path::new(r"C:\Users\me\AppData\Local\Vults\chat")),
+            "C-Users-me-AppData-Local-Vults-chat"
+        );
+        assert_eq!(
+            grok_folder(Path::new("/home/me/.local/share/vults/chat")),
+            "home-me-local-share-vults-chat"
+        );
     }
 }

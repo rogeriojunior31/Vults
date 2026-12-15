@@ -406,12 +406,13 @@ pub struct MemoryCaps {
 pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
     let read = match id {
         // `app/src/session_transcript.rs` reads both today, for `@session`; OpenCode's database is
-        // read by `transcript_opencode` (2.5.1's session tables).
-        "claude" | "codex" | "opencode" => MemoryRead::Transcript,
+        // read by `transcript_opencode` (2.5.1's session tables), Hermes' `state.db` by
+        // `transcript_hermes` (0.22.5).
+        "claude" | "codex" | "grok" | "opencode" | "hermes" => MemoryRead::Transcript,
         // Their recorded sessions (tests/fixtures) carry the prompt's text.
         "qwen" | "copilot" | "kimi" => MemoryRead::Events,
-        // Not recorded with the prompt's text, or no prompt event at all (Cursor, Hermes).
-        "antigravity" | "hermes" | "cursor" | "droid" | "grok" | "gemini" => MemoryRead::No,
+        // Not recorded with the prompt's text, or no prompt event at all (Cursor).
+        "antigravity" | "cursor" | "droid" | "gemini" => MemoryRead::No,
         _ => return None,
     };
     Some(MemoryCaps {

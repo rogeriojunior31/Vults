@@ -124,8 +124,8 @@ apart. Sessions kept before Vults knew this were marked once, all their agent's 
 items drawn from them, since where the read fell is no longer known. Zeca's own chat conversations are not read
 again: the journal already has them.
 
-For now it reads Claude Code's, Codex's and OpenCode's sessions whole (OpenCode's from its
-database, read-only, its session tables only). For Qwen Code, Copilot CLI and Kimi Code,
+For now it reads Claude Code's, Codex's, Grok Build's, OpenCode's and Hermes Agent's sessions
+whole (OpenCode's and Hermes Agent's from their databases, read-only, their session tables only). For Qwen Code, Copilot CLI and Kimi Code,
 which leave no transcript Vults reads, it keeps what you typed, as their hooks relay each prompt;
 not their answers. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a

@@ -44,13 +44,13 @@ What the deep memory reads of each agent's sessions and how it reaches them (doc
 | `codex` | Codex | transcript | yes | start and prompt |
 | `antigravity` | Antigravity | - | - | - |
 | `opencode` | OpenCode | transcript | - | - |
-| `hermes` | Hermes Agent | - | - | - |
+| `hermes` | Hermes Agent | transcript | - | - |
 | `qwen` | Qwen Code | events | - | - |
 | `copilot` | Copilot CLI | events | - | - |
 | `cursor` | Cursor | - | - | - |
 | `droid` | Factory Droid | - | - | - |
 | `kimi` | Kimi Code | events | - | - |
-| `grok` | Grok Build | - | - | - |
+| `grok` | Grok Build | transcript | - | - |
 
 ## Surface Capabilities
 
