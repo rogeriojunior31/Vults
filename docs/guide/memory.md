@@ -113,6 +113,33 @@ its own config, so it does not get them.
 
 ## Deep memory (Labs)
 
+### What it reads, keeps and gives
+
+Each part is a switch of its own, off until you turn it on, and all of them need Zeca's memory on.
+
+| Switch | What it reads | What it keeps | What it gives or sends |
+|---|---|---|---|
+| **Labs → Deep memory** | What you and your agents said in their sessions, on this computer and in a WSL distro you turned on: words only, never a tool's output | Each message in `vults.sqlite`, secrets redacted, 90 days; an agent's words after its session read outside content kept apart, never found | Nothing by itself. Zeca's recall may put a passage beside your message to the chat's provider; the Nest's search shows them to you |
+| **Labs → Deep memory digest** | The part of a session not read yet, once it has been quiet half an hour (sessions active in the last 7 days) | Items, each with the session it came from; a replaced or closed one keeps its reason | That part, secrets redacted, to your Claude Code's smallest model: 20 calls a day at most, through the network gate |
+| **Labs → Deep memory for your agents** | Nothing new | Which item was given to which agent, half a year | Items and messages to an agent that asks the `vults-memory` server, which then go to that agent's own model |
+| **Labs → Deep memory at each prompt** | The prompt a Claude Code or Codex hook relays, to find what it is about | The same notes | A few items when a session starts and as a prompt is sent, each once a session |
+| **Memory → Recall by meaning** | The items' text | A vector for each item, dropped when its text changes | Only to an Ollama on `127.0.0.1` |
+
+Whatever an agent is given is marked as records, not instructions. Nothing said after a session
+read outside content is given, nor an item that reads as instructions, holds a key or would lower
+your agents' guard. The memory never answers a permission.
+
+To turn a part off, turn its switch off: it stops at its next step. With **Deep memory for your
+agents** off, the server answers that the memory is not shared, and its entry stays in the agent's
+file until **Review removal…** takes it out. With **Deep memory at each prompt** off, or one agent
+off under **The deep memory for each agent**, the hooks give nothing. What was kept stays until its
+days run out, with the switch off too (messages 90 days, the notes of what was given half a year),
+or until you clear it: **Drop** takes one item out of recall, and
+[**Clear history**](activity.md#the-history) removes the index, the items, their vectors and the
+notes. The items themselves have no end date: drop the ones you no longer want.
+
+### How it works
+
 **Settings → Labs → Deep memory** goes further than the journal: with Zeca's memory on, every ten
 minutes the app reads what you and your agents said in their sessions on this computer, from the
 agents' own transcripts, into a local index in `vults.sqlite`. Only the words are read (no tool

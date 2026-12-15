@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 4eee2eb57346 -->
+<!-- source: 5799104f0de5 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -133,6 +133,38 @@ roda e apaga quando fecha, e as chamadas do diário leem o `vults.sqlite` sem nu
 <a id="deep-memory-labs"></a>
 
 ## Memória profunda (Labs)
+
+<a id="what-it-reads-keeps-and-gives"></a>
+
+### O que ela lê, guarda e entrega
+
+Cada parte é um interruptor próprio, desligado até você ligar, e todas precisam da memória do Zeca
+ligada.
+
+| Interruptor | O que lê | O que guarda | O que entrega ou envia |
+|---|---|---|---|
+| **Labs → Deep memory** | O que você e os seus agentes disseram nas sessões, neste computador e numa distro WSL que você ligou: só as palavras, nunca a saída de uma ferramenta | Cada mensagem no `vults.sqlite`, com os segredos ocultos, por 90 dias; as falas de um agente depois que a sessão leu conteúdo de fora ficam à parte e nunca são encontradas | Nada por conta própria. O recall do Zeca pode pôr um trecho junto da sua mensagem para o provedor do chat; a busca do Nest os mostra para você |
+| **Labs → Deep memory digest** | A parte de uma sessão ainda não lida, depois que ela ficou meia hora quieta (sessões ativas nos últimos 7 dias) | Itens, cada um com a sessão de onde veio; um substituído ou fechado guarda o motivo | Essa parte, com os segredos ocultos, para o menor modelo do seu Claude Code: no máximo 20 chamadas por dia, pelo portão de rede |
+| **Labs → Deep memory for your agents** | Nada novo | Qual item foi entregue a qual agente, por meio ano | Itens e mensagens para um agente que pergunta ao servidor `vults-memory`, que depois vão para o modelo desse agente |
+| **Labs → Deep memory at each prompt** | O prompt que um hook do Claude Code ou do Codex repassa, para achar do que ele trata | As mesmas notas | Alguns itens quando uma sessão começa e quando um prompt é enviado, cada um uma vez por sessão |
+| **Memory → Recall by meaning** | O texto dos itens | Um vetor para cada item, descartado quando o texto muda | Só para um Ollama em `127.0.0.1` |
+
+O que um agente recebe vai marcado como registro, não como instrução. Nada dito depois que uma
+sessão leu conteúdo de fora é entregue, nem um item que soa como instrução, que contém uma chave ou
+que baixaria a guarda dos seus agentes. A memória nunca responde uma permissão.
+
+Para desligar uma parte, desligue o interruptor dela: ela para no próximo passo. Com **Deep memory
+for your agents** desligado, o servidor responde que a memória não está compartilhada, e a entrada
+dele fica no arquivo do agente até **Review removal…** tirá-la. Com **Deep memory at each prompt**
+desligado, ou um agente desligado em **The deep memory for each agent**, os hooks não entregam nada.
+O que foi guardado fica até os dias dele acabarem, também com o interruptor desligado (mensagens 90
+dias, as notas do que foi entregue meio ano), ou até você limpar: **Descartar** tira um item do
+recall, e [**Clear history**](activity.md#the-history) apaga o índice, os itens, os vetores deles e
+as notas. Os itens em si não têm data para acabar: descarte os que você não quer mais.
+
+<a id="how-it-works"></a>
+
+### Como funciona
 
 **Settings → Labs → Deep memory** vai além do diário: com a memória do Zeca ligada, a cada dez
 minutos o app lê o que você e os seus agentes disseram nas sessões deste computador, das

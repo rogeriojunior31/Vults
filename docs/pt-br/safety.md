@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 895cd114c53b -->
+<!-- source: fe6d6aa27ddb -->
 
 O que o Vults promete:
 
@@ -102,6 +102,18 @@ O que o Vults promete:
   Zeca leva a data e a hora e uma linha para cada sessão (agente, projeto, estado, o passo dela com
   os segredos redigidos), nunca o comando de um card. Com a memória ligada, o que o Zeca lembra
   entra quando uma conversa começa, e até 3 trechos lembrados vão com cada mensagem.
+- **A memória profunda só lê as sessões dos seus agentes com o Lab dela ligado.** Com a memória do
+  Zeca ligada e **Settings → Labs → Deep memory** ligado, o app lê o que você e os seus agentes
+  disseram nas sessões para o `vults.sqlite`, com os segredos ocultos, por 90 dias; o que um agente
+  disse depois que a sessão leu a web ou uma ferramenta MCP fica à parte e nunca é entregue. As
+  palavras dela só saem deste computador de três jeitos, cada um atrás do próprio interruptor: uma
+  parte de uma sessão quieta para o menor modelo do seu Claude Code no resumo (20 por dia, pelo
+  portão), um trecho lembrado junto da sua mensagem para o provedor do chat, e um item para um dos
+  seus agentes que pergunta ao servidor só de leitura dela ou cujo hook o recebe num prompt, marcado
+  como registro. Um item que soa como instrução, contém uma chave ou baixaria a guarda dos seus
+  agentes nunca é guardado da resposta de um modelo nem entregue; a memória nunca responde uma
+  permissão. Veja [o que ela lê, guarda e entrega](guide/memory.md#what-it-reads-keeps-and-gives),
+  e como desligar e limpar cada parte.
 - **A voz do Chat grava apenas na memória.** A voz do Chat fica desligada até você baixar um
   modelo; depois o mic grava só na memória enquanto o botão dele está vermelho (no máximo um minuto), e
   o whisper.cpp transcreve neste computador. O áudio do Chat e do ditado nunca é salvo nem enviado para lugar nenhum.
@@ -141,7 +153,7 @@ O que o Vults promete:
 - **O que o app pede por conta própria passa por um portão só.** Uma requisição feita sem um
   clique naquele momento (a verificação de um conector, a leitura de uso do Codex, os cards e as
   respostas de um telefone pareado, as ferramentas da web, o resumo do diário, as sugestões de
-  memória, o sono do Zeca e as execuções das tarefas agendadas) pergunta antes ao portão de rede do app: só um recurso que você ligou,
+  memória, o resumo da memória profunda, o sono do Zeca e as execuções das tarefas agendadas) pergunta antes ao portão de rede do app: só um recurso que você ligou,
   cada um com o próprio limite diário (veja a tabela), cada requisição guardada como uma linha no
   `vults.sqlite` (quando, qual recurso, se respondeu; 30 dias). Um conector que passa do limite
   espera e diz isso em Settings → Repositories and issues.
@@ -225,8 +237,9 @@ acesso ao app.
 | Catálogo público de preços dos modelos | O app, a cada 15 minutos ou quando você escolhe atualizar os preços | **Settings → Usage and budget → Automatic model prices**, independente e desligado por padrão; endereço fixo `https://models.dev/api.json`, requisições condicionais, sem credenciais/dados de sessão, proxies ou redirecionamentos, limite de 16 MiB e 120 requisições por dia. O cache expira após 24 horas. Estimativas pelos preços atuais de API padrão são separadas do gasto nativo e das cobranças da assinatura | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | Pacotes de skills da comunidade | Você, a cada **Instalar** ou **Atualizar** em **Pacotes de skills** no Nest | Um clique por vez, então sem interruptor; um `GET raw.githubusercontent.com/<repo>/<commit fixado>/<arquivo>` por arquivo, cada um conferido contra o SHA-256 dele antes de qualquer coisa ser guardada, sem credenciais, proxies ou redirecionamentos, 64 KiB por arquivo e 100 requisições por dia. Só texto é guardado (`SKILL.md`, as referências `.md` dele, a licença e o NOTICE) | `app/src/skill_library.rs`, `crates/chat/src/skill_packs.rs` |
 | Um dia passado do diário do Zeca resumido (**Settings → Memory → A summary of each day**, desligado até você ligar) | O app, numa passada de hora em hora: cada dia passado sem resumo desde que você ligou, até 3 por passada; pelo portão de rede (8 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações | `crates/chat/src/summary.rs`, `app/src/journal.rs` |
+| O resumo de uma sessão quieta pela memória profunda (**Settings → Labs → Deep memory digest**, desligado até você ligar) | O app, depois da passada do índice, para uma sessão quieta há meia hora e ativa nos últimos 7 dias; pelo portão de rede (20 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; a parte ainda não lida, com os segredos ocultos | `crates/zeca/src/digest.rs`, `app/src/memory_digest.rs` |
 | O título de uma conversa (**Settings → Chat → Name conversations with a model**, desligado até você ligar) | O app, depois da primeira resposta de uma conversa no Claude Code, no Codex ou pela API, e você com *Name again*; pelo portão de rede (40 por dia). Só pelo motor com que a conversa já fala: as palavras dela não vão para nenhum lugar novo | O motor da conversa, lendo a primeira mensagem e a resposta (1.500 caracteres cada): o `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o seu `codex`, só leitura, sem hooks nem servidores MCP, sem ficar entre as sessões dele; ou o provedor e o modelo da API, com a chave do chaveiro | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
-| Um embedding de um resumo do diário ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um, e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
+| Um embedding de um resumo do diário, de um item da memória profunda ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um e, com a **Deep memory** ligada, até 200 itens sem um; e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
 | A execução de uma tarefa agendada (**Settings → Tarefas agendadas → Execuções agendadas**, desligado até você ligar) | O app, no horário da tarefa; ou você, com **Executar agora** | O prompt da tarefa vai para o próprio motor do Zeca ou do especialista (a CLI dele ou o provedor de API), como se você o enviasse pela janela do especialista, com o acesso dele limitado como [Tarefas agendadas](guide/scheduled-tasks.md#what-a-run-may-do-without-you) explica; pelo portão de rede (48 execuções por dia), cada execução no rastro; **Executar agora** é o seu clique e não precisa de chave | `app/src/routines.rs`, `app/src/chat.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |

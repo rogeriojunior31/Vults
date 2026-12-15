@@ -275,7 +275,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 |---|---|---|---|---|---|
 | `MEM-50` | Sleep promotes: an item that keeps being confirmed or used becomes a proposal for the roost's file; an item against a curated fact becomes a replace proposal | `app/src/sleep.rs` | M | `MEM-33` | A proposal names its items; nothing is written without the click |
 | `MEM-51` | What the user keeps asking for becomes a skill proposal in the library | `app/src/`, `crates/store/src/skills.rs` | M | `MEM-22` | Decide first |
-| `MEM-52` | The guide and the safety page: what is read, what is kept, what an agent is given, how to turn each off and clear it | `docs/guide/`, `docs/safety.md`, `docs/pt-br/` | M | `MEM-30` | Both languages, marks set |
+| `MEM-52` | The guide and the safety page: what is read, what is kept, what an agent is given, how to turn each off and clear it. Done: the guide's *What it reads, keeps and gives* (a row per switch, turning off and clearing), the safety page's promise and the digest's row in its requests; the index's 90 days and the use notes' half year now run out with the Lab off too | `docs/guide/`, `docs/safety.md`, `docs/pt-br/` | M | `MEM-30` | Both languages, marks set |
 | `ACC-MEM` | One live turn per agent: a fact said to one agent is found by another, by pull and, where it has it, by push | the running app | S each | `MEM-32` | Recorded in the PR, agent by agent |
 
 ## 6. Order, and what each phase gives the user
