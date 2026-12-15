@@ -639,6 +639,7 @@ pub fn capabilities_markdown() -> String {
         let push = match m.push {
             MemoryPush::StartAndPrompt => "start and prompt",
             MemoryPush::Start => "start",
+            MemoryPush::Prompt => "prompt",
             MemoryPush::No => "-",
         };
         out.push_str(&format!(

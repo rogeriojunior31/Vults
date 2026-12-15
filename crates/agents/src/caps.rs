@@ -385,6 +385,8 @@ pub enum MemoryPush {
     StartAndPrompt,
     /// Only at session start.
     Start,
+    /// Only at each prompt.
+    Prompt,
     No,
 }
 
@@ -425,10 +427,12 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
         pull: matches!(id, "claude" | "codex"),
         // Each quoted the items its hook gave at a session's start, and at a prompt (`claude -p`,
         // `codex exec` with the user's own trusted hooks), 2026-12-15.
-        push: if matches!(id, "claude" | "codex") {
-            MemoryPush::StartAndPrompt
-        } else {
-            MemoryPush::No
+        // Antigravity (`agy -p`) and OpenCode 2 (`opencode run`) quoted an item given at the
+        // prompt, 2026-12-15; Hermes' hook is proved only through its plugin loader, not a turn.
+        push: match id {
+            "claude" | "codex" => MemoryPush::StartAndPrompt,
+            "antigravity" | "opencode" => MemoryPush::Prompt,
+            _ => MemoryPush::No,
         },
     })
 }

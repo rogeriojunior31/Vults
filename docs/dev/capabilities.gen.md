@@ -42,8 +42,8 @@ What the deep memory reads of each agent's sessions and how it reaches them (doc
 |---|---|---|---|---|
 | `claude` | Claude Code | transcript | yes | start and prompt |
 | `codex` | Codex | transcript | yes | start and prompt |
-| `antigravity` | Antigravity | transcript | - | - |
-| `opencode` | OpenCode | transcript | - | - |
+| `antigravity` | Antigravity | transcript | - | prompt |
+| `opencode` | OpenCode | transcript | - | prompt |
 | `hermes` | Hermes Agent | transcript | - | - |
 | `qwen` | Qwen Code | transcript | - | - |
 | `copilot` | Copilot CLI | transcript | - | - |
