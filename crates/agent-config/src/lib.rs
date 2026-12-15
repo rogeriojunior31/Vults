@@ -776,10 +776,11 @@ mod tests {
         assert_eq!(read_json(&other).unwrap(), json!({ "model": "opus" }));
         assert_eq!(temps_beside(&path), Vec::<String>::new());
 
-        // Shorter than before: cut to its own length, no old tail left.
+        // Shorter than before: cut to its own length, no old tail left. The file had no final
+        // newline, and its own end is kept (`faithful`).
         let plan = preview(&path, |_| json!({})).unwrap();
         apply(&path, &plan.fingerprint, |_| json!({}), SystemTime::now()).unwrap();
-        assert_eq!(std::fs::read(&other).unwrap(), b"{}\n");
+        assert_eq!(std::fs::read(&other).unwrap(), b"{}");
     }
 
     /// A Windows editor's file: its BOM and CRLF come back, and the diff shows only our key.
