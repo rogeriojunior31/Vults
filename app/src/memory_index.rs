@@ -1,17 +1,19 @@
 //! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): now and then, what was said in
-//! Claude Code's, Codex's, Grok Build's and Antigravity's sessions on this computer is read from their transcripts, and
-//! OpenCode's and Hermes Agent's from their databases, from where the last pass left each one,
-//! into the store (`vults_store::transcripts`, which redacts). Local files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
-//! memory and the *Deep memory* lab are both on.
+//! this computer's sessions (`vults_agents::memory_source`: the transcripts of Claude Code, Codex,
+//! Grok Build and Antigravity, the databases of OpenCode and Hermes Agent) is read from where the
+//! last pass left each one, into the store (`vults_store::transcripts`, which redacts). A
+//! connected WSL distro's are read by its bridge with the same readers (protocol 16), redacted
+//! there, and kept under that machine. Local files and the bridge's stdio only, no request and no
+//! model: nothing here needs the network gate. Off unless Zeca's memory and the *Deep memory* lab
+//! are both on.
 
-use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::AppHandle;
+use vults_agents::memory_source::{self, Found};
 use vults_agents::transcript;
 use vults_agents::transcript_db::{self, SessionDb};
-use vults_agents::usage_scan::{self, Kind};
 
 use vults_protocol::MachineId;
 use vults_store::transcripts::{KEEP_DAYS, Role, Said, Session, Source};
@@ -36,6 +38,17 @@ pub fn start(app: AppHandle) {
                     Ok(Err(e)) => tracing::warn!(error = %e, "memory index"),
                     _ => {}
                 }
+                // Each distro turned on and connected now (with its Lab on): none is started for this.
+                let distros = crate::machines::usage::connected(&app);
+                if !distros.is_empty() {
+                    let runtime = tokio::runtime::Handle::current();
+                    let read = tauri::async_runtime::spawn_blocking(move || distros_pass(&runtime, distros));
+                    match read.await {
+                        Ok(Ok(true)) => wait = BEHIND,
+                        Ok(Err(e)) => tracing::warn!(error = %e, "memory index: distros"),
+                        _ => {}
+                    }
+                }
                 // After the index's pass, never beside it: the digest reads what it wrote, and
                 // waits for a first read to finish so it digests the newest sessions first.
                 if wait == EVERY {
@@ -57,7 +70,7 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// One pass: prune, then read each transcript touched inside the kept days, newest first. True
+/// One pass: prune, then read each session touched inside the kept days, newest first. True
 /// when it stopped at its budget with more to read.
 fn pass() -> Result<bool, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
@@ -65,63 +78,126 @@ fn pass() -> Result<bool, String> {
     store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
     let own = store.chat_sessions().map_err(|e| e.to_string())?;
     repair_once(&mut store);
-    let dirs = crate::paths::agent_dirs();
-    let chat = grok_folder(&crate::paths::chat_dir());
-    // Grok's sessions run by the chat (or its model list) live under the chat's folder; a deleted
-    // conversation's are no longer in `own`.
-    let grok = transcript::grok_logs(&dirs)
-        .into_iter()
-        .filter(move |p| {
-            !p.ancestors()
-                .nth(3)
-                .and_then(|d| d.file_name())
-                .is_some_and(|f| f.to_string_lossy().trim_start_matches('-').starts_with(&chat))
-        })
-        .map(|p| ("grok", p));
-    let chat_dir = crate::paths::chat_dir();
-    let agy_folders = vults_agents::transcript_agy::workspaces(&dirs);
-    let agy = vults_agents::transcript_agy::logs(&dirs).into_iter().filter(|p| {
-        let folder = transcript::session_id("antigravity", p).and_then(|id| agy_folders.get(&id));
-        !folder.is_some_and(|f| Path::new(f).starts_with(&chat_dir))
-    });
-    let mut logs: Vec<(i64, &'static str, std::path::PathBuf)> = usage_scan::machine_logs(&dirs)
-        .into_iter()
-        .map(|(kind, p)| (agent_of(kind), p))
-        .chain(grok)
-        .chain(agy.map(|p| ("antigravity", p)))
-        .filter_map(|(agent, path)| {
-            // A transcript untouched since the cutoff would only bring back words the prune
-            // just dropped.
-            let modified = modified_ms(&path)?;
-            (modified >= cutoff).then_some((modified, agent, path))
-        })
-        .collect();
-    logs.sort_by_key(|l| std::cmp::Reverse(l.0));
+    let (dirs, data_home) = (crate::paths::agent_dirs(), crate::paths::agent_data_home());
+    let here = MachineId::local();
     let mut budget = PASS_BYTES;
-    for (modified, agent, path) in logs {
+    // A session untouched since the cutoff would only bring back words the prune just dropped.
+    for found in memory_source::list(&dirs, &data_home, cutoff, Some(&crate::paths::chat_dir())) {
         if budget == 0 {
             return Ok(true);
         }
-        // Its transcript lines carry no folder; its prompt history does.
-        let root = transcript::session_id(agent, &path)
-            .filter(|_| agent == "antigravity")
-            .and_then(|id| agy_folders.get(&id).cloned())
-            .unwrap_or_default();
-        match read_one(&mut store, agent, &path, modified, &own, budget, root) {
-            Ok(read) => budget = budget.saturating_sub(read),
-            // One unreadable file is passed over, not the end of the pass.
-            Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
+        if own.contains(&found.session) {
+            continue;
         }
-    }
-    for db in databases() {
-        match read_db(&mut store, db.as_ref(), cutoff, &own, budget) {
-            Ok(0) => return Ok(true),
-            Ok(left) => budget = left,
-            Err(e) => tracing::debug!(error = %e, agent = db.agent(), "memory index"),
+        let mut read = |cursor| {
+            let (agent, session, path) = (&found.agent, &found.session, &found.path);
+            memory_source::read(
+                &dirs,
+                &data_home,
+                agent,
+                session,
+                path,
+                cursor,
+                CHUNK,
+                DB_MESSAGES,
+            )
+        };
+        match read_found(&mut store, &here, &found, budget, &mut read) {
+            Ok(used) => budget = budget.saturating_sub(used),
+            // One unreadable session is passed over, not the end of the pass.
+            Err(e) => tracing::debug!(error = %e, agent = %found.agent, "memory index"),
         }
     }
     Ok(false)
 }
+
+/// How long one pass may spend on one distro: a slow or busy bridge is gone on with next pass.
+const DISTRO_PASS: Duration = Duration::from_secs(90);
+
+/// One pass over the connected distros' sessions, read there by each bridge (the same readers,
+/// redacted before they cross) and kept under that machine. True when it stopped at its budget
+/// with more to read.
+fn distros_pass(
+    runtime: &tokio::runtime::Handle,
+    distros: Vec<crate::machines::usage::Connected>,
+) -> Result<bool, String> {
+    let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
+    let cutoff = now_ms() - KEEP_DAYS * DAY_MS;
+    let own = store.chat_sessions().map_err(|e| e.to_string())?;
+    let mut budget = PASS_BYTES;
+    for distro in distros {
+        let until = std::time::Instant::now() + DISTRO_PASS;
+        let listed = runtime.block_on(crate::machines::usage::memory_sessions(&distro.requests, cutoff));
+        // An older bridge has no `memory.*` (it is replaced on its next start), or it is busy.
+        let listed = match listed {
+            Ok(listed) => listed,
+            Err(e) => {
+                tracing::debug!(machine = %distro.machine, error = e.code(), "memory index: a distro");
+                continue;
+            }
+        };
+        for s in listed.sessions {
+            if budget == 0 {
+                return Ok(true);
+            }
+            if own.contains(&s.session) || std::time::Instant::now() >= until {
+                continue;
+            }
+            let found = Found {
+                agent: s.agent,
+                session: s.session,
+                path: s.path,
+                modified_ms: s.modified_ms,
+                root: s.root,
+            };
+            let mut read = |cursor| {
+                let at = vults_protocol::bridge::ops::MemoryAt {
+                    agent: found.agent.clone(),
+                    session: found.session.clone(),
+                    path: found.path.clone(),
+                    cursor,
+                };
+                let step = runtime
+                    .block_on(crate::machines::usage::memory_read(&distro.requests, &at))
+                    .map_err(|e| e.code().to_string())?;
+                Ok(from_wire(step))
+            };
+            match read_found(&mut store, &distro.machine, &found, budget, &mut read) {
+                Ok(used) => budget = budget.saturating_sub(used),
+                Err(e) => {
+                    tracing::debug!(machine = %distro.machine, error = %e, "memory index: a distro's session")
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn from_wire(step: vults_protocol::bridge::ops::MemoryStep) -> memory_source::Read {
+    memory_source::Read {
+        messages: step
+            .messages
+            .into_iter()
+            .map(|m| transcript::Message {
+                role: if m.user {
+                    transcript::Role::User
+                } else {
+                    transcript::Role::Agent
+                },
+                text: m.text,
+                ms: m.ms,
+                outside: m.outside,
+            })
+            .collect(),
+        next: step.next,
+        outside: step.outside,
+        cwd: step.cwd,
+    }
+}
+
+/// Most bytes of a transcript, and messages of a database, one read of this computer's takes.
+const CHUNK: u64 = vults_agents::usage_scan::CHUNK;
+const DB_MESSAGES: usize = 200;
 
 /// The session databases of this computer's agents that exist, opened read-only.
 fn databases() -> Vec<Box<dyn SessionDb>> {
@@ -163,128 +239,32 @@ fn repair_once(store: &mut vults_store::Store) {
     }
 }
 
-/// A database's main sessions updated since `cutoff`, newest first, each from its cursor (its last
-/// message read). A message counts as its text's bytes against `budget`; returns what is left.
-fn read_db(
+/// Reads one session from its cursor, by `read`, as far as `budget` allows, into the store under
+/// `machine`. Returns what it used of the budget: a transcript's bytes, a database's text.
+pub(crate) fn read_found(
     store: &mut vults_store::Store,
-    db: &dyn SessionDb,
-    cutoff: i64,
-    own: &HashSet<String>,
-    mut budget: u64,
-) -> Result<u64, String> {
-    const SESSIONS: usize = 500;
-    const MESSAGES: usize = 200;
-    let here = MachineId::local();
-    for s in db.sessions(cutoff, SESSIONS)? {
-        if own.contains(&s.id) {
-            continue;
-        }
-        let session = Session {
-            machine: here.clone(),
-            agent: db.agent().into(),
-            session: s.id,
-            root: s.cwd,
-            path: String::new(),
-            source: Source::Reader,
-        };
-        // The store marks an agent's words after an earlier outside read itself.
-        let mut after = store
-            .transcript_offset(&here, db.agent(), &session.session)
-            .map_err(|e| e.to_string())?
-            .unwrap_or(0);
-        loop {
-            if budget == 0 {
-                return Ok(0);
-            }
-            let step = db.step(&session.session, after, MESSAGES, false)?;
-            if step.next == after {
-                break;
-            }
-            let said: Vec<Said> = step
-                .messages
-                .into_iter()
-                .map(|m| Said {
-                    role: match m.role {
-                        transcript::Role::User => Role::User,
-                        transcript::Role::Agent => Role::Agent,
-                    },
-                    text: m.text,
-                    ms: m.ms.unwrap_or(s.updated_ms),
-                    outside: m.outside,
-                })
-                .collect();
-            let bytes: usize = said.iter().map(|m| m.text.len()).sum();
-            budget = budget.saturating_sub(u64::try_from(bytes.max(1)).unwrap_or(u64::MAX));
-            store
-                .transcript_append(&session, &said, step.next, step.outside, s.updated_ms)
-                .map_err(|e| e.to_string())?;
-            after = step.next;
-        }
-    }
-    Ok(budget)
-}
-
-fn modified_ms(path: &Path) -> Option<i64> {
-    let at = std::fs::metadata(path).ok()?.modified().ok()?;
-    let ms = at.duration_since(UNIX_EPOCH).ok()?.as_millis();
-    i64::try_from(ms).ok()
-}
-
-/// Reads one transcript from its cursor, as far as `budget` allows. Returns the bytes read.
-/// The folder name Grok keeps a working folder's sessions under: each run of other characters
-/// than letters and digits becomes one `-` (compared without a leading or trailing one).
-fn grok_folder(dir: &Path) -> String {
-    let mut out = String::new();
-    for c in dir.to_string_lossy().chars() {
-        if c.is_ascii_alphanumeric() {
-            out.push(c);
-        } else if !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    out.trim_matches('-').to_owned()
-}
-
-fn agent_of(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Claude => "claude",
-        Kind::Codex => "codex",
-    }
-}
-
-fn read_one(
-    store: &mut vults_store::Store,
-    agent: &str,
-    path: &Path,
-    modified: i64,
-    own: &HashSet<String>,
+    machine: &MachineId,
+    found: &Found,
     budget: u64,
-    root: String,
+    read: &mut dyn FnMut(u64) -> Result<memory_source::Read, String>,
 ) -> Result<u64, String> {
-    let Some(id) = transcript::session_id(agent, path) else {
-        return Ok(0);
-    };
-    if own.contains(&id) {
-        return Ok(0);
-    }
-    let here = MachineId::local();
-    let mut offset = store
-        .transcript_offset(&here, agent, &id)
+    let mut cursor = store
+        .transcript_offset(machine, &found.agent, &found.session)
         .map_err(|e| e.to_string())?
         .unwrap_or(0);
     let mut session = Session {
-        machine: here,
-        agent: agent.to_owned(),
-        session: id,
-        root,
-        path: path.to_string_lossy().into_owned(),
+        machine: machine.clone(),
+        agent: found.agent.clone(),
+        session: found.session.clone(),
+        root: found.root.clone(),
+        path: found.path.clone(),
         source: Source::Reader,
     };
-    let mut read = 0;
+    let mut used = 0;
     loop {
-        let step = transcript::step(agent, path, offset).map_err(|e| e.to_string())?;
-        if step.next == offset {
-            return Ok(read);
+        let step = read(cursor)?;
+        if step.next == cursor {
+            return Ok(used);
         }
         if let Some(cwd) = step.cwd {
             session.root = cwd;
@@ -298,20 +278,35 @@ fn read_one(
                     transcript::Role::Agent => Role::Agent,
                 },
                 text: m.text,
-                // A line with no time is as old as the file's last change.
-                ms: m.ms.unwrap_or(modified),
+                // A line with no time is as old as the session's last change.
+                ms: m.ms.unwrap_or(found.modified_ms),
                 outside: m.outside,
             })
             .collect();
+        let text: usize = said.iter().map(|m| m.text.len()).sum();
+        // The store marks an agent's words after an earlier outside read itself.
         store
-            .transcript_append(&session, &said, step.next, step.outside, modified)
+            .transcript_append(&session, &said, step.next, step.outside, found.modified_ms)
             .map_err(|e| e.to_string())?;
-        read += step.next.abs_diff(offset);
-        offset = step.next;
-        if read >= budget {
-            return Ok(read);
+        used += if found.path.is_empty() {
+            u64::try_from(text.max(1)).unwrap_or(u64::MAX)
+        } else {
+            step.next.abs_diff(cursor)
+        };
+        cursor = step.next;
+        if used >= budget {
+            return Ok(used);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn the_bridge_cuts_a_message_where_the_store_does() {
+    assert_eq!(
+        vults_protocol::bridge::ops::MAX_MEMORY_TEXT,
+        vults_store::transcripts::MAX_TEXT
+    );
 }
 
 #[cfg(test)]
@@ -319,8 +314,18 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
 
+    fn found(agent: &str, session: &str, path: &Path) -> Found {
+        Found {
+            agent: agent.into(),
+            session: session.into(),
+            path: path.to_string_lossy().into_owned(),
+            modified_ms: 5,
+            root: String::new(),
+        }
+    }
+
     #[test]
-    fn a_transcript_is_read_once_and_the_chat_s_own_is_skipped() {
+    fn a_transcript_is_read_once_from_its_cursor() {
         let dir = std::env::temp_dir().join(format!("vults-memory-index-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -336,12 +341,22 @@ mod tests {
             ),
         )
         .unwrap();
-        let none = HashSet::new();
-        let read = read_one(&mut store, "claude", &path, 5, &none, u64::MAX, String::new()).unwrap();
-        assert!(read > 0);
+        let f = found("claude", "abc-1", &path);
+        let mut read = |cursor| {
+            let step = transcript::step("claude", &path, cursor).map_err(|e| e.to_string())?;
+            Ok(memory_source::Read {
+                messages: step.messages,
+                next: step.next,
+                outside: step.outside,
+                cwd: step.cwd,
+            })
+        };
+        let here = MachineId::local();
+        assert!(read_found(&mut store, &here, &f, u64::MAX, &mut read).unwrap() > 0);
         assert_eq!(
-            read_one(&mut store, "claude", &path, 5, &none, u64::MAX, String::new()).unwrap(),
-            0
+            read_found(&mut store, &here, &f, u64::MAX, &mut read).unwrap(),
+            0,
+            "read once"
         );
         let hits = store.transcript_search("migrations folder", 5).unwrap();
         assert_eq!(hits.len(), 1);
@@ -349,27 +364,54 @@ mod tests {
             (hits[0].session.as_str(), hits[0].root.as_str()),
             ("abc-1", "/w/app")
         );
-
-        let own = HashSet::from(["chat-1".to_string()]);
-        let chat = dir.join("chat-1.jsonl");
-        std::fs::copy(&path, &chat).unwrap();
-        assert_eq!(
-            read_one(&mut store, "claude", &chat, 5, &own, u64::MAX, String::new()).unwrap(),
-            0
-        );
-        assert_eq!(store.transcript_search("migrations folder", 5).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn grok_names_a_folder_by_its_letters_and_digits() {
+    fn a_distro_s_session_is_kept_under_its_machine_from_its_own_cursor() {
+        let dir = std::env::temp_dir().join(format!("vults-memory-index-distro-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut store = vults_store::Store::open(&dir.join("store")).unwrap();
+        let distro: MachineId = "wsl:arch".parse().unwrap();
+        let f = Found {
+            root: "/home/me/w".into(),
+            ..found("opencode", "ses_1", Path::new(""))
+        };
+        let mut asked = Vec::new();
+        let mut read = |cursor: u64| {
+            asked.push(cursor);
+            let messages = if cursor == 0 {
+                vec![transcript::Message {
+                    role: transcript::Role::User,
+                    text: "Bump the distro's toolchain".into(),
+                    ms: Some(7),
+                    outside: false,
+                }]
+            } else {
+                Vec::new()
+            };
+            Ok(memory_source::Read {
+                next: if cursor == 0 { 3 } else { cursor },
+                messages,
+                ..Default::default()
+            })
+        };
+        read_found(&mut store, &distro, &f, u64::MAX, &mut read).unwrap();
+        read_found(&mut store, &distro, &f, u64::MAX, &mut read).unwrap();
+        assert_eq!(asked, [0, 3, 3], "the second pass starts where the first left");
         assert_eq!(
-            grok_folder(Path::new(r"C:\Users\me\AppData\Local\Vults\chat")),
-            "C-Users-me-AppData-Local-Vults-chat"
+            store.transcript_offset(&distro, "opencode", "ses_1").unwrap(),
+            Some(3)
         );
         assert_eq!(
-            grok_folder(Path::new("/home/me/.local/share/vults/chat")),
-            "home-me-local-share-vults-chat"
+            store
+                .transcript_offset(&MachineId::local(), "opencode", "ses_1")
+                .unwrap(),
+            None
         );
+        let hits = store.transcript_search("toolchain", 5).unwrap();
+        assert_eq!((hits.len(), hits[0].root.as_str()), (1, "/home/me/w"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

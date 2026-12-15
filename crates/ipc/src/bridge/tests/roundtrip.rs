@@ -272,6 +272,16 @@ async fn each_kind_of_request_goes_out_by_name_and_version_and_its_answer_comes_
             json!({ "cwd": "/home/ana/site", "conversationId": 7 }),
             json!({ "done": { "deleted": 2 } }),
         ),
+        (
+            ops::MEMORY_SESSIONS,
+            json!({ "since_ms": 5 }),
+            json!({ "sessions": [{ "agent": "claude", "session": "abc-1", "path": "/home/ana/.claude/projects/w/abc-1.jsonl", "modified_ms": 9, "root": "" }], "more": false }),
+        ),
+        (
+            ops::MEMORY_READ,
+            json!({ "agent": "claude", "session": "abc-1", "path": "/home/ana/.claude/projects/w/abc-1.jsonl", "cursor": 0 }),
+            json!({ "messages": [{ "user": true, "text": "Rename the folder", "outside": false }], "next": 80, "outside": false }),
+        ),
     ];
     assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
     let mut numbers = Vec::new();

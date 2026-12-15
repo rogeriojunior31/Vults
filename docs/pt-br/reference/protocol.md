@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: b216c54c5013 -->
+<!-- source: e5e22a88644e -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -306,6 +306,7 @@ caminho nos argumentos é um caminho absoluto da distro. Todo tipo está na vers
 | Sessões | `session.name` (o nome de uma sessão escrito no agente dela), `agy.card` (se um comando do Antigravity vai para um cartão) | 10; `agy.card` 11 |
 | O chat e os poleiros | `skills.list` (as skills do Claude Code da home da distro e de uma pasta: nomes e descrições), `roost.share`, `roost.share.preview`, `roost.share.apply` (o `CLAUDE.md` de um repositório importando o `AGENTS.md` dele, escrito com a impressão digital da prévia que o usuário viu, com o backup em `~/.vults/backups`) | 12 |
 | Codex limpo | `codex.home` (a pasta própria de um Codex limpo em `~/.vults/codex/<scope>/accounts/<account>`, privada, recusada quando tem uma configuração, hooks ou regras; com uma thread conferida ou registrada como dela). Ela não guarda login nenhum: o app o entrega à CLI pela entrada padrão, em memória | 13 |
+| Memória profunda | `memory.sessions`, `memory.read` (o que foi dito nas sessões dos agentes da distro, lido lá pelos próprios leitores do app, cada texto redigido antes de atravessar e cortado em 4000 caracteres; pedido só com a memória do Zeca e o **Deep memory** ligados) | 16 |
 
 Só o `config.apply` e o `questions.apply` escrevem a configuração de um agente, e só o
 `repo.commit`, o `repo.push`, os tipos de worktree e o `roost.share.apply` escrevem num

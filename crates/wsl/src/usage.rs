@@ -24,6 +24,9 @@ use vults_core::{MachineId, SessionKey};
 use vults_protocol::AgentKind;
 use vults_protocol::bridge::{self, ops};
 
+#[path = "memory.rs"]
+mod memory;
+
 /// What the bridge keeps between two asks: the metrics reader's cache (an unchanged log is only
 /// looked at, never read again) and the prices the app sent.
 #[derive(Debug, Default)]
@@ -306,6 +309,8 @@ impl Usage {
             ops::ACCOUNT_CLAUDE,
             ops::USAGE_DBS,
             ops::USAGE_DB,
+            ops::MEMORY_SESSIONS,
+            ops::MEMORY_READ,
         ];
         if !known.contains(&op) {
             return Err(asked);
@@ -334,6 +339,10 @@ impl Usage {
             ok(&dbs(&dirs, &data_home, &args(asked)?))
         } else if op == ops::USAGE_DB {
             ok(&db(&dirs, &data_home, &args(asked)?)?)
+        } else if op == ops::MEMORY_SESSIONS {
+            ok(&memory::sessions(&dirs, &data_home, &args(asked)?))
+        } else if op == ops::MEMORY_READ {
+            ok(&memory::read(&dirs, &data_home, &args(asked)?)?)
         } else {
             // The sign-in: answered and forgotten. No line of the bridge's log says it was read
             // with what, only the app's own trace of the request it then makes.

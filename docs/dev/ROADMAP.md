@@ -216,7 +216,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 ### Raw index (no model)
 
 - [ ] MEM-15 · A reader per remaining agent (Qwen Code, Gemini CLI, Copilot CLI, Cursor, Factory Droid, Kimi Code, none installed here; OpenCode, Hermes Agent, Grok Build and Antigravity done): spike, fixture, reader, row · P2 · S to M each
-- [ ] MEM-16 · A WSL distro's sessions: the bridge reads there and redacted text crosses · P2 · M
+- [x] MEM-16 · A WSL distro's sessions: the bridge reads there and redacted text crosses · P2 · M
 
 ### Items
 

@@ -21,6 +21,11 @@ fn root(dirs: &Dirs) -> PathBuf {
     dirs.home().join(".gemini").join("antigravity-cli")
 }
 
+/// Where its conversations' logs are.
+pub fn brain(dirs: &Dirs) -> PathBuf {
+    root(dirs).join("brain")
+}
+
 fn read_small(path: &Path) -> Option<String> {
     let mut text = String::new();
     std::fs::File::open(path)
@@ -111,7 +116,7 @@ pub(crate) fn subagents_outside(path: &Path, depth: u8) -> bool {
 /// Antigravity's main conversations' logs: a subagent's conversation is read through its
 /// parent's, never as a session of its own.
 pub fn logs(dirs: &Dirs) -> Vec<PathBuf> {
-    let brain = root(dirs).join("brain");
+    let brain = brain(dirs);
     let Ok(entries) = std::fs::read_dir(&brain) else {
         return Vec::new();
     };

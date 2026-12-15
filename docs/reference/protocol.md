@@ -282,6 +282,7 @@ absolute path of the distro. Every kind is at version 1:
 | Sessions | `session.name` (a session's name written to its agent), `agy.card` (whether an Antigravity command goes on a card) | 10; `agy.card` 11 |
 | The chat and roosts | `skills.list` (the Claude Code skills of the distro's home and of a folder: names and descriptions), `roost.share`, `roost.share.preview`, `roost.share.apply` (a repository's `CLAUDE.md` importing its `AGENTS.md`, written with the fingerprint of the preview the user saw, its backup in `~/.vults/backups`) | 12 |
 | Clean Codex | `codex.home` (a clean Codex's own home in `~/.vults/codex/<scope>/accounts/<account>`, private, refused when it holds a config, hooks or rules; with a thread checked or recorded as its own). It holds no sign-in: the app hands that to the CLI on its standard input, in memory | 13 |
+| Deep memory | `memory.sessions`, `memory.read` (what was said in the distro's agent sessions, read by the app's own readers there, each text redacted before it crosses and cut at 4000 characters; asked only with Zeca's memory and **Deep memory** on) | 16 |
 
 Only `config.apply` and `questions.apply` write an agent's configuration, and only `repo.commit`,
 `repo.push`, the worktree kinds and `roost.share.apply` write in a repository: each is sent after

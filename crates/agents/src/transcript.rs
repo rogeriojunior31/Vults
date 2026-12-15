@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::Dirs;
-use crate::usage_scan::{new_lines, time_ms};
+use crate::usage_scan::{CHUNK, new_lines_within, time_ms};
 
 /// How many directory entries the Codex search reads at most.
 const WALK: usize = 20_000;
@@ -126,7 +126,12 @@ pub fn messages(agent: &str, text: &str) -> Vec<Message> {
 /// session a piece at a time, and never again what it read. A line still being written waits for
 /// the next step; a file shorter than `offset` was replaced and is read from its start.
 pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
-    let (lines, next) = new_lines(path, offset)?;
+    step_within(agent, path, offset, CHUNK)
+}
+
+/// [`step`], reading at most `chunk` bytes of the file.
+pub fn step_within(agent: &str, path: &Path, offset: u64, chunk: u64) -> std::io::Result<Step> {
+    let (lines, next) = new_lines_within(path, offset, chunk)?;
     let mut step = Step {
         next,
         ..Step::default()
@@ -354,12 +359,16 @@ fn grok_query(text: &str) -> Option<String> {
     (!said.is_empty()).then(|| said.to_owned())
 }
 
+/// Where Grok Build keeps its projects' transcripts.
+pub fn grok_root(dirs: &Dirs) -> PathBuf {
+    dirs.agent("GROK_HOME", ".grok")
+        .join("agent-host")
+        .join("projects")
+}
+
 /// Grok Build's transcripts: `<grok>/agent-host/projects/<folder>/agent-transcripts/<id>/<id>.jsonl`.
 pub fn grok_logs(dirs: &Dirs) -> Vec<PathBuf> {
-    let root = dirs
-        .agent("GROK_HOME", ".grok")
-        .join("agent-host")
-        .join("projects");
+    let root = grok_root(dirs);
     let dirs_in = |p: PathBuf| -> Vec<PathBuf> {
         std::fs::read_dir(p)
             .map(|d| d.flatten().map(|e| e.path()).collect())

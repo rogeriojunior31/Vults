@@ -22,6 +22,8 @@ mod hermes;
 pub mod install;
 mod kimi;
 pub mod mcp_entry;
+#[cfg(feature = "sqlite")]
+pub mod memory_source;
 pub mod metrics;
 mod opencode;
 mod other;

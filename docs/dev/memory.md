@@ -70,7 +70,7 @@ the tasks named beside it.
 | `D1` | How is an extracted item saved? | On its own, as *observed*: with its source, shown to a model only as untrusted content, removable. The curated facts keep needing a click | `MEM-22`, `MEM-25` |
 | `D2` | How does memory reach a watched agent? | MCP for every agent from the start; the hook's context agent by agent, as each spike proves it, behind a Lab | `MEM-30..45` |
 | `D3` | How long is raw transcript text kept? | 90 days, as the journal. Items stay until replaced, dropped or *Clear history* | `MEM-10` |
-| `D4` | Do sessions in a WSL distro take part? | Yes: the bridge reads there and redacted text crosses, under the same switch. Today only numbers cross | `MEM-16` |
+| `D4` | Do sessions in a WSL distro take part? | Yes: the bridge reads there and redacted text crosses, under the same switch. Today only numbers cross | `MEM-16`. Done: bridge protocol 16 (`memory.sessions`, `memory.read`); `vults_agents::memory_source` lists and reads for the app and the bridge alike; the text is redacted and cut at 4000 characters in the distro; kept under the distro's machine with its own cursors |
 | `D5` | Which model digests? | The one the day summary uses (`claude -p`, the small model, no tools), so no new sign-in or key. A second engine later, by capability | `MEM-23` |
 | `D6` | Does *Clear history* drop the items? | Yes, with the raw index. The git memory stays, as today | `MEM-10`, `MEM-20` |
 

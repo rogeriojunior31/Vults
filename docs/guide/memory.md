@@ -125,7 +125,10 @@ items drawn from them, since where the read fell is no longer known. Zeca's own 
 again: the journal already has them.
 
 For now it reads Claude Code's, Codex's, Antigravity's, Grok Build's, OpenCode's and Hermes Agent's
-sessions whole (OpenCode's and Hermes Agent's from their databases, read-only, their session tables only). For Qwen Code, Copilot CLI and Kimi Code,
+sessions whole (OpenCode's and Hermes Agent's from their databases, read-only, their session tables only).
+A WSL distro turned on in **Settings → Machines** is read too, while it is connected: Vults' bridge
+reads its agents' sessions there the same way, and each message's secrets are redacted inside the
+distro before its text reaches Windows. For Qwen Code, Copilot CLI and Kimi Code,
 which leave no transcript Vults reads, it keeps what you typed, as their hooks relay each prompt;
 not their answers. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a

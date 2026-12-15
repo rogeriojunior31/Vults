@@ -421,8 +421,11 @@ pub use super::checkpoint::{
     REPO_CHECKPOINT_CAPTURE, REPO_CHECKPOINT_DELETE, REPO_CHECKPOINT_DIFF, REPO_CHECKPOINT_RESTORE,
     REPO_CHECKPOINT_SAFETY,
 };
+#[path = "memory.rs"]
+mod memory;
+pub use memory::*;
 /// Every kind this build has.
-pub const ALL: [Op; 53] = [
+pub const ALL: [Op; 55] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -476,6 +479,8 @@ pub const ALL: [Op; 53] = [
     REPO_CHECKPOINT_DIFF,
     REPO_CHECKPOINT_RESTORE,
     REPO_CHECKPOINT_DELETE,
+    MEMORY_SESSIONS,
+    MEMORY_READ,
 ];
 
 /// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
@@ -699,88 +704,11 @@ impl std::fmt::Debug for ClaudeSignIn {
     }
 }
 
-/// [`CLI_VERSIONS`]: command names, each a bare file name ([`is_command_name`]), at most
-/// [`MAX_NAMES`].
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Names {
-    pub names: Vec<String>,
-}
-
-/// Longest version line kept.
-pub const MAX_VERSION: usize = 80;
-
-/// What a [`CLI_VERSIONS`] heard: the first line each CLI printed. A name not here is not on
-/// the `PATH`, failed, or took too long.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Versions {
-    #[serde(default)]
-    pub versions: BTreeMap<String, String>,
-}
-
-/// What a [`MACHINE_DIAG`] read.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Diag {
-    /// Whether the login shell gave its `PATH`.
-    #[serde(default)]
-    pub login: bool,
-    /// The folders commands are looked for in, in order, without the Windows host's.
-    #[serde(default)]
-    pub path: Vec<String>,
-    /// What `git --version` printed; none with no git.
-    #[serde(default)]
-    pub git: Option<String>,
-    /// The kernel's release and the processor, as the hello says them.
-    #[serde(default)]
-    pub kernel: String,
-    #[serde(default)]
-    pub arch: String,
-}
-
-/// Most ports one [`Ports`] may ask about.
-pub const MAX_PORTS: usize = 16;
-
-/// [`NET_LISTENS`].
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Ports {
-    pub ports: Vec<u16>,
-}
-
-/// What a [`NET_LISTENS`] found: the ports of those asked that took a connection.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listening {
-    #[serde(default)]
-    pub open: Vec<u16>,
-}
-
-/// What a [`CHAT_SERVERS`] wrote and how each server is started.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct McpServers {
-    /// The config file, as the distro names it.
-    pub path: String,
-    pub servers: Vec<McpCommand>,
-}
-
-/// One relayed MCP server as a command of the distro: the bridge's own file and the arguments
-/// that name the config and the server in it. No word and no variable.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct McpCommand {
-    pub name: String,
-    pub command: String,
-    pub args: Vec<String>,
-}
-
-/// What a [`FILES_WORDS`] read: no root outside a repository.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Words {
-    /// The repository's root, as the distro names it.
-    #[serde(default)]
-    pub root: Option<String>,
-    /// What the Nest calls the repository.
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub words: Vec<String>,
-}
+#[path = "matrix.rs"]
+mod matrix;
+pub use matrix::{
+    Diag, Listening, MAX_PORTS, MAX_VERSION, McpCommand, McpServers, Names, Ports, Versions, Words,
+};
 
 /// The most bytes of one [`Put`], before base64: a request of 44 KiB, as a chunk of a process's
 /// stream is. Not more: measured on a distro, a frame over 64 KiB written to `wsl.exe` took a
@@ -1124,7 +1052,7 @@ mod tests {
         assert_eq!(
             births.births.get(&842),
             Some(&Some(5120)),
-            "running, with its start time"
+            "running, with its start"
         );
         assert_eq!(births.births.get(&900), Some(&None), "gone");
         assert_eq!(births.births.get(&7), None, "not told: nothing is concluded");
@@ -1194,6 +1122,8 @@ mod tests {
                 ("repo.checkpoint.diff", 1),
                 ("repo.checkpoint.restore", 1),
                 ("repo.checkpoint.delete", 1),
+                ("memory.sessions", 1),
+                ("memory.read", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();

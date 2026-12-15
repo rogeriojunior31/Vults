@@ -38,9 +38,9 @@ pub mod ops;
 /// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
 /// instructions file there (`roost.share.*`); 13 a process started with nothing inherited
 /// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 `account.marks`;
-/// 15 hidden-ref Git checkpoints (`repo.checkpoint.*`). The number is how the app tells a bridge
-/// left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 15;
+/// 15 hidden-ref Git checkpoints (`repo.checkpoint.*`); 16 the deep memory's read of the distro's sessions (`memory.*`).
+/// The number is how the app tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 16;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
