@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 7dae8fe93392 -->
+<!-- source: d5c4e3284e76 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -174,13 +174,7 @@ compartilhada. Com o Lab ligado, a mesma página mostra **Add the deep memory to
 o Claude Code (`~/.claude.json`) e o Codex (`~/.codex/config.toml`), **Review setup…** mostra a
 mudança no arquivo, e **Write the file** a grava com um backup datado ao lado; o resto do arquivo
 mantém o próprio texto. **Review removal…** a retira do mesmo jeito. Reinicie o agente depois da
-mudança.
-
-O servidor não muda nada na memória, mas anota quais itens entregou e a qual agente, como faz o
-chat do Zeca quando o recall dele traz um. No Nest cada item diz quantas vezes foi entregue, e a
-quem por último; a lista conta os itens que nenhum agente recebeu ainda. Um item que ninguém
-recebeu em um mês vem depois dos outros do mesmo tipo no que os agentes leem. Essas anotações
-ficam meio ano, e **Clear history** as apaga. Para adicionar à mão, no Claude Code rode
+mudança. Para adicionar à mão, no Claude Code rode
 `claude mcp add vults-memory -- <caminho do vults> --memory-mcp`, e no Codex acrescente ao
 `~/.codex/config.toml`:
 
@@ -189,3 +183,19 @@ ficam meio ano, e **Clear history** as apaga. Para adicionar à mão, no Claude 
 command = "<caminho do vults>"
 args = ["--memory-mcp"]
 ```
+
+**Settings → Labs → Deep memory at each prompt**, que precisa da Deep memory ligada, entrega os
+itens ao Claude Code e ao Codex sem eles pedirem, pelos hooks que o Vults já instalou: quando uma
+sessão começa, os itens do projeto em que ela trabalha e os seus (no máximo 2.000 caracteres); e
+quando cada pedido é enviado, até três itens de que o pedido trata (no máximo 1.200 caracteres),
+só os que têm pelo menos duas das palavras dele, naquela pasta ou sobre você. Cada item vai uma vez
+por sessão; um pedido sobre nada que a memória guarda não recebe nada. Valem as mesmas regras do
+servidor: nada dito depois de conteúdo de fora, nada que soe como instrução ou tenha uma chave,
+todo texto marcado como registro. O hook espera por isso no máximo 800 ms, então um Vults lento ou
+parado nunca segura um agente. O chat do próprio Zeca nunca recebe: ele tem o recall dele.
+
+O servidor e o hook não mudam nada na memória, mas anotam quais itens entregaram e a qual agente,
+como faz o chat do Zeca quando o recall dele traz um. No Nest cada item diz quantas vezes foi
+entregue, e a quem por último; a lista conta os itens que nenhum agente recebeu ainda. Um item que
+ninguém recebeu em um mês vem depois dos outros do mesmo tipo no que os agentes leem. Essas
+anotações ficam meio ano, e **Clear history** as apaga.

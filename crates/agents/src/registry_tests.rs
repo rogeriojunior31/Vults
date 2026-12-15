@@ -43,11 +43,17 @@ fn every_listed_agent_has_a_memory_row() {
         assert!(memory_caps(e.id).is_some(), "{} has no memory row", e.id);
     }
     assert!(memory_caps("nobody").is_none());
-    // Only what a real session proved: Claude Code and Codex pull, nothing is pushed yet.
+    // Only what a real session proved: Claude Code and Codex pull and are pushed to.
     for e in &ALL {
         let Some(m) = memory_caps(e.id) else { continue };
-        assert_eq!(m.pull, matches!(e.id, "claude" | "codex"), "{} pull", e.id);
-        assert_eq!(m.push, MemoryPush::No, "{} claims more than is built", e.id);
+        let proven = matches!(e.id, "claude" | "codex");
+        assert_eq!(m.pull, proven, "{} pull", e.id);
+        let push = if proven {
+            MemoryPush::StartAndPrompt
+        } else {
+            MemoryPush::No
+        };
+        assert_eq!(m.push, push, "{} push", e.id);
     }
 }
 

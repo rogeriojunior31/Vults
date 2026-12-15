@@ -2,6 +2,7 @@
 //! be tested and fuzzed (`fuzz/fuzz_targets/hook_event.rs`). std + serde_json only: it starts on
 //! every agent event.
 
+pub mod context;
 pub mod output;
 
 use serde_json::{Map, Value};
@@ -409,6 +410,8 @@ pub fn build_event(
         agent: args.agent,
         agent_name: args.agent_name.clone(),
         wants_reply,
+        // Zeca's own chat has its recall; a waiting event already waits for a human.
+        wants_context: !zeca && !wants_reply && context::wants(args.agent, &event),
         zeca,
         event,
         terminal,

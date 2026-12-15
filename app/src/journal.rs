@@ -18,6 +18,8 @@ mod index;
 pub(crate) mod items;
 #[path = "memory_mcp.rs"]
 mod memory_mcp;
+#[path = "memory_push.rs"]
+mod push;
 #[path = "memory_share.rs"]
 pub(crate) mod share;
 
@@ -175,6 +177,7 @@ fn local_time(ms: i64) -> String {
 /// on; each model call asks the gate first.
 pub fn start(app: AppHandle) {
     index::start(app.clone());
+    push::start(app.clone());
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST).await;
         let mut tries = HashMap::new();

@@ -40,6 +40,9 @@ pub enum Lab {
     DeepMemoryDigest,
     /// The deep memory's MCP server answers the agents it is installed in (read-only).
     DeepMemoryShare,
+    /// The deep memory's items given to Claude Code and Codex through the hook, at a session's
+    /// start and at a prompt.
+    MemoryContext,
 }
 
 /// One row of Settings → Labs.
@@ -151,6 +154,14 @@ pub const LABS: &[Entry] = &[
         id: "deep-memory-share",
         name: "Deep memory for your agents",
         about: "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
+    },
+    Entry {
+        lab: Lab::MemoryContext,
+        id: "memory-context",
+        name: "Deep memory at each prompt",
+        about: "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.",
         restart: false,
         requires: Some(Lab::DeepMemory),
     },

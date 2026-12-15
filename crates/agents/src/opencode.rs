@@ -471,6 +471,7 @@ mod recorded {
             agent_name: None,
             event: name.into(),
             wants_reply: name == "PermissionRequest" || asks,
+            wants_context: false,
             zeca: false,
             terminal: Default::default(),
             payload: serde_json::from_str(payload).expect("json"),

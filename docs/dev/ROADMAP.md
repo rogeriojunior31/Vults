@@ -232,12 +232,9 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Push: agents are told
 
-- [ ] MEM-40 · A spike per agent: does its hook take context at session start and at a prompt; the answer in its row · P2 · S each
-- [ ] MEM-41 · Protocol 10: `Reply::Context` with a deadline of its own; nothing printed on any miss (rule 1); reference in both languages · P2 · M · Needs: MEM-40
-- [ ] MEM-42 · The reply's path: formatter per agent, the server's handle, the WSL relay · P2 · M · Needs: MEM-41
-- [ ] MEM-43 · `zeca::deliver`: gates, budgets, the per-session shown set; p95 under 50 ms · P2 · M · Needs: MEM-42
-- [ ] MEM-44 · Lab `memory-context` and a switch per agent; `check-memory-context.mjs` · P2 · S · Needs: MEM-43
-- [ ] MEM-45 · Evals: nothing for an unrelated prompt, no steering text delivered, no tainted item crosses · P2 · M · Needs: MEM-43
+- [ ] MEM-40 · The same spike for every other agent: does its hook take context at session start and at a prompt (Claude Code and Codex do) · P2 · S each
+- [ ] MEM-44 · A switch per agent for the memory's context (its Lab is done); `check-memory-context.mjs` · P2 · S
+- [ ] MEM-45 · Evals: nothing for an unrelated prompt, no steering text delivered, no tainted item crosses · P2 · M
 
 ### Consolidation
 

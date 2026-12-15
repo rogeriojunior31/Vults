@@ -167,7 +167,7 @@ impl Terms {
         t
     }
 
-    fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.words.len() + self.pairs.len()
     }
 
@@ -184,7 +184,7 @@ impl Terms {
 
     /// How many of the terms `text` holds; a word by its first two thirds (four letters at
     /// least), close enough to the stemmer that matched it.
-    fn matched(&self, text: &str) -> usize {
+    pub(crate) fn matched(&self, text: &str) -> usize {
         let text = fold(text);
         let words = self.words.iter().filter(|w| {
             let n = w.chars().count();

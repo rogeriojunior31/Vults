@@ -101,6 +101,7 @@ mod tests {
             agent_name: None,
             event: "BeforeTool".into(),
             wants_reply: false,
+            wants_context: false,
             zeca: false,
             terminal: Default::default(),
             payload: json!({ "session_id": "s", "tool_name": "read_file" }),

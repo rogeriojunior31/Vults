@@ -40,8 +40,8 @@ What the deep memory reads of each agent's sessions and how it reaches them (doc
 
 | ID | Agent | Read | Pull | Push |
 |---|---|---|---|---|
-| `claude` | Claude Code | transcript | yes | - |
-| `codex` | Codex | transcript | yes | - |
+| `claude` | Claude Code | transcript | yes | start and prompt |
+| `codex` | Codex | transcript | yes | start and prompt |
 | `antigravity` | Antigravity | - | - | - |
 | `opencode` | OpenCode | - | - | - |
 | `hermes` | Hermes Agent | - | - | - |

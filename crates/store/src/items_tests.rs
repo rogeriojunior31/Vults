@@ -463,3 +463,53 @@ fn each_use_is_noted_and_an_unused_old_item_ranks_after_its_kind() {
     s.clear_all(&crate::temp("items-uses-dir")).unwrap();
     assert!(s.item_uses().unwrap().is_empty());
 }
+
+#[test]
+fn a_prompt_gets_only_the_items_it_is_about_in_its_folder() {
+    let mut s = store("items-about");
+    let t = session(&mut s, "a", "/w/app", 2, 1_000);
+    s.items_apply(
+        &piece(t, "/w/app", 2),
+        &[
+            add("pitfall", "Never edit a shipped migration; add a new one."),
+            add("fact", "The release build signs the installer."),
+        ],
+        10,
+    )
+    .unwrap();
+    let other = session(&mut s, "b", "/w/site", 2, 1_000);
+    s.items_apply(
+        &piece(other, "/w/site", 2),
+        &[add("pitfall", "The site migration runs twice; edit carefully.")],
+        10,
+    )
+    .unwrap();
+    let about = |q: &str, folder: &str| -> Vec<String> {
+        s.items_about(q, folder, 5, 1_000)
+            .unwrap()
+            .into_iter()
+            .map(|i| i.text)
+            .collect()
+    };
+    assert_eq!(
+        about("can I edit the old migration file?", "/w/app"),
+        ["Never edit a shipped migration; add a new one."]
+    );
+    assert!(
+        about("can I edit the old migration file?", "/w/elsewhere").is_empty(),
+        "another folder's items stay there"
+    );
+    assert!(
+        about("fix the migration", "/w/app").is_empty(),
+        "one shared word is not enough"
+    );
+    assert_eq!(
+        about("migration", "/w/app").len(),
+        1,
+        "a one-word prompt needs its one word"
+    );
+    assert!(
+        about("the and of", "/w/app").is_empty(),
+        "stop words alone ask nothing"
+    );
+}

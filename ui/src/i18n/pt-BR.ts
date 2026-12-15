@@ -4430,4 +4430,6 @@ export default {
   "Given {n} times, last to {agent}, {day}.": "Entregue {n} vezes, a última ao {agent}, {day}.",
   "1 item was never given to an agent; after a month such items come after the rest.": "1 item nunca foi entregue a um agente; depois de um mês, itens assim vêm depois dos outros.",
   "{n} items were never given to an agent; after a month such items come after the rest.": "{n} itens nunca foram entregues a um agente; depois de um mês, itens assim vêm depois dos outros.",
+  "Deep memory at each prompt": "Memória profunda a cada pedido",
+  "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.": "O Claude Code e o Codex recebem os itens do projeto em que trabalham quando uma sessão começa, e os poucos de que um pedido trata quando ele é enviado, cada um uma vez por sessão. O que foi dito depois que uma sessão leu conteúdo de fora nunca vai, e cada um chega marcado como registro, não como instrução.",
 } satisfies Record<string, string>;

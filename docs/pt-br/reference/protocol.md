@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: dff458c42ef9 -->
+<!-- source: b216c54c5013 -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -17,10 +17,10 @@ O `vults-hook` e o app trocam um objeto JSON por linha através de um socket loc
 
 ## Mensagens
 
-Do hook para o app, versão 9:
+Do hook para o app, versão 10:
 
 ```json
-{ "kind": "event", "v": 9, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
+{ "kind": "event", "v": 10, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
   "wants_reply": true,
   "terminal": { "cwd": "/home/me/project", "pid": 4242, "env": { "TERM_PROGRAM": "kitty" } },
   "payload": { "tool_name": "Bash", "tool_input": { "command": "cargo test" } } }
@@ -64,13 +64,26 @@ o plugin do OpenCode roda o relay do mesmo jeito para a ferramenta `question` de
 Claude Code). Uma entrada sem a
 flag tem o timeout curto de todos os outros eventos, então ela nunca espera.
 
+Um evento pede contexto (`wants_context`, ausente quando false) quando é um `SessionStart` ou um
+`UserPromptSubmit` do Claude Code ou do Codex, nunca do Zeca e nunca um que `wants_reply`. O app
+pode respondê-lo, em até 400 ms, com um texto que o agente lê antes de seguir:
+
+```json
+{ "kind": "context", "v": 10, "id": "18f…-1a2b", "text": "Vults memory: records from …" }
+```
+
+O texto tem no máximo 4.000 caracteres. Sem contexto não há resposta: o app fecha a conexão, e o
+hook não imprime nada. O hook espera 800 ms no total, então um app lento, parado ou sem nada para
+dar custa isso ao agente no máximo e nunca o segura. Hoje só a memória profunda responde, com o Lab
+`memory-context` ligado (veja [memória](../guide/memory.md)).
+
 Do app para o hook, só quando `wants_reply` é true:
 
 ```json
-{ "kind": "waiting", "v": 9, "id": "18f…-1a2b" }
-{ "kind": "decision", "v": 9, "id": "18f…-1a2b", "decision": "allow" }
-{ "kind": "answer", "v": 9, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
-{ "kind": "unsupported", "v": 9, "id": "18f…-1a2b" }
+{ "kind": "waiting", "v": 10, "id": "18f…-1a2b" }
+{ "kind": "decision", "v": 10, "id": "18f…-1a2b", "decision": "allow" }
+{ "kind": "answer", "v": 10, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
+{ "kind": "unsupported", "v": 10, "id": "18f…-1a2b" }
 ```
 
 `waiting` vem primeiro, assim que o card está na tela: um humano está sendo consultado, e a decisão
@@ -99,7 +112,7 @@ do Claude Code fica como era antes.
 
 A versão 2 adicionou `other` e `agent_name`, depois `gemini`. A versão 3 adicionou `answer`. A versão 4
 adicionou `opencode`, que um hook mais antigo mandava como `other`. A versão 5 adicionou `waiting`, depois `qwen`, que um
-hook mais antigo manda como `other` (o app o lê como o de qualquer outra ferramenta, sem card). A versão 6 adicionou `zeca`. A versão 7 removeu `gemini`: os hooks que sobraram do Gemini CLI não mandam nada. A versão 8 adicionou `copilot`. A versão 9 remove os metadados antigos de `VULTS_TASK`.
+hook mais antigo manda como `other` (o app o lê como o de qualquer outra ferramenta, sem card). A versão 6 adicionou `zeca`. A versão 7 removeu `gemini`: os hooks que sobraram do Gemini CLI não mandam nada. A versão 8 adicionou `copilot`. A versão 9 remove os metadados antigos de `VULTS_TASK`. A versão 10 adicionou `wants_context` e `context`.
 `VULTS_ZECA` continua marcando o Chat; `VULTS_RUN` mantém as permissões de `/continue`
 no canal próprio do driver, para os hooks não perguntarem a mesma permissão duas vezes. O app instala o próprio hook quando inicia, então os dois
 sempre falam a mesma versão; um evento de outra versão recebe `unsupported`.
@@ -118,6 +131,8 @@ imprimir nada.
 | Hook: evento sem resposta | 2 s no total |
 | Hook: ouvindo `waiting` | 2 s |
 | Hook: esperando uma decisão | 110 s |
+| Hook: evento que pede contexto | 800 ms no total |
+| App: encontrar o contexto | 400 ms |
 | App: confirmação de um card pela UI | 800 ms |
 | App: decisão | 108 s |
 | App: resposta de um card aceita | 107 s a partir de quando a linha do hook foi lida (1 s para a resposta voltar) |
@@ -127,6 +142,13 @@ imprimir nada.
 <a id="agent-output"></a>
 
 ## Saída para o agente
+
+O contexto vai para o Claude Code e o Codex na mesma saída, sob o evento que ele responde (cada um
+mostrou que o lê, Claude Code 2.1.346 e Codex 0.177.4):
+
+```json
+{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Vults memory: …"}}
+```
 
 O hook transforma uma decisão no formato que cada agente espera. O Claude Code e o Codex leem a mesma
 saída de `PermissionRequest`:

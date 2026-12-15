@@ -116,6 +116,7 @@ fn the_chats_own_request_is_never_a_card() {
         agent_name: None,
         event: "PermissionRequest".into(),
         wants_reply: true,
+        wants_context: false,
         zeca,
         terminal: Default::default(),
         payload: serde_json::json!({

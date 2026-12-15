@@ -10,6 +10,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased; at most 20 calls a day, stopped by a usage limit. The Nest's **Memory** lists them by project under **From your agents' sessions**, with **Drop** and **Restore**.
 - **Labs**: **Deep memory for your agents**. The `vults-memory` MCP server (`vults --memory-mcp`) lets Claude Code, Codex and any agent with an MCP entry read the deep memory: the project's items, a search, one item with its source. Read-only, nothing said after outside content, at most 8,000 characters an answer.
 
+- **Labs**: **Deep memory at each prompt**. Through the hooks it already installed, Vults gives Claude Code and Codex the project's deep memory items when a session starts, and the few a prompt is about as it is sent, each once a session; the hook waits 800 ms at most. Hook protocol 10 (`wants_context`, `context`).
 - **Nest**: each deep memory item says how many times an agent or Zeca's chat was given it, and to whom last; an item no one was given in a month ranks after the rest of its kind.
 - **Labs**: Settings → Labs adds the `vults-memory` server to Claude Code and Codex on this computer, or removes it, after showing the diff, with a dated backup.
 

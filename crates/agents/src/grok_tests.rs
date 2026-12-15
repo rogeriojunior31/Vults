@@ -13,6 +13,7 @@ fn event(payload: Value) -> Event {
         agent_name: Some(NAME.into()),
         event: payload["hook_event_name"].as_str().unwrap_or_default().into(),
         wants_reply: false,
+        wants_context: false,
         zeca: false,
         terminal: Default::default(),
         payload,

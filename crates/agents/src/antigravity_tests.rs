@@ -13,6 +13,7 @@ fn event(name: &str, payload: Value) -> Event {
         agent_name: Some(NAME.into()),
         event: name.into(),
         wants_reply: false,
+        wants_context: false,
         zeca: false,
         terminal: Terminal {
             cwd: Some("/home/me/.gemini/config".into()),

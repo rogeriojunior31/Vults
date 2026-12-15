@@ -89,6 +89,29 @@ impl Store {
         Ok(found)
     }
 
+    /// The shareable items a prompt in `folder` is about: the folder's own and the user's, each
+    /// holding at least two of the prompt's terms (its one, when it has one), best first. What is
+    /// pushed unasked must be about the prompt, not merely share a word with it.
+    pub fn items_about(
+        &self,
+        prompt: &str,
+        folder: &str,
+        limit: usize,
+        now: i64,
+    ) -> Result<Vec<Item>, Error> {
+        let terms = Terms::of(prompt);
+        let need = terms.count().min(2);
+        if need == 0 {
+            return Ok(Vec::new());
+        }
+        let mut found = self.items_search(prompt, 40, now)?;
+        found.retain(|i| {
+            i.root.as_deref().is_none_or(|r| in_folder(r, folder)) && terms.matched(&i.text) >= need
+        });
+        found.truncate(limit);
+        Ok(found)
+    }
+
     /// One shareable item and the words of the newest piece that said it, at most `max_chars`
     /// of them (the messages it pointed at may be pruned: an item outlives its raw words).
     pub fn item_evidence(

@@ -93,6 +93,7 @@ mod tests {
             agent_name: Some(NAME.into()),
             event: "PostToolUse".into(),
             wants_reply: false,
+            wants_context: false,
             zeca: false,
             terminal: Default::default(),
             payload: json!({"session_id":"s","cwd":"/w","tool_name":"patch","tool_use_id":"call", "tool_input":{"path":"/w/a.py","old_string":"old","new_string":"new"}}),

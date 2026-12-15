@@ -190,6 +190,7 @@ mod tests {
             agent_name: Some(NAME.into()),
             event: name.into(),
             wants_reply: false,
+            wants_context: false,
             zeca: false,
             // Cursor runs its hooks in ~/.cursor.
             terminal: Terminal {
