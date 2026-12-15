@@ -85,6 +85,14 @@ impl Store {
         Ok(())
     }
 
+    /// Drops the notes past their half year: run on its own too, so they go with the Lab off and
+    /// nothing new is noted.
+    pub fn item_uses_prune(&mut self, now: i64) -> Result<(), Error> {
+        self.conn
+            .execute("DELETE FROM memory_uses WHERE ms < ?1", [now - KEEP_MS])?;
+        Ok(())
+    }
+
     /// Every used item's count, newest use and its agent.
     pub fn item_uses(&self) -> Result<HashMap<i64, Uses>, Error> {
         let mut stmt = self.conn.prepare(

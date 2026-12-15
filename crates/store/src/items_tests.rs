@@ -454,9 +454,10 @@ fn each_use_is_noted_and_an_unused_old_item_ranks_after_its_kind() {
         (u.count, u.last_ms, u.last_agent.as_str()),
         (2, month - 1, "zeca")
     );
-    // Uses older than half a year go with the next note.
-    s.items_used(&[newest], Via::Pull, "claude", None, month * 8)
-        .unwrap();
+    // Uses older than half a year go on their own too, with nothing new noted.
+    s.item_uses_prune(month * 6).unwrap();
+    assert!(s.item_uses().unwrap().contains_key(&older), "not yet half a year");
+    s.item_uses_prune(month * 8).unwrap();
     assert!(!s.item_uses().unwrap().contains_key(&older));
     s.items_used(&[newest], Via::Pull, "claude", None, month * 8)
         .unwrap();

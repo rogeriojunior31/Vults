@@ -191,6 +191,16 @@ mod tests {
             s.items_near("m", &[1.0, 0.0], 0.5, 5).unwrap().is_empty(),
             "a dropped item is not found"
         );
+        assert!(
+            s.item_vector_set(2, "Deploys go through make ship", "m", &[0.0, 1.0])
+                .unwrap()
+        );
+        s.clear_all(&crate::temp("item-vectors-clear")).unwrap();
+        let left: i64 = s
+            .conn
+            .query_row("SELECT COUNT(*) FROM memory_item_vectors", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0, "Clear history takes the vectors along");
     }
 
     #[test]

@@ -32,6 +32,9 @@ pub fn start(app: AppHandle) {
         tokio::time::sleep(FIRST).await;
         loop {
             let mut wait = EVERY;
+            // The kept days hold with the Lab off too: what was read leaves when its days run out,
+            // not only when the reading goes on.
+            let _ = tauri::async_runtime::spawn_blocking(prune).await;
             if on(&app) {
                 match tauri::async_runtime::spawn_blocking(pass).await {
                     Ok(Ok(true)) => wait = BEHIND,
@@ -70,12 +73,25 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// One pass: prune, then read each session touched inside the kept days, newest first. True
+/// The messages past their days, and the notes of which items were given past theirs.
+fn prune() {
+    let Ok(mut store) = vults_store::Store::open(&crate::history::dir()) else {
+        return;
+    };
+    let now = now_ms();
+    if let Err(e) = store.transcript_prune(now - KEEP_DAYS * DAY_MS) {
+        tracing::warn!(error = %e, "memory index: prune");
+    }
+    if let Err(e) = store.item_uses_prune(now) {
+        tracing::warn!(error = %e, "memory index: uses prune");
+    }
+}
+
+/// One pass: read each session touched inside the kept days, newest first. True
 /// when it stopped at its budget with more to read.
 fn pass() -> Result<bool, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let cutoff = now_ms() - KEEP_DAYS * DAY_MS;
-    store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
     let own = store.chat_sessions().map_err(|e| e.to_string())?;
     repair_once(&mut store);
     let (dirs, data_home) = (crate::paths::agent_dirs(), crate::paths::agent_data_home());
