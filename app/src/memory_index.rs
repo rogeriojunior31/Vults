@@ -1,5 +1,5 @@
 //! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): now and then, what was said in
-//! Claude Code's, Codex's and Grok Build's sessions on this computer is read from their transcripts, and
+//! Claude Code's, Codex's, Grok Build's and Antigravity's sessions on this computer is read from their transcripts, and
 //! OpenCode's and Hermes Agent's from their databases, from where the last pass left each one,
 //! into the store (`vults_store::transcripts`, which redacts). Local files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
 //! memory and the *Deep memory* lab are both on.
@@ -78,10 +78,17 @@ fn pass() -> Result<bool, String> {
                 .is_some_and(|f| f.to_string_lossy().trim_start_matches('-').starts_with(&chat))
         })
         .map(|p| ("grok", p));
+    let chat_dir = crate::paths::chat_dir();
+    let agy_folders = vults_agents::transcript_agy::workspaces(&dirs);
+    let agy = vults_agents::transcript_agy::logs(&dirs).into_iter().filter(|p| {
+        let folder = transcript::session_id("antigravity", p).and_then(|id| agy_folders.get(&id));
+        !folder.is_some_and(|f| Path::new(f).starts_with(&chat_dir))
+    });
     let mut logs: Vec<(i64, &'static str, std::path::PathBuf)> = usage_scan::machine_logs(&dirs)
         .into_iter()
         .map(|(kind, p)| (agent_of(kind), p))
         .chain(grok)
+        .chain(agy.map(|p| ("antigravity", p)))
         .filter_map(|(agent, path)| {
             // A transcript untouched since the cutoff would only bring back words the prune
             // just dropped.
@@ -95,7 +102,12 @@ fn pass() -> Result<bool, String> {
         if budget == 0 {
             return Ok(true);
         }
-        match read_one(&mut store, agent, &path, modified, &own, budget) {
+        // Its transcript lines carry no folder; its prompt history does.
+        let root = transcript::session_id(agent, &path)
+            .filter(|_| agent == "antigravity")
+            .and_then(|id| agy_folders.get(&id).cloned())
+            .unwrap_or_default();
+        match read_one(&mut store, agent, &path, modified, &own, budget, root) {
             Ok(read) => budget = budget.saturating_sub(read),
             // One unreadable file is passed over, not the end of the pass.
             Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
@@ -247,6 +259,7 @@ fn read_one(
     modified: i64,
     own: &HashSet<String>,
     budget: u64,
+    root: String,
 ) -> Result<u64, String> {
     let Some(id) = transcript::session_id(agent, path) else {
         return Ok(0);
@@ -263,7 +276,7 @@ fn read_one(
         machine: here,
         agent: agent.to_owned(),
         session: id,
-        root: String::new(),
+        root,
         path: path.to_string_lossy().into_owned(),
         source: Source::Reader,
     };
@@ -324,10 +337,10 @@ mod tests {
         )
         .unwrap();
         let none = HashSet::new();
-        let read = read_one(&mut store, "claude", &path, 5, &none, u64::MAX).unwrap();
+        let read = read_one(&mut store, "claude", &path, 5, &none, u64::MAX, String::new()).unwrap();
         assert!(read > 0);
         assert_eq!(
-            read_one(&mut store, "claude", &path, 5, &none, u64::MAX).unwrap(),
+            read_one(&mut store, "claude", &path, 5, &none, u64::MAX, String::new()).unwrap(),
             0
         );
         let hits = store.transcript_search("migrations folder", 5).unwrap();
@@ -341,7 +354,7 @@ mod tests {
         let chat = dir.join("chat-1.jsonl");
         std::fs::copy(&path, &chat).unwrap();
         assert_eq!(
-            read_one(&mut store, "claude", &chat, 5, &own, u64::MAX).unwrap(),
+            read_one(&mut store, "claude", &chat, 5, &own, u64::MAX, String::new()).unwrap(),
             0
         );
         assert_eq!(store.transcript_search("migrations folder", 5).unwrap().len(), 1);

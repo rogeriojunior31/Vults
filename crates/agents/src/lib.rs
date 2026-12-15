@@ -36,6 +36,7 @@ pub mod resets;
 pub mod servers;
 pub mod skills;
 pub mod transcript;
+pub mod transcript_agy;
 #[cfg(feature = "sqlite")]
 pub mod transcript_db;
 #[cfg(feature = "sqlite")]

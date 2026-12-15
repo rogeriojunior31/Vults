@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 5ecd1df39561 -->
+<!-- source: 89a6225d487d -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -147,8 +147,8 @@ uma vez, todas as palavras do agente e os itens tirados delas, já que não dá 
 a leitura caiu. As conversas do próprio chat do Zeca não são lidas
 de novo: o diário já as tem.
 
-Por enquanto ele lê as sessões do Claude Code, do Codex, do Grok Build, do OpenCode e do Hermes
-Agent inteiras (as do OpenCode e do Hermes Agent dos bancos deles, só leitura, só as tabelas de
+Por enquanto ele lê as sessões do Claude Code, do Codex, do Antigravity, do Grok Build, do OpenCode
+e do Hermes Agent inteiras (as do OpenCode e do Hermes Agent dos bancos deles, só leitura, só as tabelas de
 sessão). Do Qwen Code, do Copilot CLI e
 do Kimi Code, que não deixam uma transcrição que o Vults leia, ele guarda o que você digitou, como
 os hooks deles repassam cada pedido; não as respostas. O recall também busca no índice: antes de

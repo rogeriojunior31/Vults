@@ -148,8 +148,18 @@ pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
         if agent == "claude" && calls_subagent(&v) {
             step.outside |= *helpers_outside.get_or_insert_with(|| subagents_outside(path));
         }
+        if agent == "antigravity" && agy_calls_subagent(&v) {
+            step.outside |=
+                *helpers_outside.get_or_insert_with(|| crate::transcript_agy::subagents_outside(path, 3));
+        }
     }
     Ok(step)
+}
+
+fn agy_calls_subagent(v: &Value) -> bool {
+    v["tool_calls"]
+        .as_array()
+        .is_some_and(|calls| calls.iter().any(|c| c["name"] == "invoke_subagent"))
 }
 
 fn calls_subagent(v: &Value) -> bool {
@@ -191,6 +201,8 @@ pub fn session_id(agent: &str, path: &Path) -> Option<String> {
         "claude" => stem,
         "codex" => stem.strip_prefix("rollout-")?.get(20..)?,
         "grok" => stem,
+        // `brain/<id>/.system_generated/logs/transcript.jsonl`
+        "antigravity" => path.ancestors().nth(3)?.file_name()?.to_str()?,
         _ => return None,
     };
     is_session_id(id).then(|| id.to_owned())
@@ -226,6 +238,12 @@ fn outside(agent: &str, v: &Value) -> bool {
                 p["type"] == "tool_use" && !p["name"].as_str().is_some_and(|n| GROK_LOCAL_TOOLS.contains(&n))
             })
         }),
+        "antigravity" => v["tool_calls"].as_array().is_some_and(|calls| {
+            calls.iter().any(|c| {
+                let name = c["name"].as_str().unwrap_or_default();
+                name != "invoke_subagent" && !AGY_LOCAL_TOOLS.contains(&name)
+            })
+        }),
         _ => false,
     }
 }
@@ -250,6 +268,7 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         "codex" if v["type"] == "response_item" && v["payload"]["type"] == "message" => {
             (v["payload"]["role"].as_str()?, &v["payload"]["content"])
         }
+        "antigravity" => return crate::transcript_agy::message(v),
         "grok" => {
             let content = &v["message"]["content"];
             return match v["role"].as_str()? {
@@ -296,6 +315,21 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         outside: false,
     })
 }
+
+/// Antigravity's tools that read or change only this computer (as its transcripts name them).
+/// Any other (`search_web`, an MCP server's `mcp_*`) brings outside content.
+pub(crate) const AGY_LOCAL_TOOLS: &[&str] = &[
+    "ask_question",
+    "edit_file",
+    "generate_image",
+    "manage_subagents",
+    "manage_task",
+    "read_file",
+    "run_command",
+    "send_message",
+    "update_steps",
+    "write_file",
+];
 
 /// Grok Build's tools that read or change only this computer (2.0.13, as its transcripts name them).
 const GROK_LOCAL_TOOLS: &[&str] = &[
