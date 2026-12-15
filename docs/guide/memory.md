@@ -121,7 +121,9 @@ said from then on is kept apart and never found, since it may carry someone else
 your own words, and the agent's before that, stay. Zeca's own chat conversations are not read
 again: the journal already has them.
 
-For now it reads Claude Code's and Codex's sessions. Recall searches the index too: before each
+For now it reads Claude Code's and Codex's sessions whole. For Qwen Code, Copilot CLI and Kimi Code,
+which leave no transcript Vults reads, it keeps what you typed, as their hooks relay each prompt;
+not their answers. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a
 session's and sent to the chat's provider with your message, as journal passages are; the
 `recall` tools search it as well. **Clear history** removes it.

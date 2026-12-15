@@ -12,6 +12,8 @@ use vults_store::journal::{Entry, MAX_SUMMARY};
 
 #[path = "memory_digest.rs"]
 mod digest;
+#[path = "memory_events.rs"]
+pub(crate) mod events;
 #[path = "memory_index.rs"]
 mod index;
 #[path = "memory_items.rs"]

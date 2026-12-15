@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: f8a662d60c47 -->
+<!-- source: ad77cb33b345 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -143,7 +143,9 @@ parte e nunca é encontrado, já que pode trazer instruções de outra pessoa; a
 palavras, e as do agente antes disso, continuam. As conversas do próprio chat do Zeca não são lidas
 de novo: o diário já as tem.
 
-Por enquanto ele lê as sessões do Claude Code e do Codex. O recall também busca no índice: antes de
+Por enquanto ele lê as sessões do Claude Code e do Codex inteiras. Do Qwen Code, do Copilot CLI e
+do Kimi Code, que não deixam uma transcrição que o Vults leia, ele guarda o que você digitou, como
+os hooks deles repassam cada pedido; não as respostas. O recall também busca no índice: antes de
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
 de uma sessão e enviado ao provedor do chat junto com a sua mensagem, como os trechos do diário; as
 ferramentas `recall` também buscam nele. **Clear history** o apaga.

@@ -983,7 +983,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 continue;
             }
             Msg::Hook(Incoming::Event { machine, event }) => {
-                tracing::debug!(agent = ?event.agent, event = %event.event, "hook");
+                crate::journal::events::seen(&app, &machine, &event);
                 // The plan's usage, not a session's: it goes to the header, never to the core. The
                 // session's cost goes to its card.
                 if event.agent == vults_protocol::AgentKind::Other
