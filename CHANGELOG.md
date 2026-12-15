@@ -19,6 +19,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Nest**: with **Deep memory** on, **Activity → Log → Agents**' search also finds the messages of the agents' sessions holding every word typed, each opened on what was said around it. A compacted Claude Code session's summary is no longer read as the user's words (store migration 52).
 - **Nest**: each deep memory item says how many times an agent or Zeca's chat was given it, and to whom last; an item no one was given in a month ranks after the rest of its kind.
 - **Labs**: with **Recall by meaning** on, the deep memory's items get vectors from the local `nomic-embed-text` too, so recall finds an item asked about in other words (store migration 53).
+- **Memory**: with **Deep memory** on, Zeca's sleep proposes keeping the items that keep coming back (said in three sessions, given five times, or pinned), each naming its item and never again after a no; with **Let Zeca sleep on it**, a merge may replace a fact an item about you shows out of date.
 - **Labs**: Settings → Labs adds the `vults-memory` server to Claude Code and Codex on this computer, or removes it, after showing the diff, with a dated backup.
 
 ### Changed

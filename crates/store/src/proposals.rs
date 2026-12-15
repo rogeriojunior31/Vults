@@ -125,6 +125,21 @@ impl Store {
         Ok(Some(id))
     }
 
+    /// Whether `new` was ever proposed to be added to `file`, whatever came of it: the sleep
+    /// proposes an item once, never again after a no.
+    pub fn proposal_ever_added(&self, file: &str, new: &str) -> Result<bool, Error> {
+        let norm = format!(
+            "{}\u{1f}{}",
+            normal(""),
+            normal(&vults_core::redact::secrets(new))
+        );
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM memory_proposals WHERE op = 'add' AND file = ?1 AND norm = ?2)",
+            params![file, norm],
+            |r| r.get(0),
+        )?)
+    }
+
     /// How many lines of a conversation the memory's suggestions already read.
     pub fn conversation_extracted(&self, id: crate::conversations::ConversationId) -> Result<i64, Error> {
         Ok(self

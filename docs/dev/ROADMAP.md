@@ -234,7 +234,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Consolidation
 
-- [ ] MEM-50 · Sleep promotes recurring items to proposals for the curated facts; never a write without the click · P3 · M
+- [x] MEM-50 · Sleep promotes recurring items to proposals for the curated facts; never a write without the click · P3 · M
 - [ ] MEM-51 · What the user keeps asking for becomes a skill proposal. Decide first · P3 · M
 - [x] MEM-52 · Guide and safety pages in both languages: what is read, kept and given, and how to turn off and clear each · P2 · M
 - [ ] ACC-MEM · One live turn per agent: a fact said to one agent is found by another, by pull and by push where it has it · P2 · S each · Needs: MEM-32

@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 5799104f0de5 -->
+<!-- source: 3b37dc3dac4c -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -81,7 +81,7 @@ das suas configurações; cada chamada passa pelo portão de rede e pelo rastro 
 |---|---|---|---|---|
 | Um resumo de cada dia passado (no máximo 2.000 bytes) | **A summary of each day** | Um dia do diário, só os dias desde que você ligou | Haiku | 8 |
 | Até três fatos para lembrar, quando você começa ou abre outra conversa | **Suggest what to remember** | A conversa que você deixou, redigida, com pelo menos 2 mensagens suas e nenhum conteúdo de fora | Haiku | 20 |
-| Junções, e um resumo da volta contado no Quick quando você volta, como *While you were away* | **Let Zeca sleep on it** | O que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | Haiku | 4 |
+| Junções, e um resumo da volta contado no Quick quando você volta, como *While you were away* | **Let Zeca sleep on it** | O que ele lembra sobre você e entre projetos, os resumos dos últimos 7 dias e, com a **Deep memory** ligada, até 20 itens dela sobre você | Haiku | 4 |
 | Lembrar pelo sentido, não só pelas palavras | **Recall by meaning** | Cada resumo, cada item da memória profunda com a **Deep memory** ligada, e cada mensagem que você manda | `nomic-embed-text` num [Ollama](https://ollama.com) em `127.0.0.1` | nenhuma sai do computador |
 
 O resumo roda numa passada de hora em hora: cada dia passado sem resumo, até três por passada (ele
@@ -91,8 +91,14 @@ depois de conteúdo de fora; um item editado ganha um novo), e antes de cada men
 antes `ollama pull nomic-embed-text`).
 
 O sono vem uma vez por dia, a partir das duas da manhã e enquanto nada está trabalhando. Mesmo sem
-o interruptor dele, ele propõe remover um fato que repete outro na mesma seção, sem modelo. Com ele,
-também propõe junções e escreve o resumo da volta, no seu idioma, marcado como a leitura dele dos
+o interruptor dele, ele propõe remover um fato que repete outro na mesma seção, sem modelo. Com a
+**Deep memory** ligada, também propõe guardar, sem modelo, até cinco itens dela que voltam sempre:
+ditos em três sessões dos seus agentes, entregues cinco vezes, ou fixados por você. Um sobre um
+projeto vai para o roost desse projeto (neste computador, num repositório), um sobre você para o
+que ele sabe de você, ou para o que ele aprendeu entre projetos. A proposta nomeia o item, e um item
+que você recusa nunca é proposto de novo. Com o interruptor dele,
+também propõe junções, uma das quais pode substituir um fato que um item sobre você mostra
+desatualizado (nomeando o item), e escreve o resumo da volta, no seu idioma, marcado como a leitura dele dos
 resumos. Toda mudança espera o seu sim. O resumo da volta é contado uma vez no topo do Quick quando
 você volta, a menos que *When Zeca speaks unasked* esteja em **Never**
 ([a ilha](island.md#when-zeca-speaks-unasked)); de todo jeito, ele fica na **Memory** do Nest.

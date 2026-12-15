@@ -69,7 +69,7 @@ settings; each call goes through the network gate and the local trace
 |---|---|---|---|---|
 | A summary of each past day (2,000 bytes at most) | **A summary of each day** | One day of the journal, only days since you turned it on | Haiku | 8 |
 | Up to three facts to remember, when you start or open another conversation | **Suggest what to remember** | The conversation you left, redacted, with at least 2 of your messages and no outside content | Haiku | 20 |
-| Merges, and a debrief told on your return in Quick, as *While you were away* | **Let Zeca sleep on it** | What he remembers about you and across projects, and the last 7 days' summaries | Haiku | 4 |
+| Merges, and a debrief told on your return in Quick, as *While you were away* | **Let Zeca sleep on it** | What he remembers about you and across projects, the last 7 days' summaries and, with **Deep memory** on, up to 20 of its items about you | Haiku | 4 |
 | Recall by meaning, not only by words | **Recall by meaning** | Each summary, each deep memory item with **Deep memory** on, and each message you send | `nomic-embed-text` in an [Ollama](https://ollama.com) on `127.0.0.1` | none leave the computer |
 
 The summary runs in an hourly pass: each past day without a summary, up to three a pass (it catches
@@ -78,8 +78,14 @@ each summary without one and up to 200 deep memory items (never one read after o
 edited item gets a new one), and before each chat message (`ollama pull nomic-embed-text` first).
 
 The sleep comes once a day, from two in the morning and while nothing is working. Even without its
-switch, it proposes removing a fact that repeats another in its section, with no model. With it, it
-also proposes merges and writes the debrief, in your language, marked as his reading of the
+switch, it proposes removing a fact that repeats another in its section, with no model. With
+**Deep memory** on, it also proposes keeping, with no model, up to five of its items that keep
+coming back: said in three of your agents' sessions, given five times, or pinned by you. One about
+a project goes to that project's roost (on this computer, in a repository), one about you to what
+he knows of you, or what he learned across projects. The proposal names its item, and an item you
+turn down is never proposed again. With its switch on, it
+also proposes merges, one of which may replace a fact that an item about you shows out of date
+(naming the item), and writes the debrief, in your language, marked as his reading of the
 summaries. Every change waits for your yes. The debrief is told once at the top of Quick when you
 come back, unless *When Zeca speaks unasked* is **Never**
 ([the island](island.md#when-zeca-speaks-unasked)); it stays in the Nest's **Memory** either way.

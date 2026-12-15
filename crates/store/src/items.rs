@@ -575,12 +575,15 @@ fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<R
 #[path = "items_share.rs"]
 mod share;
 pub use share::{Evidence, in_folder};
+#[path = "items_promote.rs"]
+mod promote;
 #[path = "items_user.rs"]
 mod user;
 #[path = "items_uses.rs"]
 mod uses;
 #[path = "items_vectors.rs"]
 mod vectors;
+pub use promote::Recurring;
 pub(crate) use uses::TABLE as USES;
 pub use uses::{Uses, Via};
 pub(crate) use vectors::TABLE as VECTORS;
