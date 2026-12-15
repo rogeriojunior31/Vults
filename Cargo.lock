@@ -7470,6 +7470,7 @@ dependencies = [
  "vults-chat",
  "vults-core",
  "vults-dictation",
+ "vults-protocol",
  "vults-store",
  "vults-zeca",
 ]
