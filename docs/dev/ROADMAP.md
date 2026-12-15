@@ -234,7 +234,6 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 - [ ] MEM-40 · The same spike for every other agent: does its hook take context at session start and at a prompt (Claude Code and Codex do) · P2 · S each
 - [ ] MEM-44 · A switch per agent for the memory's context (its Lab is done); `check-memory-context.mjs` · P2 · S
-- [ ] MEM-45 · Evals: nothing for an unrelated prompt, no steering text delivered, no tainted item crosses · P2 · M
 
 ### Consolidation
 
