@@ -104,7 +104,7 @@ impl Role {
         }
     }
 
-    fn from_name(name: &str) -> Self {
+    pub(crate) fn from_name(name: &str) -> Self {
         if name == "user" { Self::User } else { Self::Agent }
     }
 }

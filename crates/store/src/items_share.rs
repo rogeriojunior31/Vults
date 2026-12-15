@@ -65,7 +65,7 @@ impl Store {
             .collect();
         let stale = self.items_stale(now)?;
         // Stable: newest first stays within a kind.
-        found.sort_by_key(|i| (rank(&i.kind), stale.contains(&i.id)));
+        found.sort_by_key(|i| (!i.pinned, rank(&i.kind), stale.contains(&i.id) && !i.pinned));
         found.truncate(limit);
         Ok(found)
     }
@@ -85,7 +85,7 @@ impl Store {
         let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], item)?;
         let mut found: Vec<Item> = rows.collect::<Result<_, _>>()?;
         let stale = self.items_stale(now)?;
-        found.sort_by_key(|i| stale.contains(&i.id));
+        found.sort_by_key(|i| (!i.pinned, stale.contains(&i.id) && !i.pinned));
         Ok(found)
     }
 

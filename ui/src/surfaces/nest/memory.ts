@@ -4,8 +4,8 @@
 import type { MemoryView } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
-import type { MemoryItem } from "../../memory-items-bridge";
-import { itemsPart } from "./memory-items";
+import type { ItemSource, MemoryItem } from "../../memory-items-bridge";
+import { itemsPart, itemsState } from "./memory-items";
 import { viewState } from "./view-state";
 
 export interface MemoryBackend {
@@ -15,6 +15,10 @@ export interface MemoryBackend {
   /** The deep memory's items; null when it is off. */
   items?(): Promise<MemoryItem[] | null>;
   itemSet?(id: number, restore: boolean): Promise<void>;
+  itemEdit?(id: number, text: string): Promise<void>;
+  itemPin?(id: number, pinned: boolean): Promise<void>;
+  itemAdd?(machine: string | null, root: string | null, kind: MemoryItem["kind"], text: string): Promise<void>;
+  itemSource?(id: number): Promise<ItemSource | null>;
 }
 
 const PLACES: Record<string, string> = {
@@ -33,6 +37,7 @@ function place(p: string): string {
 const ERRORS = new Set([
   tk("That proposal is gone."),
   tk("That item changed since the list was read."),
+  tk("That machine is not known."),
   tk("The deep memory is off."),
   tk("Zeca's memory is off."),
   tk("Only a change Vults made can be undone here."),
@@ -71,6 +76,7 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
   let asked = 0;
   let loaded: MemoryView | null = null;
   let items: MemoryItem[] | null = null;
+  const drafts = itemsState();
   let note: "saved" | "declined" | "undone" | "dropped" | "restored" | null = null;
   let mutationError: { undo: boolean; reason: string; known: boolean } | null = null;
   let failed = false;
@@ -193,6 +199,12 @@ export function createMemory(backend: MemoryBackend, settings?: () => void): { e
         action: (id, text, run) => action(id, text, run),
         keep,
         set: (id, restore) => act(() => backend.itemSet ? backend.itemSet(id, restore) : Promise.resolve(), restore ? "restored" : "dropped"),
+        edit: (id, text) => act(() => backend.itemEdit ? backend.itemEdit(id, text) : Promise.resolve()),
+        pin: (id, pinned) => act(() => backend.itemPin ? backend.itemPin(id, pinned) : Promise.resolve()),
+        add: (machine, root, kind, text) => act(() => backend.itemAdd ? backend.itemAdd(machine, root, kind, text) : Promise.resolve()),
+        source: id => backend.itemSource ? backend.itemSource(id) : Promise.resolve(null),
+        state: drafts,
+        repaint: paint,
       });
       parts.push(pending(loaded), files(loaded));
       if (sessions) parts.push(sessions);

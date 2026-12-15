@@ -87,6 +87,8 @@ pub struct Item {
     pub keywords: String,
     pub since_ms: i64,
     pub outside: bool,
+    /// The user pinned it: given first, never set aside for going unused, never changed by a digest.
+    pub pinned: bool,
 }
 
 /// What a digest asks the store to do, already checked against what it was shown
@@ -210,10 +212,11 @@ pub(crate) fn item(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
         keywords: r.get(7)?,
         since_ms: r.get(8)?,
         outside: r.get(9)?,
+        pinned: r.get(10)?,
     })
 }
 
-const COLUMNS: &str = "id, machine, root, kind, status, origin, text, keywords, since_ms, outside";
+const COLUMNS: &str = "id, machine, root, kind, status, origin, text, keywords, since_ms, outside, pinned";
 
 impl Store {
     /// Sessions with messages past their digested mark, quiet since `quiet_before` and active
@@ -375,16 +378,16 @@ impl Store {
                               ORDER BY s.ms DESC LIMIT 1), ''),
                     (SELECT COUNT(*) FROM memory_item_sources s WHERE s.item = i.id)
              FROM memory_items i
-             ORDER BY i.status = 'active' DESC, i.since_ms DESC LIMIT ?1",
+             ORDER BY i.status = 'active' DESC, i.pinned DESC, i.since_ms DESC LIMIT ?1",
             prefixed("i.")
         ))?;
         let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
             Ok(Listed {
                 item: item(r)?,
-                reason: r.get(10)?,
-                until_ms: r.get(11)?,
-                agent: r.get(12)?,
-                sources: r.get(13)?,
+                reason: r.get(11)?,
+                until_ms: r.get(12)?,
+                agent: r.get(13)?,
+                sources: r.get(14)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -464,11 +467,12 @@ fn source(tx: &Transaction<'_>, item: i64, piece: &Piece, ms: i64) -> Result<(),
 
 /// One operation; the inner Err is a refusal, the outer one a database error.
 fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<Result<(), String>, Error> {
-    // The item an op names: active, in this piece's scope, and changeable only if observed.
+    // The item an op names: active, in this piece's scope, and changeable only if observed and
+    // not pinned: what the user wrote or pinned is theirs.
     let target = |id: i64, change: bool| -> Result<Result<(), String>, Error> {
         let found: Option<(String, String)> = tx
             .query_row(
-                "SELECT status, origin FROM memory_items
+                "SELECT status, CASE WHEN pinned = 1 THEN 'user' ELSE origin END FROM memory_items
                  WHERE id = ?1 AND (root IS NULL OR (machine = ?2 AND root = ?3))",
                 params![id, piece.machine.to_string(), piece.root],
                 |r| Ok((r.get(0)?, r.get(1)?)),
@@ -571,6 +575,8 @@ fn apply(tx: &Transaction<'_>, piece: &Piece, op: &ItemOp, now: i64) -> Result<R
 #[path = "items_share.rs"]
 mod share;
 pub use share::{Evidence, in_folder};
+#[path = "items_user.rs"]
+mod user;
 #[path = "items_uses.rs"]
 mod uses;
 pub(crate) use uses::TABLE as USES;

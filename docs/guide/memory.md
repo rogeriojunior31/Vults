@@ -151,7 +151,11 @@ last 7 days, at most 20 calls a day (each in the local trace as `memory-digest`)
 plan: a usage limit stops it until the next pass. An answer that names an item it was not shown,
 or reads as instructions, is left out. The Nest's **Memory** lists them under **From your agents'
 sessions**, by project, each with its kind, the agent that said it last and when: **Drop** takes one
-out of recall (said again later, it stays dropped), **Restore** brings it back. Recall finds the items too, before any raw line of a
+out of recall (said again later, it stays dropped), **Restore** brings it back. **Where it came from**
+opens the messages of the session it was read from, with an agent's words after outside content
+hidden. **Edit** puts your own words in its place and **Pin** gives it first and keeps it from being
+set aside; an item you edited or pinned is yours, never changed by the model again. **Add an item**
+writes one of your own, about you or for a project in the list. Recall finds the items too, before any raw line of a
 session, except one read from an agent's words after outside content. **Clear history** removes the items
 with the index.
 

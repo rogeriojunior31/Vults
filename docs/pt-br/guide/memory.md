@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 590136125a9c -->
+<!-- source: 126097c47e31 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -175,7 +175,11 @@ Só sessões ativas nos últimos 7 dias, no máximo 20 chamadas por dia (cada um
 resposta que cita um item que não lhe foi mostrado, ou que soa como instruções, fica de fora. A
 **Memória** do Nest os lista em **Das sessões dos seus agentes**, por projeto, cada um com o tipo, o
 agente que o disse por último e quando: **Descartar** tira um item do recall (dito de novo depois,
-ele continua descartado), **Restaurar** o traz de volta. O recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os tirados de falas
+ele continua descartado), **Restaurar** o traz de volta. **De onde veio** abre as mensagens da
+sessão de onde ele foi lido, com as falas de um agente depois de conteúdo de fora ocultas. **Editar**
+põe as suas palavras no lugar e **Fixar** o entrega primeiro e impede que seja deixado de lado; um
+item que você editou ou fixou é seu, e o modelo nunca mais o muda. **Adicionar um item** escreve um
+seu, sobre você ou para um projeto da lista. O recall também encontra os itens, antes de qualquer linha crua de uma sessão, menos os tirados de falas
 de um agente depois de conteúdo de fora. **Clear history** apaga os itens junto com o índice.
 
 **Settings → Labs → Deep memory for your agents**, que precisa da Deep memory ligada, deixa os seus

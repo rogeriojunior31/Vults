@@ -20,7 +20,7 @@ import { restoreNavigation } from "./navigation";
 import { shownKeys } from "../../island/views";
 import { moltSeason, setMolt } from "../../character/director";
 import { followClock, onDayPart } from "../../island/daypart";
-import { memoryItems, memoryItemSet } from "../../memory-items-bridge";
+import { memoryItemAdd, memoryItemEdit, memoryItemPin, memoryItemSet, memoryItemSource, memoryItems } from "../../memory-items-bridge";
 import { memorySessionAround, memorySessionsSearch } from "../../memory-sessions-bridge";
 
 
@@ -131,6 +131,10 @@ const nest = createNest(
       undo: (id) => Bridge.memoryUndo(id),
       items: memoryItems,
       itemSet: memoryItemSet,
+      itemEdit: memoryItemEdit,
+      itemPin: memoryItemPin,
+      itemAdd: memoryItemAdd,
+      itemSource: memoryItemSource,
     },
     dictation: {
       commandCheck: Bridge.commandCheck,
