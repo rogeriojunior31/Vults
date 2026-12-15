@@ -95,6 +95,7 @@ class Done:
     def __init__(self, stdout): self.stdout = stdout
 def context_relay(command, **kwargs):
     asked.append((command[-1], json.loads(kwargs['input']), kwargs.get('capture_output')))
+    assert kwargs.get('encoding') == 'utf-8', 'the hook prints UTF-8, whatever the console code page'
     return Done(json.dumps({'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'additionalContext': 'a pitfall'}}))
 module.subprocess.run = context_relay
 assert ctx.hooks['pre_llm_call'](session_id='s', user_message='fix the migration', is_first_turn=True) == {'context': 'a pitfall'}

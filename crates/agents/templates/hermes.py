@@ -78,7 +78,8 @@ def _context(session_id="", user_message="", **kwargs):
                    "prompt": prompt[:8000]}
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
         done = subprocess.run([_RELAY, "--agent", "hermes", "UserPromptSubmit"], input=json.dumps(payload),
-                              text=True, capture_output=True, timeout=2, check=False, **options)
+                              text=True, encoding="utf-8", errors="replace", capture_output=True,
+                              timeout=2, check=False, **options)
         context = json.loads(done.stdout or "{}").get("hookSpecificOutput", {}).get("additionalContext")
         return {"context": context} if isinstance(context, str) and context.strip() else None
     except Exception:
