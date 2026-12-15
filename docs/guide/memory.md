@@ -70,11 +70,12 @@ settings; each call goes through the network gate and the local trace
 | A summary of each past day (2,000 bytes at most) | **A summary of each day** | One day of the journal, only days since you turned it on | Haiku | 8 |
 | Up to three facts to remember, when you start or open another conversation | **Suggest what to remember** | The conversation you left, redacted, with at least 2 of your messages and no outside content | Haiku | 20 |
 | Merges, and a debrief told on your return in Quick, as *While you were away* | **Let Zeca sleep on it** | What he remembers about you and across projects, and the last 7 days' summaries | Haiku | 4 |
-| Recall by meaning, not only by words | **Recall by meaning** | Each summary, and each message you send | `nomic-embed-text` in an [Ollama](https://ollama.com) on `127.0.0.1` | none leave the computer |
+| Recall by meaning, not only by words | **Recall by meaning** | Each summary, each deep memory item with **Deep memory** on, and each message you send | `nomic-embed-text` in an [Ollama](https://ollama.com) on `127.0.0.1` | none leave the computer |
 
 The summary runs in an hourly pass: each past day without a summary, up to three a pass (it catches
 up after days away), three tries per day while the app runs. The embeddings run in that pass, for
-each summary without one, and before each chat message (`ollama pull nomic-embed-text` first).
+each summary without one and up to 200 deep memory items (never one read after outside content; an
+edited item gets a new one), and before each chat message (`ollama pull nomic-embed-text` first).
 
 The sleep comes once a day, from two in the morning and while nothing is working. Even without its
 switch, it proposes removing a fact that repeats another in its section, with no model. With it, it

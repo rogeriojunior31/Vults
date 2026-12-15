@@ -141,7 +141,11 @@ pub async fn passages(app: &AppHandle, question: &str, limit: usize, prefetch: b
     }
 }
 
-/// Gives each summary without a vector one, while a local Ollama answers.
+/// Most deep memory items given a vector in one pass: the rest wait for the next.
+const ITEMS_A_PASS: usize = 200;
+
+/// Gives each summary without a vector one, and each deep memory item with its lab on, while a
+/// local Ollama answers.
 pub async fn embed_pending(app: &AppHandle) {
     let model = vults_chat::embed::MODEL;
     let pending = tauri::async_runtime::spawn_blocking(move || {
@@ -158,6 +162,26 @@ pub async fn embed_pending(app: &AppHandle) {
         let _ = tauri::async_runtime::spawn_blocking(move || {
             vults_store::Store::open(&crate::history::dir())
                 .and_then(|mut s| s.recall_vector_set(&day, &summary, model, &v))
+        })
+        .await;
+    }
+    if !crate::settings::lab(app, vults_core::labs::Lab::DeepMemory) {
+        return;
+    }
+    let items = tauri::async_runtime::spawn_blocking(move || {
+        vults_store::Store::open(&crate::history::dir()).and_then(|s| s.items_unembedded(model, ITEMS_A_PASS))
+    })
+    .await;
+    let Ok(Ok(items)) = items else {
+        return;
+    };
+    for (id, text) in items {
+        let Some(v) = embed(app, vults_chat::embed::Task::Document, &text).await else {
+            return;
+        };
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            vults_store::Store::open(&crate::history::dir())
+                .and_then(|mut s| s.item_vector_set(id, &text, model, &v))
         })
         .await;
     }

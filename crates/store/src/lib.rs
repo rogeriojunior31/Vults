@@ -221,6 +221,8 @@ const MIGRATIONS: &[&str] = &[
     items::USES,
     // 52: Claude Code's summaries of a compacted session out of the index: not the user's words.
     transcripts::NO_COMPACT_SUMMARIES,
+    // 53: the items' vectors from the local embedding model, dropped with a changed text.
+    items::VECTORS,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two

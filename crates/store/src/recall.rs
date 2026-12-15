@@ -209,7 +209,7 @@ pub fn to_blob(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-fn from_blob(b: &[u8]) -> Vec<f32> {
+pub(crate) fn from_blob(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>()
         .0
         .iter()
@@ -217,7 +217,7 @@ fn from_blob(b: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-fn cosine(a: &[f32], b: &[f32]) -> f32 {
+pub(crate) fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return 0.0;
     }
@@ -324,6 +324,7 @@ impl Store {
             lists.extend(self.by_pairs(&terms, chat_before)?);
         }
         let mut by_meaning: Vec<String> = Vec::new();
+        let mut items_by_meaning: Vec<Source> = Vec::new();
         if let Some((model, q)) = ask.vector {
             let mut stmt = self.conn.prepare(
                 "SELECT d.day, d.summary, v.vector FROM recall_vectors v
@@ -340,15 +341,23 @@ impl Store {
             let near: Vec<Hit> = near.into_iter().take(DEPTH as usize).map(|(_, h)| h).collect();
             by_meaning = near.iter().map(|h| h.day.clone()).collect();
             lists.push(near);
+            // The deep memory's items said in other words.
+            if ask.sessions {
+                let items = self.items_near(model, q, MIN_COSINE, DEPTH as usize)?;
+                items_by_meaning = items.iter().map(|h| h.source.clone()).collect();
+                lists.push(items);
+            }
         }
         // A third of the question's terms, one at least: a long question needs more than one of
         // its words in a passage, a short one only one.
         let need = (terms.count() + 1).div_ceil(3).max(1);
         let mut hits = fuse(lists, usize::MAX);
         if ask.strict {
-            // A summary near the question by meaning stands on its own; a word match needs words.
+            // A summary or an item near the question by meaning stands on its own; a word match
+            // needs words.
             hits.retain(|h| {
                 (h.source == Source::Summary && by_meaning.contains(&h.day))
+                    || items_by_meaning.contains(&h.source)
                     || (terms.count() > 0 && terms.matched(&h.text) >= need)
             });
         }

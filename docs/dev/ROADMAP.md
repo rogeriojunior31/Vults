@@ -222,7 +222,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 - [x] MEM-24 · Evals: the golden set of expected items, from a recorded model answer per transcript (injection and redaction before the call are done) · P2 · M
 - [x] MEM-25 · Nest > Memory > Items, the rest: the source's messages a click away, edit, pin, the user's own items (the list, drop and restore are done) · P2 · M
-- [ ] MEM-26 · Vectors for the deep memory's items with local embeddings on (they already rank above raw lines) · P2 · S
+- [x] MEM-26 · Vectors for the deep memory's items with local embeddings on (they already rank above raw lines) · P2 · S
 
 ### Pull: every agent can ask
 

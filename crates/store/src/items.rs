@@ -579,8 +579,11 @@ pub use share::{Evidence, in_folder};
 mod user;
 #[path = "items_uses.rs"]
 mod uses;
+#[path = "items_vectors.rs"]
+mod vectors;
 pub(crate) use uses::TABLE as USES;
 pub use uses::{Uses, Via};
+pub(crate) use vectors::TABLE as VECTORS;
 
 #[cfg(test)]
 #[path = "items_tests.rs"]
