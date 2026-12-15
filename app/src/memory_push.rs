@@ -19,11 +19,9 @@ fn shown() -> &'static Mutex<Shown> {
     &SHOWN
 }
 
-fn on(app: &AppHandle) -> bool {
-    use vults_core::labs::Lab;
-    crate::settings::memory(app)
-        && crate::settings::lab(app, Lab::DeepMemory)
-        && crate::settings::lab(app, Lab::MemoryContext)
+/// The Lab (which needs the deep memory's), and the agent not turned off in Settings.
+fn on(app: &AppHandle, event: &Event) -> bool {
+    !event.zeca && crate::settings::memory_context(app, event.agent.name())
 }
 
 /// Answers the hook server's context asks for as long as the app runs.
@@ -33,7 +31,7 @@ pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         while let Some(ask) = asks.recv().await {
             // Off: the reply is dropped, and the hook prints nothing.
-            if !on(&app) || ask.event.zeca {
+            if !on(&app, &ask.event) {
                 continue;
             }
             tauri::async_runtime::spawn_blocking(move || {

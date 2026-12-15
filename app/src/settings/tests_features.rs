@@ -729,3 +729,19 @@ fn dictation_caption_defaults_on_and_keeps_an_explicit_choice() {
     let (disabled, clean) = parse(r#"{ "version": 25, "dictation_caption": false }"#);
     assert!(clean && !disabled.dictation_caption);
 }
+
+#[test]
+fn an_agent_turned_off_for_the_memory_context_stays_off_and_none_is_by_default() {
+    let (old, clean) = parse(r#"{ "version": 56 }"#);
+    assert!(clean && old.memory_context_off.is_empty());
+    let (off, clean) = parse(r#"{ "version": 56, "memory_context_off": ["codex"] }"#);
+    assert!(clean && off.memory_context_off.contains("codex") && !off.memory_context_off.contains("claude"));
+    let written = serde_json::to_string(&off).unwrap();
+    assert!(parse(&written).0.memory_context_off.contains("codex"));
+    assert!(
+        !serde_json::to_string(&old)
+            .unwrap()
+            .contains("memory_context_off"),
+        "none is not written"
+    );
+}

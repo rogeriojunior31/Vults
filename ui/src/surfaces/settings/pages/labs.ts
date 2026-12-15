@@ -5,9 +5,11 @@ import { LABS, labOn } from "../../../labs";
 import { row, toggle } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { createMemoryAgents } from "../memory-agents";
-import { memoryAgentsApply, memoryAgentsPreview, memoryAgentsStatus } from "../../../memory-agents-bridge";
+import { memoryAgentsApply, memoryAgentsPreview, memoryAgentsStatus, memoryContextSet } from "../../../memory-agents-bridge";
 
-const memoryAgents = createMemoryAgents({ status: memoryAgentsStatus, preview: memoryAgentsPreview, apply: memoryAgentsApply });
+const memoryAgents = createMemoryAgents({
+  status: memoryAgentsStatus, preview: memoryAgentsPreview, apply: memoryAgentsApply, context: memoryContextSet,
+});
 
 /** Settings → Labs: each beta feature with its switch, all off until turned on here. */
 export function labsPage(ctx: SettingsPageContext): HTMLElement[] {
@@ -28,7 +30,9 @@ export function labsPage(ctx: SettingsPageContext): HTMLElement[] {
     el("h1", { text: t("Labs") }),
     el("p", { class: "lede", text: t("Beta features, each off until you turn it on, that may change or break.") }),
     el("section", { class: "card rows" }, ...rows),
-    // The config edit sits under its Lab: with the memory not shared, an entry would only say so.
-    labOn(state.labs, "deep-memory-share") && labOn(state.labs, "deep-memory") ? memoryAgents.show() : null,
+    // Each agent's memory under its Labs: the config edit with the server shared, the switch with
+    // the context at each prompt on.
+    labOn(state.labs, "deep-memory") && (labOn(state.labs, "deep-memory-share") || labOn(state.labs, "memory-context"))
+      ? memoryAgents.show(labOn(state.labs, "deep-memory-share")) : null,
   ].filter((e): e is HTMLElement => e !== null);
 }

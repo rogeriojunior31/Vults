@@ -4,12 +4,13 @@ import { brandMark } from "../../brands";
 import { CLI_ENGINES } from "../../engines";
 import type { InstallPreview } from "../../bridge";
 import type { MemoryAgentStatus } from "../../memory-agents-bridge";
-import { button, diff, summary } from "./pieces";
+import { button, diff, row, summary, toggle } from "./pieces";
 
 interface Backend {
   status(): Promise<MemoryAgentStatus[]>;
   preview(agent: string, install: boolean): Promise<InstallPreview>;
   apply(agent: string, install: boolean, fingerprint: string): Promise<string | null>;
+  context(agent: string, on: boolean): Promise<void>;
 }
 
 /** Adds or removes `vults-memory` in each agent's config: a diff first, the file only on a click. */
@@ -20,6 +21,8 @@ export function createMemoryAgents(backend: Backend) {
   let pending: { agent: string; install: boolean; preview: InstallPreview } | null = null;
   let backup: string | null | undefined;
   let epoch = 0;
+  /** Lab `deep-memory-share`: the `vults-memory` setup shows only with it. */
+  let share = false;
   const name = (agent: MemoryAgentStatus["agent"]) => CLI_ENGINES[agent].name;
   async function refresh() {
     const asked = ++epoch;
@@ -52,10 +55,10 @@ export function createMemoryAgents(backend: Backend) {
   function render() {
     const active = document.activeElement as HTMLElement | null;
     const focus = active && element.contains(active) ? active.dataset.setting : null;
-    element.replaceChildren(
+    element.replaceChildren(...(share ? [
       el("h2", { text: t("Add the deep memory to your agents") }),
       el("p", { class: "note", text: t("Vults shows the change to each agent's config and writes it only when you click, keeping a dated backup. Restart the agent after the change.") }),
-    );
+    ] : [el("h2", { text: t("The deep memory for each agent") })]));
     if (busy) element.append(note(t("Working…")));
     if (failed) element.append(note(t("Could not read the agents' configs. Turn the Lab off and on to try again."), true));
     if (opFailed) element.append(note(t("Could not complete the change. Review the new diff."), true));
@@ -68,7 +71,15 @@ export function createMemoryAgents(backend: Backend) {
       const part = el("div", { class: "memory-agent" }, head, el("p", { class: "path", text: s.path }),
         el("p", { class: "note", text: s.error ? t("Could not read or safely edit this config. Check the file and try again.") : s.installed ? t("Installed") : t("Not installed") }));
       if (s.error) part.append(el("details", {}, summary(t("Technical details")), el("pre", { text: s.error })));
-      part.append(el("div", { class: "actions" }, action));
+      if (share) part.append(el("div", { class: "actions" }, action));
+      else part.replaceChildren(head);
+      if (s.context !== null) {
+        const control = toggle(s.context, async (on) => { await backend.context(s.agent, on); s.context = on; });
+        part.append(row(t("Deep memory at each prompt"),
+          t("Given the project's items when a session starts, and the ones a prompt is about as it is sent."), control));
+        // After row(), which keys the control by its title: each agent's switch saves on its own.
+        control.dataset.setting = `memory-context-${s.agent}`;
+      }
       if (pending?.agent === s.agent) {
         const cancel = button(t("Cancel"), () => { pending = null; render(); });
         cancel.dataset.setting = "memory-agent-cancel";
@@ -89,7 +100,8 @@ export function createMemoryAgents(backend: Backend) {
   return {
     element,
     /** Shown with the Lab on: the configs are read again when it appears, not on every render. */
-    show() {
+    show(shared: boolean) {
+      if (share !== shared) { share = shared; render(); }
       if (!element.isConnected) { pending = null; backup = undefined; opFailed = false; void refresh(); }
       return element;
     },

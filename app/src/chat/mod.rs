@@ -153,6 +153,7 @@ chat_commands![
     memory_share::memory_agents_status,
     memory_share::memory_agents_preview,
     memory_share::memory_agents_apply,
+    memory_share::memory_context_set,
     specialist_pick::specialist_chat_pick,
     specialist_delete::agent_profile_delete,
     specialist_pick::specialist_chat_switch,

@@ -233,14 +233,13 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 ### Push: agents are told
 
 - [ ] MEM-40 · The same spike for every other agent: does its hook take context at session start and at a prompt (Claude Code and Codex do) · P2 · S each
-- [ ] MEM-44 · A switch per agent for the memory's context (its Lab is done); `check-memory-context.mjs` · P2 · S
 
 ### Consolidation
 
 - [ ] MEM-50 · Sleep promotes recurring items to proposals for the curated facts; never a write without the click · P3 · M
 - [ ] MEM-51 · What the user keeps asking for becomes a skill proposal. Decide first · P3 · M
 - [ ] MEM-52 · Guide and safety pages in both languages: what is read, kept and given, and how to turn off and clear each · P2 · M
-- [ ] ACC-MEM · One live turn per agent: a fact said to one agent is found by another, by pull and by push where it has it · P2 · S each · Needs: MEM-32, MEM-44
+- [ ] ACC-MEM · One live turn per agent: a fact said to one agent is found by another, by pull and by push where it has it · P2 · S each · Needs: MEM-32
 
 ---
 

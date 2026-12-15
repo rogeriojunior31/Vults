@@ -222,6 +222,9 @@ pub struct Settings {
     /// (`vults_core::labs`). A missing key is off; one no longer in the table is kept, unread.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labs: BTreeMap<String, bool>,
+    /// Agents the user keeps out of the deep memory's context at each prompt (Lab `memory-context`).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub memory_context_off: std::collections::BTreeSet<String>,
     /// Settings → Machines: the WSL distros turned on, each with a click that said what is
     /// copied into it. Vults starts each with the app and holds it up while the Lab `wsl` is on;
     /// the two programs in it are then updated with no new click (docs/dev/wsl.md, Q3, Q6). A
@@ -683,6 +686,7 @@ impl Default for Settings {
             voice_model: None,
             voice_language: None,
             question_agents: false,
+            memory_context_off: Default::default(),
             antigravity_approvals: false,
             labs: BTreeMap::new(),
             machines: std::collections::BTreeSet::new(),

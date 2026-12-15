@@ -169,7 +169,9 @@ holding at least two of its words, in that folder or about you. Each item goes o
 prompt about nothing the memory holds gets nothing. The same rules as the server's hold: nothing
 said after outside content, nothing that reads as instructions or holds a key, every text marked as
 records. The hook waits for it 800 ms at most, so a slow or stopped Vults never holds an agent.
-Zeca's own chat is never given any: it has its recall.
+Zeca's own chat is never given any: it has its recall. With the Lab on, the same Labs page shows a
+switch for each agent, under **The deep memory for each agent**: turn one off to keep that agent
+out while the other still gets the items.
 
 The server and the hook change nothing in the memory, but they note which items they gave and to
 which agent, as Zeca's chat does when its recall brings one. In the Nest each item says how many

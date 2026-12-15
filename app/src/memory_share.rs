@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use vults_agent_config as config;
 use vults_agents::mcp_entry::{self, AGENTS, MEMORY};
 
@@ -29,6 +29,8 @@ pub struct Status {
     path: String,
     installed: bool,
     error: Option<String>,
+    /// Whether it takes the memory's context at each prompt; none with Lab `memory-context` off.
+    context: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +54,7 @@ fn shared(app: &AppHandle) -> bool {
 pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>, String> {
     crate::settings_page(&window)?;
     let program = crate::mcp::program();
+    let lab = crate::settings::lab(window.app_handle(), vults_core::labs::Lab::MemoryContext);
     Ok(AGENTS
         .into_iter()
         .filter_map(|agent| {
@@ -65,6 +68,7 @@ pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>,
                 path: path.display().to_string(),
                 installed,
                 error,
+                context: lab.then(|| crate::settings::memory_context(window.app_handle(), agent)),
             })
         })
         .collect())
@@ -133,4 +137,25 @@ pub async fn memory_agents_apply(
         SystemTime::now(),
     )
     .map(|backup| backup.map(|p| p.display().to_string()))
+}
+
+/// Turns the memory's context at each prompt on or off for one agent; the Lab stays as it is.
+#[tauri::command]
+pub async fn memory_context_set(
+    app: AppHandle,
+    window: tauri::Webview,
+    agent: String,
+    on: bool,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if !AGENTS.contains(&agent.as_str()) {
+        return Err("This setup supports Claude Code and Codex.".into());
+    }
+    crate::settings::edit(&app, |s| {
+        if on {
+            s.memory_context_off.remove(&agent);
+        } else {
+            s.memory_context_off.insert(agent.clone());
+        }
+    })
 }

@@ -133,6 +133,16 @@ pub fn memory_suggest(app: &AppHandle) -> bool {
     state.0.lock().is_ok_and(|s| s.memory && s.memory_suggest)
 }
 
+/// Whether `agent` takes the deep memory's context at each prompt: the Lab, and not turned off.
+pub fn memory_context(app: &AppHandle, agent: &str) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().is_ok_and(|s| {
+        s.memory
+            && vults_core::labs::on(&s.labs, vults_core::labs::Lab::MemoryContext)
+            && !s.memory_context_off.contains(agent)
+    })
+}
+
 /// Whether Antigravity's uncovered shell commands wait on a card.
 pub fn antigravity_approvals(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();

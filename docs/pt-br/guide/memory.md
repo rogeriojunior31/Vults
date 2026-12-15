@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: d5c4e3284e76 -->
+<!-- source: 997c0fdb2989 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -192,7 +192,9 @@ só os que têm pelo menos duas das palavras dele, naquela pasta ou sobre você.
 por sessão; um pedido sobre nada que a memória guarda não recebe nada. Valem as mesmas regras do
 servidor: nada dito depois de conteúdo de fora, nada que soe como instrução ou tenha uma chave,
 todo texto marcado como registro. O hook espera por isso no máximo 800 ms, então um Vults lento ou
-parado nunca segura um agente. O chat do próprio Zeca nunca recebe: ele tem o recall dele.
+parado nunca segura um agente. O chat do próprio Zeca nunca recebe: ele tem o recall dele. Com o
+Lab ligado, a mesma página de Labs mostra um botão para cada agente, em **The deep memory for each
+agent**: desligue um para deixar esse agente de fora enquanto o outro continua recebendo os itens.
 
 O servidor e o hook não mudam nada na memória, mas anotam quais itens entregaram e a qual agente,
 como faz o chat do Zeca quando o recall dele traz um. No Nest cada item diz quantas vezes foi
