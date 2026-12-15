@@ -36,6 +36,8 @@ pub mod resets;
 pub mod servers;
 pub mod skills;
 pub mod transcript;
+#[cfg(feature = "sqlite")]
+pub mod transcript_opencode;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;

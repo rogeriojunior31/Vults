@@ -361,6 +361,42 @@ impl Store {
         }))
     }
 
+    /// This machine's kept sessions of `agent`, with their transcript's path (empty for one read
+    /// from a database).
+    pub fn transcript_sessions(&self, agent: &str) -> Result<Vec<(String, String)>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT session, path FROM transcripts WHERE machine = ?1 AND agent = ?2 AND outside = 0",
+        )?;
+        let rows = stmt.query_map(params![MachineId::local().to_string(), agent], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// A session found, after its words were kept, to have taken in outside content (through a
+    /// subagent, which the reader once missed): every word its agent said, and every item drawn
+    /// from it, is marked outside, since where the outside read fell is no longer known. The
+    /// user's own words stay.
+    pub fn transcript_taint(&mut self, machine: &MachineId, agent: &str, session: &str) -> Result<(), Error> {
+        let tx = self.conn.transaction()?;
+        let m = machine.to_string();
+        tx.execute(
+            "UPDATE transcripts SET outside = 1 WHERE machine = ?1 AND agent = ?2 AND session = ?3",
+            params![m, agent, session],
+        )?;
+        tx.execute(
+            "UPDATE transcript_messages SET outside = 1 WHERE role = 'agent' AND transcript IN
+                 (SELECT id FROM transcripts WHERE machine = ?1 AND agent = ?2 AND session = ?3)",
+            params![m, agent, session],
+        )?;
+        tx.execute(
+            "UPDATE memory_items SET outside = 1 WHERE id IN
+                 (SELECT item FROM memory_item_sources WHERE machine = ?1 AND agent = ?2 AND session = ?3)",
+            params![m, agent, session],
+        )?;
+        Ok(tx.commit()?)
+    }
+
     /// Recall's list of messages for an FTS query (built by recall), best first: `kind` is the
     /// agent and who spoke, `project` the session's folder. None from a session that read outside
     /// content.

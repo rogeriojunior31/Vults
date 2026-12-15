@@ -118,10 +118,14 @@ agents' own transcripts, into a local index in `vults.sqlite`. Only the words ar
 output, no subagent); secrets are redacted before anything is written, and each message is kept
 90 days. Once a session fetched a web page, searched the web or called an MCP tool, what its agent
 said from then on is kept apart and never found, since it may carry someone else's instructions;
-your own words, and the agent's before that, stay. Zeca's own chat conversations are not read
+your own words, and the agent's before that, stay. A subagent counts too: once one of a session's
+subagents read the web or an MCP tool, what the agent says after any subagent answers is kept
+apart. Sessions kept before Vults knew this were marked once, all their agent's words and the
+items drawn from them, since where the read fell is no longer known. Zeca's own chat conversations are not read
 again: the journal already has them.
 
-For now it reads Claude Code's and Codex's sessions whole. For Qwen Code, Copilot CLI and Kimi Code,
+For now it reads Claude Code's, Codex's and OpenCode's sessions whole (OpenCode's from its
+database, read-only, its session tables only). For Qwen Code, Copilot CLI and Kimi Code,
 which leave no transcript Vults reads, it keeps what you typed, as their hooks relay each prompt;
 not their answers. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a

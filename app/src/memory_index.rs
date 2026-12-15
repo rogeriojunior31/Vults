@@ -1,6 +1,6 @@
 //! The deep memory's raw index (docs/adr/0009-deep-memory.md, L0): now and then, what was said in
-//! Claude Code's and Codex's sessions on this computer is read from their transcripts, from where
-//! the last pass left each one, into the store (`vults_store::transcripts`, which redacts). Local
+//! Claude Code's and Codex's sessions on this computer is read from their transcripts, and
+//! OpenCode's from its database, from where the last pass left each one, into the store (`vults_store::transcripts`, which redacts). Local
 //! files only, no request and no model: nothing here needs the network gate. Off unless Zeca's
 //! memory and the *Deep memory* lab are both on.
 
@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::AppHandle;
 use vults_agents::transcript;
+use vults_agents::transcript_opencode::OpenCode;
 use vults_agents::usage_scan::{self, Kind};
 use vults_protocol::MachineId;
 use vults_store::transcripts::{KEEP_DAYS, Role, Said, Session, Source};
@@ -62,6 +63,7 @@ fn pass() -> Result<bool, String> {
     let cutoff = now_ms() - KEEP_DAYS * DAY_MS;
     store.transcript_prune(cutoff).map_err(|e| e.to_string())?;
     let own = store.chat_sessions().map_err(|e| e.to_string())?;
+    repair_once(&mut store);
     let mut logs: Vec<(i64, Kind, std::path::PathBuf)> =
         usage_scan::machine_logs(&crate::paths::agent_dirs())
             .into_iter()
@@ -84,7 +86,116 @@ fn pass() -> Result<bool, String> {
             Err(e) => tracing::debug!(error = %e, path = %path.display(), "memory index"),
         }
     }
-    Ok(false)
+    let db = crate::paths::agent_data_home()
+        .join("opencode")
+        .join("opencode.db");
+    match OpenCode::open(&db).map(|oc| read_opencode(&mut store, &oc, cutoff, &own, budget)) {
+        Some(Ok(0)) => Ok(true),
+        Some(Err(e)) => {
+            tracing::debug!(error = %e, "memory index: opencode");
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// Once: sessions kept before the readers knew a subagent's answer carries what it read get
+/// marked outside when one of their subagents read the web or an MCP server's tool. A marker
+/// file beside the store says it ran.
+fn repair_once(store: &mut vults_store::Store) {
+    let mark = crate::history::dir().join("deep-memory-subagents-1");
+    if mark.exists() {
+        return;
+    }
+    let here = MachineId::local();
+    let mut tainted = Vec::new();
+    for (session, path) in store.transcript_sessions("claude").unwrap_or_default() {
+        if transcript::subagents_outside(Path::new(&path)) {
+            tainted.push(("claude", session));
+        }
+    }
+    let db = crate::paths::agent_data_home()
+        .join("opencode")
+        .join("opencode.db");
+    if let Some(oc) = OpenCode::open(&db) {
+        for (session, _) in store.transcript_sessions("opencode").unwrap_or_default() {
+            if oc.children_outside(&session).unwrap_or(true) {
+                tainted.push(("opencode", session));
+            }
+        }
+    }
+    let marked = tainted
+        .iter()
+        .filter(|(agent, session)| store.transcript_taint(&here, agent, session).is_ok())
+        .count();
+    tracing::info!(
+        marked,
+        "memory index: sessions whose subagents read outside content"
+    );
+    if marked == tainted.len() {
+        let _ = std::fs::write(mark, "");
+    }
+}
+
+/// OpenCode's main sessions updated since `cutoff`, newest first, each from its cursor (the last
+/// message's `seq`). A message counts as its text's bytes against `budget`; returns what is left.
+fn read_opencode(
+    store: &mut vults_store::Store,
+    oc: &OpenCode,
+    cutoff: i64,
+    own: &HashSet<String>,
+    mut budget: u64,
+) -> Result<u64, String> {
+    const SESSIONS: usize = 500;
+    const MESSAGES: usize = 200;
+    let here = MachineId::local();
+    for s in oc.sessions(cutoff, SESSIONS)? {
+        if own.contains(&s.id) {
+            continue;
+        }
+        let session = Session {
+            machine: here.clone(),
+            agent: "opencode".into(),
+            session: s.id,
+            root: s.cwd,
+            path: String::new(),
+            source: Source::Reader,
+        };
+        // The store marks an agent's words after an earlier outside read itself.
+        let mut after = store
+            .transcript_offset(&here, "opencode", &session.session)
+            .map_err(|e| e.to_string())?
+            .unwrap_or(0);
+        loop {
+            if budget == 0 {
+                return Ok(0);
+            }
+            let step = oc.step(&session.session, after, MESSAGES, false)?;
+            if step.next == after {
+                break;
+            }
+            let said: Vec<Said> = step
+                .messages
+                .into_iter()
+                .map(|m| Said {
+                    role: match m.role {
+                        transcript::Role::User => Role::User,
+                        transcript::Role::Agent => Role::Agent,
+                    },
+                    text: m.text,
+                    ms: m.ms.unwrap_or(s.updated_ms),
+                    outside: m.outside,
+                })
+                .collect();
+            let bytes: usize = said.iter().map(|m| m.text.len()).sum();
+            budget = budget.saturating_sub(u64::try_from(bytes.max(1)).unwrap_or(u64::MAX));
+            store
+                .transcript_append(&session, &said, step.next, step.outside, s.updated_ms)
+                .map_err(|e| e.to_string())?;
+            after = step.next;
+        }
+    }
+    Ok(budget)
 }
 
 fn modified_ms(path: &Path) -> Option<i64> {

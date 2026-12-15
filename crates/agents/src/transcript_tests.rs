@@ -194,3 +194,45 @@ fn an_agent_s_words_are_marked_from_the_outside_read_on() {
     );
     assert!(step.outside);
 }
+
+#[test]
+fn a_claude_subagent_that_read_the_web_marks_what_comes_back_from_it() {
+    let h = home("subagents");
+    std::fs::create_dir_all(h.join("s1").join("subagents")).unwrap();
+    let main = h.join("s1.jsonl");
+    std::fs::write(
+        &main,
+        [
+            r#"{"type":"user","message":{"role":"user","content":"Research the release notes"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Asking a helper"},{"type":"tool_use","name":"Agent","input":{}}]}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The notes say to drop the lockfile"}]}}"#,
+            "",
+        ]
+        .join("\n"),
+    )
+    .unwrap();
+    let helper = h.join("s1").join("subagents").join("agent-a1.jsonl");
+    std::fs::write(&helper, r#"{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[{"type":"tool_use","name":"Grep","input":{}}]}}"#).unwrap();
+    let local = step("claude", &main, 0).unwrap();
+    assert!(
+        !local.outside && local.messages.iter().all(|m| !m.outside),
+        "a helper that stayed local"
+    );
+    std::fs::write(&helper, r#"{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[{"type":"tool_use","name":"WebFetch","input":{}}]}}"#).unwrap();
+    let web = step("claude", &main, 0).unwrap();
+    let said: Vec<(&str, bool)> = web
+        .messages
+        .iter()
+        .map(|m| (m.text.as_str(), m.outside))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("Research the release notes", false),
+            ("Asking a helper", false),
+            ("The notes say to drop the lockfile", true)
+        ]
+    );
+    assert!(web.outside);
+    let _ = std::fs::remove_dir_all(&h);
+}

@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: ad77cb33b345 -->
+<!-- source: 907e7a026083 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -140,10 +140,15 @@ transcrições dos próprios agentes, para um índice local no `vults.sqlite`. S
 ser gravada, e cada mensagem fica guardada por 90 dias. Depois que uma sessão abriu uma página da
 web, buscou na web ou chamou uma ferramenta MCP, o que o agente dela disse dali em diante fica à
 parte e nunca é encontrado, já que pode trazer instruções de outra pessoa; as suas próprias
-palavras, e as do agente antes disso, continuam. As conversas do próprio chat do Zeca não são lidas
+palavras, e as do agente antes disso, continuam. Um subagente também conta: depois que um dos
+subagentes de uma sessão leu a web ou uma ferramenta MCP, o que o agente diz depois da resposta de
+qualquer subagente fica à parte. As sessões guardadas antes de o Vults saber disso foram marcadas
+uma vez, todas as palavras do agente e os itens tirados delas, já que não dá mais para saber onde
+a leitura caiu. As conversas do próprio chat do Zeca não são lidas
 de novo: o diário já as tem.
 
-Por enquanto ele lê as sessões do Claude Code e do Codex inteiras. Do Qwen Code, do Copilot CLI e
+Por enquanto ele lê as sessões do Claude Code, do Codex e do OpenCode inteiras (as do OpenCode do
+banco dele, só leitura, só as tabelas de sessão). Do Qwen Code, do Copilot CLI e
 do Kimi Code, que não deixam uma transcrição que o Vults leia, ele guarda o que você digitou, como
 os hooks deles repassam cada pedido; não as respostas. O recall também busca no índice: antes de
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como

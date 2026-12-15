@@ -131,6 +131,8 @@ pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
         next,
         ..Step::default()
     };
+    // Read once a step, and only when the step calls a subagent.
+    let mut helpers_outside: Option<bool> = None;
     for v in lines.iter().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
         if step.cwd.is_none() {
             step.cwd = cwd(agent, &v);
@@ -141,8 +143,44 @@ pub fn step(agent: &str, path: &Path, offset: u64) -> std::io::Result<Step> {
             step.messages.push(m);
         }
         step.outside |= outside(agent, &v);
+        // A subagent's answer carries what it read: when one of the session's subagents took in
+        // outside content, what comes back from any of them counts as outside too.
+        if agent == "claude" && calls_subagent(&v) {
+            step.outside |= *helpers_outside.get_or_insert_with(|| subagents_outside(path));
+        }
     }
     Ok(step)
+}
+
+fn calls_subagent(v: &Value) -> bool {
+    v["message"]["content"].as_array().is_some_and(|parts| {
+        parts
+            .iter()
+            .any(|p| p["type"] == "tool_use" && matches!(p["name"].as_str(), Some("Agent" | "Task")))
+    })
+}
+
+/// Whether a subagent of Claude Code's session at `path` (its transcripts in
+/// `<session>/subagents/`) used a web tool or an MCP server's.
+pub fn subagents_outside(path: &Path) -> bool {
+    let Some(stem) = path.file_stem() else {
+        return false;
+    };
+    let dir = path.with_file_name(stem).join("subagents");
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+        .any(|p| {
+            std::fs::read_to_string(p).is_ok_and(|text| {
+                text.lines()
+                    .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+                    .any(|v| outside("claude", &v))
+            })
+        })
 }
 
 /// The session id a transcript's file name holds: Claude Code's `<id>.jsonl`, Codex's

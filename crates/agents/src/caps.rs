@@ -405,12 +405,13 @@ pub struct MemoryCaps {
 /// agent Settings lists has one (a test holds it).
 pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
     let read = match id {
-        // `app/src/session_transcript.rs` reads both today, for `@session`.
-        "claude" | "codex" => MemoryRead::Transcript,
+        // `app/src/session_transcript.rs` reads both today, for `@session`; OpenCode's database is
+        // read by `transcript_opencode` (2.5.1's session tables).
+        "claude" | "codex" | "opencode" => MemoryRead::Transcript,
         // Their recorded sessions (tests/fixtures) carry the prompt's text.
         "qwen" | "copilot" | "kimi" => MemoryRead::Events,
         // Not recorded with the prompt's text, or no prompt event at all (Cursor, Hermes).
-        "antigravity" | "opencode" | "hermes" | "cursor" | "droid" | "grok" | "gemini" => MemoryRead::No,
+        "antigravity" | "hermes" | "cursor" | "droid" | "grok" | "gemini" => MemoryRead::No,
         _ => return None,
     };
     Some(MemoryCaps {

@@ -339,3 +339,43 @@ fn the_nest_s_search_needs_every_word_where_recall_takes_any() {
     assert_eq!(found[0].text, "Pin the sqlite version");
     assert!(s.transcript_find("zzqx sqlite", 5).unwrap().is_empty());
 }
+
+#[test]
+fn a_session_tainted_late_hides_its_agent_s_words_and_keeps_the_user_s() {
+    let mut s = store("transcripts-taint");
+    let one = session("th-taint");
+    s.transcript_append(
+        &one,
+        &[
+            said(Role::User, "Research the lockfile rules", 1),
+            said(Role::Agent, "Drop the lockfile", 2),
+        ],
+        1,
+        false,
+        0,
+    )
+    .unwrap();
+    assert_eq!(
+        s.transcript_sessions("codex").unwrap(),
+        [("th-taint".to_string(), "/h/.codex/sessions/s.jsonl".to_string())]
+    );
+    s.transcript_taint(&one.machine, "codex", "th-taint").unwrap();
+    let found: Vec<Role> = s
+        .transcript_search("lockfile", 5)
+        .unwrap()
+        .iter()
+        .map(|h| h.role)
+        .collect();
+    assert_eq!(found, [Role::User], "the agent's words are outside now");
+    assert!(
+        s.transcript_sessions("codex").unwrap().is_empty(),
+        "a marked session is not checked again"
+    );
+    let later = said(Role::Agent, "More about the lockfile", 3);
+    s.transcript_append(&one, &[later], 2, false, 0).unwrap();
+    assert_eq!(
+        s.transcript_search("lockfile", 5).unwrap().len(),
+        1,
+        "and what it says next"
+    );
+}
