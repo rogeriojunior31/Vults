@@ -407,10 +407,13 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
     let read = match id {
         // `app/src/session_transcript.rs` reads both today, for `@session`; OpenCode's database is
         // read by `transcript_opencode` (2.5.1's session tables), Hermes' `state.db` by
-        // `transcript_hermes` (0.22.5).
-        "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" => MemoryRead::Transcript,
+        // `transcript_hermes` (0.22.5); Qwen Code's chats and Copilot CLI's events by
+        // `transcript_qwen` (0.30.3, 1.0.127).
+        "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" => {
+            MemoryRead::Transcript
+        }
         // Their recorded sessions (tests/fixtures) carry the prompt's text.
-        "qwen" | "copilot" | "kimi" => MemoryRead::Events,
+        "kimi" => MemoryRead::Events,
         // Not recorded with the prompt's text, or no prompt event at all (Cursor).
         "cursor" | "droid" | "gemini" => MemoryRead::No,
         _ => return None,

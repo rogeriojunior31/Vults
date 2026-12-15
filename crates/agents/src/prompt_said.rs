@@ -10,7 +10,7 @@ use crate::caps::{MemoryRead, memory_caps};
 /// One prompt to keep: whose session, where, and what was typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prompt {
-    /// The registry's agent id (`qwen`, `copilot`, `kimi`).
+    /// The registry's agent id (`kimi`).
     pub agent: String,
     /// The session as the app keys it (`kimi/session_…` for Kimi Code).
     pub session: String,
@@ -103,30 +103,17 @@ mod tests {
 
     #[test]
     fn each_recorded_session_of_an_events_agent_gives_its_prompt() {
-        let cases = [
-            (
-                include_str!("../tests/fixtures/qwen-session.jsonl"),
-                "qwen",
-                "do shell",
-            ),
-            (
-                include_str!("../tests/fixtures/copilot-session.jsonl"),
-                "copilot",
-                "do the steps",
-            ),
-            (
-                include_str!("../tests/fixtures/kimi-session.jsonl"),
-                "kimi",
-                "do the steps",
-            ),
-        ];
-        for (fixture, agent, text) in cases {
-            let said = prompt_said(&recorded(fixture)).unwrap_or_else(|| panic!("{agent}: no prompt"));
-            assert_eq!(
-                (said.agent.as_str(), said.text.as_str(), said.cwd.as_str()),
-                (agent, text, "/home/me/notes")
-            );
-            assert!(!said.session.is_empty(), "{agent}");
+        let said = prompt_said(&recorded(include_str!("../tests/fixtures/kimi-session.jsonl"))).unwrap();
+        assert_eq!(
+            (said.agent.as_str(), said.text.as_str(), said.cwd.as_str()),
+            ("kimi", "do the steps", "/home/me/notes")
+        );
+        // Qwen Code's and Copilot CLI's are read from their own transcripts now: once, not twice.
+        for fixture in [
+            include_str!("../tests/fixtures/qwen-session.jsonl"),
+            include_str!("../tests/fixtures/copilot-session.jsonl"),
+        ] {
+            assert_eq!(prompt_said(&recorded(fixture)), None);
         }
         let kimi = prompt_said(&recorded(include_str!("../tests/fixtures/kimi-session.jsonl"))).unwrap();
         assert!(
@@ -148,13 +135,15 @@ mod tests {
             .is_none(),
             "read from its transcript"
         );
-        assert!(prompt_said(&event(AgentKind::Qwen, None, "PreToolUse", prompt.clone())).is_none());
-        let mut own = event(AgentKind::Qwen, None, "UserPromptSubmit", prompt.clone());
+        let kimi =
+            |event_name: &str, payload: Value| event(AgentKind::Other, Some("kimi"), event_name, payload);
+        assert!(prompt_said(&kimi("PreToolUse", prompt.clone())).is_none());
+        let mut own = kimi("UserPromptSubmit", prompt.clone());
         own.zeca = true;
         assert!(prompt_said(&own).is_none(), "Vults' own conversation");
         let empty = json!({ "session_id": "s", "cwd": "/w", "prompt": "  " });
-        assert!(prompt_said(&event(AgentKind::Qwen, None, "UserPromptSubmit", empty)).is_none());
-        assert!(prompt_said(&event(AgentKind::Qwen, None, "UserPromptSubmit", prompt)).is_some());
+        assert!(prompt_said(&kimi("UserPromptSubmit", empty)).is_none());
+        assert!(prompt_said(&kimi("UserPromptSubmit", prompt)).is_some());
         let parts =
             json!([{ "type": "image" }, { "type": "text", "text": "a" }, { "type": "text", "text": "b" }]);
         assert_eq!(text_of(&parts).as_deref(), Some("a\nb"));

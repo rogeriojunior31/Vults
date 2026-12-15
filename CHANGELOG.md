@@ -19,6 +19,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Nest**: with **Deep memory** on, **Activity → Log → Agents**' search also finds the messages of the agents' sessions holding every word typed, each opened on what was said around it. A compacted Claude Code session's summary is no longer read as the user's words (store migration 52).
 - **Nest**: each deep memory item says how many times an agent or Zeca's chat was given it, and to whom last; an item no one was given in a month ranks after the rest of its kind.
 - **Labs**: with **Recall by meaning** on, the deep memory's items get vectors from the local `nomic-embed-text` too, so recall finds an item asked about in other words (store migration 53).
+- **Memory**: the deep memory reads Qwen Code's and Copilot CLI's sessions whole, their answers included, from their own transcripts.
 - **Memory**: with **Deep memory at each prompt** on, OpenCode 2 and Hermes Agent are given the items each prompt is about through the plugin Vults installs (install it again from Settings → Agents), each with its own switch in Labs.
 - **Memory**: with **Deep memory at each prompt** on, Antigravity is also given the items each prompt is about, through the hook Vults already installed, with its own switch in Labs.
 - **Memory**: **Add the deep memory to your agents** also writes the `vults-memory` server into Antigravity, OpenCode, Grok Build and Hermes Agent, each in the shape its own `mcp add` writes, with the same diff, click and dated backup.

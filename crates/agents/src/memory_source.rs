@@ -82,6 +82,16 @@ pub fn list(dirs: &Dirs, data_home: &Path, since_ms: i64, chat_dir: Option<&Path
             crate::transcript_agy::logs(dirs)
                 .into_iter()
                 .map(|p| ("antigravity", p)),
+        )
+        .chain(
+            crate::transcript_qwen::qwen_logs(dirs)
+                .into_iter()
+                .map(|p| ("qwen", p)),
+        )
+        .chain(
+            crate::transcript_qwen::copilot_logs(dirs)
+                .into_iter()
+                .map(|p| ("copilot", p)),
         );
     let mut found: Vec<Found> = files
         .filter_map(|(agent, path)| {
@@ -128,6 +138,8 @@ fn files_root(dirs: &Dirs, agent: &str) -> Option<PathBuf> {
         "codex" => Some(codex),
         "grok" => Some(transcript::grok_root(dirs)),
         "antigravity" => Some(crate::transcript_agy::brain(dirs)),
+        "qwen" => Some(crate::transcript_qwen::qwen_root(dirs)),
+        "copilot" => Some(crate::transcript_qwen::copilot_root(dirs)),
         _ => None,
     }
 }

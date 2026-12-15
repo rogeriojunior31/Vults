@@ -45,6 +45,7 @@ pub mod transcript_db;
 pub mod transcript_hermes;
 #[cfg(feature = "sqlite")]
 pub mod transcript_opencode;
+pub mod transcript_qwen;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;

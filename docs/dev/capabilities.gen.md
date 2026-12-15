@@ -45,8 +45,8 @@ What the deep memory reads of each agent's sessions and how it reaches them (doc
 | `antigravity` | Antigravity | transcript | - | - |
 | `opencode` | OpenCode | transcript | - | - |
 | `hermes` | Hermes Agent | transcript | - | - |
-| `qwen` | Qwen Code | events | - | - |
-| `copilot` | Copilot CLI | events | - | - |
+| `qwen` | Qwen Code | transcript | - | - |
+| `copilot` | Copilot CLI | transcript | - | - |
 | `cursor` | Cursor | - | - | - |
 | `droid` | Factory Droid | - | - | - |
 | `kimi` | Kimi Code | events | - | - |
