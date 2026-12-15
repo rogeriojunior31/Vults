@@ -35,18 +35,6 @@ pub fn in_folder(root: &str, folder: &str) -> bool {
     !folder.is_empty() && (root == folder || root.starts_with(&format!("{folder}/")))
 }
 
-/// The order an agent reads a project's items in: what to avoid and how the user works first.
-fn rank(kind: &str) -> u8 {
-    match kind {
-        "pitfall" => 0,
-        "preference" => 1,
-        "decision" => 2,
-        "task" => 3,
-        "lesson" => 4,
-        _ => 5,
-    }
-}
-
 const SHAREABLE: &str = "i.status = 'active' AND i.outside = 0";
 
 impl Store {
@@ -54,20 +42,34 @@ impl Store {
     /// user's, pitfalls and preferences first; within a kind, one no agent was given in a month
     /// after the rest, newest first.
     pub fn items_for_folder(&self, folder: &str, limit: usize, now: i64) -> Result<Vec<Item>, Error> {
+        // The folder's roots first, by the same rule as everywhere: the newest items of every
+        // project before filtering would leave an older project with none.
+        let mut roots = self.conn.prepare(&format!(
+            "SELECT DISTINCT i.root FROM memory_items i WHERE i.root IS NOT NULL AND {SHAREABLE}"
+        ))?;
+        let roots: Vec<String> = roots
+            .query_map([], |r| r.get::<_, String>(0))?
+            .filter_map(Result::ok)
+            .filter(|r| in_folder(r, folder))
+            .collect();
+        let roots = serde_json::to_string(&roots).unwrap_or_else(|_| "[]".into());
+        // The whole order in the query, so only `limit` items are ever built: pinned first, then by
+        // kind (what to avoid and how the user works first), one no agent was given in a month after the rest, newest first.
         let mut stmt = self.conn.prepare(&format!(
-            "SELECT {} FROM memory_items i WHERE {SHAREABLE} ORDER BY i.since_ms DESC LIMIT 5000",
+            "SELECT {} FROM memory_items i WHERE {SHAREABLE}
+             AND (i.root IS NULL OR i.root IN (SELECT value FROM json_each(?1)))
+             ORDER BY i.pinned DESC,
+               CASE i.kind WHEN 'pitfall' THEN 0 WHEN 'preference' THEN 1 WHEN 'decision' THEN 2
+                 WHEN 'task' THEN 3 WHEN 'lesson' THEN 4 ELSE 5 END,
+               (i.pinned = 0 AND i.since_ms < ?2
+                 AND NOT EXISTS (SELECT 1 FROM memory_uses u WHERE u.item = i.id AND u.ms >= ?2)),
+               i.since_ms DESC
+             LIMIT ?3",
             prefixed("i.")
         ))?;
-        let mut found: Vec<Item> = stmt
-            .query_map([], item)?
-            .filter_map(Result::ok)
-            .filter(|i| i.root.as_deref().is_none_or(|r| in_folder(r, folder)))
-            .collect();
-        let stale = self.items_stale(now)?;
-        // Stable: newest first stays within a kind.
-        found.sort_by_key(|i| (!i.pinned, rank(&i.kind), stale.contains(&i.id) && !i.pinned));
-        found.truncate(limit);
-        Ok(found)
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let found = stmt.query_map(params![roots, now - super::uses::STALE_MS, limit], item)?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     /// Active items matching `question`, best first; one no agent was given in a month after
@@ -84,7 +86,8 @@ impl Store {
         ))?;
         let rows = stmt.query_map(params![q, i64::try_from(limit).unwrap_or(i64::MAX)], item)?;
         let mut found: Vec<Item> = rows.collect::<Result<_, _>>()?;
-        let stale = self.items_stale(now)?;
+        let ids: Vec<i64> = found.iter().map(|i| i.id).collect();
+        let stale = self.items_stale(&ids, now)?;
         found.sort_by_key(|i| (!i.pinned, stale.contains(&i.id) && !i.pinned));
         Ok(found)
     }

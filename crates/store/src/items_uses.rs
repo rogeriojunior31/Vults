@@ -114,12 +114,14 @@ impl Store {
     }
 
     /// The items older than [`STALE_MS`] at `now` that no agent was given since.
-    pub(crate) fn items_stale(&self, now: i64) -> Result<HashSet<i64>, Error> {
+    pub(crate) fn items_stale(&self, ids: &[i64], now: i64) -> Result<HashSet<i64>, Error> {
+        // Only the ones asked about: on a large store, every item is most of the time.
         let mut stmt = self.conn.prepare(
-            "SELECT i.id FROM memory_items i WHERE i.since_ms < ?1
+            "SELECT i.id FROM json_each(?2) j JOIN memory_items i ON i.id = j.value WHERE i.since_ms < ?1
              AND NOT EXISTS (SELECT 1 FROM memory_uses u WHERE u.item = i.id AND u.ms >= ?1)",
         )?;
-        let rows = stmt.query_map([now - STALE_MS], |r| r.get(0))?;
+        let ids = serde_json::to_string(ids).unwrap_or_else(|_| "[]".into());
+        let rows = stmt.query_map(params![now - STALE_MS, ids], |r| r.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 }

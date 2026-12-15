@@ -591,3 +591,7 @@ pub(crate) use vectors::TABLE as VECTORS;
 #[cfg(test)]
 #[path = "items_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "items_perf.rs"]
+mod perf;
