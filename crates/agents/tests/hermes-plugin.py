@@ -21,7 +21,7 @@ class Context:
     def register_hook(self, event, callback): self.hooks[event] = callback
 ctx = Context()
 module.register(ctx)
-assert len(ctx.hooks) == 10
+assert len(ctx.hooks) == 11
 args = {'path': '/w/a.py', 'old_string': 'before', 'new_string': 'after', 'password': 'must-not-relay'}
 assert ctx.hooks['on_session_start'](session_id='s', user_message='must-not-relay') is None
 assert ctx.hooks['pre_tool_call'](session_id='s', tool_name='patch', args=args, tool_call_id='call-1') is None
@@ -86,5 +86,24 @@ assert records[-1][0] == 'SessionEnd' and records[-1][1]['session_id'] == 'closi
 assert not module._worker.is_alive(), 'Unload must drain the old worker before reload'
 replacement = Context()
 module.register(replacement)
-assert len(replacement.hooks) == 10, 'Reload must register the hooks again even if the module is cached'
+assert len(replacement.hooks) == 11, 'Reload must register the hooks again even if the module is cached'
 for cleanup in replacement.unloads: cleanup()
+
+# The deep memory's context for a turn: the prompt goes to the relay, its printed context comes back.
+asked = []
+class Done:
+    def __init__(self, stdout): self.stdout = stdout
+def context_relay(command, **kwargs):
+    asked.append((command[-1], json.loads(kwargs['input']), kwargs.get('capture_output')))
+    return Done(json.dumps({'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'additionalContext': 'a pitfall'}}))
+module.subprocess.run = context_relay
+assert ctx.hooks['pre_llm_call'](session_id='s', user_message='fix the migration', is_first_turn=True) == {'context': 'a pitfall'}
+assert asked[-1][0] == 'UserPromptSubmit' and asked[-1][1]['prompt'] == 'fix the migration' and asked[-1][2]
+module.subprocess.run = lambda command, **kwargs: Done('')
+assert ctx.hooks['pre_llm_call'](session_id='s', user_message='anything') is None, 'nothing printed is no context'
+os.environ['VULTS_RUN'] = '1'
+count = len(asked)
+module.subprocess.run = context_relay
+assert ctx.hooks['pre_llm_call'](session_id='s', user_message='fix the migration') is None
+assert len(asked) == count, 'a run Vults owns asks nothing'
+os.environ.pop('VULTS_RUN', None)

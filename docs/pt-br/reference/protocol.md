@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: 14678441ef1e -->
+<!-- source: 5cda6196673a -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -158,7 +158,11 @@ estrito dele, como uma mensagem de sistema que o modelo lê (ele mostrou que a l
 ```
 
 O evento dele não traz o prompt: o app lê o pedido do turno no log da própria conversa, achado pelo
-`conversationId`. O Grok Build não aceita nenhum: ele descarta o que um hook `UserPromptSubmit` que
+`conversationId`. O OpenCode 2 e o Hermes Agent o aceitam pelo plugin que o Vults instala: ele
+manda o prompt como `prompt` num `UserPromptSubmit` e lê de volta o mesmo `additionalContext`, que
+o OpenCode põe no system prompt das chamadas ao modelo do turno (o gancho `context` dele, nunca
+guardado na conversa) e o Hermes na mensagem do turno (o gancho `pre_llm_call` dele). Só um evento
+que traz `prompt` espera por ele. O Grok Build não aceita nenhum: ele descarta o que um hook `UserPromptSubmit` que
 deixa passar imprime, e no `SessionStart` lê só um `systemMessage` para o usuário.
 
 O hook transforma uma decisão no formato que cada agente espera. O Claude Code e o Codex leem a mesma

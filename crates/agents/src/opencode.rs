@@ -216,7 +216,20 @@ function relay(directory) {{
     for (const stop of open.values()) stop?.();
     open.clear();
   }};
-  return {{ tools, payloadOf, send, child, waitFor, answered, stopAll }};
+  // A prompt, in order with the steps before it, and the deep memory's context for it: what the
+  // hook printed, or "" (Lab off, nothing about it, no app). The hook gives up within a second.
+  const prompted = async (sessionID, text) => {{
+    if (!sessionID || parents.has(sessionID)) {{ send("UserPromptSubmit", sessionID); return ""; }}
+    const prompt = typeof text === "string" ? text.slice(0, 8000) : "";
+    const payload = payloadOf("UserPromptSubmit", sessionID, prompt ? {{ prompt }} : {{}});
+    const out = queue.then(() => ask(["UserPromptSubmit"], payload).result);
+    queue = out.then(() => {{}}, () => {{}});
+    try {{
+      const context = JSON.parse(await out)?.hookSpecificOutput?.additionalContext;
+      return typeof context === "string" ? context : "";
+    }} catch {{ return ""; }}
+  }};
+  return {{ tools, payloadOf, send, child, waitFor, answered, stopAll, prompted }};
 }}
 
 // OpenCode 1 calls `server` with its v1 SDK client and takes the hooks it returns.
@@ -298,7 +311,10 @@ async function server({{ client, directory }}) {{
 // registered on its domain. Its questions are forms, which a plugin has no call to answer: the
 // island shows them as a question, answered in OpenCode.
 async function setup(ctx) {{
-  const {{ payloadOf, send, child, waitFor, answered, stopAll }} = relay(ctx.location?.directory);
+  const {{ payloadOf, send, child, waitFor, answered, stopAll, prompted }} = relay(ctx.location?.directory);
+  // The deep memory's context for each session's turn, from its prompt: in the system prompt of
+  // each model call of that turn, never in the stored conversation.
+  const memory = new Map();
   // A running call's tool and input, by call id: its permission names neither.
   const calls = new Map();
   // Each place OpenCode serves runs its own setup over one event bus: an event is handled once.
@@ -356,9 +372,18 @@ async function setup(ctx) {{
   }})().catch(() => {{}});
   // A hook that throws stops what it hooks; one OpenCode lacks must not cost the others.
   const hook = async (domain, name, callback) => {{
-    try {{ await domain.hook(name, (e) => {{ try {{ callback(e); }} catch {{}} }}); }} catch {{}}
+    try {{ await domain.hook(name, async (e) => {{ try {{ await callback(e); }} catch {{}} }}); }} catch {{}}
   }};
-  await hook(ctx.session, "prompt", (e) => send("UserPromptSubmit", e.sessionID));
+  await hook(ctx.session, "prompt", async (e) => {{
+    const context = await prompted(e.sessionID, e.prompt?.text);
+    if (memory.size > 256) memory.clear();
+    if (context) memory.set(e.sessionID, context);
+    else memory.delete(e.sessionID);
+  }});
+  await hook(ctx.session, "context", (e) => {{
+    const context = memory.get(e.sessionID);
+    if (context && Array.isArray(e.system)) e.system.push({{ type: "text", text: context }});
+  }});
   await hook(ctx.tool, "execute.before", (e) => {{
     if (calls.size > 256) calls.clear();
     if (e.id) calls.set(e.id, {{ tool: e.tool, input: e.input }});
@@ -393,7 +418,7 @@ mod tests {
         let hook = root.join("vults-hook");
         std::fs::write(
             &hook,
-            "#!/bin/sh\ncat >> \"$VULTS_PLUGIN_EVENTS\"\nprintf '\\n' >> \"$VULTS_PLUGIN_EVENTS\"\nprintf '%s\\n' '{\"reply\":\"once\"}'\n",
+            "#!/bin/sh\ncat >> \"$VULTS_PLUGIN_EVENTS\"\nprintf '\\n' >> \"$VULTS_PLUGIN_EVENTS\"\nif [ \"$3\" = UserPromptSubmit ]; then printf '%s\\n' '{\"hookSpecificOutput\":{\"additionalContext\":\"a pitfall\"}}'; else printf '%s\\n' '{\"reply\":\"once\"}'; fi\n",
         )
         .unwrap();
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o700)).unwrap();

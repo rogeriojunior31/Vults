@@ -1,4 +1,5 @@
-//! Hermes 0.22.2 Python observer plugin. No tools, provider calls or approval decisions.
+//! Hermes 0.22.2 Python observer plugin. No tools, provider calls or approval decisions; its one
+//! answer is the deep memory's context for a turn (`pre_llm_call`, MEM-40).
 use crate::{Dirs, PluginAgent};
 use std::path::{Path, PathBuf};
 use vults_core::{AgentEvent, AgentUpdate};
@@ -11,7 +12,7 @@ fn files(dirs: &Dirs, _: &Path, hook: &Path) -> Vec<(PathBuf, String)> {
     let root = home(dirs).join("plugins/vults");
     let marker = crate::plugin_marker();
     let manifest = format!(
-        "# {marker}\nname: vults\nversion: 1.0.0\nrequires_hermes: '>=0.22'\ndescription: Local Vults Flock session observer\nprovides_hooks:\n  - on_session_start\n  - on_session_end\n  - on_session_finalize\n  - on_session_reset\n  - on_session_delete\n  - pre_tool_call\n  - post_tool_call\n  - post_api_request\n  - subagent_start\n  - subagent_stop\n"
+        "# {marker}\nname: vults\nversion: 1.0.0\nrequires_hermes: '>=0.22'\ndescription: Local Vults Flock session observer\nprovides_hooks:\n  - on_session_start\n  - on_session_end\n  - on_session_finalize\n  - on_session_reset\n  - on_session_delete\n  - pre_tool_call\n  - pre_llm_call\n  - post_tool_call\n  - post_api_request\n  - subagent_start\n  - subagent_stop\n"
     );
     let code = include_str!("../templates/hermes.py")
         .replace("__VULTS_MARKER__", &marker)

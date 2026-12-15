@@ -1,4 +1,5 @@
 # __VULTS_MARKER__: local session observer; never returns an approval or changes tool arguments.
+# Its one answer is the deep memory's context for a turn, when the user turned it on in Vults.
 import atexit
 import json
 import math
@@ -61,6 +62,27 @@ def _send(event, session_id="", tool_name="", args=None, tool_call_id="", **kwar
         _queue.put_nowait((event, json.dumps(payload)))
     except Exception:
         pass
+
+
+def _context(session_id="", user_message="", **kwargs):
+    """The deep memory's context for this turn, from its prompt: what the relay printed, or None
+    (Lab off, nothing about it, no app). The hook gives up within a second."""
+    if not session_id or os.environ.get("VULTS_RUN") or os.environ.get("VULTS_ZECA"):
+        return None
+    try:
+        prompt = user_message if isinstance(user_message, str) else ""
+        terminal = sys.modules.get("tools.terminal_tool")
+        recorded = getattr(terminal, "get_session_cwd", lambda _: None)(kwargs.get("task_id") or session_id)
+        cwd = recorded or os.environ.get("TERMINAL_CWD") or os.getcwd()
+        payload = {"session_id": str(session_id), "cwd": os.path.abspath(os.path.expanduser(cwd)),
+                   "prompt": prompt[:8000]}
+        options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+        done = subprocess.run([_RELAY, "--agent", "hermes", "UserPromptSubmit"], input=json.dumps(payload),
+                              text=True, capture_output=True, timeout=2, check=False, **options)
+        context = json.loads(done.stdout or "{}").get("hookSpecificOutput", {}).get("additionalContext")
+        return {"context": context} if isinstance(context, str) and context.strip() else None
+    except Exception:
+        return None
 
 
 def _start(**kwargs):
@@ -135,6 +157,7 @@ def register(ctx):
     ctx.register_hook("on_session_reset", _reset)
     ctx.register_hook("on_session_delete", lambda **kw: _send("SessionEnd", **kw))
     ctx.register_hook("pre_tool_call", lambda **kw: _send("PreToolUse", **kw))
+    ctx.register_hook("pre_llm_call", _context)
     ctx.register_hook("post_tool_call", _post)
     ctx.register_hook("post_api_request", _api)
     ctx.register_hook("subagent_start", lambda **kw: _sub("SubagentStart", **kw))

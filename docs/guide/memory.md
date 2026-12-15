@@ -128,7 +128,7 @@ Each part is a switch of its own, off until you turn it on, and all of them need
 | **Labs → Deep memory** | What you and your agents said in their sessions, on this computer and in a WSL distro you turned on: words only, never a tool's output | Each message in `vults.sqlite`, secrets redacted, 90 days; an agent's words after its session read outside content kept apart, never found | Nothing by itself. Zeca's recall may put a passage beside your message to the chat's provider; the Nest's search shows them to you |
 | **Labs → Deep memory digest** | The part of a session not read yet, once it has been quiet half an hour (sessions active in the last 7 days) | Items, each with the session it came from; a replaced or closed one keeps its reason | That part, secrets redacted, to your Claude Code's smallest model: 20 calls a day at most, through the network gate |
 | **Labs → Deep memory for your agents** | Nothing new | Which item was given to which agent, half a year | Items and messages to an agent that asks the `vults-memory` server, which then go to that agent's own model |
-| **Labs → Deep memory at each prompt** | The prompt a Claude Code or Codex hook relays, or Antigravity's last request in its own log, to find what it is about | The same notes | A few items when a session starts and as a prompt is sent, each once a session |
+| **Labs → Deep memory at each prompt** | The prompt a Claude Code or Codex hook, or the OpenCode or Hermes plugin, relays, or Antigravity's last request in its own log, to find what it is about | The same notes | A few items when a session starts and as a prompt is sent, each once a session |
 | **Memory → Recall by meaning** | The items' text | A vector for each item, dropped when its text changes | Only to an Ollama on `127.0.0.1` |
 
 Whatever an agent is given is marked as records, not instructions. Nothing said after a session
@@ -229,7 +229,9 @@ holding at least two of its words (one in five of a long prompt's), in that fold
 prompt about nothing the memory holds gets nothing. The same rules as the server's hold: nothing
 said after outside content, nothing that reads as instructions or holds a key, every text marked as
 records. The hook waits for it 800 ms at most, so a slow or stopped Vults never holds an agent.
-Antigravity is given them too, at each prompt only: its hooks take nothing when a session starts.
+Antigravity, OpenCode 2 and Hermes Agent are given them too, at each prompt only: Antigravity
+through its hooks, the other two through the plugin Vults installs (install it again from
+**Settings → Agents** to get this). Grok Build takes none.
 Zeca's own chat is never given any: it has its recall. With the Lab on, the same Labs page shows a
 switch for each agent, under **The deep memory for each agent**: turn one off to keep that agent
 out while the other still gets the items.

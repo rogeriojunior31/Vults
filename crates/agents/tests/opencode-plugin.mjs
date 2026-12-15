@@ -106,3 +106,24 @@ assert.deepEqual(withChild.map(e => [e.hook_event_name, e.session_id, e.agent_id
   ['PostToolUse', 'main', null],
   ['Stop', 'main', null],
 ]);
+
+// The deep memory's context: OpenCode 2's prompt goes to the relay, and what it printed goes into
+// the system prompt of that session's model calls, and no other session's.
+const hooks3 = {};
+const cleanup3 = await plugin.setup({
+  location: { directory: '/w' },
+  event: { async *subscribe() {} },
+  session: { async hook(name, callback) { hooks3[name] = callback; } },
+  tool: { async hook() {} },
+});
+await hooks3.prompt({ sessionID: 'mem', prompt: { text: 'fix the migration', files: [] } });
+const prompted = (await untilRecords(19)).at(-1);
+assert.equal(prompted.hook_event_name, 'UserPromptSubmit');
+assert.equal(prompted.prompt, 'fix the migration');
+const call = { sessionID: 'mem', system: [] };
+await hooks3.context(call);
+assert.deepEqual(call.system, [{ type: 'text', text: 'a pitfall' }]);
+const other = { sessionID: 'elsewhere', system: [] };
+await hooks3.context(other);
+assert.deepEqual(other.system, []);
+cleanup3();

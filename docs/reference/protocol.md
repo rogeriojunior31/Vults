@@ -147,7 +147,11 @@ shape, as a system message the model reads (it showed reading it, Antigravity 1.
 ```
 
 Its event carries no prompt: the app reads the turn's request from the conversation's own log,
-found by its `conversationId`. Grok Build takes none: it drops what an allowing
+found by its `conversationId`. OpenCode 2 and Hermes Agent take it through the plugin Vults
+installs: it sends the prompt as `prompt` in a `UserPromptSubmit` and reads back the same
+`additionalContext`, which OpenCode puts in the system prompt of the turn's model calls (its
+`context` hook, never stored in the conversation) and Hermes in the turn's message (its
+`pre_llm_call` hook). Only an event that carries `prompt` waits for it. Grok Build takes none: it drops what an allowing
 `UserPromptSubmit` hook prints, and reads only a `systemMessage` for the user at `SessionStart`.
 
 The hook turns a decision into the format each agent expects. Claude Code and Codex read the same
