@@ -715,7 +715,7 @@
 .memory-item-add-body { margin-top: 8px; }
 .memory-item-add-row { display: flex; gap: 6px; }
 .memory-item-add-row select { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--raised); color: var(--fg); }
-.memory-item-lines { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--border); }
+.memory-item-lines { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: var(--raised); }
 .memory-item-line, .memory-item-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--fg-dim); overflow-wrap: anywhere; white-space: pre-wrap; }
 .memory-item-line.user { color: var(--fg); }
 .memory-item-who { font-weight: 600; margin-right: 6px; }
