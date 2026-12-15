@@ -225,7 +225,7 @@ args = ["--memory-mcp"]
 Claude Code and Codex without their asking, through the hooks Vults already installed: when a
 session starts, the items of the project it works in and yours (at most 2,000 characters); and as
 each prompt is sent, up to three items the prompt is about (at most 1,200 characters), only ones
-holding at least two of its words, in that folder or about you. Each item goes once a session; a
+holding at least two of its words (one in five of a long prompt's), in that folder or about you. Each item goes once a session; a
 prompt about nothing the memory holds gets nothing. The same rules as the server's hold: nothing
 said after outside content, nothing that reads as instructions or holds a key, every text marked as
 records. The hook waits for it 800 ms at most, so a slow or stopped Vults never holds an agent.

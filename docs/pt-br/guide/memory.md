@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: dd39e0b44643 -->
+<!-- source: 8bb76ccf4ad6 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -254,7 +254,8 @@ args = ["--memory-mcp"]
 itens ao Claude Code e ao Codex sem eles pedirem, pelos hooks que o Vults já instalou: quando uma
 sessão começa, os itens do projeto em que ela trabalha e os seus (no máximo 2.000 caracteres); e
 quando cada pedido é enviado, até três itens de que o pedido trata (no máximo 1.200 caracteres),
-só os que têm pelo menos duas das palavras dele, naquela pasta ou sobre você. Cada item vai uma vez
+só os que têm pelo menos duas das palavras dele (uma em cada cinco de um pedido longo), naquela
+pasta ou sobre você. Cada item vai uma vez
 por sessão; um pedido sobre nada que a memória guarda não recebe nada. Valem as mesmas regras do
 servidor: nada dito depois de conteúdo de fora, nada que soe como instrução ou tenha uma chave,
 todo texto marcado como registro. O hook espera por isso no máximo 800 ms, então um Vults lento ou

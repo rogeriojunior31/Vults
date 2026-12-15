@@ -90,8 +90,9 @@ impl Store {
     }
 
     /// The shareable items a prompt in `folder` is about: the folder's own and the user's, each
-    /// holding at least two of the prompt's terms (its one, when it has one), best first. What is
-    /// pushed unasked must be about the prompt, not merely share a word with it.
+    /// holding at least two of the prompt's terms (its one, when it has one), and one in five of a
+    /// long prompt's, best first. What is pushed unasked must be about the prompt, not merely share
+    /// a word with it: two words of twenty match by chance.
     pub fn items_about(
         &self,
         prompt: &str,
@@ -100,7 +101,7 @@ impl Store {
         now: i64,
     ) -> Result<Vec<Item>, Error> {
         let terms = Terms::of(prompt);
-        let need = terms.count().min(2);
+        let need = terms.count().min(2).max(terms.count().div_ceil(5));
         if need == 0 {
             return Ok(Vec::new());
         }

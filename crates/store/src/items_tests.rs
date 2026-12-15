@@ -513,4 +513,20 @@ fn a_prompt_gets_only_the_items_it_is_about_in_its_folder() {
         about("the and of", "/w/app").is_empty(),
         "stop words alone ask nothing"
     );
+    let long = "without running anything or opening files, which colour should the dashboard \
+                header use, reply briefly, tell me where you read it, and mention whether to edit \
+                the migration notes";
+    assert!(
+        about(long, "/w/app").is_empty(),
+        "two words of a long prompt match by chance"
+    );
+    assert_eq!(
+        about(
+            "without running anything, can I edit an old shipped migration in the release, answer \
+             in one line",
+            "/w/app"
+        ),
+        ["Never edit a shipped migration; add a new one."],
+        "an item holding a long prompt's subject still goes"
+    );
 }
