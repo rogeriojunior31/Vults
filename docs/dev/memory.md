@@ -192,16 +192,16 @@ Where each agent stands today, from the code (`crates/agents/src/*.rs`):
 |---|---|---|---|---|
 | Claude Code | On mention only | Yes | Yes (questions) | Not built |
 | Codex | On mention only | Yes | Yes (questions) | Not built |
-| Antigravity | Tail of its log | Yes (`PreInvocation`) | No | Not built |
-| OpenCode | No (usage database only) | Yes (plugin) | No | Not built |
+| Antigravity | Tail of its log | Yes (`PreInvocation`) | Yes (memory, `MEM-32`) | Not built |
+| OpenCode | No (usage database only) | Yes (plugin) | Yes (memory, `MEM-32`) | Not built |
 | Qwen Code | No | Yes | No | Not built |
 | Gemini CLI | No | Yes (`BeforeAgent`) | No | Not built |
 | Copilot CLI | No | Yes | No | Not built |
 | Cursor | No | No (its `before` hooks are left out) | No | Not built |
 | Factory Droid | No | Yes | No | Not built |
 | Kimi Code | No | Yes | No | Not built |
-| Grok Build | No (usage file only) | Yes | No | Not built |
-| Hermes Agent | No | No (session and tool events only) | No | Not built |
+| Grok Build | No (usage file only) | Yes | Yes (memory, `MEM-32`) | Not built |
+| Hermes Agent | No | No (session and tool events only) | Yes (memory, `MEM-32`) | Not built |
 
 So ten agents already relay a prompt event, which is what the floor (`Read::Events`) is built on,
 with prompts cut at the hook's 2,000 characters; Cursor and Hermes need their reader first. An
@@ -255,7 +255,7 @@ its tests, its strings in four languages and its docs in both, as `CLAUDE.md` as
 |---|---|---|---|---|---|
 | `MEM-30` | The `vults-memory` MCP server: the same binary with a flag, a non-migrating open, the three read-only tools, budgets, untrusted marking. Done: `vults --memory-mcp`, Lab `deep-memory-share`; a real `claude -p` and `codex exec` each called `memory_project` and answered from it, so both rows `pull` | `app/src/mcp.rs` | M | `MEM-22` | A stdio test calls each tool; none can write |
 | `MEM-31` | One writer for an MCP entry per config format, grown out of the questions entry: diff, dated backup, click, a foreign entry of the same name never replaced. Claude Code and Codex first | `crates/agents`, `crates/agent-config` | M | `MEM-30` | Installing, then removing, leaves each config byte-identical. Done: `vults_agents::mcp_entry` (the questions entry is now one `Entry` of it), Settings → Labs for this computer's Claude Code and Codex; `vults_agent_config` keeps each unchanged line's own text. A distro's agents are left to `MEM-16` |
-| `MEM-32` | The entry for each remaining agent, with a spike showing the tool called from a real session; its row to `pull` | `crates/agents` | S each | `MEM-31` | The spike's recording is the fixture |
+| `MEM-32` | The entry for each remaining agent, with a spike showing the tool called from a real session; its row to `pull` | `crates/agents` | S each | `MEM-31` | The spike's recording is the fixture. Entries done for Antigravity (`mcp_config.json`), OpenCode (`opencode.json`, `mcp.servers`), Grok Build (`config.toml`) and Hermes Agent (`config.yaml`, a text edit of its one entry), each in the shape its own `mcp add` writes and read back by that CLI (`agy mcp list`, `opencode debug config`, `grok mcp list-tools`, `hermes mcp test`, the last two calling the server). Settings lists one once its folder is here. Left: the call from a real session, after the user writes each entry; Qwen Code, Copilot CLI, Cursor, Factory Droid and Kimi Code are not installed on the test computer |
 | `MEM-33` | `memory_uses`, and in the Nest what was given to which agent, what helps, what is never used; unused items rank lower | `crates/store`, `ui/` | M | `MEM-30` | Each delivery leaves one row; the Nest's numbers match the table. Done: migration 51, `pull` from `vults-memory` (the agent from the client's name), `chat` from Zeca's recall; `push` comes with `MEM-40`. "What helps" is read as "what keeps being given" until the sleep (`MEM-50`) has more to go on |
 
 ### Phase 4: push, agent by agent

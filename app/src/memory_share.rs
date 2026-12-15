@@ -1,6 +1,7 @@
-//! The deep memory's MCP entry in this computer's Claude Code and Codex (MEM-31): Settings shows
-//! each agent's config, the diff of adding or removing `vults-memory`, and writes it only on the
-//! user's click, with a dated backup (rule 3, `vults_agents::mcp_entry`). Adding needs the Lab.
+//! The deep memory's MCP entry in this computer's agents (MEM-31, MEM-32): Settings shows each
+//! agent's config, the diff of adding or removing `vults-memory`, and writes it only on the user's
+//! click, with a dated backup (rule 3, `vults_agents::mcp_entry`). Adding needs the Lab. Claude
+//! Code and Codex are always listed; another agent once its config folder is here.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -10,7 +11,10 @@ use std::time::SystemTime;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use vults_agent_config as config;
-use vults_agents::mcp_entry::{self, AGENTS, MEMORY};
+use vults_agents::mcp_entry::{self, MEMORY, MEMORY_AGENTS};
+
+/// The agents whose hook can give the memory's context at each prompt (MEM-41).
+const CONTEXT_AGENTS: [&str; 2] = ["claude", "codex"];
 
 struct Plan {
     path: PathBuf,
@@ -40,8 +44,8 @@ pub struct Preview {
 }
 
 fn target(agent: &str) -> Result<PathBuf, String> {
-    if !AGENTS.contains(&agent) {
-        return Err("This setup supports Claude Code and Codex.".into());
+    if !MEMORY_AGENTS.contains(&agent) {
+        return Err("This agent's config does not take a Vults server.".into());
     }
     mcp_entry::target(agent, &crate::paths::agent_dirs())
 }
@@ -55,10 +59,14 @@ pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>,
     crate::settings_page(&window)?;
     let program = crate::mcp::program();
     let lab = crate::settings::lab(window.app_handle(), vults_core::labs::Lab::MemoryContext);
-    Ok(AGENTS
+    Ok(MEMORY_AGENTS
         .into_iter()
         .filter_map(|agent| {
             let path = target(agent).ok()?;
+            let here = CONTEXT_AGENTS.contains(&agent) || path.parent().is_some_and(std::path::Path::is_dir);
+            if !here {
+                return None;
+            }
             let (installed, error) = match mcp_entry::installed(&MEMORY, agent, &path, &program) {
                 Ok(on) => (on, None),
                 Err(e) => (false, Some(e)),
@@ -68,7 +76,8 @@ pub async fn memory_agents_status(window: tauri::Webview) -> Result<Vec<Status>,
                 path: path.display().to_string(),
                 installed,
                 error,
-                context: lab.then(|| crate::settings::memory_context(window.app_handle(), agent)),
+                context: (lab && CONTEXT_AGENTS.contains(&agent))
+                    .then(|| crate::settings::memory_context(window.app_handle(), agent)),
             })
         })
         .collect())
@@ -148,8 +157,8 @@ pub async fn memory_context_set(
     on: bool,
 ) -> Result<(), String> {
     crate::settings_page(&window)?;
-    if !AGENTS.contains(&agent.as_str()) {
-        return Err("This setup supports Claude Code and Codex.".into());
+    if !CONTEXT_AGENTS.contains(&agent.as_str()) {
+        return Err("Only Claude Code and Codex take the memory's context at each prompt.".into());
     }
     crate::settings::edit(&app, |s| {
         if on {

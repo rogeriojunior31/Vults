@@ -64,6 +64,86 @@ fn installing_then_removing_leaves_each_config_as_it_was() {
 }
 
 #[test]
+fn every_other_agent_takes_the_shape_its_own_mcp_add_writes() {
+    round_trip(
+        "antigravity",
+        "mcp_config.json",
+        "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"x\"\n    }\n  }\n}\n",
+    );
+    round_trip(
+        "opencode",
+        "opencode.json",
+        "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"other\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"x\"\n        ]\n      }\n    }\n  }\n}\n",
+    );
+    round_trip("opencode", "opencode.json", "{\n  \"theme\": \"dark\"\n}\n");
+    round_trip("grok", "config.toml", "[cli]\nchannel = \"stable\"\n");
+    round_trip(
+        "hermes",
+        "config.yaml",
+        "_config_version: 51\nmodel:\n  default: x\n",
+    );
+
+    let d = dir("shapes");
+    let program = Path::new("/opt/vults/vults");
+    let added = |agent: &str, file: &str| {
+        let path = d.join(file);
+        let _ = std::fs::remove_file(&path);
+        preview(&MEMORY, agent, &path, program, true).unwrap().diff
+    };
+    let opencode = added("opencode", "opencode.json");
+    assert!(
+        opencode.contains("\"servers\"") && opencode.contains("\"environment\""),
+        "{opencode}"
+    );
+    assert!(opencode.contains("\"type\": \"local\""), "{opencode}");
+    let agy = added("antigravity", "mcp_config.json");
+    assert!(
+        agy.contains("\"mcpServers\"") && !agy.contains("\"type\""),
+        "{agy}"
+    );
+    let grok = added("grok", "config.toml");
+    assert!(
+        grok.contains("+[mcp_servers.vults-memory]") && !grok.contains("+[mcp_servers]\n"),
+        "{grok}"
+    );
+}
+
+#[test]
+fn opencode_jsonc_is_left_alone() {
+    let d = dir("jsonc");
+    std::fs::write(d.join("opencode.jsonc"), "{ // theirs\n}\n").unwrap();
+    let err = preview(
+        &MEMORY,
+        "opencode",
+        &d.join("opencode.json"),
+        Path::new("/opt/vults/vults"),
+        true,
+    )
+    .unwrap_err();
+    assert!(err.contains("opencode.jsonc"), "{err}");
+}
+
+#[test]
+fn each_agent_has_its_config_file() {
+    let dirs = crate::Dirs::home_only(Path::new("/home/me"));
+    for agent in MEMORY_AGENTS {
+        assert!(target(agent, &dirs).is_ok(), "{agent}");
+    }
+    assert!(target("kimi", &dirs).is_err());
+    assert!(
+        target("antigravity", &dirs)
+            .unwrap()
+            .ends_with(".gemini/config/mcp_config.json")
+    );
+    assert!(
+        target("opencode", &dirs)
+            .unwrap()
+            .ends_with(".config/opencode/opencode.json")
+    );
+    assert!(target("grok", &dirs).unwrap().ends_with(".grok/config.toml"));
+}
+
+#[test]
 fn a_foreign_server_of_the_same_name_is_never_replaced() {
     let d = dir("foreign");
     let path = d.join(".claude.json");

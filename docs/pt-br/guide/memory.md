@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 3b37dc3dac4c -->
+<!-- source: fddfde5bb56f -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -232,11 +232,16 @@ com as falas de onde veio). Nada dito depois que uma sessão leu conteúdo de fo
 nada que soe como instrução ou tenha uma chave; cada resposta tem no máximo 8.000 caracteres,
 marcada como registro e não como instrução. Desligado, o servidor responde que a memória não está
 compartilhada. Com o Lab ligado, a mesma página mostra **Add the deep memory to your agents**: para
-o Claude Code (`~/.claude.json`) e o Codex (`~/.codex/config.toml`), **Review setup…** mostra a
-mudança no arquivo, e **Write the file** a grava com um backup datado ao lado; o resto do arquivo
-mantém o próprio texto. **Review removal…** a retira do mesmo jeito. Reinicie o agente depois da
-mudança. Para adicionar à mão, no Claude Code rode
-`claude mcp add vults-memory -- <caminho do vults> --memory-mcp`, e no Codex acrescente ao
+o Claude Code (`~/.claude.json`) e o Codex (`~/.codex/config.toml`) e, quando a pasta deles está
+neste computador, o Antigravity (`~/.gemini/config/mcp_config.json`), o OpenCode
+(`~/.config/opencode/opencode.json`), o Grok Build (`~/.grok/config.toml`) e o Hermes Agent (o
+`config.yaml` dele), **Review setup…** mostra a mudança no arquivo, no formato que o próprio
+`mcp add` do agente grava, e **Write the file** a grava com um backup datado ao lado; o resto do
+arquivo mantém o próprio texto. Um servidor com esse nome que o Vults não gravou nunca é
+substituído. **Review removal…** a retira do mesmo jeito. Reinicie o agente depois da mudança. Para
+adicionar à mão, rode o `mcp add` do próprio agente com o nome `vults-memory`, o caminho do vults e
+`--memory-mcp` (no Claude Code,
+`claude mcp add vults-memory -- <caminho do vults> --memory-mcp`), ou no Codex acrescente ao
 `~/.codex/config.toml`:
 
 ```toml

@@ -204,11 +204,16 @@ after a session read outside content is given, nor anything that reads as instru
 key; each answer is at most 8,000 characters, marked as records rather than instructions. Turned
 off, the server answers that the memory is not shared. With the Lab on, the same page shows
 **Add the deep memory to your agents**: for Claude Code (`~/.claude.json`) and Codex
-(`~/.codex/config.toml`), **Review setup…** shows the change to the file, and **Write the file**
-writes it with a dated backup beside it; the rest of the file keeps its own text. **Review
-removal…** takes it out the same way. Restart the agent after the change. To add it by hand
-instead, for Claude Code run `claude mcp add vults-memory -- <path to vults> --memory-mcp`, and for
-Codex add to `~/.codex/config.toml`:
+(`~/.codex/config.toml`), and, once their folder is on this computer, Antigravity
+(`~/.gemini/config/mcp_config.json`), OpenCode (`~/.config/opencode/opencode.json`), Grok Build
+(`~/.grok/config.toml`) and Hermes Agent (its `config.yaml`), **Review setup…** shows the change to
+the file, in the shape the agent's own `mcp add` writes, and **Write the file** writes it with a
+dated backup beside it; the rest of the file keeps its own text. A server of that name that Vults
+did not write is never replaced. **Review removal…** takes it out the same way. Restart the agent
+after the change. To add it by hand instead, run the agent's own `mcp add` with the name
+`vults-memory`, the path to vults and `--memory-mcp` (for Claude Code,
+`claude mcp add vults-memory -- <path to vults> --memory-mcp`), or for Codex add to
+`~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.vults-memory]

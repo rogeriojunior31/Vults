@@ -1,7 +1,8 @@
-//! A Vults MCP server's entry in Claude Code's and Codex's own configs: one server named
-//! [`Entry::name`] that runs `program` [`Entry::arg`]. Every edit is the same: strict read, diff,
-//! fingerprint, dated backup, atomic write (`vults_agent_config`), and a foreign server of that
-//! name is never replaced (rule 3). The question server and the deep memory's use it.
+//! A Vults MCP server's entry in an agent's own config: one server named [`Entry::name`] that runs
+//! `program` [`Entry::arg`], in the shape that agent's own `mcp add` writes. Every edit is the
+//! same: strict read, diff, fingerprint, dated backup, atomic write (`vults_agent_config`), and a
+//! foreign server of that name is never replaced (rule 3). The question server (Claude Code and
+//! Codex) and the deep memory's ([`MEMORY_AGENTS`]) use it.
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -32,8 +33,67 @@ pub const MEMORY: Entry = Entry {
     timeout: None,
 };
 
-/// The agents whose config takes an entry.
+/// The agents whose config takes the question server's entry.
 pub const AGENTS: [&str; 2] = ["claude", "codex"];
+
+/// The agents whose config takes the deep memory's entry (MEM-32).
+pub const MEMORY_AGENTS: [&str; 6] = ["claude", "codex", "antigravity", "opencode", "grok", "hermes"];
+
+const UNSUPPORTED: &str = "This agent's config does not take a Vults server.";
+
+/// How a JSON config keeps its servers, each as that agent's own `mcp add` writes one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Json {
+    /// `mcpServers`, with `"type": "stdio"`.
+    Claude,
+    /// Antigravity's `mcp_config.json`: `mcpServers`, no type.
+    Antigravity,
+    /// `mcp.servers`, the command and its arguments in one list, `environment` for the env.
+    OpenCode,
+}
+
+impl Json {
+    fn of(agent: &str) -> Option<Json> {
+        match agent {
+            "claude" => Some(Json::Claude),
+            "antigravity" => Some(Json::Antigravity),
+            "opencode" => Some(Json::OpenCode),
+            _ => None,
+        }
+    }
+
+    fn path(self) -> &'static [&'static str] {
+        match self {
+            Json::Claude | Json::Antigravity => &["mcpServers"],
+            Json::OpenCode => &["mcp", "servers"],
+        }
+    }
+
+    fn entry(self, e: &Entry, program: &Path) -> Value {
+        match self {
+            Json::Claude => json!({"type":"stdio","command":program,"args":[e.arg],"env":{e.managed:"1"}}),
+            Json::Antigravity => json!({"command":program,"args":[e.arg],"env":{e.managed:"1"}}),
+            Json::OpenCode => {
+                json!({"type":"local","command":[program, e.arg],"environment":{e.managed:"1"}})
+            }
+        }
+    }
+
+    fn ours(self, e: &Entry, entry: &Value, program: &Path) -> bool {
+        match self {
+            Json::Claude | Json::Antigravity => {
+                (entry["command"].as_str() == program.to_str() || entry["env"][e.managed] == "1")
+                    && entry["args"] == json!([e.arg])
+            }
+            Json::OpenCode => {
+                (entry["command"][0].as_str() == program.to_str() || entry["environment"][e.managed] == "1")
+                    && entry["command"]
+                        .as_array()
+                        .is_some_and(|c| c.len() == 2 && c[1] == e.arg)
+            }
+        }
+    }
+}
 
 fn foreign(e: &Entry) -> String {
     format!("A different server already uses {}. Nothing was changed.", e.name)
@@ -47,41 +107,82 @@ pub fn target(agent: &str, dirs: &Dirs) -> Result<PathBuf, String> {
             .unwrap_or(dirs.home())
             .join(".claude.json")),
         "codex" => Ok(crate::codex_home(dirs).join("config.toml")),
-        _ => Err("This setup supports Claude Code and Codex.".into()),
+        "antigravity" => Ok(dirs.home().join(".gemini").join("config").join("mcp_config.json")),
+        "opencode" => Ok(dirs
+            .var("XDG_CONFIG_HOME")
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| dirs.home().join(".config"))
+            .join("opencode")
+            .join("opencode.json")),
+        "grok" => Ok(dirs.agent("GROK_HOME", ".grok").join("config.toml")),
+        "hermes" => Ok(crate::hermes::home(dirs).join("config.yaml")),
+        _ => Err(UNSUPPORTED.into()),
     }
 }
 
-fn ours(e: &Entry, entry: &Value, program: &Path) -> bool {
-    (entry["command"].as_str() == program.to_str() || entry["env"][e.managed] == "1")
-        && entry["args"] == json!([e.arg])
-}
-
-fn json_change(e: &Entry, current: &Value, program: &Path, install: bool) -> Result<Value, String> {
+fn json_change(
+    e: &Entry,
+    shape: Json,
+    current: &Value,
+    program: &Path,
+    install: bool,
+) -> Result<Value, String> {
     let mut next = current.clone();
-    if let Some(servers) = next.get("mcpServers")
-        && !servers.is_object()
-    {
-        return Err("The mcpServers entry is not an object. Nothing was changed.".into());
+    let path = shape.path();
+    let pointer = |keys: &[&str]| keys.iter().map(|k| format!("/{k}")).collect::<String>();
+    for depth in 1..=path.len() {
+        if let Some(level) = next.pointer(&pointer(&path[..depth]))
+            && !level.is_object()
+        {
+            return Err(format!(
+                "The {} entry is not an object. Nothing was changed.",
+                path[..depth].join(".")
+            ));
+        }
     }
-    if let Some(entry) = next.get("mcpServers").and_then(|s| s.get(e.name))
-        && !ours(e, entry, program)
+    let servers = pointer(path);
+    if let Some(entry) = next.pointer(&servers).and_then(|s| s.get(e.name))
+        && !shape.ours(e, entry, program)
     {
         return Err(foreign(e));
     }
     if install {
-        if next.get("mcpServers").is_none() {
-            next["mcpServers"] = json!({});
+        let mut at = &mut next;
+        for key in path {
+            if at.get(key).is_none() {
+                at[key] = json!({});
+            }
+            at = &mut at[key];
         }
-        next["mcpServers"][e.name] =
-            json!({"type":"stdio","command":program,"args":[e.arg],"env":{e.managed:"1"}});
-    } else if let Some(servers) = next.get_mut("mcpServers").and_then(Value::as_object_mut)
-        && servers.shift_remove(e.name).is_some()
-        && servers.is_empty()
-        && let Some(object) = next.as_object_mut()
+        at[e.name] = shape.entry(e, program);
+    } else if next
+        .pointer_mut(&servers)
+        .and_then(Value::as_object_mut)
+        .is_some_and(|s| s.shift_remove(e.name).is_some())
     {
-        object.shift_remove("mcpServers");
+        // The containers it leaves empty go too: removing gives back the file as it was.
+        for depth in (1..=path.len()).rev() {
+            let empty = next
+                .pointer(&pointer(&path[..depth]))
+                .and_then(Value::as_object)
+                .is_some_and(serde_json::Map::is_empty);
+            if !empty {
+                break;
+            }
+            if let Some(parent) = next
+                .pointer_mut(&pointer(&path[..depth - 1]))
+                .and_then(Value::as_object_mut)
+            {
+                parent.shift_remove(path[depth - 1]);
+            }
+        }
     }
     Ok(next)
+}
+
+/// Codex and Grok keep their servers alike: `[mcp_servers.<name>]`.
+fn toml_agent(agent: &str) -> bool {
+    matches!(agent, "codex" | "grok")
 }
 
 fn toml_change(
@@ -113,7 +214,10 @@ fn toml_change(
     }
     if install {
         if doc.get("mcp_servers").is_none() {
-            doc["mcp_servers"] = Item::Table(Table::new());
+            // Implicit: the file gets `[mcp_servers.<name>]` alone, as the agents' own `mcp add` writes.
+            let mut servers = Table::new();
+            servers.set_implicit(true);
+            doc["mcp_servers"] = Item::Table(servers);
         }
         let mut entry = Table::new();
         entry["command"] = value(program.to_str().ok_or("The app path is not UTF-8.")?);
@@ -145,17 +249,33 @@ pub fn preview(
     install: bool,
 ) -> Result<config::Preview, String> {
     program.to_str().ok_or("The app path is not UTF-8.")?;
+    if agent == "opencode" && !path.exists() && path.with_extension("jsonc").exists() {
+        return Err(
+            "OpenCode reads opencode.jsonc here, which Vults does not edit. Nothing was changed.".into(),
+        );
+    }
     let mut failure = None;
-    let preview = if agent == "codex" {
+    let preview = if toml_agent(agent) {
         config::toml::preview(path, |doc| {
             failure = toml_change(e, doc, program, install).err();
         })
-    } else {
-        config::preview(path, |current| match json_change(e, current, program, install) {
+    } else if agent == "hermes" {
+        config::text::preview(path, |text| match yaml::change(e, text, program, install) {
             Ok(next) => next,
             Err(error) => {
                 failure = Some(error);
-                current.clone()
+                text.to_string()
+            }
+        })
+    } else {
+        let shape = Json::of(agent).ok_or(UNSUPPORTED)?;
+        config::preview(path, |current| {
+            match json_change(e, shape, current, program, install) {
+                Ok(next) => next,
+                Err(error) => {
+                    failure = Some(error);
+                    current.clone()
+                }
             }
         })
     }
@@ -182,7 +302,7 @@ pub fn apply(
     if current != *seen {
         return Err("The configuration changed. Review a new diff.".into());
     }
-    if agent == "codex" {
+    if toml_agent(agent) {
         config::toml::apply(
             path,
             &seen.fingerprint,
@@ -192,11 +312,23 @@ pub fn apply(
             },
             now,
         )
+    } else if agent == "hermes" {
+        // Its backup goes beside it, as every other config's does.
+        let beside = path.parent().unwrap_or(Path::new("."));
+        config::text::apply(
+            path,
+            &seen.fingerprint,
+            |text| yaml::change(e, text, program, install).unwrap_or_else(|_| text.to_string()),
+            beside,
+            "vults",
+            now,
+        )
     } else {
+        let shape = Json::of(agent).ok_or(UNSUPPORTED)?;
         config::apply(
             path,
             &seen.fingerprint,
-            |current| json_change(e, current, program, install).unwrap_or_else(|_| current.clone()),
+            |current| json_change(e, shape, current, program, install).unwrap_or_else(|_| current.clone()),
             now,
         )
     }
@@ -207,6 +339,9 @@ pub fn apply(
 pub fn installed(e: &Entry, agent: &str, path: &Path, program: &Path) -> Result<bool, String> {
     preview(e, agent, path, program, false).map(|p| !p.is_noop())
 }
+
+#[path = "mcp_entry_yaml.rs"]
+mod yaml;
 
 #[cfg(test)]
 #[path = "mcp_entry_tests.rs"]

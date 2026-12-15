@@ -1,7 +1,7 @@
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { brandMark } from "../../brands";
-import { CLI_ENGINES } from "../../engines";
+import { AGENTS } from "../../agents.gen";
 import type { InstallPreview } from "../../bridge";
 import type { MemoryAgentStatus } from "../../memory-agents-bridge";
 import { button, diff, row, summary, toggle } from "./pieces";
@@ -23,7 +23,7 @@ export function createMemoryAgents(backend: Backend) {
   let epoch = 0;
   /** Lab `deep-memory-share`: the `vults-memory` setup shows only with it. */
   let share = false;
-  const name = (agent: MemoryAgentStatus["agent"]) => CLI_ENGINES[agent].name;
+  const name = (agent: string) => AGENTS.find(a => a.id === agent)?.name ?? agent;
   async function refresh() {
     const asked = ++epoch;
     busy = true; failed = false; render();

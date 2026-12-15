@@ -5,7 +5,7 @@ import type { InstallPreview } from "./bridge";
 
 /** One agent's config, and whether `vults-memory` is in it. */
 export type MemoryAgentStatus = {
-  agent: "claude" | "codex"; path: string; installed: boolean; error: string | null;
+  agent: string; path: string; installed: boolean; error: string | null;
   /** Whether it takes the memory's context at each prompt; null with Lab memory-context off. */
   context: boolean | null;
 };
