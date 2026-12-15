@@ -212,6 +212,9 @@ function addPart(groups: Map<string, MemoryItem[]>, part: ItemsPart): HTMLDetail
     if (!words) { focus("item-add-text"); return; }
     const place = options.find(o => o.value === draft.place) ?? options[0];
     draft.text = "";
+    // Its group opens, so the new item is seen where it lands; keep() reads the open state.
+    const group = document.querySelector(`[data-fid="${CSS.escape(`items:${place.root ?? ""}`)}"]`)?.closest("details");
+    if (group) group.open = true;
     part.add(place.machine, place.root, draft.kind, words);
   };
   text.addEventListener("keydown", (e: KeyboardEvent) => {
