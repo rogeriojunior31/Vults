@@ -78,6 +78,23 @@ fn pick<'a>(names: &[&'a str], have: &[String]) -> Option<&'a str> {
     names.iter().copied().find(|n| have.iter().any(|h| h == n))
 }
 
+/// The `VULTS-PROBE-…` marks a request carries: what a hook gave the agent reached its model
+/// (`SPIKE_CONTEXT` in scripts/spike.sh).
+fn probes(body: &str) -> Vec<String> {
+    let mut found: Vec<String> = body
+        .match_indices("VULTS-PROBE-")
+        .map(|(at, _)| {
+            body[at..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect()
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
 /// The tools a request offers, by name.
 fn tools_of(req: &Value) -> Vec<String> {
     req["tools"]
@@ -298,7 +315,8 @@ impl Model {
         if let Some(log) = &self.log
             && let Ok(mut f) = log.lock()
         {
-            let _ = writeln!(f, "{}", json!({ "path": path, "tools": tools_of(&req) }));
+            let probes = probes(&String::from_utf8_lossy(&body));
+            let _ = writeln!(f, "{}", json!({ "path": path, "tools": tools_of(&req), "probes": probes }));
         }
         let mut out = stream;
         if method != "POST" {
