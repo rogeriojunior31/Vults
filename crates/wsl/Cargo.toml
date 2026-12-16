@@ -40,7 +40,7 @@ libc.workspace = true
 # process: tests/process.rs runs the built bridge (Linux only).
 tokio = { workspace = true, features = ["io-std", "process"] }
 # Made-up agent databases for the tests of src/usage.rs: the same SQLite `agents` links.
-rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 
 [lints]
 workspace = true
