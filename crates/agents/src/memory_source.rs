@@ -92,6 +92,16 @@ pub fn list(dirs: &Dirs, data_home: &Path, since_ms: i64, chat_dir: Option<&Path
             crate::transcript_qwen::copilot_logs(dirs)
                 .into_iter()
                 .map(|p| ("copilot", p)),
+        )
+        .chain(
+            crate::transcript_kimi::kimi_logs(dirs)
+                .into_iter()
+                .map(|p| ("kimi", p)),
+        )
+        .chain(
+            crate::transcript_kimi::droid_logs(dirs)
+                .into_iter()
+                .map(|p| ("droid", p)),
         );
     let mut found: Vec<Found> = files
         .filter_map(|(agent, path)| {
@@ -140,6 +150,8 @@ fn files_root(dirs: &Dirs, agent: &str) -> Option<PathBuf> {
         "antigravity" => Some(crate::transcript_agy::brain(dirs)),
         "qwen" => Some(crate::transcript_qwen::qwen_root(dirs)),
         "copilot" => Some(crate::transcript_qwen::copilot_root(dirs)),
+        "kimi" => Some(crate::transcript_kimi::kimi_root(dirs)),
+        "droid" => Some(crate::transcript_kimi::droid_root(dirs)),
         _ => None,
     }
 }

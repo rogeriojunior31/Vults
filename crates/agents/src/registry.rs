@@ -633,7 +633,6 @@ pub fn capabilities_markdown() -> String {
         let Some(m) = memory_caps(e.id) else { continue };
         let read = match m.read {
             MemoryRead::Transcript => "transcript",
-            MemoryRead::Events => "events",
             MemoryRead::No => "-",
         };
         let push = match m.push {

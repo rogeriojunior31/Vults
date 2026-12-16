@@ -372,8 +372,6 @@ pub fn surface_caps(id: &str) -> Option<SurfaceCaps> {
 pub enum MemoryRead {
     /// Its transcript on disk: the user's words and the agent's.
     Transcript,
-    /// Only the prompt text its hook relays, cut at the hook's field limit.
-    Events,
     No,
 }
 
@@ -391,7 +389,7 @@ pub enum MemoryPush {
 }
 
 /// What the deep memory does with one agent. Each value is what a recording proved, as for
-/// [`Caps`]: `Events` only where a recorded session carries the prompt's text, `pull` only where
+/// [`Caps`]: `Transcript` only where a recorded session reads back, `pull` only where
 /// a real session called the `vults-memory` server, and `push` only where a real session read
 /// what the hook gave it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -410,14 +408,12 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
         // `app/src/session_transcript.rs` reads both today, for `@session`; OpenCode's database is
         // read by `transcript_opencode` (2.5.1's session tables), Hermes' `state.db` by
         // `transcript_hermes` (0.22.5); Qwen Code's chats and Copilot CLI's events by
-        // `transcript_qwen` (0.30.3, 1.0.127).
-        "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" => {
-            MemoryRead::Transcript
-        }
-        // Their recorded sessions (tests/fixtures) carry the prompt's text.
-        "kimi" => MemoryRead::Events,
-        // Not recorded with the prompt's text, or no prompt event at all (Cursor).
-        "cursor" | "droid" | "gemini" => MemoryRead::No,
+        // `transcript_qwen` (0.30.3, 1.0.127); Kimi Code's and Factory Droid's by `transcript_kimi`
+        // (2.10.1, 1.35.0).
+        "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "kimi"
+        | "droid" => MemoryRead::Transcript,
+        // Not recorded here: neither runs with the spike's fake model.
+        "cursor" | "gemini" => MemoryRead::No,
         _ => return None,
     };
     Some(MemoryCaps {

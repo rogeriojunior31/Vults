@@ -48,8 +48,8 @@ What the deep memory reads of each agent's sessions and how it reaches them (doc
 | `qwen` | Qwen Code | transcript | - | - |
 | `copilot` | Copilot CLI | transcript | - | - |
 | `cursor` | Cursor | - | - | - |
-| `droid` | Factory Droid | - | - | - |
-| `kimi` | Kimi Code | events | - | - |
+| `droid` | Factory Droid | transcript | - | - |
+| `kimi` | Kimi Code | transcript | - | - |
 | `grok` | Grok Build | transcript | - | - |
 
 ## Surface Capabilities

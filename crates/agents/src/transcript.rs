@@ -210,6 +210,8 @@ pub fn session_id(agent: &str, path: &Path) -> Option<String> {
         "antigravity" => path.ancestors().nth(3)?.file_name()?.to_str()?,
         "qwen" => return crate::transcript_qwen::qwen_session(path),
         "copilot" => return crate::transcript_qwen::copilot_session(path),
+        "kimi" => return crate::transcript_kimi::kimi_session(path),
+        "droid" => return crate::transcript_kimi::droid_session(path),
         _ => return None,
     };
     is_session_id(id).then(|| id.to_owned())
@@ -222,6 +224,7 @@ fn cwd(agent: &str, v: &Value) -> Option<String> {
             &v["payload"]["cwd"]
         }
         "qwen" | "copilot" => return crate::transcript_qwen::cwd(agent, v),
+        "kimi" | "droid" => return crate::transcript_kimi::cwd(agent, v),
         _ => return None,
     };
     cwd.as_str().filter(|c| !c.is_empty()).map(str::to_owned)
@@ -253,6 +256,7 @@ fn outside(agent: &str, v: &Value) -> bool {
             })
         }),
         "qwen" | "copilot" => crate::transcript_qwen::outside(agent, v),
+        "kimi" | "droid" => crate::transcript_kimi::outside(agent, v),
         _ => false,
     }
 }
@@ -279,6 +283,7 @@ fn message_of(agent: &str, v: &Value) -> Option<Message> {
         }
         "antigravity" => return crate::transcript_agy::message(v),
         "qwen" | "copilot" => return crate::transcript_qwen::message(agent, v),
+        "kimi" | "droid" => return crate::transcript_kimi::message(agent, v),
         "grok" => {
             let content = &v["message"]["content"];
             return match v["role"].as_str()? {

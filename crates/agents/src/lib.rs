@@ -29,7 +29,6 @@ mod opencode;
 mod other;
 pub mod prices;
 pub mod probe;
-pub mod prompt_said;
 pub mod questions;
 mod qwen;
 pub mod registry;
@@ -43,6 +42,7 @@ pub mod transcript_agy;
 pub mod transcript_db;
 #[cfg(feature = "sqlite")]
 pub mod transcript_hermes;
+pub mod transcript_kimi;
 #[cfg(feature = "sqlite")]
 pub mod transcript_opencode;
 pub mod transcript_qwen;
