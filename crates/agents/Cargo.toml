@@ -24,7 +24,7 @@ toml = "1"
 base64 = "0.23"
 sha2 = "0.10"
 # The same bundled SQLite already used by vults-store; agent databases are opened read-only.
-rusqlite = { version = "0.41", default-features = false, features = ["bundled"], optional = true }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"], optional = true }
 
 [lints]
 workspace = true
