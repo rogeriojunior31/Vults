@@ -12,7 +12,8 @@
 # agent.out and requests.jsonl. Nothing outside that folder is touched. A TUI run (qwen, or claude
 # with SPIKE_TTY=1) lasts SPIKE_SECONDS; SPIKE_KEYS is typed SPIKE_KEYS_AT seconds in (`\r` for
 # Enter), for a question asked in the agent's own terminal. SPIKE_CONTEXT=json (Claude Code's
-# hookSpecificOutput.additionalContext) or plain (bare stdout) wraps the hook so that a session's
+# hookSpecificOutput.additionalContext), flat (a top-level additionalContext, Copilot CLI's) or
+# plain (bare stdout) wraps the hook so that a session's
 # start and each prompt print VULTS-PROBE-<shape>-<event>; requests.jsonl's `probes` say which
 # reached the model, so whether the agent takes context from a hook (MEM-40).
 set -euo pipefail
@@ -50,6 +51,8 @@ case \${ev,,} in
     mark=VULTS-PROBE-$SPIKE_CONTEXT-\$ev
     if [[ $SPIKE_CONTEXT == json ]]; then
       printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\\n' "\$ev" "\$mark"
+    elif [[ $SPIKE_CONTEXT == flat ]]; then
+      printf '{"additionalContext":"%s"}\\n' "\$mark"
     else
       echo "\$mark"
     fi ;;
