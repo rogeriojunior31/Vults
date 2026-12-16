@@ -128,7 +128,7 @@ Each part is a switch of its own, off until you turn it on, and all of them need
 | **Labs → Deep memory** | What you and your agents said in their sessions, on this computer and in a WSL distro you turned on: words only, never a tool's output | Each message in `vults.sqlite`, secrets redacted, 90 days; an agent's words after its session read outside content kept apart, never found | Nothing by itself. Zeca's recall may put a passage beside your message to the chat's provider; the Nest's search shows them to you |
 | **Labs → Deep memory digest** | The part of a session not read yet, once it has been quiet half an hour (sessions active in the last 7 days) | Items, each with the session it came from; a replaced or closed one keeps its reason | That part, secrets redacted, to your Claude Code's smallest model: 20 calls a day at most, through the network gate |
 | **Labs → Deep memory for your agents** | Nothing new | Which item was given to which agent, half a year | Items and messages to an agent that asks the `vults-memory` server, which then go to that agent's own model |
-| **Labs → Deep memory at each prompt** | The prompt a Claude Code or Codex hook, or the OpenCode or Hermes plugin, relays, or Antigravity's last request in its own log, to find what it is about | The same notes | A few items when a session starts and as a prompt is sent, each once a session |
+| **Labs → Deep memory at each prompt** | The prompt a Claude Code, Codex, Qwen Code, Copilot CLI, Kimi Code or Factory Droid hook, or the OpenCode or Hermes plugin, relays, or Antigravity's last request in its own log, to find what it is about | The same notes | A few items when a session starts and as a prompt is sent, each once a session |
 | **Memory → Recall by meaning** | The items' text | A vector for each item, dropped when its text changes | Only to an Ollama on `127.0.0.1` |
 
 Whatever an agent is given is marked as records, not instructions. Nothing said after a session
@@ -159,12 +159,10 @@ items drawn from them, since where the read fell is no longer known. Zeca's own 
 again: the journal already has them.
 
 For now it reads Claude Code's, Codex's, Antigravity's, Grok Build's, OpenCode's, Hermes Agent's,
-Qwen Code's and Copilot CLI's sessions whole (OpenCode's and Hermes Agent's from their databases, read-only, their session tables only).
+Qwen Code's, Copilot CLI's, Kimi Code's and Factory Droid's sessions whole (OpenCode's and Hermes Agent's from their databases, read-only, their session tables only).
 A WSL distro turned on in **Settings → Machines** is read too, while it is connected: Vults' bridge
 reads its agents' sessions there the same way, and each message's secrets are redacted inside the
-distro before its text reaches Windows. For Kimi Code,
-which leaves no transcript Vults reads, it keeps what you typed, as its hook relays each prompt;
-not its answers. Recall searches the index too: before each
+distro before its text reaches Windows. Recall searches the index too: before each
 message, a passage from what an agent said can be one of the three that join it, marked as a
 session's and sent to the chat's provider with your message, as journal passages are; the
 `recall` tools search it as well. **Clear history** removes it.
@@ -222,7 +220,8 @@ args = ["--memory-mcp"]
 ```
 
 **Settings → Labs → Deep memory at each prompt**, which needs Deep memory on, gives the items to
-Claude Code and Codex without their asking, through the hooks Vults already installed: when a
+Claude Code, Codex, Qwen Code, Copilot CLI, Kimi Code and Factory Droid without their asking,
+through the hooks Vults already installed: when a
 session starts, the items of the project it works in and yours (at most 2,000 characters); and as
 each prompt is sent, up to three items the prompt is about (at most 1,200 characters), only ones
 holding at least two of its words (one in five of a long prompt's), in that folder or about you. Each item goes once a session; a

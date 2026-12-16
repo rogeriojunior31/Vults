@@ -316,7 +316,11 @@ impl Model {
             && let Ok(mut f) = log.lock()
         {
             let probes = probes(&String::from_utf8_lossy(&body));
-            let _ = writeln!(f, "{}", json!({ "path": path, "tools": tools_of(&req), "probes": probes }));
+            let _ = writeln!(
+                f,
+                "{}",
+                json!({ "path": path, "tools": tools_of(&req), "probes": probes })
+            );
         }
         let mut out = stream;
         if method != "POST" {

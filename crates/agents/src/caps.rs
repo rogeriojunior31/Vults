@@ -425,8 +425,10 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
         // `codex exec` with the user's own trusted hooks), 2026-12-15.
         // Antigravity (`agy -p`) and OpenCode 2 (`opencode run`) quoted an item given at the
         // prompt, 2026-12-15; Hermes' hook is proved only through its plugin loader, not a turn.
+        // Qwen Code, Copilot CLI, Kimi Code and Factory Droid sent what their hook gave, at a start
+        // and at a prompt, to the spike's model (`SPIKE_CONTEXT`), 2026-12-16.
         push: match id {
-            "claude" | "codex" => MemoryPush::StartAndPrompt,
+            "claude" | "codex" | "qwen" | "copilot" | "kimi" | "droid" => MemoryPush::StartAndPrompt,
             "antigravity" | "opencode" => MemoryPush::Prompt,
             _ => MemoryPush::No,
         },

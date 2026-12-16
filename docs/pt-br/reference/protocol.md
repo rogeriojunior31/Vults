@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: 5cda6196673a -->
+<!-- source: cea9b92e748d -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -65,8 +65,10 @@ Claude Code). Uma entrada sem a
 flag tem o timeout curto de todos os outros eventos, então ela nunca espera.
 
 Um evento pede contexto (`wants_context`, ausente quando false) quando é um `SessionStart` ou um
-`UserPromptSubmit` do Claude Code ou do Codex, nunca do Zeca e nunca um que `wants_reply`. O app
-pode respondê-lo, em até 400 ms, com um texto que o agente lê antes de seguir:
+`UserPromptSubmit` do Claude Code, do Codex, do Qwen Code, do Copilot CLI, do Kimi Code ou do
+Factory Droid, um `UserPromptSubmit` com o pedido vindo do plugin do OpenCode ou do Hermes Agent, ou
+o primeiro `PreInvocation` de um turno do Antigravity; nunca do Zeca e nunca um que `wants_reply`. O
+hook o imprime no formato que cada agente lê. O app pode respondê-lo, em até 400 ms, com um texto que o agente lê antes de seguir:
 
 ```json
 { "kind": "context", "v": 10, "id": "18f…-1a2b", "text": "Vults memory: records from …" }
