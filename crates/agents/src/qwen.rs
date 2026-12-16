@@ -121,6 +121,7 @@ mod tests {
             agent: AgentKind::Qwen,
             agent_name: None,
             wants_reply: name == "PermissionRequest",
+            wants_context: false,
             zeca: false,
             event: name,
             terminal: Terminal::default(),

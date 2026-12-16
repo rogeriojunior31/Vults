@@ -76,6 +76,22 @@ pub async fn db(requests: &Requests, at: &ops::UsageDbAt) -> Result<ops::UsageDb
     call(requests, ops::USAGE_DB, at, WAIT).await
 }
 
+/// The distro's sessions changed since `since_ms`, for the deep memory (protocol 16).
+pub async fn memory_sessions(requests: &Requests, since_ms: i64) -> Result<ops::MemorySessions, Unreachable> {
+    call(
+        requests,
+        ops::MEMORY_SESSIONS,
+        &ops::MemorySince { since_ms },
+        WAIT,
+    )
+    .await
+}
+
+/// What one of the distro's sessions gained after its cursor, redacted there (protocol 16).
+pub async fn memory_read(requests: &Requests, at: &ops::MemoryAt) -> Result<ops::MemoryStep, Unreachable> {
+    call(requests, ops::MEMORY_READ, at, WAIT).await
+}
+
 /// Gives the bridge the catalog its live metrics are priced with.
 pub async fn prices(requests: &Requests, catalog: &vults_agents::prices::Catalog) -> Result<(), Unreachable> {
     let catalog = serde_json::to_value(catalog).map_err(|_| Unreachable::Failed)?;

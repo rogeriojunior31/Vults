@@ -38,6 +38,27 @@ fn capabilities_gen() {
 }
 
 #[test]
+fn every_listed_agent_has_a_memory_row() {
+    for (e, _) in listed() {
+        assert!(memory_caps(e.id).is_some(), "{} has no memory row", e.id);
+    }
+    assert!(memory_caps("nobody").is_none());
+    // Only what a real session proved: Claude Code and Codex pull and are pushed to at both
+    // moments, Antigravity and OpenCode at a prompt.
+    for e in &ALL {
+        let Some(m) = memory_caps(e.id) else { continue };
+        let proven = matches!(e.id, "claude" | "codex");
+        assert_eq!(m.pull, proven, "{} pull", e.id);
+        let push = match e.id {
+            "claude" | "codex" => MemoryPush::StartAndPrompt,
+            "antigravity" | "opencode" => MemoryPush::Prompt,
+            _ => MemoryPush::No,
+        };
+        assert_eq!(m.push, push, "{} push", e.id);
+    }
+}
+
+#[test]
 fn chat_and_surface_caps_match_main() {
     let claude = chat_caps("claude");
     assert!(claude.steer);

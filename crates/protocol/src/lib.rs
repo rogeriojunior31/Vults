@@ -13,7 +13,7 @@ mod machine;
 
 pub use machine::{MachineId, NotAMachine, network_path};
 
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// Set to `1` on the chat's own CLI process (Zeca's): the hook marks its events ([`Event::zeca`]).
 pub const ZECA_ENV: &str = "VULTS_ZECA";
@@ -26,6 +26,9 @@ pub const RUN_ENV: &str = "VULTS_RUN";
 pub const MAX_MESSAGE: usize = 1 << 20;
 /// Longest string the hook forwards in a payload; the island shows far less.
 pub const MAX_FIELD_LEN: usize = 2_000;
+/// Longest context the app gives an agent ([`Reply::Context`]), in characters: well under what
+/// either agent takes (Claude Code's 10,000).
+pub const MAX_CONTEXT: usize = 4_000;
 
 /// Deadlines. The hook's are hard limits so an agent is never blocked by us.
 pub mod limits {
@@ -47,6 +50,11 @@ pub mod limits {
     pub const READ_TIMEOUT: Duration = Duration::from_secs(5);
     /// App: simultaneous hook connections.
     pub const MAX_CONNECTIONS: usize = 32;
+    /// Hook: the whole run of an event that asks for context ([`Event::wants_context`](crate::Event)):
+    /// past it the agent goes on without any.
+    pub const CONTEXT_BUDGET: Duration = Duration::from_millis(800);
+    /// App: time to find the context, well inside the hook's budget.
+    pub const SERVER_CONTEXT_TIMEOUT: Duration = Duration::from_millis(400);
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -158,6 +166,10 @@ pub struct Event {
     pub event: String,
     /// The hook waits on this connection for a [`Reply`].
     pub wants_reply: bool,
+    /// The hook waits, within [`limits::CONTEXT_BUDGET`], for a [`Reply::Context`]: an event the
+    /// agent takes context from (a session's start, a prompt). Never with `wants_reply`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wants_context: bool,
     /// From the chat's own CLI ([`ZECA_ENV`]): Zeca's work, never a session. It never waits: the
     /// chat asks its own cards.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -194,6 +206,9 @@ pub enum Reply {
     },
     /// The app does not speak the event's version: the hook stays silent.
     Unsupported { v: u32, id: String },
+    /// For an event that `wants_context`: text the agent reads before it goes on, at most
+    /// [`MAX_CONTEXT`] characters. No context is no reply at all.
+    Context { v: u32, id: String, text: String },
 }
 
 /// Claude Code's statusLine input, relayed by `vults-hook --statusline`: only its
@@ -272,6 +287,7 @@ mod tests {
             agent_name: None,
             event: "PermissionRequest".into(),
             wants_reply: true,
+            wants_context: false,
             zeca: false,
             terminal: Terminal {
                 cwd: Some("/w".into()),
@@ -287,7 +303,7 @@ mod tests {
         let wire: Value = serde_json::from_slice(&encode(&event())).unwrap();
         assert_eq!(
             wire,
-            json!({ "kind": "event", "v": 9, "id": "abc", "agent": "codex", "event": "PermissionRequest",
+            json!({ "kind": "event", "v": 10, "id": "abc", "agent": "codex", "event": "PermissionRequest",
                     "wants_reply": true, "terminal": { "cwd": "/w", "pid": 7 },
                     "payload": { "tool_name": "Bash" } })
         );
@@ -298,6 +314,7 @@ mod tests {
         let e = Event {
             zeca: true,
             wants_reply: false,
+            wants_context: false,
             ..event()
         };
         let wire: Value = serde_json::from_slice(&encode(&e)).unwrap();
@@ -431,8 +448,8 @@ mod tests {
     #[test]
     fn garbage_is_malformed() {
         assert_eq!(decode_event(b"not json"), Err(DecodeError::Malformed));
-        assert_eq!(decode_event(br#"{"v":9,"id":"x"}"#), Err(DecodeError::Malformed));
-        assert_eq!(decode_event(br#"{"v":9}"#), Err(DecodeError::Malformed));
+        assert_eq!(decode_event(br#"{"v":10,"id":"x"}"#), Err(DecodeError::Malformed));
+        assert_eq!(decode_event(br#"{"v":10}"#), Err(DecodeError::Malformed));
     }
 
     #[test]

@@ -21,11 +21,15 @@ pub mod grok_usage;
 mod hermes;
 pub mod install;
 mod kimi;
+pub mod mcp_entry;
+#[cfg(feature = "sqlite")]
+pub mod memory_source;
 pub mod metrics;
 mod opencode;
 mod other;
 pub mod prices;
 pub mod probe;
+pub mod prompt_said;
 pub mod questions;
 mod qwen;
 pub mod registry;
@@ -33,6 +37,15 @@ pub mod rename;
 pub mod resets;
 pub mod servers;
 pub mod skills;
+pub mod transcript;
+pub mod transcript_agy;
+#[cfg(feature = "sqlite")]
+pub mod transcript_db;
+#[cfg(feature = "sqlite")]
+pub mod transcript_hermes;
+#[cfg(feature = "sqlite")]
+pub mod transcript_opencode;
+pub mod transcript_qwen;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;

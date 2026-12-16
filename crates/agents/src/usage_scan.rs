@@ -203,6 +203,11 @@ pub const CHUNK: u64 = 8 * 1024 * 1024;
 /// being written (no newline yet) waits for the next pass. A file shorter than `offset` was
 /// replaced: it is read from the start.
 pub fn new_lines(path: &Path, offset: u64) -> std::io::Result<(Vec<String>, u64)> {
+    new_lines_within(path, offset, CHUNK)
+}
+
+/// [`new_lines`], taking at most `chunk` bytes.
+pub fn new_lines_within(path: &Path, offset: u64, chunk: u64) -> std::io::Result<(Vec<String>, u64)> {
     let mut file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
     let from = if len < offset { 0 } else { offset };
@@ -211,13 +216,13 @@ pub fn new_lines(path: &Path, offset: u64) -> std::io::Result<(Vec<String>, u64)
     }
     file.seek(SeekFrom::Start(from))?;
     let mut buf = Vec::new();
-    file.take(CHUNK).read_to_end(&mut buf)?;
+    file.take(chunk).read_to_end(&mut buf)?;
     let Some(end) = buf.iter().rposition(|b| *b == b'\n') else {
         // One line longer than a chunk is no usage line: skipped whole.
         return Ok((
             Vec::new(),
-            if buf.len() as u64 == CHUNK {
-                from + CHUNK
+            if buf.len() as u64 == chunk {
+                from + chunk
             } else {
                 from
             },

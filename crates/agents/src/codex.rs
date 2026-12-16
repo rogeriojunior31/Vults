@@ -507,6 +507,7 @@ mod tests {
             agent_name: None,
             event: name.into(),
             wants_reply: name == "PermissionRequest",
+            wants_context: false,
             zeca: false,
             terminal: Terminal::default(),
             payload,

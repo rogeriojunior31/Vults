@@ -10,6 +10,32 @@ use tauri::AppHandle;
 use vults_core as core;
 use vults_store::journal::{Entry, MAX_SUMMARY};
 
+#[path = "memory_digest.rs"]
+mod digest;
+#[path = "memory_events.rs"]
+pub(crate) mod events;
+#[path = "memory_index.rs"]
+mod index;
+#[path = "memory_items.rs"]
+pub(crate) mod items;
+#[path = "memory_mcp.rs"]
+mod memory_mcp;
+#[path = "memory_push.rs"]
+mod push;
+#[path = "memory_sessions.rs"]
+pub(crate) mod sessions;
+#[path = "memory_share.rs"]
+pub(crate) mod share;
+
+/// Runs this binary as the deep memory's MCP server when `argument` asks for it: true when it did.
+pub fn serve_memory_mcp(argument: Option<&str>) -> bool {
+    let asked = argument == Some(memory_mcp::ARG);
+    if asked {
+        memory_mcp::run();
+    }
+    asked
+}
+
 /// Days summed up per pass at most: after a long time away, the newest first.
 const DAYS_PER_PASS: u32 = 3;
 /// How often it looks for a day to sum up; the first look waits for the app to settle.
@@ -154,6 +180,8 @@ fn local_time(ms: i64) -> String {
 /// is past its days (whatever the switches say), then does nothing more unless both switches are
 /// on; each model call asks the gate first.
 pub fn start(app: AppHandle) {
+    index::start(app.clone());
+    push::start(app.clone());
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST).await;
         let mut tries = HashMap::new();

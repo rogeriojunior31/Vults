@@ -102,14 +102,14 @@ fn file_of(path: &str) -> Option<File> {
 }
 
 /// Where a fact goes: its file, its place, and for a roost the folder its claim came from.
-struct Target {
-    file: File,
-    place: String,
-    folder: String,
+pub(crate) struct Target {
+    pub(crate) file: File,
+    pub(crate) place: String,
+    pub(crate) folder: String,
 }
 
 /// The file a place names, in `folder`'s repository for `project`.
-fn file_for(place: &str, folder: Option<&Path>) -> Option<Target> {
+pub(crate) fn file_for(place: &str, folder: Option<&Path>) -> Option<Target> {
     let plain = |file: File| Target {
         place: place_of(&file, None),
         file,

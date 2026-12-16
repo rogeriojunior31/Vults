@@ -49,6 +49,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         voice_language: Some("pt".into()),
         question_agents: false,
         antigravity_approvals: false,
+        memory_context_off: Default::default(),
         labs: BTreeMap::new(),
         machines: std::collections::BTreeSet::new(),
         connector_machine: None,

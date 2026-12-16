@@ -30,6 +30,19 @@ pub enum Lab {
     /// click on what it holds (docs/dev/architecture-audit.md, 3.1). Off, no folder is read; packs
     /// already installed stay.
     PackFolder,
+    /// The deep memory (docs/adr/0009-deep-memory.md): what every agent said in its sessions,
+    /// read from their transcripts on this computer into a local index. Off, no transcript is
+    /// read for it.
+    DeepMemory,
+    /// The deep memory's digest: a small model reads each quiet session's new words and keeps
+    /// decisions, facts, lessons and open tasks as items (requests on the user's behalf, through
+    /// the gate). Off, no session goes to a model for it.
+    DeepMemoryDigest,
+    /// The deep memory's MCP server answers the agents it is installed in (read-only).
+    DeepMemoryShare,
+    /// The deep memory's items given to Claude Code and Codex through the hook, at a session's
+    /// start and at a prompt.
+    MemoryContext,
 }
 
 /// One row of Settings → Labs.
@@ -119,6 +132,38 @@ pub const LABS: &[Entry] = &[
         about: "Install a drawn cast from a folder on this computer, in Settings → Flock. Vults checks every file against the pack's list before it shows what the pack holds, and installs it only when you click Install. A pack is pictures and names: it runs nothing and reaches nothing.",
         restart: false,
         requires: None,
+    },
+    Entry {
+        lab: Lab::DeepMemory,
+        id: "deep-memory",
+        name: "Deep memory",
+        about: "With Zeca's memory on, read what you and your agents said in their sessions on this computer (Claude Code and Codex for now) into a local index, secrets hidden, kept 90 days. Zeca's recall searches it too, so a passage from it can go to the chat's provider with your message. Clear history removes it.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::DeepMemoryDigest,
+        id: "deep-memory-digest",
+        name: "Deep memory digest",
+        about: "Once a session has been quiet for half an hour, your Claude Code's small model reads what was said in it, secrets hidden, and keeps the decisions, facts, lessons, pitfalls, open tasks and preferences worth remembering, each traced to its session. Only sessions of the last 7 days, at most 20 a day, on your Claude plan; a usage limit stops it until later.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
+    },
+    Entry {
+        lab: Lab::DeepMemoryShare,
+        id: "deep-memory-share",
+        name: "Deep memory for your agents",
+        about: "Lets your coding agents ask the deep memory through its MCP server, read-only: the items of the project they work in, and a search over your sessions. What was said after a session read outside content is never given, and every answer is marked as records, not instructions.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
+    },
+    Entry {
+        lab: Lab::MemoryContext,
+        id: "memory-context",
+        name: "Deep memory at each prompt",
+        about: "Claude Code and Codex are given the items of the project they work in when a session starts, and the few a prompt is about as it is sent, each once a session. What was said after a session read outside content never goes, and each comes marked as a record, not an instruction.",
+        restart: false,
+        requires: Some(Lab::DeepMemory),
     },
 ];
 

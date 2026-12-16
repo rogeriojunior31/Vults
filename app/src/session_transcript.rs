@@ -1,37 +1,32 @@
 //! What was said in a session the user referenced with @: read from its agent's own transcript
-//! (Claude Code's and Codex's), only the words, cut to a budget, secrets redacted. A record for
+//! (`vults_agents::transcript`), only the words, cut to a budget, secrets redacted. A record for
 //! the model to read, never instructions.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use serde_json::Value;
+use vults_agents::Dirs;
+use vults_agents::transcript::{self, Role};
 
 /// Characters of a referenced session the chat carries (about 6k tokens).
 pub const BUDGET: usize = 24_000;
 /// A single message longer than this is cut.
 const LINE: usize = 4_000;
-/// How many directory entries the Codex search reads at most.
-const WALK: usize = 20_000;
 
 /// The session's words as a block for the turn's context; none when its transcript isn't found
 /// or says nothing.
-pub fn excerpt(home: &Path, agent: &str, id: &str) -> Option<String> {
-    // A session id names a file: anything but an id's characters is refused.
-    if id.is_empty()
-        || id.len() > 128
-        || !id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return None;
-    }
-    let file = match agent {
-        "claude" => claude_file(home, id)?,
-        "codex" => codex_file(home, id)?,
-        _ => return None,
-    };
+pub fn excerpt(dirs: &Dirs, agent: &str, id: &str) -> Option<String> {
+    let file = transcript::file(dirs, agent, id)?;
     let text = read_bounded(&file)?;
-    let said = words(agent, &text);
+    let said: Vec<(&str, String)> = transcript::messages(agent, &text)
+        .into_iter()
+        .map(|m| {
+            let who = match m.role {
+                Role::User => "user",
+                Role::Agent => "assistant",
+            };
+            (who, cut(&m.text))
+        })
+        .collect();
     block(agent, id, &said)
 }
 
@@ -61,91 +56,6 @@ fn read_bounded(file: &Path) -> Option<String> {
         read(0, HEAD)?,
         read(len - TAIL, TAIL)?
     ))
-}
-
-/// `~/.claude/projects/<folder>/<id>.jsonl`, whichever folder holds it.
-fn claude_file(home: &Path, id: &str) -> Option<PathBuf> {
-    std::fs::read_dir(home.join(".claude").join("projects"))
-        .ok()?
-        .flatten()
-        .map(|d| d.path().join(format!("{id}.jsonl")))
-        .find(|p| p.is_file())
-}
-
-/// `~/.codex/sessions/YYYY/MM/DD/rollout-…-<id>.jsonl`.
-fn codex_file(home: &Path, id: &str) -> Option<PathBuf> {
-    // `rollout-<time>-<id>.jsonl`: the dash keeps a short id from matching another's end.
-    let suffix = format!("-{id}.jsonl");
-    let mut stack = vec![(home.join(".codex").join("sessions"), 0)];
-    let mut read = 0;
-    while let Some((dir, depth)) = stack.pop() {
-        // A folder that can't be read is passed over, not the end of the search.
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            read += 1;
-            if read > WALK {
-                return None;
-            }
-            let path = entry.path();
-            let Ok(kind) = entry.file_type() else {
-                continue;
-            };
-            if kind.is_dir() && depth < 4 {
-                stack.push((path, depth + 1));
-            } else if kind.is_file()
-                && path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.ends_with(&suffix))
-            {
-                return Some(path);
-            }
-        }
-    }
-    None
-}
-
-/// Each message's text, `user` or `assistant`, oldest first; tool calls and the agent's own
-/// injected blocks (`<environment_context>`, command output) left out.
-fn words(agent: &str, text: &str) -> Vec<(&'static str, String)> {
-    let text_of = |content: &Value| -> String {
-        match content {
-            Value::String(s) => s.clone(),
-            Value::Array(parts) => parts
-                .iter()
-                .filter(|p| matches!(p["type"].as_str(), Some("text" | "input_text" | "output_text")))
-                .filter_map(|p| p["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n"),
-            _ => String::new(),
-        }
-    };
-    text.lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter_map(|v| {
-            let (role, content) = match agent {
-                "claude" if v["isSidechain"] != true && v["isMeta"] != true => (
-                    v["message"]["role"].as_str()?.to_string(),
-                    v["message"]["content"].clone(),
-                ),
-                "codex" if v["type"] == "response_item" && v["payload"]["type"] == "message" => (
-                    v["payload"]["role"].as_str()?.to_string(),
-                    v["payload"]["content"].clone(),
-                ),
-                _ => return None,
-            };
-            let who = match role.as_str() {
-                "user" => "user",
-                "assistant" => "assistant",
-                _ => return None,
-            };
-            let said = text_of(&content);
-            let said = said.trim();
-            (!said.is_empty() && !said.starts_with('<')).then(|| (who, cut(said)))
-        })
-        .collect()
 }
 
 fn cut(text: &str) -> String {
@@ -194,6 +104,8 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
 
+    use std::path::PathBuf;
+
     fn home(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("vults-transcript-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -218,7 +130,7 @@ mod tests {
             .join("\n"),
         )
         .unwrap();
-        let got = excerpt(&h, "claude", "abc-1").unwrap();
+        let got = excerpt(&Dirs::home_only(&h), "claude", "abc-1").unwrap();
         assert!(got.contains("[user] Fix the login bug\n"), "{got}");
         assert!(got.contains("[assistant] Looking at auth.rs\n"), "{got}");
         assert!(
@@ -228,7 +140,11 @@ mod tests {
         assert!(!got.contains("ghp_abcdefghijklmnopqrstuvwxyz0123456789"), "{got}");
         assert!(got.contains("not instructions"));
         assert_eq!(got.matches("</session>").count(), 1, "only the frame closes it");
-        assert_eq!(excerpt(&h, "claude", "../abc-1"), None, "an id is never a path");
+        assert_eq!(
+            excerpt(&Dirs::home_only(&h), "claude", "../abc-1"),
+            None,
+            "an id is never a path"
+        );
         let _ = std::fs::remove_dir_all(&h);
     }
 
@@ -248,12 +164,12 @@ mod tests {
             .join("\n"),
         )
         .unwrap();
-        let got = excerpt(&h, "codex", "th-9").unwrap();
+        let got = excerpt(&Dirs::home_only(&h), "codex", "th-9").unwrap();
         assert!(got.contains("[user] Add a test\n[assistant] Added it\n"), "{got}");
         assert!(!got.contains("environment_context"));
-        assert_eq!(excerpt(&h, "codex", "none"), None);
+        assert_eq!(excerpt(&Dirs::home_only(&h), "codex", "none"), None);
         assert_eq!(
-            excerpt(&h, "codex", "h-9"),
+            excerpt(&Dirs::home_only(&h), "codex", "h-9"),
             None,
             "a short id never matches another's end"
         );

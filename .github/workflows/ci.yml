@@ -38,6 +38,8 @@ jobs:
           npm run build
           node scripts/check-island-geometry.mjs
           node scripts/check-record-search.mjs
+          node scripts/check-memory-items.mjs
+          node scripts/check-memory-context.mjs
           node scripts/check-nest-close.mjs
           node scripts/check-chat-models.mjs
           node scripts/check-resume-offer.mjs

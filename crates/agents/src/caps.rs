@@ -365,3 +365,74 @@ pub static ALL_SURFACES: [SurfaceEntry; 8] = [
 pub fn surface_caps(id: &str) -> Option<SurfaceCaps> {
     ALL_SURFACES.iter().find(|s| s.id == id).map(|s| s.caps)
 }
+
+/// What the deep memory (docs/adr/0009-deep-memory.md) reads of an agent's sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MemoryRead {
+    /// Its transcript on disk: the user's words and the agent's.
+    Transcript,
+    /// Only the prompt text its hook relays, cut at the hook's field limit.
+    Events,
+    No,
+}
+
+/// How the memory could reach a session of the agent without its asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MemoryPush {
+    /// Its hook takes context both at session start and at each prompt.
+    StartAndPrompt,
+    /// Only at session start.
+    Start,
+    /// Only at each prompt.
+    Prompt,
+    No,
+}
+
+/// What the deep memory does with one agent. Each value is what a recording proved, as for
+/// [`Caps`]: `Events` only where a recorded session carries the prompt's text, `pull` only where
+/// a real session called the `vults-memory` server, and `push` only where a real session read
+/// what the hook gave it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCaps {
+    pub read: MemoryRead,
+    /// It can ask the memory itself, through an MCP entry in its config.
+    pub pull: bool,
+    pub push: MemoryPush,
+}
+
+/// The memory row of a registry agent, by id; None for an id the memory does not know. Every
+/// agent Settings lists has one (a test holds it).
+pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
+    let read = match id {
+        // `app/src/session_transcript.rs` reads both today, for `@session`; OpenCode's database is
+        // read by `transcript_opencode` (2.5.1's session tables), Hermes' `state.db` by
+        // `transcript_hermes` (0.22.5); Qwen Code's chats and Copilot CLI's events by
+        // `transcript_qwen` (0.30.3, 1.0.127).
+        "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" => {
+            MemoryRead::Transcript
+        }
+        // Their recorded sessions (tests/fixtures) carry the prompt's text.
+        "kimi" => MemoryRead::Events,
+        // Not recorded with the prompt's text, or no prompt event at all (Cursor).
+        "cursor" | "droid" | "gemini" => MemoryRead::No,
+        _ => return None,
+    };
+    Some(MemoryCaps {
+        read,
+        // Each called `memory_project` from a real session (`claude -p --mcp-config`, `codex exec`
+        // with the server in `-c mcp_servers`), 2026-12-14.
+        pull: matches!(id, "claude" | "codex"),
+        // Each quoted the items its hook gave at a session's start, and at a prompt (`claude -p`,
+        // `codex exec` with the user's own trusted hooks), 2026-12-15.
+        // Antigravity (`agy -p`) and OpenCode 2 (`opencode run`) quoted an item given at the
+        // prompt, 2026-12-15; Hermes' hook is proved only through its plugin loader, not a turn.
+        push: match id {
+            "claude" | "codex" => MemoryPush::StartAndPrompt,
+            "antigravity" | "opencode" => MemoryPush::Prompt,
+            _ => MemoryPush::No,
+        },
+    })
+}

@@ -65,6 +65,10 @@ pub enum Source {
     Summary,
     /// One line of the journal, by its id.
     Line(i64),
+    /// One message of an agent's session in the deep memory's index, by its id.
+    Message(i64),
+    /// One of the deep memory's items, by its id.
+    Item(i64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -89,197 +93,13 @@ pub struct Ask<'a> {
     /// Only passages holding a third of the question's words (one at least), or near it by
     /// meaning: "ok, thanks" must not bring three passages along.
     pub strict: bool,
+    /// Also the agents' sessions the deep memory indexed (its lab on).
+    pub sessions: bool,
 }
 
-/// Words a question is made of that no journal line is about, in English, Portuguese and Spanish
-/// (compared without accents): kept, they would match everything.
-const STOP: &[&str] = &[
-    // English
-    "a",
-    "about",
-    "after",
-    "again",
-    "all",
-    "an",
-    "and",
-    "any",
-    "are",
-    "as",
-    "at",
-    "be",
-    "been",
-    "before",
-    "but",
-    "by",
-    "can",
-    "could",
-    "day",
-    "did",
-    "do",
-    "does",
-    "doing",
-    "done",
-    "for",
-    "from",
-    "get",
-    "got",
-    "had",
-    "has",
-    "have",
-    "hi",
-    "hello",
-    "how",
-    "i",
-    "if",
-    "in",
-    "into",
-    "is",
-    "it",
-    "its",
-    "last",
-    "me",
-    "my",
-    "no",
-    "of",
-    "ok",
-    "okay",
-    "on",
-    "or",
-    "our",
-    "please",
-    "remember",
-    "should",
-    "so",
-    "sure",
-    "thanks",
-    "thank",
-    "that",
-    "the",
-    "their",
-    "them",
-    "then",
-    "there",
-    "they",
-    "this",
-    "time",
-    "to",
-    "was",
-    "we",
-    "week",
-    "were",
-    "what",
-    "when",
-    "where",
-    "which",
-    "who",
-    "why",
-    "will",
-    "with",
-    "would",
-    "yes",
-    "you",
-    "your",
-    "yesterday",
-    "zeca",
-    // Portuguese
-    "as",
-    "ate",
-    "com",
-    "como",
-    "da",
-    "das",
-    "de",
-    "dia",
-    "do",
-    "dos",
-    "e",
-    "ela",
-    "ele",
-    "em",
-    "entao",
-    "esse",
-    "essa",
-    "este",
-    "esta",
-    "estava",
-    "eu",
-    "fiz",
-    "fizemos",
-    "foi",
-    "hoje",
-    "isso",
-    "isto",
-    "lembra",
-    "mais",
-    "mas",
-    "me",
-    "meu",
-    "minha",
-    "na",
-    "nao",
-    "nas",
-    "no",
-    "nos",
-    "o",
-    "obrigado",
-    "onde",
-    "ontem",
-    "os",
-    "ou",
-    "para",
-    "pela",
-    "pelo",
-    "por",
-    "pra",
-    "quando",
-    "que",
-    "qual",
-    "quem",
-    "se",
-    "sim",
-    "sobre",
-    "um",
-    "uma",
-    "voce",
-    "vc",
-    // Spanish
-    "al",
-    "ayer",
-    "con",
-    "cual",
-    "cuando",
-    "del",
-    "donde",
-    "el",
-    "ella",
-    "en",
-    "es",
-    "eso",
-    "esto",
-    "gracias",
-    "hice",
-    "hicimos",
-    "hoy",
-    "la",
-    "las",
-    "lo",
-    "los",
-    "mi",
-    "muy",
-    "para",
-    "pero",
-    "porque",
-    "que",
-    "quien",
-    "si",
-    "sobre",
-    "su",
-    "tu",
-    "un",
-    "una",
-    "y",
-    "yo",
-];
+#[path = "recall_stop.rs"]
+mod stop;
+use stop::STOP;
 
 /// Lowercase, with the accents of Latin letters taken off (written as escapes: the code stays in
 /// plain English letters).
@@ -308,13 +128,13 @@ fn cjk(c: char) -> bool {
 
 /// A question's terms: its words (stop words out) and the character pairs of its CJK runs.
 #[derive(Debug, Default, PartialEq)]
-struct Terms {
+pub(crate) struct Terms {
     words: Vec<String>,
     pairs: Vec<String>,
 }
 
 impl Terms {
-    fn of(question: &str) -> Self {
+    pub(crate) fn of(question: &str) -> Self {
         let folded = fold(question);
         let mut runs: Vec<(bool, String)> = Vec::new();
         for c in folded.chars() {
@@ -347,24 +167,33 @@ impl Terms {
         t
     }
 
-    fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.words.len() + self.pairs.len()
     }
 
     /// The words as an FTS5 query: each quoted (no operator of FTS5's can slip in), any matching.
-    fn fts(&self) -> Option<String> {
+    pub(crate) fn fts(&self) -> Option<String> {
+        self.fts_joined(" OR ")
+    }
+
+    /// The same, every word matching: what a search box means.
+    pub(crate) fn fts_all(&self) -> Option<String> {
+        self.fts_joined(" AND ")
+    }
+
+    fn fts_joined(&self, by: &str) -> Option<String> {
         (!self.words.is_empty()).then(|| {
             self.words
                 .iter()
                 .map(|w| format!("\"{w}\""))
                 .collect::<Vec<_>>()
-                .join(" OR ")
+                .join(by)
         })
     }
 
     /// How many of the terms `text` holds; a word by its first two thirds (four letters at
     /// least), close enough to the stemmer that matched it.
-    fn matched(&self, text: &str) -> usize {
+    pub(crate) fn matched(&self, text: &str) -> usize {
         let text = fold(text);
         let words = self.words.iter().filter(|w| {
             let n = w.chars().count();
@@ -380,7 +209,7 @@ pub fn to_blob(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-fn from_blob(b: &[u8]) -> Vec<f32> {
+pub(crate) fn from_blob(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>()
         .0
         .iter()
@@ -388,7 +217,7 @@ fn from_blob(b: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-fn cosine(a: &[f32], b: &[f32]) -> f32 {
+pub(crate) fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return 0.0;
     }
@@ -487,10 +316,15 @@ impl Store {
                     .collect::<Result<_, _>>()?,
             );
         }
+        if let Some(q) = terms.fts().filter(|_| ask.sessions) {
+            lists.push(self.item_hits(&q, DEPTH)?);
+            lists.push(self.message_hits(&q, DEPTH)?);
+        }
         if !terms.pairs.is_empty() {
             lists.extend(self.by_pairs(&terms, chat_before)?);
         }
         let mut by_meaning: Vec<String> = Vec::new();
+        let mut items_by_meaning: Vec<Source> = Vec::new();
         if let Some((model, q)) = ask.vector {
             let mut stmt = self.conn.prepare(
                 "SELECT d.day, d.summary, v.vector FROM recall_vectors v
@@ -507,18 +341,28 @@ impl Store {
             let near: Vec<Hit> = near.into_iter().take(DEPTH as usize).map(|(_, h)| h).collect();
             by_meaning = near.iter().map(|h| h.day.clone()).collect();
             lists.push(near);
+            // The deep memory's items said in other words.
+            if ask.sessions {
+                let items = self.items_near(model, q, MIN_COSINE, DEPTH as usize)?;
+                items_by_meaning = items.iter().map(|h| h.source.clone()).collect();
+                lists.push(items);
+            }
         }
         // A third of the question's terms, one at least: a long question needs more than one of
         // its words in a passage, a short one only one.
         let need = (terms.count() + 1).div_ceil(3).max(1);
         let mut hits = fuse(lists, usize::MAX);
         if ask.strict {
-            // A summary near the question by meaning stands on its own; a word match needs words.
+            // A summary or an item near the question by meaning stands on its own; a word match
+            // needs words.
             hits.retain(|h| {
                 (h.source == Source::Summary && by_meaning.contains(&h.day))
+                    || items_by_meaning.contains(&h.source)
                     || (terms.count() > 0 && terms.matched(&h.text) >= need)
             });
         }
+        // A session's raw line after everything else: an item or the journal says it settled.
+        hits.sort_by_key(|h| matches!(h.source, Source::Message(_)));
         hits.truncate(limit);
         Ok(hits)
     }
@@ -569,6 +413,8 @@ fn fuse(lists: Vec<Vec<Hit>>, limit: usize) -> Vec<Hit> {
             let key = match &hit.source {
                 Source::Summary => format!("summary {}", hit.day),
                 Source::Line(id) => format!("line {id}"),
+                Source::Message(id) => format!("message {id}"),
+                Source::Item(id) => format!("item {id}"),
             };
             scores
                 .entry(key)

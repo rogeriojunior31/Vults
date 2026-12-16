@@ -148,6 +148,8 @@ application.
 npm run build
 node scripts/check-island-geometry.mjs  # dock anchors and initial input region, no browser server
 node scripts/check-record-search.mjs  # local records search, no browser server
+node scripts/check-memory-items.mjs  # deep memory items in the Nest: by project, drop and restore, outside note
+node scripts/check-memory-context.mjs  # the deep memory at each prompt: a switch per agent, its own key, none without its Lab
 node scripts/check-nest-close.mjs  # saved close, failure and retry, no desktop server
 node scripts/check-chat-models.mjs  # model read failure and explicit retry, no browser server
 node scripts/check-resume-offer.mjs  # Resume when it resets: never guessed, one wait, cancel, island/Nest handoff

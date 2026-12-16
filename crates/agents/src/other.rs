@@ -108,6 +108,7 @@ mod tests {
             agent_name: name.map(str::to_string),
             event: kind.into(),
             wants_reply: false,
+            wants_context: false,
             zeca: false,
             terminal: Terminal::default(),
             payload,

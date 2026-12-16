@@ -733,3 +733,17 @@ fn grok_usage_is_asked_only_with_its_switch() {
     assert!(switched_on(&settings, GROK_USAGE));
     assert_eq!(budget(GROK_USAGE), USAGE_BUDGET);
 }
+
+#[test]
+fn the_memory_digest_needs_the_memory_and_both_labs() {
+    let mut s = crate::settings::Settings::default();
+    assert!(!switched_on(&s, DIGEST));
+    s.memory = true;
+    s.labs.insert("deep-memory-digest".into(), true);
+    assert!(!switched_on(&s, DIGEST), "its lab needs the deep memory's");
+    s.labs.insert("deep-memory".into(), true);
+    assert!(switched_on(&s, DIGEST));
+    s.memory = false;
+    assert!(!switched_on(&s, DIGEST), "Zeca's memory off, nothing leaves");
+    assert_eq!(budget(DIGEST), DIGEST_BUDGET);
+}

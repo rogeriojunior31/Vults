@@ -160,7 +160,7 @@ pub fn serve_mcp_if_asked() -> bool {
         return true;
     }
     if argument.as_deref() != Some(mcp::ARG) {
-        return false;
+        return journal::serve_memory_mcp(argument.as_deref());
     }
     mcp::run();
     true

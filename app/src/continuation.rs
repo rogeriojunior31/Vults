@@ -144,6 +144,7 @@ fn claude_card(generation: u64, ask: &Ask, session: &str, dir: &str) -> Option<v
         agent_name: None,
         event: "PermissionRequest".into(),
         wants_reply: true,
+        wants_context: false,
         zeca: false,
         terminal: vults_protocol::Terminal::default(),
         payload: serde_json::json!({
@@ -179,6 +180,7 @@ fn codex_card(generation: u64, ask: &Ask, session: &str, dir: &str) -> Option<vu
         agent_name: None,
         event: "PermissionRequest".into(),
         wants_reply: true,
+        wants_context: false,
         zeca: false,
         terminal: vults_protocol::Terminal::default(),
         payload: serde_json::json!({

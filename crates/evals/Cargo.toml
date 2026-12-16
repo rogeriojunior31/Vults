@@ -26,6 +26,7 @@ tokio.workspace = true
 
 [dev-dependencies]
 vults-dictation.workspace = true
+vults-protocol.workspace = true
 
 [lints]
 workspace = true

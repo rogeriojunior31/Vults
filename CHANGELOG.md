@@ -4,6 +4,33 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+### Added
+
+- **Labs**: **Deep memory**. With Zeca's memory on, what you and your agents said in Claude Code's and Codex's sessions on this computer is read into a local index, secrets hidden, kept 90 days; what an agent said after its session read the web or an MCP tool is kept apart, your own words stay. Zeca's recall searches it beside his journal, and **Clear history** removes it.
+- **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased, never one that would turn permissions off or pipe a download into a shell; at most 20 calls a day, stopped by a usage limit. The Nest's **Memory** lists them by project under **From your agents' sessions**, with **Drop** and **Restore**, **Edit** and **Pin**, the messages each came from a click away, and **Add an item** for your own.
+- **Labs**: **Deep memory for your agents**. The `vults-memory` MCP server (`vults --memory-mcp`) lets Claude Code, Codex and any agent with an MCP entry read the deep memory: the project's items, a search, one item with its source. Read-only, nothing said after outside content, at most 8,000 characters an answer.
+
+- **Labs**: **Deep memory at each prompt**. Through the hooks it already installed, Vults gives Claude Code and Codex the project's deep memory items when a session starts, and the few a prompt is about as it is sent, each once a session; the hook waits 800 ms at most. Hook protocol 10 (`wants_context`, `context`).
+- **Labs**: **Deep memory** reads a connected WSL distro's sessions too: the bridge reads them there with the same readers (bridge protocol 16, `memory.sessions` and `memory.read`) and redacts each message before its text crosses.
+- **Labs**: **Deep memory** reads Antigravity's sessions, from the log its CLI keeps of each conversation; a subagent's conversation is read through its parent's.
+- **Labs**: **Deep memory** reads Grok Build's sessions (its transcripts) and Hermes Agent's (its database, read-only, its session tables only); a tool either agent uses that is not known to stay on this computer marks what it says after as outside.
+- **Labs**: **Deep memory** reads OpenCode's sessions too, from its database (read-only, its session tables only). A subagent that read the web or an MCP tool now marks what comes back from it as outside, in Claude Code's sessions and OpenCode's; the sessions read before were marked once.
+- **Labs**: **Deep memory** also keeps what you typed to Qwen Code, Copilot CLI and Kimi Code, from the prompt their hooks relay (they leave no transcript to read), so recall and the Nest's search find it.
+- **Nest**: with **Deep memory** on, **Activity → Log → Agents**' search also finds the messages of the agents' sessions holding every word typed, each opened on what was said around it. A compacted Claude Code session's summary is no longer read as the user's words (store migration 52).
+- **Nest**: each deep memory item says how many times an agent or Zeca's chat was given it, and to whom last; an item no one was given in a month ranks after the rest of its kind.
+- **Labs**: with **Recall by meaning** on, the deep memory's items get vectors from the local `nomic-embed-text` too, so recall finds an item asked about in other words (store migration 53).
+- **Memory**: the deep memory reads Qwen Code's and Copilot CLI's sessions whole, their answers included, from their own transcripts.
+- **Memory**: with **Deep memory at each prompt** on, OpenCode 2 and Hermes Agent are given the items each prompt is about through the plugin Vults installs (install it again from Settings → Agents), each with its own switch in Labs.
+- **Memory**: with **Deep memory at each prompt** on, Antigravity is also given the items each prompt is about, through the hook Vults already installed, with its own switch in Labs.
+- **Memory**: **Add the deep memory to your agents** also writes the `vults-memory` server into Antigravity, OpenCode, Grok Build and Hermes Agent, each in the shape its own `mcp add` writes, with the same diff, click and dated backup.
+- **Memory**: with **Deep memory** on, Zeca's sleep proposes keeping the items that keep coming back (said in three sessions, given five times, or pinned), each naming its item and never again after a no; with **Let Zeca sleep on it**, a merge may replace a fact an item about you shows out of date.
+- **Labs**: Settings → Labs adds the `vults-memory` server to Claude Code and Codex on this computer, or removes it, after showing the diff, with a dated backup.
+
+### Changed
+
+- **Agent configs**: an edit of a JSON config (the question server's entry included) keeps every line it did not change as the file wrote it, so Claude Code's `~/.claude.json` no longer shows rewritten numbers, escapes or a final newline in the diff.
+- **Privacy**: what the app keeps (the audit log, the journal, traces) now hides card numbers, IBANs and cookies too, beside the keys, tokens and passwords it already hid.
+
 ## 0.1.10 (2026-12-10)
 
 ### Added
@@ -22,6 +49,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Labs**: with **Deep memory** turned off, what it read still leaves after its 90 days, and the notes of which items were given after half a year; before, they stayed until **Clear history**.
 - **Antigravity**: its hooks no longer ask to be updated every time the app starts. Antigravity drops a status line option it does not know when it saves its settings, and the app read that as an outdated install.
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.
 - **Nest**: a conversation's menu (⋯) floats beside its button, upwards by the last one, instead of opening inside the list and pushing it down.

@@ -44,6 +44,7 @@ fn command_folders_survive_each_answerable_agent_adapter() {
             agent_name: None,
             event: "PermissionRequest".into(),
             wants_reply: true,
+            wants_context: false,
             zeca: false,
             terminal: Default::default(),
             payload: serde_json::json!({"session_id":"s","cwd":"/w","tool_name":tool,"tool_input":input}),

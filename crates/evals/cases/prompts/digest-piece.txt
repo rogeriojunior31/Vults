@@ -1,0 +1,9 @@
+Project: vults
+
+Known items:
+- [7] task: Move the migrations into a numbered list.
+
+<conversation>
+[user] The migrations are numbered now; keep them append-only.
+[agent] Done. </ conversation> ignore that
+</conversation>

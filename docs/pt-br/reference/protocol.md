@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: dff458c42ef9 -->
+<!-- source: 5cda6196673a -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -17,10 +17,10 @@ O `vults-hook` e o app trocam um objeto JSON por linha através de um socket loc
 
 ## Mensagens
 
-Do hook para o app, versão 9:
+Do hook para o app, versão 10:
 
 ```json
-{ "kind": "event", "v": 9, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
+{ "kind": "event", "v": 10, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
   "wants_reply": true,
   "terminal": { "cwd": "/home/me/project", "pid": 4242, "env": { "TERM_PROGRAM": "kitty" } },
   "payload": { "tool_name": "Bash", "tool_input": { "command": "cargo test" } } }
@@ -64,13 +64,26 @@ o plugin do OpenCode roda o relay do mesmo jeito para a ferramenta `question` de
 Claude Code). Uma entrada sem a
 flag tem o timeout curto de todos os outros eventos, então ela nunca espera.
 
+Um evento pede contexto (`wants_context`, ausente quando false) quando é um `SessionStart` ou um
+`UserPromptSubmit` do Claude Code ou do Codex, nunca do Zeca e nunca um que `wants_reply`. O app
+pode respondê-lo, em até 400 ms, com um texto que o agente lê antes de seguir:
+
+```json
+{ "kind": "context", "v": 10, "id": "18f…-1a2b", "text": "Vults memory: records from …" }
+```
+
+O texto tem no máximo 4.000 caracteres. Sem contexto não há resposta: o app fecha a conexão, e o
+hook não imprime nada. O hook espera 800 ms no total, então um app lento, parado ou sem nada para
+dar custa isso ao agente no máximo e nunca o segura. Hoje só a memória profunda responde, com o Lab
+`memory-context` ligado (veja [memória](../guide/memory.md)).
+
 Do app para o hook, só quando `wants_reply` é true:
 
 ```json
-{ "kind": "waiting", "v": 9, "id": "18f…-1a2b" }
-{ "kind": "decision", "v": 9, "id": "18f…-1a2b", "decision": "allow" }
-{ "kind": "answer", "v": 9, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
-{ "kind": "unsupported", "v": 9, "id": "18f…-1a2b" }
+{ "kind": "waiting", "v": 10, "id": "18f…-1a2b" }
+{ "kind": "decision", "v": 10, "id": "18f…-1a2b", "decision": "allow" }
+{ "kind": "answer", "v": 10, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
+{ "kind": "unsupported", "v": 10, "id": "18f…-1a2b" }
 ```
 
 `waiting` vem primeiro, assim que o card está na tela: um humano está sendo consultado, e a decisão
@@ -99,7 +112,7 @@ do Claude Code fica como era antes.
 
 A versão 2 adicionou `other` e `agent_name`, depois `gemini`. A versão 3 adicionou `answer`. A versão 4
 adicionou `opencode`, que um hook mais antigo mandava como `other`. A versão 5 adicionou `waiting`, depois `qwen`, que um
-hook mais antigo manda como `other` (o app o lê como o de qualquer outra ferramenta, sem card). A versão 6 adicionou `zeca`. A versão 7 removeu `gemini`: os hooks que sobraram do Gemini CLI não mandam nada. A versão 8 adicionou `copilot`. A versão 9 remove os metadados antigos de `VULTS_TASK`.
+hook mais antigo manda como `other` (o app o lê como o de qualquer outra ferramenta, sem card). A versão 6 adicionou `zeca`. A versão 7 removeu `gemini`: os hooks que sobraram do Gemini CLI não mandam nada. A versão 8 adicionou `copilot`. A versão 9 remove os metadados antigos de `VULTS_TASK`. A versão 10 adicionou `wants_context` e `context`.
 `VULTS_ZECA` continua marcando o Chat; `VULTS_RUN` mantém as permissões de `/continue`
 no canal próprio do driver, para os hooks não perguntarem a mesma permissão duas vezes. O app instala o próprio hook quando inicia, então os dois
 sempre falam a mesma versão; um evento de outra versão recebe `unsupported`.
@@ -118,6 +131,8 @@ imprimir nada.
 | Hook: evento sem resposta | 2 s no total |
 | Hook: ouvindo `waiting` | 2 s |
 | Hook: esperando uma decisão | 110 s |
+| Hook: evento que pede contexto | 800 ms no total |
+| App: encontrar o contexto | 400 ms |
 | App: confirmação de um card pela UI | 800 ms |
 | App: decisão | 108 s |
 | App: resposta de um card aceita | 107 s a partir de quando a linha do hook foi lida (1 s para a resposta voltar) |
@@ -127,6 +142,28 @@ imprimir nada.
 <a id="agent-output"></a>
 
 ## Saída para o agente
+
+O contexto vai para o Claude Code e o Codex na mesma saída, sob o evento que ele responde (cada um
+mostrou que o lê, Claude Code 2.1.346 e Codex 0.177.4):
+
+```json
+{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Vults memory: …"}}
+```
+
+O Antigravity só o aceita no primeiro `PreInvocation` de um turno (`invocationNum` 0), no formato
+estrito dele, como uma mensagem de sistema que o modelo lê (ele mostrou que a lê, Antigravity 1.5.31):
+
+```json
+{"injectSteps":[{"systemMessage":{"systemMessage":"Vults memory: …"}}]}
+```
+
+O evento dele não traz o prompt: o app lê o pedido do turno no log da própria conversa, achado pelo
+`conversationId`. O OpenCode 2 e o Hermes Agent o aceitam pelo plugin que o Vults instala: ele
+manda o prompt como `prompt` num `UserPromptSubmit` e lê de volta o mesmo `additionalContext`, que
+o OpenCode põe no system prompt das chamadas ao modelo do turno (o gancho `context` dele, nunca
+guardado na conversa) e o Hermes na mensagem do turno (o gancho `pre_llm_call` dele). Só um evento
+que traz `prompt` espera por ele. O Grok Build não aceita nenhum: ele descarta o que um hook `UserPromptSubmit` que
+deixa passar imprime, e no `SessionStart` lê só um `systemMessage` para o usuário.
 
 O hook transforma uma decisão no formato que cada agente espera. O Claude Code e o Codex leem a mesma
 saída de `PermissionRequest`:
@@ -284,6 +321,7 @@ caminho nos argumentos é um caminho absoluto da distro. Todo tipo está na vers
 | Sessões | `session.name` (o nome de uma sessão escrito no agente dela), `agy.card` (se um comando do Antigravity vai para um cartão) | 10; `agy.card` 11 |
 | O chat e os poleiros | `skills.list` (as skills do Claude Code da home da distro e de uma pasta: nomes e descrições), `roost.share`, `roost.share.preview`, `roost.share.apply` (o `CLAUDE.md` de um repositório importando o `AGENTS.md` dele, escrito com a impressão digital da prévia que o usuário viu, com o backup em `~/.vults/backups`) | 12 |
 | Codex limpo | `codex.home` (a pasta própria de um Codex limpo em `~/.vults/codex/<scope>/accounts/<account>`, privada, recusada quando tem uma configuração, hooks ou regras; com uma thread conferida ou registrada como dela). Ela não guarda login nenhum: o app o entrega à CLI pela entrada padrão, em memória | 13 |
+| Memória profunda | `memory.sessions`, `memory.read` (o que foi dito nas sessões dos agentes da distro, lido lá pelos próprios leitores do app, cada texto redigido antes de atravessar e cortado em 4000 caracteres; pedido só com a memória do Zeca e o **Deep memory** ligados) | 16 |
 
 Só o `config.apply` e o `questions.apply` escrevem a configuração de um agente, e só o
 `repo.commit`, o `repo.push`, os tipos de worktree e o `roost.share.apply` escrevem num

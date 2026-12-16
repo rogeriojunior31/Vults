@@ -7,7 +7,10 @@
 
 use vults_protocol::AgentKind;
 
-pub use crate::caps::{ALL_SURFACES, ChatCaps, SurfaceCaps, SurfaceEntry, chat_caps, surface_caps};
+pub use crate::caps::{
+    ALL_SURFACES, ChatCaps, MemoryCaps, MemoryPush, MemoryRead, SurfaceCaps, SurfaceEntry, chat_caps,
+    memory_caps, surface_caps,
+};
 use crate::caps::{Caps, Diffs, Permissions, Questions, Sandbox, Stop};
 use crate::{Agent, PluginAgent};
 
@@ -617,6 +620,35 @@ pub fn capabilities_markdown() -> String {
             mark(c.session_resume),
             mark(c.subagents),
             mark(c.titles),
+        ));
+    }
+
+    out.push_str(
+        "\n## Memory Capabilities\n\n\
+         What the deep memory reads of each agent's sessions and how it reaches them (docs/adr/0009-deep-memory.md).\n\n\
+         | ID | Agent | Read | Pull | Push |\n\
+         |---|---|---|---|---|\n",
+    );
+    for (e, _) in listed() {
+        let Some(m) = memory_caps(e.id) else { continue };
+        let read = match m.read {
+            MemoryRead::Transcript => "transcript",
+            MemoryRead::Events => "events",
+            MemoryRead::No => "-",
+        };
+        let push = match m.push {
+            MemoryPush::StartAndPrompt => "start and prompt",
+            MemoryPush::Start => "start",
+            MemoryPush::Prompt => "prompt",
+            MemoryPush::No => "-",
+        };
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} |\n",
+            e.id,
+            e.name,
+            read,
+            mark(m.pull),
+            push
         ));
     }
 

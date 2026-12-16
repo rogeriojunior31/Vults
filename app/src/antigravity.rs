@@ -91,6 +91,7 @@ mod tests {
             agent_name: Some("antigravity".into()),
             event: "PreToolUse".into(),
             wants_reply: true,
+            wants_context: false,
             zeca: false,
             terminal: Default::default(),
             payload: json!({"conversationId": "c1", "workspacePaths": ["/work/site"],

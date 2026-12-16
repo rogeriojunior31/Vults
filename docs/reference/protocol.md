@@ -12,10 +12,10 @@
 
 ## Messages
 
-Hook to app, version 9:
+Hook to app, version 10:
 
 ```json
-{ "kind": "event", "v": 9, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
+{ "kind": "event", "v": 10, "id": "18f…-1a2b", "agent": "claude", "event": "PermissionRequest",
   "wants_reply": true,
   "terminal": { "cwd": "/home/me/project", "pid": 4242, "env": { "TERM_PROGRAM": "kitty" } },
   "payload": { "tool_name": "Bash", "tool_input": { "command": "cargo test" } } }
@@ -58,13 +58,26 @@ with `--ask` (`vults-hook --agent claude --ask PreToolUse`, with a 120-second ti
 plugin runs the relay the same way for its `question` tool, in Claude Code's words). An entry without the
 flag has the short timeout of every other event, so it never waits.
 
+An event asks for context (`wants_context`, absent when false) when it is a `SessionStart` or a
+`UserPromptSubmit` from Claude Code or Codex, never Zeca's and never one that `wants_reply`. The
+app may answer it, within 400 ms, with text the agent reads before it goes on:
+
+```json
+{ "kind": "context", "v": 10, "id": "18f…-1a2b", "text": "Vults memory: records from …" }
+```
+
+The text is at most 4,000 characters. No context is no reply: the app closes the connection, and
+the hook prints nothing. The hook waits 800 ms in all, so an app that is slow, stopped or has
+nothing to give costs the agent that much at most and never holds it. Today only the deep memory
+answers, with Lab `memory-context` on (see [memory](../guide/memory.md)).
+
 App to hook, only when `wants_reply` is true:
 
 ```json
-{ "kind": "waiting", "v": 9, "id": "18f…-1a2b" }
-{ "kind": "decision", "v": 9, "id": "18f…-1a2b", "decision": "allow" }
-{ "kind": "answer", "v": 9, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
-{ "kind": "unsupported", "v": 9, "id": "18f…-1a2b" }
+{ "kind": "waiting", "v": 10, "id": "18f…-1a2b" }
+{ "kind": "decision", "v": 10, "id": "18f…-1a2b", "decision": "allow" }
+{ "kind": "answer", "v": 10, "id": "18f…-1a2b", "answers": ["Blue", ["S", "M"]] }
+{ "kind": "unsupported", "v": 10, "id": "18f…-1a2b" }
 ```
 
 `waiting` comes first, once the card is on screen: a human is being asked, and the decision may
@@ -92,7 +105,7 @@ status line looks as it did before.
 
 Version 2 added `other` and `agent_name`, then `gemini`. Version 3 added `answer`. Version 4 added
 `opencode`, which an older hook sent as `other`. Version 5 added `waiting`, then `qwen`, which an older hook sends as
-`other` (the app reads it as any other tool's, without a card). Version 6 added `zeca`. Version 7 removed `gemini`: hooks left from Gemini CLI send nothing. Version 8 added `copilot`. Version 9 removes the retired `VULTS_TASK` metadata.
+`other` (the app reads it as any other tool's, without a card). Version 6 added `zeca`. Version 7 removed `gemini`: hooks left from Gemini CLI send nothing. Version 8 added `copilot`. Version 9 removes the retired `VULTS_TASK` metadata. Version 10 added `wants_context` and `context`.
 `VULTS_ZECA` still marks Chat; `VULTS_RUN` still keeps `/continue` permissions on the
 driver's own channel, so its hooks never ask the same permission twice. The app installs its own hook when it starts, so the two
 always speak the same version; an event from another version gets `unsupported`.
@@ -109,6 +122,8 @@ nothing.
 | Hook: event with no reply | 2 s in total |
 | Hook: hearing `waiting` | 2 s |
 | Hook: waiting for a decision | 110 s |
+| Hook: event that asks for context | 800 ms in total |
+| App: finding the context | 400 ms |
 | App: UI acknowledgement of a card | 800 ms |
 | App: decision | 108 s |
 | App: a card's answer accepted | 107 s from when the hook's line was read (1 s left for the answer to travel back) |
@@ -116,6 +131,28 @@ nothing.
 | App: simultaneous connections | 32 |
 
 ## Agent output
+
+Context goes to Claude Code and Codex in the same output, under the event it answers (each
+showed reading it, Claude Code 2.1.346 and Codex 0.177.4):
+
+```json
+{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Vults memory: …"}}
+```
+
+Antigravity takes it only at a turn's first `PreInvocation` (`invocationNum` 0), in its strict
+shape, as a system message the model reads (it showed reading it, Antigravity 1.5.31):
+
+```json
+{"injectSteps":[{"systemMessage":{"systemMessage":"Vults memory: …"}}]}
+```
+
+Its event carries no prompt: the app reads the turn's request from the conversation's own log,
+found by its `conversationId`. OpenCode 2 and Hermes Agent take it through the plugin Vults
+installs: it sends the prompt as `prompt` in a `UserPromptSubmit` and reads back the same
+`additionalContext`, which OpenCode puts in the system prompt of the turn's model calls (its
+`context` hook, never stored in the conversation) and Hermes in the turn's message (its
+`pre_llm_call` hook). Only an event that carries `prompt` waits for it. Grok Build takes none: it drops what an allowing
+`UserPromptSubmit` hook prints, and reads only a `systemMessage` for the user at `SessionStart`.
 
 The hook turns a decision into the format each agent expects. Claude Code and Codex read the same
 `PermissionRequest` output:
@@ -260,6 +297,7 @@ absolute path of the distro. Every kind is at version 1:
 | Sessions | `session.name` (a session's name written to its agent), `agy.card` (whether an Antigravity command goes on a card) | 10; `agy.card` 11 |
 | The chat and roosts | `skills.list` (the Claude Code skills of the distro's home and of a folder: names and descriptions), `roost.share`, `roost.share.preview`, `roost.share.apply` (a repository's `CLAUDE.md` importing its `AGENTS.md`, written with the fingerprint of the preview the user saw, its backup in `~/.vults/backups`) | 12 |
 | Clean Codex | `codex.home` (a clean Codex's own home in `~/.vults/codex/<scope>/accounts/<account>`, private, refused when it holds a config, hooks or rules; with a thread checked or recorded as its own). It holds no sign-in: the app hands that to the CLI on its standard input, in memory | 13 |
+| Deep memory | `memory.sessions`, `memory.read` (what was said in the distro's agent sessions, read by the app's own readers there, each text redacted before it crosses and cut at 4000 characters; asked only with Zeca's memory and **Deep memory** on) | 16 |
 
 Only `config.apply` and `questions.apply` write an agent's configuration, and only `repo.commit`,
 `repo.push`, the worktree kinds and `roost.share.apply` write in a repository: each is sent after

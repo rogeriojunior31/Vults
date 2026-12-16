@@ -10,6 +10,7 @@ publish.workspace = true
 # even name an Intent (ADR 0005; the compile-fail test in flock.rs).
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 # His memory is a git repository: every write a commit, undone by a revert.
 gix = { version = "0.91", default-features = false, features = ["sha1", "index"] }
 

@@ -69,3 +69,16 @@
 .audit-pointer > p:first-child { margin: 0; color: var(--fg); font-size: 14px; font-weight: 600; }
 .audit-pointer > .record-meta { margin: 0; }
 .audit-pointer > .btn { margin-left: auto; }
+/* History's search in the agents' sessions (MEM-14): a hit, then what was said around it. */
+.session-hits { margin-top: 16px; }
+.session-hit { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.session-hit-open { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.session-hit-open .record-when { margin-left: auto; }
+.session-hit-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.session-hit-text { margin: 0; color: var(--fg); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.session-hits-note { margin: 0; padding: 0 16px 12px; color: var(--fg-dim); font-size: 12px; }
+.session-hit .session-hits-note { padding: 0; }
+.session-lines { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--float); list-style: none; }
+.session-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 4px 6px; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+.session-line.hit { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.session-line-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; }

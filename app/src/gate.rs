@@ -63,6 +63,10 @@ pub const JOURNAL_BUDGET: usize = 8;
 /// Memory suggestions (M6): a small model reads a finished conversation; one per conversation.
 pub const SUGGEST: &str = "memory-suggest";
 pub const SUGGEST_BUDGET: usize = 20;
+/// The deep memory's digest (ADR 0009): one call per quiet session; a day of 20 is the lesson of
+/// a digest that once spent a whole plan unasked.
+pub const DIGEST: &str = "memory-digest";
+pub const DIGEST_BUDGET: usize = 20;
 /// Zeca's sleep (M8): one call a day; a few more for a day whose call failed (it is tried again on
 /// a later pass).
 pub const SLEEP: &str = "sleep";
@@ -182,6 +186,7 @@ pub fn budget(feature: &str) -> usize {
         TITLES => TITLES_BUDGET,
         SUGGEST => SUGGEST_BUDGET,
         SLEEP => SLEEP_BUDGET,
+        DIGEST => DIGEST_BUDGET,
         ROUTINES => ROUTINES_BUDGET,
         CLEANUP => CLEANUP_BUDGET,
         MEETING_SUMMARY => MEETING_SUMMARY_BUDGET,
@@ -255,6 +260,8 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.memory && s.memory_suggest
     } else if feature == SLEEP {
         s.memory && s.sleep
+    } else if feature == DIGEST {
+        s.memory && vults_core::labs::on(&s.labs, vults_core::labs::Lab::DeepMemoryDigest)
     } else if feature == ROUTINES {
         // Its own switch in Settings → Scheduled tasks.
         s.routines
@@ -488,6 +495,7 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
             TITLES,
             SUGGEST,
             SLEEP,
+            DIGEST,
             ROUTINES,
             CLEANUP,
             MEETING_SUMMARY,
@@ -585,6 +593,7 @@ fn feature(key: &str) -> &'static str {
         TITLES => "chat-titles",
         SUGGEST => "memory",
         SLEEP => "sleep",
+        DIGEST => "memory-digest",
         ROUTINES => "routines",
         CLEANUP => "dictation-cleanup",
         MEETING_SUMMARY => "meeting-summary",
