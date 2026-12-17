@@ -42,7 +42,11 @@ fn handle(stream: UnixStream, log: &Mutex<std::fs::File>, answer: &str) -> std::
     if event["wants_context"] == json!(true) {
         let text = format!("VULTS-PROBE-app-{}", event["event"].as_str().unwrap_or_default());
         let mut out = stream;
-        writeln!(out, "{}", json!({ "kind": "context", "v": v, "id": id, "text": text }))?;
+        writeln!(
+            out,
+            "{}",
+            json!({ "kind": "context", "v": v, "id": id, "text": text })
+        )?;
         return out.flush();
     }
     if event["wants_reply"] != json!(true) || answer == "none" {
