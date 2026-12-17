@@ -153,7 +153,7 @@ impl Agent for Antigravity {
     }
 
     fn config_file(&self, dirs: &Dirs) -> PathBuf {
-        // Antigravity's own folder, which Gemini CLI's GEMINI_CLI_HOME does not move.
+        // Antigravity's own folder, which no variable moves.
         dirs.home().join(".gemini").join("config").join("hooks.json")
     }
 

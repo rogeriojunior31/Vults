@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: dca5100f157a -->
+<!-- source: 89350a1a1852 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -354,19 +354,13 @@ consegue executá-lo. O comando do Codex só abre um PowerShell próprio nesse c
 Copilot também ganham um comando `powershell`, o que o Copilot executa no Windows, terminando em
 `; exit 0` para que um hook que não consegue iniciar nunca negue uma ferramenta.
 
-O Vults não suporta mais o Gemini CLI. Enquanto os hooks que um Vults anterior instalou em
-`~/.gemini/settings.json` continuarem lá, eles não mandam nada, e **Settings → Agents** mostra um
-card do Gemini CLI cujo único botão é **Remove hooks…** (o mesmo diff, backup datado e clique).
-
 A variável de pasta de cada agente move o arquivo dele, lida do jeito que o agente a lê:
 `CLAUDE_CONFIG_DIR` (Claude Code, no lugar de `~/.claude`), `CODEX_HOME` (Codex, no lugar de
 `~/.codex`, o `config.toml` também), `QWEN_HOME` (Qwen Code, no lugar de `~/.qwen`), `COPILOT_HOME` (Copilot CLI, no lugar de
 `~/.copilot`), `FACTORY_HOME_OVERRIDE` (Factory Droid, no lugar da home: a `.factory` dele fica
-dentro), `KIMI_CODE_HOME` (Kimi Code, no lugar de `~/.kimi-code`) e
-`GEMINI_CLI_HOME` (o Gemini CLI guarda a sua `.gemini` dentro dela; lida só para achar os hooks
-antigos a remover). Aberto pelo desktop, o app
+dentro), e `KIMI_CODE_HOME` (Kimi Code, no lugar de `~/.kimi-code`). Aberto pelo desktop, o app
 não vê o que os arquivos de inicialização do seu shell exportam, então ele pergunta ao seu shell de
-login uma vez, quando abre, e guarda só essas sete; um shell que leva mais de dois segundos é
+login uma vez, quando abre, e guarda só essas seis; um shell que leva mais de dois segundos é
 deixado de lado, e valem as pastas de sempre. O Claude Code e o Codex que o próprio app abre (o chat,
 a leitura de uso do Codex) também as recebem, então usam as mesmas pastas que no seu terminal. Cada
 card em **Settings → Agents** mostra o arquivo que ele edita. O `OPENCODE_CONFIG_DIR` do OpenCode ainda não é seguido.

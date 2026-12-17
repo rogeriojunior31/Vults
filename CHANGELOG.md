@@ -28,6 +28,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Agents**: what was left of Gemini CLI is gone (Antigravity replaced it): **Settings → Agents** no longer offers to remove its old hooks, and `GEMINI_CLI_HOME` is no longer read. A hook still left in `~/.gemini/settings.json` keeps sending nothing; take it out of that file by hand.
+
 - **Agent configs**: an edit of a JSON config (the question server's entry included) keeps every line it did not change as the file wrote it, so Claude Code's `~/.claude.json` no longer shows rewritten numbers, escapes or a final newline in the diff.
 - **Privacy**: what the app keeps (the audit log, the journal, traces) now hides card numbers, IBANs and cookies too, beside the keys, tokens and passwords it already hid.
 

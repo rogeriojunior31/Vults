@@ -1,8 +1,7 @@
 //! Installing the hooks into an agent's config: the status, the preview (a diff), then exactly
 //! what the user saw, after a dated backup. Agents go by the name their hooks run with:
 //! `claude`, `codex`, `antigravity`, `qwen`, `kimi`, whose hooks are tables in its TOML config,
-//! and `opencode`, which loads a plugin file of ours instead of hooks; `gemini` only takes out
-//! the hooks Gemini CLI kept from before its support ended.
+//! and `opencode`, which loads a plugin file of ours instead of hooks.
 //!
 //! One implementation for every machine: a [`Place`] says where the agents keep their files and
 //! which hook their entries run. The app gives this computer's; the bridge in a WSL distro gives

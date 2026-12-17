@@ -412,8 +412,8 @@ pub fn memory_caps(id: &str) -> Option<MemoryCaps> {
         // (2.10.1, 1.35.0).
         "claude" | "codex" | "grok" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "kimi"
         | "droid" => MemoryRead::Transcript,
-        // Not recorded here: neither runs with the spike's fake model.
-        "cursor" | "gemini" => MemoryRead::No,
+        // Not recorded here: it does not run with the spike's fake model.
+        "cursor" => MemoryRead::No,
         _ => return None,
     };
     Some(MemoryCaps {

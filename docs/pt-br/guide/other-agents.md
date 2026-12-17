@@ -1,5 +1,5 @@
 # Outros agentes
-<!-- source: 5a0aac5844db -->
+<!-- source: 3b2a0b5cd33e -->
 
 Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid, Kimi Code e Grok Build já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
@@ -38,7 +38,7 @@ termine todo comando de hook em `|| exit 0`, ou uma ferramenta que trata um hook
 **Settings → Agents**, em *What each agent can do*, mostra cada agente embutido: se a CLI dele está no `PATH` e a versão, se os
 hooks estão instalados e atualizados (e, no Codex, confiáveis), e o que ele consegue fazer com o
 Vults. Quando a CLI tem um único comando de atualização (Claude Code, Codex, OpenCode, Qwen Code,
-Copilot CLI, Cursor, Gemini CLI), *Update* o mostra com **Copy**, para rodar num terminal (`mise upgrade <ferramenta>` quando o mise
+Copilot CLI, Cursor), *Update* o mostra com **Copy**, para rodar num terminal (`mise upgrade <ferramenta>` quando o mise
 instalou a CLI, para qualquer agente): o Vults
 nunca o executa e não consulta nada online. Em *In Zeca's chat*, **Show models** lista os modelos do motor: quantos
 o seletor mostra, aquele com que as conversas novas começam, um filtro e uma caixa por modelo; um

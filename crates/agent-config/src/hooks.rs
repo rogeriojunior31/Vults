@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 pub struct HookEntry {
     pub event: &'static str,
     pub command: String,
-    /// In the unit the agent reads: seconds for Claude Code and Codex, milliseconds for Gemini.
+    /// In the unit the agent reads (seconds for Claude Code and Codex).
     pub timeout: u64,
     /// Shown by the agent while the hook runs, in place of its generic spinner text.
     pub status_message: Option<&'static str>,

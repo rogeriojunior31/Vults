@@ -68,7 +68,6 @@ fn each_config_file_is_in_the_folder_its_agent_reads() {
             dirs::abs(match name {
                 "CLAUDE_CONFIG_DIR" => "/w/claude",
                 "CODEX_HOME" => "/w/codex",
-                "GEMINI_CLI_HOME" => "/w/gemini",
                 "QWEN_HOME" => "/w/qwen",
                 _ => return None,
             })
@@ -83,13 +82,8 @@ fn each_config_file_is_in_the_folder_its_agent_reads() {
             "/w/claude/settings.json",
         ),
         ("codex", "/home/me/.codex/hooks.json", "/w/codex/hooks.json"),
-        (
-            "gemini",
-            "/home/me/.gemini/settings.json",
-            "/w/gemini/.gemini/settings.json",
-        ),
         ("qwen", "/home/me/.qwen/settings.json", "/w/qwen/settings.json"),
-        // Antigravity's folder is its own: GEMINI_CLI_HOME is Gemini CLI's.
+        // Antigravity's folder is its own, never moved by another agent's variable.
         (
             "antigravity",
             "/home/me/.gemini/config/hooks.json",

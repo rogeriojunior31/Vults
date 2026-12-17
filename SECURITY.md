@@ -37,7 +37,7 @@ In scope, for example:
 Out of scope:
 
 - what an agent does once you allowed it;
-- vulnerabilities in the agents themselves (Claude Code, Codex, Gemini CLI, Antigravity) or in
+- vulnerabilities in the agents themselves (Claude Code, Codex, Antigravity and the others Vults watches) or in
   `gh`, which should go to their maintainers.
 
 How the app protects you is in [docs/safety.md](docs/safety.md).

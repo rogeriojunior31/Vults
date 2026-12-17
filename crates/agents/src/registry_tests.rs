@@ -184,12 +184,11 @@ fn each_agent_travels_by_its_own_name() {
         match e.wire {
             // Its kind is the protocol's, under the same name.
             Wire::Kind(kind) => assert_eq!(AgentKind::parse(e.id), Some(kind), "{}", e.id),
-            // A named one goes by a name the protocol lets a tool use, but Gemini CLI's,
-            // kept taken so its old hooks send nothing.
-            Wire::Named => assert_eq!(vults_protocol::valid_agent_name(e.id), e.current(), "{}", e.id),
+            // A named one goes by a name the protocol lets a tool use.
+            Wire::Named => assert!(vults_protocol::valid_agent_name(e.id), "{}", e.id),
         }
         // The installer's agent is the one whose kind it is.
-        if let Setup::Hooks(a) | Setup::RemoveOnly(a) = e.setup {
+        if let Setup::Hooks(a) = e.setup {
             assert_eq!(a.kind(), e.agent().0, "{}", e.id);
         }
     }

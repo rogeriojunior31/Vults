@@ -15,7 +15,6 @@ mod diff;
 mod dirs;
 pub mod driver;
 mod droid;
-mod gemini;
 mod grok;
 pub mod grok_usage;
 mod hermes;
@@ -71,7 +70,6 @@ pub use copilot::Copilot;
 pub use cursor::Cursor;
 pub use dirs::{DIR_VARS, Dirs, codex_home, set_shell_env, shell_env};
 pub use droid::Droid;
-pub use gemini::Gemini;
 pub use grok::Grok;
 pub use hermes::HERMES;
 pub use kimi::KIMI;
@@ -132,7 +130,7 @@ pub fn agent(kind: AgentKind) -> Option<&'static dyn Agent> {
 /// hooks it only takes out.
 pub fn installable(name: &str) -> Option<&'static dyn Agent> {
     match registry::of(name)?.setup {
-        registry::Setup::Hooks(a) | registry::Setup::RemoveOnly(a) => Some(a),
+        registry::Setup::Hooks(a) => Some(a),
         _ => None,
     }
 }

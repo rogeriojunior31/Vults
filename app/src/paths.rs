@@ -397,7 +397,7 @@ mod tests {
             ("CODEX_HOME".to_string(), "/w/codex".into()),
             ("CLAUDE_CONFIG_DIR".to_string(), "/w/claude".into()),
             ("QWEN_HOME".to_string(), "/w/qwen".into()),
-            ("GEMINI_CLI_HOME".to_string(), "".into()),
+            ("KIMI_CODE_HOME".to_string(), "".into()),
         ]);
         let process = |name: &str| match name {
             "CLAUDE_CONFIG_DIR" => Some("/mine".into()),

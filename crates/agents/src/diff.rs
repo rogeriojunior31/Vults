@@ -52,7 +52,7 @@ fn path_of(input: &Value) -> Option<String> {
     Some(path.as_str()?.to_string())
 }
 
-/// An edit rebuilt from its old and new text (`Edit`, `MultiEdit`, Gemini's `replace`), without
+/// An edit rebuilt from its old and new text (`Edit`, `MultiEdit`, Qwen Code's `replace`), without
 /// line numbers. A `Write` over a file says nothing of what was there, so it has none; nor does a
 /// notebook cell's edit, which sends only its new source.
 pub(crate) fn from_input(tool: &str, input: &Value) -> Option<Diff> {

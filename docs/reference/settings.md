@@ -338,19 +338,13 @@ it. Codex's command starts its own PowerShell only in that case. Copilot's
 entries also get a `powershell` command, the one Copilot runs on Windows, ending in `; exit 0`
 so that a hook that cannot start never denies a tool.
 
-Vults no longer supports Gemini CLI. While hooks an earlier Vults installed in
-`~/.gemini/settings.json` are still there, they send nothing, and **Settings → Agents** shows a
-Gemini CLI card whose only button is **Remove hooks…** (the same diff, dated backup and click).
-
 Each agent's own folder variable moves its file, read the way the agent reads it:
 `CLAUDE_CONFIG_DIR` (Claude Code, in place of `~/.claude`), `CODEX_HOME` (Codex, in place of
 `~/.codex`, its `config.toml` too), `QWEN_HOME` (Qwen Code, in place of `~/.qwen`), `COPILOT_HOME` (Copilot CLI, in place of
 `~/.copilot`), `FACTORY_HOME_OVERRIDE` (Factory Droid, in place of the home: its `.factory` goes
-inside), `KIMI_CODE_HOME` (Kimi Code, in place of `~/.kimi-code`) and
-`GEMINI_CLI_HOME` (Gemini CLI keeps its `.gemini` inside it; read only to find the old hooks to
-remove). Started from the desktop, the
+inside), and `KIMI_CODE_HOME` (Kimi Code, in place of `~/.kimi-code`). Started from the desktop, the
 app does not see what your shell's startup files export, so it asks your login shell once, when it
-starts, and keeps only these seven; a shell that takes more than two seconds is given up on, and
+starts, and keeps only these six; a shell that takes more than two seconds is given up on, and
 the usual folders stand. The Claude Code and Codex the app starts itself (the chat, the Codex usage
 read) get them too, so they use the same folders as in your terminal. Each card in
 **Settings → Agents** shows the file it edits. OpenCode's

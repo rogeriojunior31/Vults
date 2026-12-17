@@ -1,5 +1,5 @@
 # Primeiros passos
-<!-- source: 7bdbcde289ba -->
+<!-- source: 7713ca6f6de2 -->
 
 <a id="install"></a>
 
@@ -118,7 +118,7 @@ usage**), desligado até você ligar ([Planos](guide/activity.md#plans)).
 Com `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `QWEN_HOME`, `COPILOT_HOME`, `FACTORY_HOME_OVERRIDE`,
 `KIMI_CODE_HOME`, `GROK_HOME` ou `XDG_CONFIG_HOME` definida, o arquivo nessa pasta é o usado
 ([detalhes](reference/settings.md#agent-configs-vults-edits)). O do Antigravity é sempre
-`~/.gemini/config/hooks.json`: o `GEMINI_CLI_HOME` não o muda de lugar.
+`~/.gemini/config/hooks.json`.
 
 Outras ferramentas (Pi…) também podem reportar, com algumas linhas na própria configuração
 delas: veja [Outros agentes](guide/other-agents.md).
