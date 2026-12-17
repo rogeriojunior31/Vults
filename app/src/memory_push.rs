@@ -54,6 +54,19 @@ fn str_of<'a>(payload: &'a Value, key: &str) -> Option<&'a str> {
     payload.get(key).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+/// The prompt's text: a string, or Kimi Code's list of parts.
+fn prompt_of(payload: &Value) -> String {
+    match payload.get("prompt") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(parts)) => parts
+            .iter()
+            .filter_map(|p| p.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
 fn record(item: Item) -> Record {
     Record {
         id: item.id,
@@ -74,13 +87,14 @@ fn context(event: &Event, now: i64) -> Result<String, String> {
         .ok_or("no folder")?;
     let session = str_of(&event.payload, "session_id")
         .or_else(|| str_of(&event.payload, "conversationId"))
+        .or_else(|| str_of(&event.payload, "sessionId"))
         .unwrap_or_default();
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let (moment, items) = match event.event.as_str() {
         "SessionStart" => (Moment::Start, store.items_for_folder(folder, 50, now)),
         "UserPromptSubmit" => {
-            let prompt = str_of(&event.payload, "prompt").unwrap_or_default();
-            (Moment::Prompt, store.items_about(prompt, folder, 10, now))
+            let prompt = prompt_of(&event.payload);
+            (Moment::Prompt, store.items_about(&prompt, folder, 10, now))
         }
         // Antigravity's turn starts with no prompt in the event: its log has it by then.
         "PreInvocation" if agent(event) == "antigravity" => {
@@ -104,4 +118,21 @@ fn context(event: &Event, now: i64) -> Result<String, String> {
     // A failed note loses only a count.
     let _ = store.items_used(&ids, Via::Push, agent(event), Some(session), now);
     Ok(vults_zeca::deliver::text(&given))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_prompt_is_read_as_a_string_or_kimi_s_parts() {
+        assert_eq!(
+            prompt_of(&json!({"prompt": "fix the migration"})),
+            "fix the migration"
+        );
+        let kimi = json!({"prompt": [{"type": "text", "text": "fix"}, {"type": "image"}, {"type": "text", "text": "it"}]});
+        assert_eq!(prompt_of(&kimi), "fix\nit");
+        assert_eq!(prompt_of(&json!({})), "");
+    }
 }

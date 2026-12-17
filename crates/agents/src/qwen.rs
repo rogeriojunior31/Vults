@@ -1,7 +1,7 @@
 //! Qwen Code: https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/hooks.md
 //!
 //! A Claude Code fork in its hooks: the same events, JSON and PermissionRequest answer, in
-//! `~/.qwen/settings.json`. Two things differ. Its tools go by Gemini CLI's names
+//! `~/.qwen/settings.json`. Two things differ. Its tools go by names of its own
 //! (`run_shell_command`, `write_file`…), read here as Claude Code's. And its questions
 //! (`ask_user_question`) arrive only as a PermissionRequest whose `allow` it ignores, its
 //! PreToolUse coming after the user answered: they stay in its terminal.

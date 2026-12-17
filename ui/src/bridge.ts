@@ -328,7 +328,7 @@ export interface PolicyPreview {
 }
 
 /** An agent the installer sets up, by the name its hooks run with (the agents' registry): OpenCode gets a plugin file
- *  instead of hooks, and Gemini CLI's hooks, from before its support ended, can only be removed. */
+ *  instead of hooks. */
 export type { InstallAgent } from "./agents.gen";
 
 export interface InstallStatus {

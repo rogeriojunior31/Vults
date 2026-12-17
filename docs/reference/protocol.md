@@ -59,8 +59,10 @@ plugin runs the relay the same way for its `question` tool, in Claude Code's wor
 flag has the short timeout of every other event, so it never waits.
 
 An event asks for context (`wants_context`, absent when false) when it is a `SessionStart` or a
-`UserPromptSubmit` from Claude Code or Codex, never Zeca's and never one that `wants_reply`. The
-app may answer it, within 400 ms, with text the agent reads before it goes on:
+`UserPromptSubmit` from Claude Code, Codex, Qwen Code, Copilot CLI, Kimi Code or Factory Droid, a
+`UserPromptSubmit` carrying its prompt from the OpenCode or Hermes Agent plugin, or the first
+`PreInvocation` of an Antigravity turn; never Zeca's and never one that `wants_reply`. The hook
+prints it in the shape each agent reads. The app may answer it, within 400 ms, with text the agent reads before it goes on:
 
 ```json
 { "kind": "context", "v": 10, "id": "18f…-1a2b", "text": "Vults memory: records from …" }

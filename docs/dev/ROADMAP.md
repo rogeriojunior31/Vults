@@ -215,7 +215,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Raw index (no model)
 
-- [ ] MEM-15 · A reader per remaining agent (Gemini CLI, Cursor, Factory Droid, Kimi Code, none installed here; OpenCode, Hermes Agent, Grok Build, Antigravity, Qwen Code and Copilot CLI done): spike, fixture, reader, row · P2 · S to M each
+- [ ] MEM-15 · A reader per remaining agent (Cursor, which does not run with the spike's fake model, to be looked at later; OpenCode, Hermes Agent, Grok Build, Antigravity, Qwen Code, Copilot CLI, Kimi Code and Factory Droid done): spike, fixture, reader, row · P2 · S to M each
 - [x] MEM-16 · A WSL distro's sessions: the bridge reads there and redacted text crosses · P2 · M
 
 ### Items
@@ -230,7 +230,7 @@ decisions in [ADR 0009](../adr/0009-deep-memory.md). The per-agent tasks (`MEM-1
 
 ### Push: agents are told
 
-- [ ] MEM-40 · The same spike for every other agent: does its hook take context at session start and at a prompt (Claude Code and Codex do) · P2 · S each
+- [ ] MEM-40 · The same spike for every other agent: does its hook take context at session start and at a prompt (Claude Code, Codex, Qwen Code, Copilot CLI, Kimi Code and Factory Droid at both; Antigravity, OpenCode 2 and Hermes Agent at a prompt; Grok Build never; Cursor left) · P2 · S each
 
 ### Consolidation
 

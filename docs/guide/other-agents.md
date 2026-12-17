@@ -34,7 +34,7 @@ is not installed.
 **Settings → Agents**, under *What each agent can do*, shows each built-in agent: whether its CLI is on the `PATH` and its
 version, whether its hooks are in and current (and, for Codex, trusted), and what it can do with
 Vults. Where its CLI has one update command (Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI,
-Cursor, Gemini CLI), *Update* shows it with **Copy**, to run in a terminal (`mise upgrade <tool>` when mise installed
+Cursor), *Update* shows it with **Copy**, to run in a terminal (`mise upgrade <tool>` when mise installed
 the CLI, for any agent): Vults never runs it and
 asks nothing online. Under *In Zeca's chat*, **Show models** lists the engine's models: how many the
 picker shows, the one new conversations start with, a filter, and a checkbox per model; a model you

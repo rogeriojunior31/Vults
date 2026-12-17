@@ -79,7 +79,7 @@ export function openAddAgent(ctx: SettingsPageContext): void {
   };
 
   const chooseStep = (): (HTMLElement | null)[] => {
-    const listed = AGENTS.filter((a) => !a.retired).map((a) => a.kind);
+    const listed = AGENTS.map((a) => a.kind);
     // What is on this computer first, as the list says it; the rest behind *Show more*.
     const present = ctx.local.present;
     const here = listed.filter((k) => !present || present.has(k) || panel(k).status?.installed);

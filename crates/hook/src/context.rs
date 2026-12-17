@@ -6,8 +6,10 @@
 //! first `PreInvocation`). OpenCode 2 and Hermes Agent take it through the plugin Vults installs,
 //! which sends the prompt and reads Claude Code's fields back: OpenCode into the system prompt of
 //! the turn's model calls (its `context` hook), Hermes into the turn's message (`pre_llm_call`).
-//! Grok Build drops what an allowing prompt hook prints, and reads only a `systemMessage` for the
-//! user at a start: it takes none (MEM-40).
+//! Qwen Code, Kimi Code and Factory Droid read Claude Code's fields at a start and at a prompt,
+//! Copilot CLI a top-level `additionalContext`: each one's model got it, recorded by
+//! `SPIKE_CONTEXT=… scripts/spike.sh`. Grok Build drops what an allowing prompt hook prints, and
+//! reads only a `systemMessage` for the user at a start: it takes none (MEM-40).
 
 use serde_json::{Value, json};
 use vults_protocol::AgentKind;
@@ -20,6 +22,14 @@ fn antigravity(agent: AgentKind, name: Option<&str>) -> bool {
 /// event that carries it asks, so a plugin that does not wait is never held.
 fn plugin(agent: AgentKind, name: Option<&str>) -> bool {
     agent == AgentKind::OpenCode || agent == AgentKind::Other && name == Some("hermes")
+}
+
+/// An agent whose own hooks take context at a session's start and at a prompt, as Claude Code's.
+fn at_start_and_prompt(agent: AgentKind, name: Option<&str>) -> bool {
+    matches!(
+        agent,
+        AgentKind::Claude | AgentKind::Codex | AgentKind::Qwen | AgentKind::Copilot
+    ) || agent == AgentKind::Other && matches!(name, Some("kimi" | "droid"))
 }
 
 fn has_prompt(payload: &Value) -> bool {
@@ -42,7 +52,7 @@ fn first_call(payload: &Value) -> bool {
 /// app answers nothing unless the user turned the memory's context on.
 pub fn wants(agent: AgentKind, name: Option<&str>, event: &str, payload: &Value) -> bool {
     match agent {
-        AgentKind::Claude | AgentKind::Codex => matches!(event, "SessionStart" | "UserPromptSubmit"),
+        _ if at_start_and_prompt(agent, name) => matches!(event, "SessionStart" | "UserPromptSubmit"),
         _ if antigravity(agent, name) => event == "PreInvocation" && first_call(payload),
         _ if plugin(agent, name) => event == "UserPromptSubmit" && has_prompt(payload),
         _ => false,
@@ -55,9 +65,11 @@ pub fn output(agent: AgentKind, name: Option<&str>, event: &str, text: &str) -> 
         return None;
     }
     let text: String = text.chars().take(vults_protocol::MAX_CONTEXT).collect();
+    let start_or_prompt = matches!(event, "SessionStart" | "UserPromptSubmit");
     match agent {
-        _ if (matches!(agent, AgentKind::Claude | AgentKind::Codex)
-            && matches!(event, "SessionStart" | "UserPromptSubmit"))
+        // Its hook output has no hookSpecificOutput: the field sits at the top.
+        AgentKind::Copilot if start_or_prompt => Some(json!({ "additionalContext": text }).to_string()),
+        _ if (at_start_and_prompt(agent, name) && start_or_prompt)
             || (plugin(agent, name) && event == "UserPromptSubmit") =>
         {
             Some(
@@ -85,9 +97,12 @@ mod tests {
         assert!(wants(AgentKind::Claude, None, "SessionStart", &none));
         assert!(wants(AgentKind::Codex, None, "UserPromptSubmit", &none));
         assert!(!wants(AgentKind::Claude, None, "PreToolUse", &none));
+        assert!(wants(AgentKind::Qwen, None, "SessionStart", &none));
+        assert!(wants(AgentKind::Other, Some("kimi"), "UserPromptSubmit", &none));
+        assert!(wants(AgentKind::Other, Some("droid"), "SessionStart", &none));
         assert!(
-            !wants(AgentKind::Qwen, None, "UserPromptSubmit", &none),
-            "not shown to take it yet"
+            !wants(AgentKind::Other, Some("cursor"), "UserPromptSubmit", &none),
+            "not shown to take it"
         );
         assert!(
             !wants(AgentKind::Other, Some("grok"), "UserPromptSubmit", &none),
@@ -102,6 +117,29 @@ mod tests {
         let long = "x".repeat(vults_protocol::MAX_CONTEXT + 50);
         let out = output(AgentKind::Codex, None, "SessionStart", &long).unwrap();
         assert!(out.len() < vults_protocol::MAX_CONTEXT + 100);
+    }
+
+    #[test]
+    fn copilot_gets_its_field_at_the_top_the_others_claude_code_s() {
+        let none = Value::Null;
+        assert!(wants(AgentKind::Copilot, None, "UserPromptSubmit", &none));
+        assert!(!wants(AgentKind::Copilot, None, "PreToolUse", &none));
+        let out: Value =
+            serde_json::from_str(&output(AgentKind::Copilot, None, "SessionStart", "a pitfall").unwrap())
+                .unwrap();
+        assert_eq!(out, json!({"additionalContext": "a pitfall"}));
+        for (agent, name) in [
+            (AgentKind::Qwen, None),
+            (AgentKind::Other, Some("kimi")),
+            (AgentKind::Other, Some("droid")),
+        ] {
+            let out: Value =
+                serde_json::from_str(&output(agent, name, "UserPromptSubmit", "a pitfall").unwrap()).unwrap();
+            assert_eq!(
+                out["hookSpecificOutput"]["additionalContext"], "a pitfall",
+                "{agent:?} {name:?}"
+            );
+        }
     }
 
     #[test]

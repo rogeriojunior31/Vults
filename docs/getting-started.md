@@ -106,7 +106,7 @@ on ([Plans](guide/activity.md#plans)).
 With `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `QWEN_HOME`, `COPILOT_HOME`, `FACTORY_HOME_OVERRIDE`,
 `KIMI_CODE_HOME`, `GROK_HOME` or `XDG_CONFIG_HOME` set, the file in that folder is used
 ([details](reference/settings.md#agent-configs-vults-edits)). Antigravity's is always
-`~/.gemini/config/hooks.json`: `GEMINI_CLI_HOME` does not move it.
+`~/.gemini/config/hooks.json`.
 
 Other tools (Pi…) can report too, with a few lines in their own config: see
 [Other agents](guide/other-agents.md).

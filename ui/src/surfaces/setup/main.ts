@@ -40,7 +40,7 @@ const CONNECTION_LINES: Record<string, string> = {
   gitea: tk("Your pull requests, reviews and checks on your own Gitea server."),
 };
 
-const AGENTS = REGISTRY.filter((a) => a.setup !== "none" && a.setup !== "remove-only").map((a) => ({ kind: a.id as InstallAgent, name: a.name, plugin: a.setup === "plugin" }));
+const AGENTS = REGISTRY.filter((a) => a.setup !== "none").map((a) => ({ kind: a.id as InstallAgent, name: a.name, plugin: a.setup === "plugin" }));
 const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks);
 
 let step = 0;

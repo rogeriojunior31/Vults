@@ -23,7 +23,7 @@ pub fn install(agent: &str, home: &Path, hook_exe: &Path) -> Result<(), String> 
             }
             files.first().ok_or("empty plugin")?.0.clone()
         }
-        Setup::Hooks(a) | Setup::RemoveOnly(a) => {
+        Setup::Hooks(a) => {
             let file = a.config_file(&vults_agents::Dirs::home_only(home));
             let current = std::fs::read(&file)
                 .ok()

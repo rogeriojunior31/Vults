@@ -71,7 +71,7 @@ export function createMemoryAgents(backend: Backend) {
       const part = el("div", { class: "memory-agent" }, head, el("p", { class: "path", text: s.path }),
         el("p", { class: "note", text: s.error ? t("Could not read or safely edit this config. Check the file and try again.") : s.installed ? t("Installed") : t("Not installed") }));
       if (s.error) part.append(el("details", {}, summary(t("Technical details")), el("pre", { text: s.error })));
-      if (share) part.append(el("div", { class: "actions" }, action));
+      if (share && s.mcp) part.append(el("div", { class: "actions" }, action));
       else part.replaceChildren(head);
       if (s.context !== null) {
         const control = toggle(s.context, async (on) => { await backend.context(s.agent, on); s.context = on; });

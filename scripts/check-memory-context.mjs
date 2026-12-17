@@ -1,7 +1,8 @@
 // The deep memory's context at each prompt, per agent (MEM-44): the production card with a small
 // DOM stub, without a browser server. With Lab memory-context on each agent gets its own switch,
 // saved under its own key; with the share Lab off the card shows no config edit, and with the
-// context Lab off no switch.
+// context Lab off no switch. An agent whose config takes no `vults-memory` (Kimi Code) is only its
+// switch.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -68,7 +69,7 @@ function card(context) {
   const saved = [];
   let fail = false;
   const card = createMemoryAgents({
-    status: async () => ["claude", "codex", "opencode"].map(agent => ({ agent, path: `/home/u/${agent}.json`, installed: false, error: null, context, contextAtStart: agent !== "opencode" })),
+    status: async () => ["claude", "codex", "opencode", "kimi"].map(agent => ({ agent, path: `/home/u/${agent}.json`, mcp: agent !== "kimi", installed: false, error: null, context, contextAtStart: agent !== "opencode" })),
     preview: async () => ({ diff: "+ vults-memory", fingerprint: "f" }),
     apply: async () => null,
     context: async (agent, on) => { if (fail) throw new Error("disk full"); saved.push([agent, on]); },
@@ -106,12 +107,14 @@ const texts = element => all(element).map(n => n.text).filter(Boolean);
   const { card: c } = card(false);
   const element = c.show(true);
   await tick(); await tick();
-  assert.equal(switches(element).length, 3);
+  assert.equal(switches(element).length, 4);
   assert.ok(switches(element).every(s => !s.checked), "an agent turned off reads off");
   assert.ok(texts(element).includes("Add the deep memory to your agents"));
-  assert.equal(texts(element).filter(t => t === "Review setup…").length, 3);
+  assert.equal(texts(element).filter(t => t === "Review setup…").length, 3, "none for Kimi Code: no entry to write");
+  assert.equal(texts(element).filter(t => t === "Not installed").length, 3);
+  assert.ok(!texts(element).includes("/home/u/kimi.json"), "its row is only its switch");
   // What each is told follows the app's word, not its name: a session's start or only a prompt.
-  assert.equal(texts(element).filter(t => t.startsWith("Given the project's items when a session starts")).length, 2);
+  assert.equal(texts(element).filter(t => t.startsWith("Given the project's items when a session starts")).length, 3);
   assert.equal(texts(element).filter(t => t === "Given the items a prompt is about as it is sent.").length, 1);
 }
 

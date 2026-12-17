@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 28cee96e7b7b -->
+<!-- source: 94ab74801ffd -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -152,7 +152,7 @@ ligada.
 | **Labs → Deep memory** | O que você e os seus agentes disseram nas sessões, neste computador e numa distro WSL que você ligou: só as palavras, nunca a saída de uma ferramenta | Cada mensagem no `vults.sqlite`, com os segredos ocultos, por 90 dias; as falas de um agente depois que a sessão leu conteúdo de fora ficam à parte e nunca são encontradas | Nada por conta própria. O recall do Zeca pode pôr um trecho junto da sua mensagem para o provedor do chat; a busca do Nest os mostra para você |
 | **Labs → Deep memory digest** | A parte de uma sessão ainda não lida, depois que ela ficou meia hora quieta (sessões ativas nos últimos 7 dias) | Itens, cada um com a sessão de onde veio; um substituído ou fechado guarda o motivo | Essa parte, com os segredos ocultos, para o menor modelo do seu Claude Code: no máximo 20 chamadas por dia, pelo portão de rede |
 | **Labs → Deep memory for your agents** | Nada novo | Qual item foi entregue a qual agente, por meio ano | Itens e mensagens para um agente que pergunta ao servidor `vults-memory`, que depois vão para o modelo desse agente |
-| **Labs → Deep memory at each prompt** | O prompt que um hook do Claude Code ou do Codex, ou o plugin do OpenCode ou do Hermes, repassa, ou o último pedido do Antigravity no log dele, para achar do que ele trata | As mesmas notas | Alguns itens quando uma sessão começa e quando um prompt é enviado, cada um uma vez por sessão |
+| **Labs → Deep memory at each prompt** | O prompt que um hook do Claude Code, do Codex, do Qwen Code, do Copilot CLI, do Kimi Code ou do Factory Droid, ou o plugin do OpenCode ou do Hermes, repassa, ou o último pedido do Antigravity no log dele, para achar do que ele trata | As mesmas notas | Alguns itens quando uma sessão começa e quando um prompt é enviado, cada um uma vez por sessão |
 | **Memory → Recall by meaning** | O texto dos itens | Um vetor para cada item, descartado quando o texto muda | Só para um Ollama em `127.0.0.1` |
 
 O que um agente recebe vai marcado como registro, não como instrução. Nada dito depois que uma
@@ -187,12 +187,10 @@ a leitura caiu. As conversas do próprio chat do Zeca não são lidas
 de novo: o diário já as tem.
 
 Por enquanto ele lê as sessões do Claude Code, do Codex, do Antigravity, do Grok Build, do OpenCode,
-do Hermes Agent, do Qwen Code e do Copilot CLI inteiras (as do OpenCode e do Hermes Agent dos bancos deles, só leitura, só as tabelas de
+do Hermes Agent, do Qwen Code, do Copilot CLI, do Kimi Code e do Factory Droid inteiras (as do OpenCode e do Hermes Agent dos bancos deles, só leitura, só as tabelas de
 sessão). Uma distro WSL ligada em **Settings → Machines** também é lida, enquanto está conectada: a
 ponte do Vults lê ali as sessões dos agentes do mesmo jeito, e os segredos de cada mensagem são
-redigidos dentro da distro antes de o texto chegar ao Windows. Do Kimi Code, que não deixa uma
-transcrição que o Vults leia, ele guarda o que você digitou, como o hook dele repassa cada pedido;
-não as respostas. O recall também busca no índice: antes de
+redigidos dentro da distro antes de o texto chegar ao Windows. O recall também busca no índice: antes de
 cada mensagem, um trecho do que um agente disse pode ser um dos três que entram nela, marcado como
 de uma sessão e enviado ao provedor do chat junto com a sua mensagem, como os trechos do diário; as
 ferramentas `recall` também buscam nele. **Clear history** o apaga.
@@ -251,7 +249,8 @@ args = ["--memory-mcp"]
 ```
 
 **Settings → Labs → Deep memory at each prompt**, que precisa da Deep memory ligada, entrega os
-itens ao Claude Code e ao Codex sem eles pedirem, pelos hooks que o Vults já instalou: quando uma
+itens ao Claude Code, ao Codex, ao Qwen Code, ao Copilot CLI, ao Kimi Code e ao Factory Droid sem
+eles pedirem, pelos hooks que o Vults já instalou: quando uma
 sessão começa, os itens do projeto em que ela trabalha e os seus (no máximo 2.000 caracteres); e
 quando cada pedido é enviado, até três itens de que o pedido trata (no máximo 1.200 caracteres),
 só os que têm pelo menos duas das palavras dele (uma em cada cinco de um pedido longo), naquela

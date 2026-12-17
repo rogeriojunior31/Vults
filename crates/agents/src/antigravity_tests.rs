@@ -247,8 +247,10 @@ fn its_name_is_a_tools_name() {
     assert!(crate::installable(NAME).is_some());
     assert!(crate::installable("other").is_none());
     assert!(crate::installable("my-tool").is_none());
-    // Gemini CLI's way out goes by its old name, as a tool's.
-    assert_eq!(crate::installable("gemini").unwrap().kind(), AgentKind::Other);
+    assert!(
+        crate::installable("gemini").is_none(),
+        "Gemini CLI's support is gone"
+    );
 }
 
 /// Through the real preview and apply on a temp file: a dated backup of the exact bytes,

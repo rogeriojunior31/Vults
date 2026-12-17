@@ -21,10 +21,9 @@ import { agentStanding } from "./agent-standing";
 import type { AgentScope, Panel, SettingsPageContext } from "./context";
 import { badge, dropdown, howItWorks, quiet } from "./controls";
 
-/** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
- *  them. */
-export const AGENTS: { kind: InstallAgent; name: string; plugin: boolean; retired: boolean }[] = REGISTRY.filter((a) => a.setup !== "none").map(
-  (a) => ({ kind: a.id as InstallAgent, name: a.name, plugin: a.setup === "plugin", retired: a.setup === "remove-only" }),
+/** The agents Settings installs, from the registry. */
+export const AGENTS: { kind: InstallAgent; name: string; plugin: boolean }[] = REGISTRY.filter((a) => a.setup !== "none").map(
+  (a) => ({ kind: a.id as InstallAgent, name: a.name, plugin: a.setup === "plugin" }),
 );
 
 /** What the installer writes for an agent: hooks in its config, or a plugin file of ours. */
@@ -144,9 +143,7 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
       : null;
   // Installing would be refused (`install_blocked` in installer.rs): say why instead of offering it.
   const updateHelp =
-    kind === "gemini"
-      ? null
-      : s.installBlocked
+    s.installBlocked
         ? el("p", { class: "note warn", text: s.installBlocked })
         : s.installed && s.outdated
           ? el("p", {
@@ -200,12 +197,7 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
     codexHelp,
     updateHelp,
     usageHelp,
-    kind === "gemini"
-      ? el("p", {
-          class: "note warn",
-          text: t("Gemini CLI is no longer supported; Antigravity replaced it. Remove its hooks from Gemini's settings."),
-        })
-      : kind === "antigravity"
+    kind === "antigravity"
         ? el(
             "div",
             {},
@@ -318,7 +310,7 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
   const { panels } = scope;
   // A distro's words say "this distro" where this computer's say "this computer".
   const distro = scope.machine !== null;
-  const listed = AGENTS.filter((a) => !a.retired || panels.get(a.kind)?.status?.installed || panels.get(a.kind)?.message);
+  const listed = AGENTS;
   const known = scope.present;
   const here = (a: (typeof AGENTS)[number]) => {
     const p = panels.get(a.kind);
@@ -330,13 +322,11 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
   const others = listed.filter((a) => !here(a) && !noBuild.includes(a));
   const due = listed.filter((a) => panels.get(a.kind)?.status?.outdated).length;
   // As t3code lists its providers: what is connected first, then what is here to set up, then the rest.
-  const connected = found.filter((a) => !a.retired && panels.get(a.kind)?.status?.installed);
-  const toSetUp = found.filter((a) => !a.retired && !panels.get(a.kind)?.status?.installed);
-  const retired = found.filter((a) => a.retired);
+  const connected = found.filter((a) => panels.get(a.kind)?.status?.installed);
+  const toSetUp = found.filter((a) => !panels.get(a.kind)?.status?.installed);
   const groups: [string, typeof found][] = [
     [t("Connected to Vults"), connected],
     [known ? (distro ? t("In this distro, not connected yet") : t("On this computer, not connected yet")) : distro ? t("Checking this distro…") : t("Checking this computer…"), toSetUp],
-    [t("No longer supported"), retired],
     [distro ? t("Not found in this distro") : t("Not found on this computer"), others],
     [t("Not available on Linux"), noBuild],
   ];
@@ -346,7 +336,6 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
   const stateOf = (a: (typeof AGENTS)[number]): [string, Dot] => {
     const s = panels.get(a.kind)?.status;
     if (noBuild.includes(a)) return [t("Not available on Linux"), "off"];
-    if (a.retired) return [t("No longer supported"), "warn"];
     // Until the scan says what is here, an agent is not called "not connected": it may not be installed.
     if (!s?.installed && !s?.error && !known) return [t("Checking…"), "unknown"];
     if (!s?.installed && !s?.error && others.includes(a)) return [distro ? t("Not in this distro") : t("Not on this computer"), "off"];
