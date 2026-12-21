@@ -120,7 +120,7 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     const activeId = on.active();
     const sessions = on.sessions();
     const zeca = on.zeca();
-    const said = JSON.stringify([query, activeId, zeca.on, zeca.key, on.busy(), on.routines?.count() ?? 0, document.documentElement.lang,
+    const said = JSON.stringify([query, activeId, zeca.on, zeca.key, on.busy(), on.routines?.count() ?? 0, locale(),
       on.profiles().map(p => [p.id, p.title, p.about, p.species, p.look, !!p.state?.archived, specialistLiveState(p, sessions).statusLine, specialistLiveState(p, sessions).tone]),
       rows.map(c => [c.id, c.title, c.current, c.pinned, c.archived, c.updatedMs, c.running, c.waiting, c.failed])]);
     if (!force && said === shown) return;
