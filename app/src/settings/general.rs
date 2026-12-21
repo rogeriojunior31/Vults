@@ -27,11 +27,6 @@ pub fn links_in_preview(app: &AppHandle) -> bool {
         .is_some_and(|st| st.0.lock().is_ok_and(|s| s.links_in_preview()))
 }
 
-pub fn zeca(app: &AppHandle) -> bool {
-    let state = app.state::<SettingsState>();
-    state.0.lock().map(|s| s.zeca).unwrap_or(true)
-}
-
 /// The saved end of do not disturb, epoch seconds.
 pub fn dnd_until(app: &AppHandle) -> Option<u64> {
     let state = app.state::<SettingsState>();

@@ -32,12 +32,11 @@ pub(crate) fn apply_change<R: tauri::Runtime>(
         s.voice_model.clone(),
         s.voice_language.clone(),
         s.dictation_microphone.clone(),
-        s.zeca,
     );
     change(s);
     let capture_changed =
         before.0 != s.voice_model || before.1 != s.voice_language || before.2 != s.dictation_microphone;
-    if capture_changed || before.3 != s.zeca {
+    if capture_changed {
         crate::realtime::invalidate(app);
     }
     capture_changed

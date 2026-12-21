@@ -2,7 +2,7 @@ import { applyTheme, DEFAULT_THEME } from "../../theme";
 // The corner widget's window: the island's view in, a click out that brings the island up. It has
 // no commands of its own (ADR 0006).
 import { Bridge } from "../../bridge";
-import { setZeca, setZecaLook, setZecaSpecies } from "../../island/flock";
+import { setZecaLook, setZecaSpecies } from "../../island/flock";
 import { createWidget, WIDGET_H, WIDGET_W } from "./render";
 import { setLang } from "../../i18n";
 import { followClock, onDayPart } from "../../island/daypart";
@@ -23,14 +23,12 @@ void Bridge.appSettings().then((s) => {
   applyTheme(s.theme ?? DEFAULT_THEME, true);
   setLang(s.lang);
   setZecaSpecies(s.zecaSpecies);
-  setZeca(s.zeca);
   widget.setPaused(s.presence === "paused");
 });
 Bridge.onSettings((s) => {
   applyTheme(s.theme);
   if (s.lang !== undefined) setLang(s.lang);
   if (s.zecaSpecies !== undefined) setZecaSpecies(s.zecaSpecies);
-  if (s.zeca !== undefined) setZeca(s.zeca);
   if (s.presence !== undefined) widget.setPaused(s.presence === "paused");
   else widget.render(widget.last());
 });

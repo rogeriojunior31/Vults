@@ -79,7 +79,7 @@ pub(crate) fn voice_still(
 }
 pub(crate) use routing::{busy_in, cli_settings, front};
 pub(crate) use specialist_defaults::specialist_brief;
-pub use turn::{any_busy, busy, forget_current, keep_cut_turns, stop};
+pub use turn::{any_busy, busy, forget_current, keep_cut_turns};
 pub(crate) use waiting::attention;
 pub use workspace_ops::chat_recent_folders;
 

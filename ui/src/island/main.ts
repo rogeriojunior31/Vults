@@ -62,10 +62,9 @@ const island = createIsland(document.getElementById("island")!, {
   openSettings: (page) => void Bridge.openSettings(page),
   setSize: (size, tab) => void changeView(() => Bridge.setSize(size, tab)),
   quickSettings: () =>
-    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, zeca: s.zeca, sounds: s.sounds, flock: s.flock })),
+    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, sounds: s.sounds, flock: s.flock })),
   setHistory: (on) => Bridge.setHistory(on),
   setFlock: (f) => Bridge.setFlock(f),
-  setZecaSetting: (on) => Bridge.setZeca(on),
   setPresence: (p) => void Bridge.setPresence(p),
   setFoldAfter: (n) => void Bridge.setFoldAfter(n),
   // The week before is seven days back, whatever was done in it (the history snaps a day to its Monday).
@@ -229,7 +228,6 @@ void settings.then((s) => {
   island.setOpenOnHover(s.openOnHover);
   setZecaSpecies(s.zecaSpecies);
   island.setVisitors(s.visitors);
-  island.setZeca(s.zeca);
   island.companion.setNative(s.nativeChat);
   island.companion.setFallback(s.chatFallback ?? null);
   island.companion.setAccess(s.chatAccess);
@@ -259,7 +257,6 @@ Bridge.onSettings((s) => {
   // Changed elsewhere (Settings): the gear shows it too.
   if (s.history !== undefined) island.settingsChanged({ history: s.history });
   if (s.flock !== undefined) island.settingsChanged({ flock: s.flock });
-  if (s.zeca !== undefined) island.setZeca(s.zeca);
   if (s.nativeChat !== undefined) island.companion.setNative(s.nativeChat);
   if (s.chatFallback !== undefined) island.companion.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) island.companion.setAccess(s.chatAccess);

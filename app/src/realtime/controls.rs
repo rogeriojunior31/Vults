@@ -124,7 +124,7 @@ pub fn voice_conversation_start(
         }
         let settings = app.state::<crate::settings::SettingsState>();
         let saved = settings.0.lock().map_err(|_| "Voice settings are busy.")?;
-        if !saved.zeca || !saved.voice_realtime.enabled() {
+        if !saved.voice_realtime.enabled() {
             return Err("Enable voice conversation in Dictation settings first.".into());
         }
         drop(saved);

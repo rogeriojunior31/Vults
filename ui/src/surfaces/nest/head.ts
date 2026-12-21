@@ -16,11 +16,10 @@ import { icon as islandIcon, type IconName } from "../../island/icons";
 const icon = (name: IconName, size: number) => islandIcon(name, size, 1.6);
 import { sizeMenu } from "../../sizes";
 
-export type NestTab = "flock" | "chat" | "specialists" | "activity" | "connections" | "dictation";
-// Specialists is its own place: the Flock watches sessions, this tab manages who you talk to.
+export type NestTab = "flock" | "chat" | "activity" | "connections" | "dictation";
+// Specialists live in the Chat: its roster lists them, its side panel manages the one open.
 export const NEST_TABS: NestTab[] = [
   "flock",
-  "specialists",
   "chat",
   "dictation",
   "connections",
@@ -30,7 +29,6 @@ export const NEST_TABS: NestTab[] = [
 const TAB_ICONS: Record<NestTab | "settings", IconName> = {
   flock: "birds",
   chat: "messages",
-  specialists: "specialist",
   activity: "pulse",
   connections: "plugZap",
   dictation: "voice",
@@ -66,8 +64,6 @@ export interface NestHead {
   elements: HTMLElement[];
   /** The tab shown, or Settings. */
   set: (on: NestTab | "settings") => void;
-  /** Without Zeca there is no Chat tab. */
-  setZeca: (on: boolean) => void;
   setFull: (full: boolean) => void;
   setCounts: (c: NestCounts) => void;
   setSound: (on: boolean) => void;
@@ -200,7 +196,6 @@ export function createNestHead(on: NestHeadActions): NestHead {
     const words: Record<NestTab, string> = {
       flock: t("Flock"),
       chat: t("Chat"),
-      specialists: t("Specialists"),
       activity: t("Activity"),
       connections: t("Connections"),
       dictation: t("Dictation"),
@@ -254,9 +249,6 @@ export function createNestHead(on: NestHeadActions): NestHead {
         b.tabIndex = now ? 0 : -1;
       }
     },
-    setZeca: (zeca) => {
-      tabs.find((b) => b.dataset.tab === "chat")!.hidden = !zeca;
-    },
     setFull: (f) => {
       if (f === full) return;
       full = f;
@@ -295,7 +287,6 @@ export function createNestHead(on: NestHeadActions): NestHead {
 }
 
 export interface NestFootActions {
-  zeca: (on: boolean) => void;
   /** Zeca's look: Settings › Flock & Zeca. */
   look: () => void;
   /** The terminal of the session in front. */
@@ -305,7 +296,6 @@ export interface NestFootActions {
 
 export interface NestFoot {
   element: HTMLElement;
-  setZeca: (on: boolean) => void;
   setSpecies: (id: string) => void;
   /** Whether a session is in front to jump to. */
   setTerminal: (can: boolean) => void;
@@ -334,7 +324,6 @@ function drawMark(canvas: HTMLCanvasElement, set: SpriteSet): void {
 }
 
 export function createNestFoot(on: NestFootActions): NestFoot {
-  let zeca = true;
   let species = "atratus";
   const canvas = el("canvas", { class: "zeca-mark" });
   canvas.setAttribute("aria-hidden", "true");
@@ -350,7 +339,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
     lookButton.replaceChildren(icon("pencil", 14));
     lookButton.title = t("Zeca's look");
     lookButton.setAttribute("aria-label", t("Zeca's look"));
-    lookButton.hidden = !zeca;
     terminal.replaceChildren(
       icon("terminal", 13),
       el("span", { text: t("Open terminal") }),
@@ -376,11 +364,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
       el("span", { class: "companion" }, canvas, lookButton),
       el("span", { class: "footer-actions" }, terminal, island),
     ),
-    setZeca: (z) => {
-      zeca = z;
-      canvas.hidden = !z;
-      relabel();
-    },
     setSpecies: (id) => {
       if (id === species) return;
       species = id;
@@ -395,9 +378,8 @@ export function createNestFoot(on: NestFootActions): NestFoot {
   };
 }
 
-/** Alt+1 to 5: the tab at that place, whatever the layout (a hidden Chat is skipped). Not while
- * typing or composing. */
-export function tabByKey(e: KeyboardEvent, zeca: boolean): NestTab | undefined {
+/** Alt+1 to 5: the tab at that place, whatever the layout. Not while typing or composing. */
+export function tabByKey(e: KeyboardEvent): NestTab | undefined {
   const typing = (e.target as Element | null)?.closest?.(
     "input, textarea, select, [contenteditable]",
   );
@@ -410,8 +392,6 @@ export function tabByKey(e: KeyboardEvent, zeca: boolean): NestTab | undefined {
     e.metaKey
   )
     return undefined;
-  const n = /^Digit([1-6])$/.exec(e.code);
-  return n
-    ? NEST_TABS.filter((id) => id !== "chat" || zeca)[Number(n[1]) - 1]
-    : undefined;
+  const n = /^Digit([1-5])$/.exec(e.code);
+  return n ? NEST_TABS[Number(n[1]) - 1] : undefined;
 }

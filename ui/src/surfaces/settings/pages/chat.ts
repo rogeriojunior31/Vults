@@ -204,9 +204,6 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
     el("h1", { text: t("Chat") }),
-    ...(state.zeca
-      ? []
-      : [el("div", { class: "inline" }, el("p", { class: "note", text: t("Chat and voice need Zeca. Turn him on in Zeca.") }), button(t("Zeca"), () => ctx.choosePage("zeca")))]),
     el("p", {
       class: "lede",
       text: t("How Zeca's conversations start and run."),

@@ -123,7 +123,7 @@ fn quit(app: &AppHandle) {
 fn pick(app: &AppHandle, id: &str) {
     use tauri::Emitter;
     match id {
-        "chat" if crate::settings::zeca(app) => {
+        "chat" => {
             let _ = app.emit_to(ISLAND, "open-chat", ());
         }
         "nest" => crate::open_nest(app, None, None),
@@ -147,35 +147,32 @@ fn entries(app: &AppHandle) -> Vec<vults_platform::tray::Entry> {
     use vults_platform::tray::Entry;
     let now = crate::panel::presence(app);
     let lang = crate::settings::lang(app);
-    // No chat without Zeca (ADR 0005).
-    let chat = crate::settings::zeca(app).then(|| Entry::Item {
-        id: "chat",
-        label: menu(lang, Menu::Chat).into(),
-    });
-    chat.into_iter()
-        .chain([
-            // The Nest opens with Zeca off too (ADR 0006).
-            Entry::Item {
-                id: "nest",
-                label: menu(lang, Menu::Nest).into(),
-            },
-            Entry::Item {
-                id: "setup",
-                label: menu(lang, Menu::SetUp).into(),
-            },
-            Entry::Choice {
-                options: PRESETS
-                    .iter()
-                    .map(|(id, _, label)| (*id, menu(lang, *label).into()))
-                    .collect(),
-                selected: PRESETS.iter().position(|(_, p, _)| *p == now).unwrap_or(0),
-            },
-            Entry::Item {
-                id: "quit",
-                label: menu(lang, Menu::Quit).into(),
-            },
-        ])
-        .collect()
+    [
+        Entry::Item {
+            id: "chat",
+            label: menu(lang, Menu::Chat).into(),
+        },
+        Entry::Item {
+            id: "nest",
+            label: menu(lang, Menu::Nest).into(),
+        },
+        Entry::Item {
+            id: "setup",
+            label: menu(lang, Menu::SetUp).into(),
+        },
+        Entry::Choice {
+            options: PRESETS
+                .iter()
+                .map(|(id, _, label)| (*id, menu(lang, *label).into()))
+                .collect(),
+            selected: PRESETS.iter().position(|(_, p, _)| *p == now).unwrap_or(0),
+        },
+        Entry::Item {
+            id: "quit",
+            label: menu(lang, Menu::Quit).into(),
+        },
+    ]
+    .into()
 }
 
 /// The live tray item, once the panel took it.
@@ -292,33 +289,30 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
     let lang = crate::settings::lang(app);
     let now = crate::panel::presence(app);
-    let mut items: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = Vec::new();
-    // No chat without Zeca (ADR 0005).
-    if crate::settings::zeca(app) {
-        items.push(Box::new(MenuItem::with_id(
+    let mut items: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = vec![
+        Box::new(MenuItem::with_id(
             app,
             "chat",
             menu(lang, Menu::Chat),
             true,
             None::<&str>,
-        )?));
-    }
-    // The Nest opens with Zeca off too (ADR 0006).
-    items.push(Box::new(MenuItem::with_id(
-        app,
-        "nest",
-        menu(lang, Menu::Nest),
-        true,
-        None::<&str>,
-    )?));
-    items.push(Box::new(MenuItem::with_id(
-        app,
-        "setup",
-        menu(lang, Menu::SetUp),
-        true,
-        None::<&str>,
-    )?));
-    items.push(Box::new(PredefinedMenuItem::separator(app)?));
+        )?),
+        Box::new(MenuItem::with_id(
+            app,
+            "nest",
+            menu(lang, Menu::Nest),
+            true,
+            None::<&str>,
+        )?),
+        Box::new(MenuItem::with_id(
+            app,
+            "setup",
+            menu(lang, Menu::SetUp),
+            true,
+            None::<&str>,
+        )?),
+        Box::new(PredefinedMenuItem::separator(app)?),
+    ];
     for (id, presence, label) in PRESETS {
         items.push(Box::new(CheckMenuItem::with_id(
             app,

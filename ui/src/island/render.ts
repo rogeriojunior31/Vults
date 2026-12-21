@@ -33,7 +33,7 @@ import { icon, type IconName } from "./icons";
 import { BIRD_W, COMPACT_H, COMPACT_SCENE, COMPACT_W, FOCUS_SCENE, compactAt, HABITAT_PLACES, HABITAT_SCENE, HABITAT_W, Scene } from "./scene";
 import { Ticker, tickerSteps } from "./ticker";
 import { Sky, type SkyBox, type SkyPerch } from "./sky";
-import { assignSpecies, setZeca as setZecaShown, setZecaLook, zecaLook, zecaShown, zecaSpecies } from "./flock";
+import { assignSpecies, setZecaLook, zecaLook, zecaSpecies } from "./flock";
 import { lookPicker } from "./looks";
 import { birdCard, type BirdActions } from "./birds";
 import { connectionsCard, mergeEnded, mergeSig, mergeStarted, staleNote } from "./board";
@@ -121,8 +121,6 @@ export interface Actions extends UpdateActions {
   setFoldAfter?(seconds: number): void;
   setHistory?(on: boolean): Promise<void>;
   setFlock?(flock: Flock): Promise<void>;
-  /** Zeca on or off from the gear (the same setting as Settings → Flock & Zeca). */
-  setZecaSetting?(on: boolean): Promise<void>;
   /** Zeca's look picked on the island: the same setting as Settings → Flock → Look (absent in
    *  tests that do not pick). */
   setLook?(look: string): void;
@@ -260,8 +258,6 @@ export interface Island {
   setPresence(presence: Presence): void;
   /** Rare visitors on or off (Settings → Flock). */
   setVisitors(on: boolean): void;
-  /** Zeca on or off (Settings → Flock). */
-  setZeca(on: boolean): void;
   /** The look setting as saved (`auto`, `none` or a look), for the picker to mark. */
   setLookSetting(look: string): void;
   /** Right-click on Zeca: his looks, in place of the overview (the lab opens it directly). */
@@ -465,10 +461,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       if (open) chat.toggle(true);
       render(raw);
     },
-    zecaOn: () => zecaShown(),
     loaded: () => render(raw),
   });
-  /** Opens Quick's chat: Zeca's, or with him off the specialist shown (or the first one). */
+  /** Opens Quick's chat: Zeca's, or the specialist shown. */
   const openChat = () => {
     void recipients.ready().then((ok) => { if (ok) chat.toggle(true); });
   };
@@ -601,7 +596,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const wear = (look: string | undefined) => setZecaLook(look === undefined ? worn() : look === "none" ? null : look);
   const openLooks = () => {
     // A card waiting is the one thing to read; the looks can wait for it.
-    if (!zecaShown() || looksOpen || cardWaits) return;
+    if (looksOpen || cardWaits) return;
     looksOpen = true;
     lookBefore = zecaLook();
     lookPreview = undefined;
@@ -991,7 +986,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const nowSecs = Date.now() / 1000;
     const live = usage.filter((w) => w.resets_at === null || w.resets_at > nowSecs);
     const boards = (last.boards ?? []).map((b) => [b.connector, unseen(b).length]);
-    return JSON.stringify([view, boardShown, quickShown, boards, last.inbox, seenSig(), order.filter(needsYou).length, cardWaits, media, live, Sound.isEnabled(), fsm.pinned && !held, zecaShown(), recipients.available(), !!raw.dnd]);
+    return JSON.stringify([view, boardShown, quickShown, boards, last.inbox, seenSig(), order.filter(needsYou).length, cardWaits, media, live, Sound.isEnabled(), fsm.pinned && !held, recipients.available(), !!raw.dnd]);
   }
 
   const connectorName = (id: string) => CONNECTORS.find((c) => c.id === id)?.name ?? id;
@@ -1101,20 +1096,15 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         needs,
         needs === 1 ? t("Flock, 1 session needs you") : t("Flock, {n} sessions need you", { n: needs }),
       ),
-      // The chat and its drop zone are Zeca's (ADR 0005), or a specialist's: with Zeca off the
-      // tab stays for the specialists, his own chat off.
-      ...(zecaShown() || recipients.available()
-        ? [
-            tab("chat", "chat", t("Chat"), () => {
-              boardOpen = null;
-              quickOpen = null;
-              openChat();
-            }),
-          ]
-        : []),
+      // The chat and its drop zone: Zeca's, or a specialist's.
+      tab("chat", "chat", t("Chat"), () => {
+        boardOpen = null;
+        quickOpen = null;
+        openChat();
+      }),
       // Quick's short views (ADR 0006); a waiting card keeps the island, as for a connector's card.
       (() => {
-        const b = tab("now", "list", t("Now"), () => openQuick("now"), nowItems(last, zecaShown()).filter(i => i.level === "needs-you" || i.level === "failed").length);
+        const b = tab("now", "list", t("Now"), () => openQuick("now"), nowItems(last).filter(i => i.level === "needs-you" || i.level === "failed").length);
         b.disabled = cardWaits;
         // Greyed with a count on it reads as broken: say why it waits.
         if (cardWaits) b.title = t("Answer the card first; Now opens after it.");
@@ -1201,14 +1191,14 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // Nothing to report: the island says what is playing instead.
     const song = media?.playing && (!front || status === "idle") ? media : null;
     const paused = presenceNow() === "paused";
-    const detail = song ? (song.artist ?? "") : front ? statusText(front) : paused ? t("Agents ask in their terminals") : zecaShown() ? t("Nothing running") : t("Start an agent and it lands here");
+    const detail = song ? (song.artist ?? "") : front ? statusText(front) : paused ? t("Agents ask in their terminals") : t("Nothing running");
     const vults = compactScene.slots();
     // A session that needs you leads the pill's name, whoever is in front: a screen reader hears
     // what waits, not the session that happens to be first.
     const urgent = paused ? [] : shown.filter(needsYou);
     const lead = urgent.length === 1 ? t("{project} needs you", { project: sessionName(urgent[0]) })
       : urgent.length > 1 ? t("{n} sessions need you, first {project}", { n: urgent.length, project: sessionName(urgent[0]) }) : "";
-    const name = song ? `♪ ${song.title}` : front ? sessionName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
+    const name = song ? `♪ ${song.title}` : front ? sessionName(front) : paused ? t("Paused") : "Zeca";
     const failed = shown.filter((s) => s.status === "failed" || s.attention === "failed").length;
     const overflow = shown.filter(s => s !== front).slice(compactPerched);
     // An amber "+N" says which of the hidden ones waits for you, not only that one does.
@@ -1410,7 +1400,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       askStatus(boardOpen);
     }
     const board = !chat.isOpen() && !pending && boardOpen ? (v.boards ?? []).find((b) => b.connector === boardOpen) : undefined;
-    const picking = looksOpen && !chat.isOpen() && !pending && zecaShown();
+    const picking = looksOpen && !chat.isOpen() && !pending;
     // Switched off meanwhile: back to the flock.
     if (boardOpen && !(v.boards ?? []).some((b) => b.connector === boardOpen)) boardOpen = null;
     boardShown = board ? board.connector : null;
@@ -1419,9 +1409,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     quickShown = quick;
     // Zeca stays on the wire with nobody there, so the island is never a blank shape. In the chat
     // he is the chat: thinking, swallowing a file, waiting for an answer.
-    // With Zeca off (ADR 0005) an empty wire stays empty. Paused, he sleeps: the pill has no words,
-    // and asleep is how it tells a pause from nothing running.
-    const idle = zecaShown() ? { clip: presenceNow() === "paused" ? "sleep" : idleClip(), agent: "claude" as const, alone: true } : null;
+    // Paused, he sleeps: the pill has no words, and asleep is how it tells a pause from nothing running.
+    const idle = { clip: presenceNow() === "paused" ? "sleep" : idleClip(), agent: "claude" as const, alone: true };
     assignSpecies(shown);
     // The pill's vults spread over the wire after Zeca, as many as there are (up to eight).
     const mini = miniSessions(compactWidth(), shown.filter((s) => s !== front).length);
@@ -1484,7 +1473,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         show(chat.element);
       } else if (board) {
         // Every board: its chips count the other connectors' rows too.
-        const sig = JSON.stringify([last.boards ?? [], board.connector, seenSig(), mergeSig(), zecaShown()]);
+        const sig = JSON.stringify([last.boards ?? [], board.connector, seenSig(), mergeSig()]);
         const stale = boardStatus ? staleNote(boardStatus, Date.now() / 1000) : null;
         if (sig !== boardSig || stale !== boardStale || !boardHost.firstChild) {
           boardSig = sig;
@@ -1507,14 +1496,12 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
                     }
                   : undefined,
                 // The question waits in the composer: nothing is asked until the user sends it.
-                ask: zecaShown()
-                  ? (text) => {
-                      boardOpen = null;
-                      quickOpen = null;
-                      chat.toggle(true);
-                      void chat.askZeca(text);
-                    }
-                  : undefined,
+                ask: (text) => {
+                  boardOpen = null;
+                  quickOpen = null;
+                  chat.toggle(true);
+                  void chat.askZeca(text);
+                },
                 // The marked row is gone: focus goes to the next one, not to the page.
                 seen: () => {
                   render(raw);
@@ -1527,13 +1514,13 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         }
         show(boardHost);
       } else if (quick === "now") {
-        nowPane.update(v, zecaShown(), usage);
+        nowPane.update(v, usage);
         show(nowPane.element);
       } else if (paletteOpen) {
         show(paletteHost);
       } else if (quick) {
         // Rebuilt only when what it shows changes.
-        const sig = JSON.stringify([quick, quick === "settings" ? [quickSettings, quickPage, preferredWidth, widthSaveFailed] : quick === "activity" ? [quickWeek, quickPrevious] : null, quickFailed, zecaShown(), currentLang()]);
+        const sig = JSON.stringify([quick, quick === "settings" ? [quickSettings, quickPage, preferredWidth, widthSaveFailed] : quick === "activity" ? [quickWeek, quickPrevious] : null, quickFailed, currentLang()]);
         if (sig !== quickSig || !quickHost.firstChild) {
           quickSig = sig;
           const settingsActions = {
@@ -1550,11 +1537,6 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
             setHistory: (on: boolean) => {
               if (quickSettings) quickSettings = { ...quickSettings, history: on };
               actions.setHistory?.(on).catch(rereadSettings);
-              render(raw);
-            },
-            setZeca: (on: boolean) => {
-              if (quickSettings) quickSettings = { ...quickSettings, zeca: on };
-              actions.setZecaSetting?.(on).catch(rereadSettings);
               render(raw);
             },
             setFlock: (f: Flock) => {
@@ -1945,7 +1927,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // The front spot holds Zeca (the chat, an empty wire) or the session in front, in its own bird.
     const scene = fsm.mode === "compact" ? compactScene : focusScene;
     if (over && scene.zecaPerched()) {
-      if (zecaShown()) openLooks();
+      openLooks();
       return;
     }
     if (over && inFront) {
@@ -2026,7 +2008,6 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       keys,
       jumpFailed,
       presenceNow(),
-      zecaShown(),
       s?.waiting,
       s?.skipped,
       s?.raise,
@@ -2168,7 +2149,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   function keysHint(): HTMLElement {
     const parts = [t("↑ ↓ sessions"), t("⏎ terminal"), t("M actions")];
     if (cardOnScreen) parts.push(cardOnScreen.questions.length ? t("1–9 choose") : t("Y / N answer"));
-    if (zecaShown()) parts.push(t("C chat"));
+    parts.push(t("C chat"));
     parts.push(t("Esc fold"));
     return el("div", { class: "keys-hint", text: parts.join(" · ") });
   }
@@ -2407,7 +2388,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       const { request } = cardOnScreen;
       cardOnScreen = null; cardActions.decide(request, k === "y" ? "allow" : "deny");
     } else if (choice) choice.click();
-    else if (k === "c" && (zecaShown() || recipients.available())) openChat();
+    else if (k === "c") openChat();
     else return;
     e.preventDefault();
   });
@@ -2431,12 +2412,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         sessions: order,
         focus: (s) => pick(s),
         review: (s) => pick(s),
-        command: zecaShown()
-          ? (text) => {
-              chat.toggle(true);
-              void chat.askZeca(text);
-            }
-          : null,
+        command: (text) => {
+          chat.toggle(true);
+          void chat.askZeca(text);
+        },
         tab: (id) => (id === "chat" ? chat.toggle(true) : actions.setSize?.("room", id)),
       }),
     );
@@ -2478,7 +2457,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
   const greet = (name: string | null = null) => {
     greetName = name;
-    if (calm() || !zecaShown() || nestIsOpen()) return;
+    if (calm() || nestIsOpen()) return;
     const now = Clock.now();
     greetUntil = now + GREET_MS;
     fsm.open(now);
@@ -2524,19 +2503,6 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     render(raw);
   };
   const setVisitors = (on: boolean) => sky.setVisitors(on);
-  /** Zeca on or off: off, his chat closes, his hello stops, the empty wire stays empty. */
-  const setZeca = (on: boolean) => {
-    setZecaShown(on);
-    quickSettingsChanged({ zeca: on });
-    companionChat.setEnabled(on);
-    if (!on) {
-      greetUntil = 0;
-      closeLooks();
-      // His chat goes; the specialists' stays, so the Chat tab needs to know there are some.
-      void recipients.load();
-    }
-    render(raw);
-  };
   const setLookSetting = (look: string) => {
     lookSetting = look;
     render(raw);
@@ -2560,7 +2526,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       textQuestion = card;
       render(raw);
     },
-    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
+    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
     setWorkLog: (mode: import("../bridge").ChatWorkLog) => { chatWorkLog = mode; for (const p of recipients.all()) p.setWorkLog(mode); },
     chats: () => recipients.all(),
     receiveSpecialist: (profile, delta) => recipients.receive(profile, delta),

@@ -486,9 +486,6 @@ pub fn preview_external(app: AppHandle, webview: tauri::Webview) -> Result<(), S
 #[tauri::command]
 pub async fn preview_screenshot(app: AppHandle, webview: tauri::Webview) -> Result<&'static str, String> {
     bar_only(&webview)?;
-    if !crate::settings::zeca(&app) {
-        return Err("Turn Zeca on to send a screenshot to his chat.".into());
-    }
     let page = page(&app)?;
     let png = tauri::async_runtime::spawn_blocking(move || capture(&page))
         .await

@@ -1,9 +1,8 @@
 # Ditado
-<!-- source: ba2ae6287516 -->
+<!-- source: f63fbd0859bb -->
 
 Fale e suas palavras viram texto no aplicativo que você estava usando. Tudo roda neste computador:
-o modelo de fala é local, o áudio fica na memória e nada é enviado com Enter. O ditado funciona com
-o Zeca ligado ou desligado.
+o modelo de fala é local, o áudio fica na memória e nada é enviado com Enter.
 
 Comandos de voz e a conversa com o Zeca têm a página própria, [Voz](voice.md); gravar uma reunião
 fica em [Reuniões](meetings.md).

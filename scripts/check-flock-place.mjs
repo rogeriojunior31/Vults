@@ -91,7 +91,7 @@ fail = false;
 await late.flush();
 assert.equal(kept.query, "My new query");
 kept = { query: "", onlyNeeds: false, detail: "zeca" };
-const off = mount(); off.setZeca(false);
+const off = mount();
 await off.flush();
 assert.equal(selectedDetail(off), "Overview");
 assert.equal(kept.detail, "session");

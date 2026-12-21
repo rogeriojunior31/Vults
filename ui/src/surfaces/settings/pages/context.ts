@@ -211,7 +211,6 @@ export interface SettingsState {
   notifications: boolean;
   quietWhenWatching: boolean;
   dndUntil: number | null;
-  zeca: boolean;
   widget: Corner | null;
   monitor: string | null;
   islandSpot: IslandSpot;

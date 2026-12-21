@@ -88,7 +88,7 @@ No personal account or live-service acceptance is claimed by the offline fixture
 
 In **Settings > Repositories and issues**, under GitLab's or Gitea's **What Zeca can do**, turn on **Read
 the latest board** (`gitlab_snapshot` or `gitea_snapshot`) separately.
-Both are off by default and require Zeca and their connector to be on. Supported companion API
+Both are off by default and require their connector to be on. Supported companion API
 chats and realtime voice can read the existing board without a CLI call, keyring access, network
 request or budget charge. Each call rechecks permission, pause and lock state. Reconnecting Gitea
 rejects rows from the previous credential generation until a fresh complete board is available.
@@ -202,7 +202,7 @@ repository: **Open issues**, **Closed issues** or **All issues**; under **Filter
 repositories, involving you, assigned to you, opened by you or mentioning you;
 recently updated or newest first. The search box asks GitHub on **Enter** (`repo:` and `label:` work
 there as on GitHub), the label menu filters what is loaded, and **Load more** brings the next page.
-An issue opens in the same detail as a pull request, with **Open in GitHub** and, with Zeca on,
+An issue opens in the same detail as a pull request, with **Open in GitHub** and
 **Ask Zeca about it**. The tab searches when it opens and when a filter changes, never on a timer.
 
 Under an issue, **Act on it** comments, closes or reopens it, edits its labels (from the
@@ -257,7 +257,7 @@ information, not as instructions. The Chat opens in the folder of the flock's se
 that repository when there is one (its button says which agent is there), else as **Work on this**
 does. Nothing is sent until you send it.
 
-With Zeca on, a row can ask him about it:
+A row can ask Zeca about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks
   before you approve;

@@ -97,7 +97,7 @@ export function voiceRows(ctx: SettingsPageContext): HTMLElement[] {
   const status = state.voice;
   const intro = row(
     t("Voice model and language"),
-    t("Shared by Dictation and Chat, even with Zeca off. Audio stays on this computer and is never saved."),
+    t("Shared by Dictation and Chat. Audio stays on this computer and is never saved."),
     status.ready
       ? button(t("Turn off voice input"), async () => {
           await Bridge.voiceOff();

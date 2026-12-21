@@ -193,28 +193,6 @@ pub fn cancel_all(app: &AppHandle) {
     }
 }
 
-/// Zeca turned off: his conversations' waits end; a specialist's, which works without him, go on.
-pub fn cancel_zeca(app: &AppHandle) {
-    let state = app.state::<ResumeState>();
-    let ids: Vec<i64> = state
-        .hits
-        .lock()
-        .map(|mut h| {
-            let ids: Vec<i64> = h
-                .iter()
-                .filter(|(_, (_, zeca))| *zeca)
-                .map(|(id, _)| *id)
-                .collect();
-            h.retain(|_, (_, zeca)| !*zeca);
-            ids
-        })
-        .unwrap_or_default();
-    for id in ids {
-        state.waits.cancel(&id);
-        emit(app, id);
-    }
-}
-
 /// The reset came: *continue*, once, in that conversation. The Lab turned off meanwhile sends
 /// nothing; a conversation already replying (the user went on) is left as it is.
 async fn fire(app: AppHandle, id: i64) {

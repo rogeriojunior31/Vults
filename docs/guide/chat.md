@@ -73,7 +73,7 @@ append a question to your editable draft. **Open Flock** appears when sessions e
 opens the existing Flock while saving that draft. These controls appear in Quick too;
 they disappear while a turn runs or when the latest result failed or was stopped.
 Greetings and offers use local rules, without a model request, spoken line, notification
-or permission answer. With Zeca off, they do not open Chat.
+or permission answer.
 
 Zeca briefly listens while you type, thinks while waiting for the model or a voice
 transcription, and searches while a reported tool runs. As new reply text arrives, he
@@ -89,10 +89,7 @@ and optional microphone and Send on the right; the paperclip keeps its
 **Attach a file** accessible name and tooltip. File cards stay in a separate strip above it. Your messages sit in bubbles on the right; replies
 read in the conversation column.
 
-The chat is Zeca's: with him turned off (**Settings → Zeca → Zeca**) there is no Chat
-or Chat microphone, and files dropped on the island are not taken. Independent
-[local dictation](dictation.md#dictate-into-any-app) still works, including its talk key.
-See [Without Zeca](island.md#without-zeca). Change the global keys in System Settings → Shortcuts;
+Change the global keys in System Settings → Shortcuts;
 **Settings → Keyboard shortcuts** shows the bindings the desktop reports.
 
 ## Where it works
@@ -420,7 +417,7 @@ One click sets the wait: a minute after the reset, Vults sends *continue* once i
 in its own session, as if you had typed it, and the reply goes on there (behind the conversation you
 are in, if you opened another). Only one wait per conversation; Quick and the Nest show the same one,
 and **Cancel** ends it. Stop, sending a message yourself, turning the Lab off, and quitting end it
-too; turning Zeca off ends the waits of his conversations, not a specialist's. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
+too. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
 when the reset comes is left as it is.
 
 The same Lab adds **Settle idle conversations** to **Settings → Agents → Advanced** (*Never* until you
@@ -512,12 +509,11 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 ## Speaking instead of typing
 
 Independent dictation has its own configuration pages under **Dictation**. **Dictation > Voice**
-owns the shared model and spoken language. Dictation stays
-available with Zeca off.
+owns the shared model and spoken language.
 
 Turn it on once in **Dictation > Voice**: download a model (*Base* is 60 MB and quick; *Small*
 and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island,
-in Zeca's chat and in a specialist's (which works with Zeca off): its words land in the draft.
+in Zeca's chat and in a specialist's: its words land in the draft.
 **Test** on an installed model records four seconds and shows what it heard, in memory: nothing
 is saved.
 
@@ -606,7 +602,7 @@ does not change the permission checks. Collapsing a card never grants access.
   new conversation starts clean. The card of such a call itself already says, before it runs, that
   what it reads comes from outside this computer and may try to steer the conversation.
 - **Always in this chat** allows that exact call again (the whole command and input, not the card's
-  text) without a card, until the conversation ends: **New**, another engine, or Zeca turned off. A
+  text) without a card, until the conversation ends: **New** or another engine. A
   card that can't name the call whole has no such button. Each time the rule answers, the chat says
   *Allowed for this conversation* and the audit log keeps it. Destructive commands always ask:
   they never offer this button, and an existing conversation rule cannot answer them. Rules are never saved.
@@ -791,9 +787,7 @@ Quick talks to specialists too. The picker in its chat header chooses Zeca or a 
 that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one
 owner whichever window you use. A card waiting in the shown conversation stays in front; the
 recipient changes only after you answer it, and a card from a session still takes the chat's place.
-Editing a profile stays in the Nest. With Zeca off, Quick's **Chat** tab stays while you have a
-specialist: it opens on the one you talked to last, or the first one, and the picker lists only
-specialists, since Zeca's own chat is off.
+Editing a profile stays in the Nest.
 
 While a specialist's turn runs, the profile is on the wire as one bird of its own species, wearing
 its accessory and named after it, thinking, working or waiting on you as the turn does. The
@@ -823,8 +817,7 @@ message draft and leaves profile instructions, skills, permissions and defaults 
 choice active and says why in the picker. API agents still have no terminal or project access;
 choose an empty folder before switching to an API provider.
 
-The specialist's paperclip opens a file chooser for that profile and conversation, including with
-Zeca off. Picking files never sends them automatically. They stay above the composer until removed
+The specialist's paperclip opens a file chooser for that profile and conversation. Picking files never sends them automatically. They stay above the composer until removed
 or sent; a files-only message is allowed. A new conversation or source change discards a pending
 chooser result. Switching recipients cannot send the result to Zeca or another profile. Limits are
 16 attachments and 20 MB in total per message; missing copies, links and forged paths are rejected
@@ -837,7 +830,7 @@ attachment names, never their bytes. Attached content is outside input: with **A
 or project access.
 
 Files dropped on the island go to the chat Quick shows: with a specialist shown, they are its
-attachments, as if picked with its paperclip, Zeca on or off. The same rules apply: copies in the
+attachments, as if picked with its paperclip. The same rules apply: copies in the
 private inbox, the same limits, and only the files you dropped. A dropped folder goes as in Zeca's
 chat: before the first message it becomes the specialist's project, later it goes into the draft by
 its path. A specialist's @ lists its folder's files (never the flock's sessions), and its folder
@@ -941,7 +934,7 @@ combines them for you. A slice that fails says why, and the others still come ba
 In **Flock → Specialists**, select **Developer** or **Reviewer**, enter one exact repository as
 `owner/name`, then click **Enable GitHub**. The GitHub connector must already be enabled and have
 request budget available. The saved grant shows its account and host before you start a turn.
-Each profile is independent, starts disabled and works with Zeca off. Copies inherit no grant.
+Each profile is independent and starts disabled. Copies inherit no grant.
 
 The selected executor can use the existing bounded GitHub reads and approved issue, pull request,
 review, Actions and merge tools for that repository. Supported cloud API executors run these tools in Vults; local providers retain messaging only.

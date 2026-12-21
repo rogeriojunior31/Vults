@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 698f9e0ca841 -->
+<!-- source: 33f8030e823b -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -152,8 +152,7 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
 ## O bando no fio
 
 - O Zeca nunca é a ave de uma sessão: ele fica no fio vazio e no chat. A sessão da frente (a que precisa de você, a
-  que você escolheu ou a primeira a chegar) ocupa o lugar dele com a própria ave; toda outra sessão é um vult. Com o
-  Zeca desligado (Settings → Zeca), um fio vazio fica vazio: nada de Zeca ocioso, nada da assinatura dele.
+  que você escolheu ou a primeira a chegar) ocupa o lugar dele com a própria ave; toda outra sessão é um vult.
 - O vult de uma sessão nova chega planando pela direita e pousa; uma sessão que termina decola e vai embora voando.
 - Cada subagente em execução manda um batedor: um Cathartes (os urubus que acham comida pelo olfato)
   decola do poleiro da sua sessão e circula baixo ao lado dela, e vai embora quando o subagente

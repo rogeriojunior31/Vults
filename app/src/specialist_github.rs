@@ -284,10 +284,7 @@ mod tests {
     use serde_json::json;
     #[test]
     fn grants_are_independent_and_cannot_be_revived_or_used_for_another_repository_or_account() {
-        let mut settings = crate::settings::Settings {
-            zeca: false,
-            ..Default::default()
-        };
+        let mut settings = crate::settings::Settings::default();
         let grant = Grant {
             version: 1,
             enabled: true,

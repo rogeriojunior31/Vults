@@ -183,7 +183,7 @@ async fn run_with_audio(
     if crate::lock::locked(&app) {
         return Err(Failure::Off);
     }
-    let (consent, model, language, zeca, capture_options) = app
+    let (consent, model, language, capture_options) = app
         .state::<crate::settings::SettingsState>()
         .0
         .lock()
@@ -192,14 +192,10 @@ async fn run_with_audio(
                 s.voice_realtime.clone(),
                 s.voice_model.clone(),
                 s.voice_language.clone(),
-                s.zeca,
                 s.dictation_capture_options(),
             )
         })
         .map_err(|_| Failure::Off)?;
-    if !zeca {
-        return Err(Failure::Off);
-    }
     let expected = consent.clone();
     let decode_language = crate::voice::language(&app);
     let cancel = channels.cancel.clone();
@@ -218,7 +214,6 @@ async fn run_with_audio(
             && !*cancellation.borrow()
             && cancellation.has_changed().is_ok()
             && !crate::lock::locked(&check_app)
-            && s.zeca
             && s.voice_realtime == expected
             && s.voice_model == selected
             && s.voice_language == spoken
@@ -537,7 +532,6 @@ mod tests {
                 (|s| s.voice_language = Some("pt".into())) as Change,
                 (|s| s.voice_language = None) as Change,
             ),
-            ((|s| s.zeca = false) as Change, (|s| s.zeca = true) as Change),
             (
                 (|s| s.dictation_microphone = Some("test".into())) as Change,
                 (|s| s.dictation_microphone = None) as Change,

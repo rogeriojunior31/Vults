@@ -361,9 +361,6 @@ fn voice_handoff_rechecks_opt_in_draft_ticket_and_never_queues() {
         );
     }
     chat.mutate_slot(|s| s.draft = Draft::default()).unwrap();
-    settings.0.lock().unwrap().zeca = false;
-    assert!(origin.check(app.handle()).is_err());
-    settings.0.lock().unwrap().zeca = true;
     settings.0.lock().unwrap().dictation_commands = false;
     assert!(origin.check(app.handle()).is_err());
     settings.0.lock().unwrap().dictation_commands = true;

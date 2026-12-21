@@ -19,10 +19,9 @@ export interface QuickRecipientDeps {
   panel: (backend: ChatBackend, identity: Identity) => ChatPanel;
   /** The window shows `next` where `previous` was. */
   swap: (previous: ChatPanel, next: ChatPanel) => void;
-  zecaOn: () => boolean;
-  /** The profiles were read: the window may offer the chat now (Zeca off). */
+  /** The profiles were read. */
   loaded?: () => void;
-  /** Opens the Nest's Specialists tab; the picker ends with it when given. */
+  /** Opens the specialists in the Nest's Chat; the picker ends with it when given. */
   manage?: () => void;
 }
 
@@ -40,8 +39,7 @@ export interface QuickRecipients {
   load(): Promise<void>;
   /** Some specialist is there to talk to, as last read. */
   available(): boolean;
-  /** The chat to open: the one shown, or with Zeca off and his shown, the first specialist.
-   *  False when there is none to show. */
+  /** The chat to open is ready: Zeca's or the specialist shown. */
   ready(): Promise<boolean>;
   /** Whether files dropped while `recipient` was shown (null: Zeca) may go into the chat shown:
    *  only into that same one (undefined: a refusal said by the page itself, for whoever shows). */
@@ -66,13 +64,12 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
   /** The profiles one can talk to: not archived (the one shown stays listed). */
   const usable = () => [...known.values()].filter(p => !p.state?.archived || p.id === activeId);
   const fill = () => {
-    // With Zeca off his chat is off too: the picker lists only the specialists then.
-    const zeca = deps.zecaOn() || !activeId ? [el("option", { text: "Zeca" })] : [];
-    for (const option of zeca) { option.value = "zeca"; option.disabled = !deps.zecaOn(); }
+    const zeca = el("option", { text: "Zeca" });
+    zeca.value = "zeca";
     const rows = usable();
     const manage = deps.manage ? [el("option", { text: t("Manage specialists…") })] : [];
     for (const option of manage) option.value = "manage";
-    picker.replaceChildren(...zeca, ...rows.map(p => {
+    picker.replaceChildren(zeca, ...rows.map(p => {
       const option = el("option", { text: p.built_in ? t(p.title) : p.title });
       option.value = p.id;
       return option;
@@ -130,7 +127,6 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     const leaving = active;
     leaving.element.inert = true;
     try {
-      if (!id && !deps.zecaOn()) throw new Error(t("Zeca is off (Settings → Zeca)."));
       await active.flushDraft();
       if (mine !== request) return false;
       let next = deps.companion;
@@ -184,12 +180,7 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     all: () => [deps.companion, ...panels.values()],
     load,
     available: () => usable().length > 0,
-    ready: async () => {
-      if (activeId || deps.zecaOn()) return true;
-      if (!usable().length) await load();
-      const first = usable()[0];
-      return !!first && await select(first.id);
-    },
+    ready: async () => true,
     takes: recipient => recipient === undefined || recipient === activeId,
   };
 }

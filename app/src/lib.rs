@@ -1426,8 +1426,7 @@ fn open_nest_window(app: AppHandle, tab: Option<String>, full: Option<bool>) {
 }
 
 /// Opens the Nest, or brings it forward, at `tab` when given (a tab id of
-/// `ui/src/surfaces/nest/render.ts`, or `settings`). It opens with Zeca off too, without its Chat
-/// (ADR 0006). `full`: Full (the whole screen) or Room (a window); `None` leaves it as it is.
+/// `ui/src/surfaces/nest/render.ts`, or `settings`) (ADR 0006). `full`: Full (the whole screen) or Room (a window); `None` leaves it as it is.
 pub(crate) fn open_nest(app: &AppHandle, tab: Option<&str>, full: Option<bool>) {
     use tauri::Emitter;
     if tab == Some(SETTINGS) {
@@ -1440,7 +1439,7 @@ pub(crate) fn open_nest(app: &AppHandle, tab: Option<&str>, full: Option<bool>) 
         return;
     }
     let last = NEST_TAB.lock().ok().and_then(|t| t.clone());
-    let tab = restored_tab(tab, last.as_deref(), settings::zeca(app));
+    let tab = restored_tab(tab, last.as_deref());
     if let Ok(mut pending) = NEST_REQUEST.lock() {
         *pending = Some(tab.to_owned());
     }
@@ -1504,16 +1503,11 @@ fn valid_nest_tab(tab: &str) -> bool {
     )
 }
 
-fn restored_tab<'a>(asked: Option<&'a str>, last: Option<&'a str>, zeca: bool) -> &'a str {
-    let tab = asked
+fn restored_tab<'a>(asked: Option<&'a str>, last: Option<&'a str>) -> &'a str {
+    asked
         .filter(|t| valid_nest_tab(t))
         .or_else(|| last.filter(|t| valid_nest_tab(t)))
-        .unwrap_or("flock");
-    if matches!(tab, "chat" | "memory") && !zeca {
-        "flock"
-    } else {
-        tab
-    }
+        .unwrap_or("flock")
 }
 
 #[tauri::command]
@@ -1687,7 +1681,7 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                         nest_holds(&app2, Some(false), Some(false));
                         save_nest_size(&app2);
                         let last = NEST_TAB.lock().ok().and_then(|tab| tab.clone());
-                        finish_island_return(&app2, &NEST_RETURN, last.as_deref(), settings::zeca(&app2));
+                        finish_island_return(&app2, &NEST_RETURN, last.as_deref());
                     }
                     _ => {}
                 }
@@ -2051,9 +2045,9 @@ fn set_size(app: AppHandle, size: String, tab: Option<String>) {
 /// Quick/Mini becomes visible only after the Nest completes its saved close.
 static NEST_RETURN: std::sync::Mutex<Option<(String, Option<String>)>> = std::sync::Mutex::new(None);
 
-fn show_island_size<R: tauri::Runtime>(app: &AppHandle<R>, size: &str, tab: Option<&str>, zeca: bool) {
+fn show_island_size<R: tauri::Runtime>(app: &AppHandle<R>, size: &str, tab: Option<&str>) {
     use tauri::Emitter;
-    if size == "quick" && tab == Some("chat") && zeca {
+    if size == "quick" && tab == Some("chat") {
         let _ = app.emit_to(ISLAND, "open-chat", ());
     } else if size == "quick" && matches!(tab, Some("now" | "activity" | "connections")) {
         let _ = app.emit_to(ISLAND, "open-now", ());
@@ -2066,7 +2060,6 @@ fn finish_island_return<R: tauri::Runtime>(
     app: &AppHandle<R>,
     pending: &std::sync::Mutex<Option<(String, Option<String>)>>,
     last: Option<&str>,
-    zeca: bool,
 ) {
     let Some((size, tab)) = pending.lock().ok().and_then(|mut value| value.take()) else {
         return;
@@ -2077,7 +2070,7 @@ fn finish_island_return<R: tauri::Runtime>(
     } else {
         tab.as_deref()
     };
-    show_island_size(app, &size, tab, zeca);
+    show_island_size(app, &size, tab);
 }
 
 pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
@@ -2097,7 +2090,7 @@ pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
                 }
                 return;
             }
-            show_island_size(app, size, tab, settings::zeca(app));
+            show_island_size(app, size, tab);
         }
         "room" => open_nest(app, tab, Some(false)),
         "full" => open_nest(app, tab, Some(true)),

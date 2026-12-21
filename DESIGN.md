@@ -266,7 +266,6 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   executor, specialist identity and tool connections distinguishable.
 - Zeca's portrait may react to hover, click, work, attachment and voice states.
   Reactions communicate presence and never grant approval authority.
-- With Zeca off, preserve the independent flock, records, costs and other surfaces.
   New specialist Chat behavior must follow its agreed capability contract.
 - Memory-off guidance opens Settings > Memory, with a return to
   Memory in the Nest and no automatic activation.

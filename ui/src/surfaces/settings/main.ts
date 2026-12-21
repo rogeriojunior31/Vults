@@ -183,7 +183,6 @@ const state: SettingsState = {
   notifications: true,
   quietWhenWatching: true,
   dndUntil: null,
-  zeca: true,
   widget: null,
   monitor: null,
   islandSpot: "top",
@@ -854,7 +853,7 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) void refreshConnectors();
 });
 window.addEventListener("keydown", (e) => {
-  const pick = tabByKey(e, state.zeca);
+  const pick = tabByKey(e);
   const inField = !!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
   if (pick) {
     e.preventDefault();
@@ -973,7 +972,6 @@ void Bridge.appSettings().then((s) => {
   state.notifications = s.notifications;
   state.quietWhenWatching = s.quietWhenWatching ?? true;
   state.dndUntil = s.dndUntil;
-  state.zeca = s.zeca;
   state.widget = s.widget;
   state.settingsPath = s.settingsPath;
   state.dataPath = s.dataPath;
@@ -1140,10 +1138,6 @@ Bridge.onSettings((s) => {
     dictation.relabel();
     relabelDialog();
     if (s.language !== undefined) state.language = s.language;
-    render();
-  }
-  if (s.zeca !== undefined) {
-    state.zeca = s.zeca;
     render();
   }
   if (s.zecaLook !== undefined && s.zecaLook !== state.zecaLook) {

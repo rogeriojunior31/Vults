@@ -124,7 +124,6 @@ fn settings_patch_scope_enforces_security_sensitive_boundaries() {
         SettingsPatch::Volume(50),
         SettingsPatch::Dnd(Some(30)),
         SettingsPatch::Notifications(true),
-        SettingsPatch::Zeca(true),
         SettingsPatch::Presence(crate::panel::Presence::Island),
         SettingsPatch::Visitors(true),
         SettingsPatch::ZecaSpecies("atratus".into()),
@@ -666,15 +665,12 @@ fn dictation_cleanup_is_a_separate_explicit_opt_in() {
 }
 
 #[test]
-fn command_fallback_requires_an_explicit_valid_choice_and_zeca() {
+fn command_fallback_requires_an_explicit_valid_choice() {
     let (mut old, clean) = parse(r#"{"version":35}"#);
     assert!(clean && old.dictation_commands && !old.dictation_command_chat);
     assert!(!old.command_chat());
     old.dictation_command_chat = true;
     assert!(old.command_chat());
-    old.zeca = false;
-    assert!(!old.command_chat());
-    old.zeca = true;
     old.dictation_commands = false;
     assert!(!old.command_chat());
     let (saved, clean) = parse(r#"{"version":36,"dictation_commands":false,"dictation_command_chat":true}"#);
@@ -684,12 +680,12 @@ fn command_fallback_requires_an_explicit_valid_choice_and_zeca() {
 }
 
 #[test]
-fn output_commands_need_independent_consent_without_zeca_or_playback() {
+fn output_commands_need_independent_consent_without_playback() {
     let (old, clean) =
         parse(r#"{"version":36,"dictation_command_media":true,"dictation_command_apps":true}"#);
     assert!(clean && !old.dictation_command_output);
-    let (enabled, clean) = parse(r#"{"version":36,"zeca":false,"dictation_command_output":true}"#);
-    assert!(clean && enabled.dictation_command_output && !enabled.zeca && !enabled.now_playing);
+    let (enabled, clean) = parse(r#"{"version":36,"dictation_command_output":true}"#);
+    assert!(clean && enabled.dictation_command_output && !enabled.now_playing);
     let (invalid, clean) = parse(r#"{"version":36,"dictation_command_output":"true"}"#);
     assert!(!clean && !invalid.dictation_command_output);
 }
@@ -698,8 +694,8 @@ fn output_commands_need_independent_consent_without_zeca_or_playback() {
 fn application_commands_are_independent_and_default_off() {
     let (old, clean) = parse(r#"{"version":36,"dictation_commands":true,"dictation_command_media":true}"#);
     assert!(clean && !old.dictation_command_apps);
-    let (enabled, clean) = parse(r#"{"version":36,"zeca":false,"dictation_command_apps":true}"#);
-    assert!(clean && enabled.dictation_command_apps && !enabled.zeca && !enabled.dictation_command_media);
+    let (enabled, clean) = parse(r#"{"version":36,"dictation_command_apps":true}"#);
+    assert!(clean && enabled.dictation_command_apps && !enabled.dictation_command_media);
     let (invalid, clean) = parse(r#"{"version":36,"dictation_command_apps":"true"}"#);
     assert!(!clean && !invalid.dictation_command_apps);
 }

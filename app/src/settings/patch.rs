@@ -126,7 +126,6 @@ pub enum SettingsPatch {
     Dnd(Option<u32>),
     QuietWhenWatching(bool),
     Notifications(bool),
-    Zeca(bool),
     OpenLinks(#[cfg_attr(test, ts(as = "crate::contracts::ts::OpenLinks"))] OpenLinks),
     KeepAwake(bool),
     Presence(#[cfg_attr(test, ts(as = "crate::contracts::ts::Presence"))] crate::panel::Presence),
@@ -214,7 +213,6 @@ impl SettingsPatch {
             Self::Dnd(_) => "dnd",
             Self::QuietWhenWatching(_) => "quietWhenWatching",
             Self::Notifications(_) => "notifications",
-            Self::Zeca(_) => "zeca",
             Self::OpenLinks(_) => "openLinks",
             Self::KeepAwake(_) => "keepAwake",
             Self::Presence(_) => "presence",
@@ -309,7 +307,6 @@ impl SettingsPatch {
             | Self::Volume(_)
             | Self::Dnd(_)
             | Self::Notifications(_)
-            | Self::Zeca(_)
             | Self::Presence(_)
             | Self::Visitors(_)
             | Self::ZecaSpecies(_)
@@ -409,17 +406,6 @@ fn apply_sync_inner(app: &AppHandle, patch: SettingsPatch) -> Result<Option<serd
             edit(app, |s| s.notifications = on)?;
             crate::runtime::recheck(app);
             Ok(None)
-        }
-        SettingsPatch::Zeca(on) => {
-            edit(app, |s| s.zeca = on)?;
-            tracing::info!(on, "Zeca");
-            if !on {
-                crate::chat::stop(app);
-                crate::voice::cancel(app);
-            }
-            crate::tray::refresh_menu(app);
-            crate::runtime::recheck(app);
-            Ok(Some(serde_json::json!({ "zeca": on })))
         }
         SettingsPatch::OpenLinks(to) => {
             if to == OpenLinks::Preview && !lab(app, vults_core::labs::Lab::Preview) {

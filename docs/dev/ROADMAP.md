@@ -34,7 +34,7 @@ completed Windows/GitHub stabilization (`WIN-1`, `WIN-4`, `WIN-10`, `GH9-1`) are
 Rules for every release: [Releasing](releasing.md).
 
 - [ ] S1-DOC · Add the unattended scheduled-run rules to `CLAUDE.md` rules 2 and 4 ([t3-parity.md](t3-parity.md) section 5, *Design*; owner's edit) · P1 · S
-- [ ] R3 · Release smoke on an installed production package (not `tauri dev`): island Mini and Quick, session arrive/finish/fail, permission and question cards, one CLI and one API Chat turn, voice into the draft, GitHub row, every Nest tab, Settings, `/continue` and its Stop, spend and budget, Zeca off. Record date, desktop (KDE Wayland, X11) and revision in the release PR · P0 · S · Needs: VC6
+- [ ] R3 · Release smoke on an installed production package (not `tauri dev`): island Mini and Quick, session arrive/finish/fail, permission and question cards, one CLI and one API Chat turn, voice into the draft, GitHub row, every Nest tab, Settings, `/continue` and its Stop, spend and budget. Record date, desktop (KDE Wayland, X11) and revision in the release PR · P0 · S · Needs: VC6
 - [ ] R3-SHOTS · Replace earlier-build README captures with release-candidate screenshots, sample data only · P0 · S
 - [ ] REL-2 · Bump the four version files, rename *Unreleased*, tag, review the draft, publish, push the AUR PKGBUILD · P0 · S · Needs: R3, ACC-UX6
 
@@ -46,7 +46,7 @@ Rules for every release: [Releasing](releasing.md).
 
 Implemented and tested; each closes only with a check in the running app, recorded in its PR.
 
-- [ ] ACC-UX6 · Final desktop matrix: pending card ownership, Zeca off, 480 × 360, wide and short Nest, two displays and scales, minimize/restore, Wayland click-through · P0 · S
+- [ ] ACC-UX6 · Final desktop matrix: pending card ownership, 480 × 360, wide and short Nest, two displays and scales, minimize/restore, Wayland click-through · P0 · S
 - [ ] FF1 · Moving the island between a 1× and 2× output on KDE keeps the birds whole and sharp · P0 · S
 - [ ] VC4 · Command, clarification and failure states readable in light/dark, minimum and wide layouts · P0 · S
 - [ ] VC6 · Three phrasings per voice command in PT and EN (media, volume, open app, flock navigation, project mute); off/failure/ambiguity/cancel; no Claude login needed; KDE Wayland and X11 · P0 · S · Needs: VC4

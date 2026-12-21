@@ -29,9 +29,6 @@ pub(crate) async fn scheduled_zeca(
     folder: Option<String>,
     run: Scheduled,
 ) -> Result<(Delegated, Option<i64>), String> {
-    if !crate::settings::zeca(app) {
-        return Err("Zeca is off (Settings → Zeca).".into());
-    }
     let hosts = app.state::<ChatHost>().0.clone();
     let mut effective_folder = folder.filter(|f| !f.trim().is_empty());
     let mut state = None;

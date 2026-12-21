@@ -79,10 +79,6 @@ pub(crate) fn api_companion_tools_enabled(companion: bool, provider: Provider, s
     companion && provider == Provider::ClaudeApi && supports_tools
 }
 
-pub(crate) fn zeca_switch_blocks_turn(zeca_on: bool, specialist: bool) -> bool {
-    !zeca_on && !specialist
-}
-
 /// The brief a specialist runs with: its instructions and pinned skills in full for every engine,
 /// and for one that loads skills on demand (SPEC-7b) an index of them, by when to use each.
 pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief {

@@ -206,9 +206,9 @@ for (const width of [480, 760, 900, 1180]) {
         else { await close({ preventDefault() {} }); if (size === "quick") machine.open(0); else machine.fold(0); }
       }); },
     };
-    const mount = async zeca => {
+    const mount = async () => {
       page?.remove(); page = new Element("main"); document.body.append(page);
-      nest = createNest(page, backend, zeca); nest.view(view); nest.open(place);
+      nest = createNest(page, backend); nest.view(view); nest.open(place);
       await tick(); await nest.chat.restore();
     };
     let region;
@@ -239,14 +239,22 @@ for (const width of [480, 760, 900, 1180]) {
         stop: async () => {}, reset: async () => { specialistGeneration = 8; return { provider: "claude", generation: 8, profileTitle: "Reviewer", profileRevision: 2, profileSpecies: "atratus", profileLook: "none", conversation: null, draft: specialistDraft }; },
         rename: async () => {}, remove: async () => ({current:false,reset:null}),
       };
-      nest.open("specialists"); await tick();
-      page.querySelector(".agent-preview-card").click();
-      nodes(page.querySelector(".agent-preview-detail")).find(n => n.tag === "button" && n.textContent === "Open specialist chat").click();
+      // Specialists have no tab of their own: the old place opens the Chat, where the roster lists them.
+      assert.equal(page.querySelector("#nest-tab-specialists"), null, "No Specialists tab");
+      nest.open("specialists"); await tick(); await tick();
+      assert.equal(nest.current(), "chat", "The old Specialists place opens the Chat");
+      page.querySelectorAll(".roster-who").find(b => b.dataset.recipient === "reviewer").fire("click");
       await tick(); await tick();
-      assert.equal(nest.current(), "chat", "A profile opens the existing Chat tab");
-      const recipient = page.querySelector(".chat-recipient-picker");
-      assert.equal(recipient.value, "reviewer");
-      assert.equal(page.querySelector(".nest-memory-toggle").hidden,true,"A specialist never exposes companion memory controls");
+      assert.equal(nest.current(), "chat", "A specialist opens in the Chat");
+      // The roster marks who the conversation goes to: there is no separate recipient picker.
+      assert.equal(page.querySelector(".chat-recipient-picker"), null);
+      const chosen = () => page.querySelectorAll(".roster-who").find(b => b.getAttribute("aria-current") === "true")?.dataset.recipient;
+      const choose = (id) => page.querySelectorAll(".roster-who").find(b => b.dataset.recipient === id).fire("click");
+      const rosterFocus = () => page.querySelector(".roster").fire("focusin", { relatedTarget: null });
+      assert.equal(chosen(), "reviewer");
+      // One side panel for every bird: a specialist shows its own pages there, never Zeca's memory.
+      assert.equal(page.querySelectorAll(".workspace").find(n => !n.classList.contains("profile-panel")).hidden,true,"A specialist never exposes companion memory controls");
+      assert.equal(page.querySelector(".profile-panel").hidden,false,"The side panel holds the specialist's pages");
       assert.equal(page.querySelector(".specialist-chat-view"), null, "No parallel specialist chat screen");
       const sharedMain = page.querySelector(".nest-chat-main");
       const specialistCanvas = sharedMain.querySelector(".scene");
@@ -289,20 +297,19 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,false,"New defaults never replace a bound conversation executor");
       nest.profileStateChanged("reviewer",{...agentState,version:3,archived:false});
 
-      nest.setZeca(false); assert.equal(nest.current(), "chat", "Specialists remain available with Zeca off");
-      assert.equal(active.get(specialistCanvas), true, "Zeca off keeps the selected specialist portrait active");
-      nest.setZeca(true);
-      recipient.value = "zeca"; recipient.fire("change"); await tick(); await tick();
+      choose("zeca"); await tick(); await tick();
       assert.equal(sharedMain.querySelector(".scene"), specialistCanvas, "Recipient changes keep one scene owner");
       assert.notEqual(specialistScene.zeca.set, specialistSet, "Returning to Zeca restores his own appearance");
       assert.equal(sharedMain.querySelector("textarea").value, "Unsent", "Returning to Zeca retains his own draft");
       assert.ok(!sharedMain.textContent.includes("Profile-only answer"));
       assert.ok(!nest.chat.element.textContent.includes("git status"), "Specialist cards never enter the companion transcript");
-      recipient.value = "reviewer"; recipient.fire("change"); await tick(); await tick();
+      choose("reviewer"); await tick(); await tick();
       assert.ok(sharedMain.textContent.includes("Profile-only answer"), "Switching back reuses the production panel and transcript");
       backend.profiles = async () => [{ ...specialist, revision: 2, access: "full" }];
-      nest.open("flock-profiles"); await tick();
-      page.querySelector(".agent-profile-chat-open").click(); await tick(); await tick();
+      // The old Specialists place reads the profiles again and opens this one's settings in the Chat.
+      nest.open("flock-profiles"); await tick(); await tick(); await tick();
+      assert.equal(page.querySelector(".profile-panel").querySelectorAll(".workspace-tab").find(b => b.classList.contains("on"))?.textContent, "Settings", "It opens on the specialist's Settings");
+      assert.equal(page.querySelector(".nest-memory").hidden, false, "in the side panel"); page.querySelector(".nest-memory-toggle").click(); await tick();
       const revisionNotice = sharedMain.querySelector(".chat-profile-notice");
       assert.equal(revisionNotice.hidden, false, "An older pinned conversation explicitly discloses the available revision");
       assert.ok(revisionNotice.textContent.includes("revision 1"));
@@ -320,7 +327,7 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,false,"API specialists can send without inheriting companion capabilities");
       assert.ok(page.querySelector(".model").textContent.includes("ollama"));
       assert.ok(sharedMain.querySelector(".chat-caption").textContent.includes("selected files"));
-      assert.equal(page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).hidden,true,"API specialists cannot read a project");
+      assert.equal(page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")&&!n.classList.contains("effort-chip")).hidden,true,"API specialists cannot read a project");
       assert.equal(specialistInput.value,"","New conversations clear the former project's draft");
       specialistInput.value="API question";specialistInput.fire("input");specialistInput.fire("keydown",{key:"Enter",preventDefault(){}});await tick();
       assert.deepEqual(specialistCalls.at(-1),["reviewer","API question",8,null,[]]);
@@ -330,13 +337,13 @@ for (const width of [480, 760, 900, 1180]) {
 
 
 
-      recipient.value = "zeca"; recipient.fire("change"); await tick(); await tick();
+      choose("zeca"); await tick(); await tick();
       console.log("check-surface-continuity: specialists share the Chat tab/composer, scoped generation, approval shortcuts, Zeca-off and retained isolated transcripts/drafts");
       const recipientFailure = page.querySelector(".chat-recipient-error");
       backend.profiles = async () => { throw new Error("Raw profile transport failure"); };
-      recipient.fire("focus"); await tick();
+      rosterFocus(); await tick();
       assert.equal(recipientFailure.hidden, false);
-      assert.equal(recipient.value, "zeca");
+      assert.equal(chosen(), "zeca");
       assert.ok(recipientFailure.querySelector("p").textContent.includes("Your current conversation stays open"));
       assert.equal(recipientFailure.querySelector("details").open, false, "Technical failure detail starts collapsed");
       backend.profiles = async () => [specialist];
@@ -345,7 +352,7 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(recipientFailure.hidden, true, "An explicit retry recovers recipient loading");
       assert.ok(document.activeElement === nest.chat.input, "Recovering recipients returns focus to the retained draft");
       backend.profiles = async () => { throw new Error("Recipient read failed again"); };
-      recipient.fire("focus"); await tick();
+      rosterFocus(); await tick();
       let settleRecipientRead;
       backend.profiles = () => new Promise((resolve, reject) => { settleRecipientRead = { resolve, reject }; });
       const recipientRetry = recipientFailure.querySelector("button");
@@ -359,20 +366,20 @@ for (const width of [480, 760, 900, 1180]) {
       backend.profiles = async () => [specialist];
       saveFails = true;
       nest.chat.input.value = "Retained after switch failure"; nest.chat.input.fire("input"); await tick();
-      recipient.value = "reviewer"; recipient.fire("change"); await tick(); await tick();
-      assert.equal(recipient.value, "zeca", "A failed draft save keeps the original recipient");
+      choose("reviewer"); await tick(); await tick();
+      assert.equal(chosen(), "zeca", "A failed draft save keeps the original recipient");
       assert.equal(sharedMain.querySelector("textarea").value, "Retained after switch failure");
       assert.equal(recipientFailure.hidden, false);
       assert.ok(recipientFailure.querySelector("p").textContent.includes("Could not open this conversation"));
       saveFails = false;
       recipientFailure.querySelector("button").focus();
       recipientFailure.querySelector("button").click(); await tick(); await tick();
-      assert.equal(recipient.value, "reviewer");
+      assert.equal(chosen(), "reviewer");
       assert.equal(recipientFailure.hidden, true);
       let rejectOldRecipients;
       backend.profiles = () => new Promise((_, reject) => { rejectOldRecipients = reject; });
-      recipient.fire("focus");
-      recipient.value = "zeca"; recipient.fire("change"); await tick(); await tick();
+      rosterFocus();
+      choose("zeca"); await tick(); await tick();
       rejectOldRecipients(new Error("Obsolete recipient read")); await tick();
       assert.equal(recipientFailure.hidden, true, "A late list failure cannot replace a successful recipient switch");
       backend.profiles = async () => [specialist];
@@ -399,10 +406,10 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(document.activeElement,originalNew,"Resizing preserves focus on the actual control");
       resizeHeader(480,360);
       assert.equal(options.open,true,"A focused secondary control remains accessible on compacting");
-      recipient.value="reviewer";recipient.fire("change");await tick();await tick();
+      choose("reviewer");await tick();await tick();
       assert.ok(optionsBody.querySelector(".chat-new"));
       assert.equal(originalNew.parentElement,originalHead,"Switching recipients restores the previous header's controls");
-      recipient.value="zeca";recipient.fire("change");await tick();await tick();
+      choose("zeca");await tick();await tick();
       assert.equal(optionsBody.querySelector(".chat-new"),originalNew,"Returning reuses the original New control");
       assert.equal(nest.chat.input.value,"Unsent");assert.deepEqual(actions,beforeHeaderActions);
       resizeHeader(480,640);
@@ -554,9 +561,6 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(work.querySelector("canvas"), canvas);
     }
     let voiceWork = await startRealtime("speaking");
-    nest.setZeca(false);
-    assert.equal(active.get(canvas), false); assert.equal(voiceWork.querySelector(".voice-conversation-character").hidden, true);
-    nest.setZeca(true); assert.equal(active.get(canvas), true);
     window.innerHeight = 360;
     for (const media of mediaChanges.filter(media => media.query.includes("height"))) media.fn();
     assert.equal(active.get(canvas), false);
@@ -579,7 +583,7 @@ for (const width of [480, 760, 900, 1180]) {
     if (width < 900) {
       assert.equal(page.querySelector(".nest-chat").classList.contains("recent-open"), true);
       assert.equal(active.get(canvas), false, "Narrow history stops the hidden portrait");
-      assert.equal(document.activeElement, page.querySelector(".nest-recent-search"));
+      assert.equal(document.activeElement, page.querySelector(".roster-search"), "The column opens on the roster");
       page.querySelector(".nest-recent-back").fire("click");
       assert.equal(page.querySelector(".nest-chat").classList.contains("recent-open"), false);
       assert.equal(active.get(canvas), true);
@@ -650,7 +654,7 @@ for (const width of [480, 760, 900, 1180]) {
     machine.openPinned(); machine.fold(0);
     assert.equal(machine.mode, "open", "A pending card stays reachable even after a Mini request");
     await mount(true); hiddenIsland();
-    nest.setZeca(false); nest.open("chat"); assert.equal(nest.current(), "flock");
+    nest.open("flock"); assert.equal(nest.current(), "flock");
     assert.ok(page.textContent.includes("Current permission"));
     await nest.flushState(); await close({ preventDefault() {} }); await mount(false);
     assert.equal(nest.current(), "flock"); assert.deepEqual(draft, expectedDraft);
@@ -662,9 +666,9 @@ for (const width of [480, 760, 900, 1180]) {
         assert.deepEqual(settingsRoutes, ["dictation"], "The work area links to the central Dictation settings owner");
       }
       const panes = page.children.filter(node => node.getAttribute("role") === "tabpanel");
-      assert.equal(panes.length, 6);
-      assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab === "chat" ? "flock" : tab}`],
-        "Only the selected pane is shown, with Zeca-off Chat returning to Flock");
+      assert.equal(panes.length, 5);
+      assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab}`],
+        "Only the selected pane is shown");
     }
     assert.equal(dictationReads, readsBefore + 1, "History loads when its own tab opens, not while Chat is selected");
     assert.ok(!page.querySelector(".dictation-history").textContent.includes("Reading dictation history"), "Opening Dictation settles its loading state");
@@ -1313,11 +1317,11 @@ console.log("check-surface-continuity: Week initial error/retry, retained recap 
 console.log("check-surface-continuity: Week export pending/duplicate guard, retained privacy, captured period, stale-result isolation, encoder/save failure retry, cancellation and accessible success");
 
 
-assert.deepEqual(NEST_TABS, ["flock", "specialists", "chat", "dictation", "connections", "activity"]);
+assert.deepEqual(NEST_TABS, ["flock", "chat", "dictation", "connections", "activity"]);
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
   for (let n = 1; n <= 6; n++) {
-    assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }, zeca), tabs[n - 1]);
+    assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }), NEST_TABS[n - 1]);
   }
   const commands = [], routes = [];
   const items = paletteItems({ sessions: [], focus() {}, review() {},
@@ -1524,7 +1528,7 @@ const nowView = { sessions: [attentionSession], approval: null, alerts: [], boar
   { level: 'needs-you', source: { kind: 'chat', count: 2 } }, { level: 'info', source: { kind: 'memory', count: 1 } },
 ] };
 document.body.replaceChildren(nowUI.element);
-nowUI.update(nowView, true);
+nowUI.update(nowView);
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 6);
 assert.deepEqual(nowEvents, [], 'Drawing the inbox has no effects');
 const nowAt = id => nowUI.element.querySelector(`[data-now="${id}"]`);
@@ -1532,7 +1536,7 @@ nowAt('request:offer-two').click();
 assert.deepEqual(nowEvents, [['request', 'offer-two']], 'Each offer opens by its own id, including deferred offers of one session');
 const focusNow = nowAt('request:offer-one'); focusNow.focus();
 nowUI.element.querySelector('.now-feed').scrollTop = 91;
-nowUI.update({ ...nowView, sessions: [{ ...attentionSession, step: 'updated metadata' }] }, true);
+nowUI.update({ ...nowView, sessions: [{ ...attentionSession, step: 'updated metadata' }] });
 assert.equal(document.activeElement.dataset.now, 'request:offer-one');
 assert.equal(nowUI.element.querySelector('.now-feed').scrollTop, 91);
 nowAt('connection:github:now-failed').click(); nowAt('chat').click(); nowAt('memory').click();
@@ -1542,11 +1546,9 @@ assert.equal(document.activeElement.dataset.now, 'request:offer-one', 'Seen hand
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 5, 'Seen only removes quiet connection news; failures and cards stay');
 assert.ok(nowAt('connection:github:now-failed')); assert.ok(nowAt('request:offer-one'));
 assert.equal(nowEvents.length, 4, 'Marking seen sends no backend action');
-nowUI.update(nowView, false);
-assert.equal(nowUI.element.querySelectorAll('.now-row').length, 3, 'Zeca off removes only his Chat and Memory items');
-nowUI.update({ ...nowView, inbox: [{ level: 'info', source: { kind: 'memory', count: null } }] }, true);
+nowUI.update({ ...nowView, inbox: [{ level: 'info', source: { kind: 'memory', count: null } }] });
 assert.ok(nowUI.element.textContent.includes('Could not read memory proposals.'));
-nowUI.update({ ...nowView, inbox: [] }, true);
+nowUI.update({ ...nowView, inbox: [] });
 assert.ok(nowUI.element.textContent.includes('Nothing needs your attention'));
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 0, 'The renderer never reconstructs a competing inbox from sessions or boards');
 assert.equal(nowEvents.length, 4);

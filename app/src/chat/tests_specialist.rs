@@ -15,7 +15,7 @@ use super::models_ops::Engines;
 use super::routing::wire_end;
 use super::specialist_defaults::{
     api_companion_tools_enabled, best_defaults, check_specialist_state, specialist_brief,
-    specialist_from_defaults, specialist_project, turn_profile, zeca_switch_blocks_turn,
+    specialist_from_defaults, specialist_project, turn_profile,
 };
 use super::specialist_ops::{
     SpecialistReset, choice_editable, install_specialist_choice, specialist_conversation_view,
@@ -454,14 +454,6 @@ fn specialist_brief_includes_exact_pinned_skill_content() {
     let brief = specialist_brief(&profile);
     assert!(brief.text.starts_with("Pinned instructions\n\nPinned skills:"));
     assert!(brief.text.contains("## Verify (revision 2)\nPinned check text"));
-}
-
-#[test]
-fn zeca_off_blocks_only_companion_turns() {
-    assert!(zeca_switch_blocks_turn(false, false));
-    assert!(!zeca_switch_blocks_turn(false, true));
-    assert!(!zeca_switch_blocks_turn(true, false));
-    assert!(!zeca_switch_blocks_turn(true, true));
 }
 
 #[test]

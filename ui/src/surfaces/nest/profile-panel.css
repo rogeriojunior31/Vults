@@ -1,0 +1,59 @@
+/* The specialist's pages in the Chat's side panel (profile-panel.ts); the frame and tab row are
+   the side panel's own (side-panel.css), the same for Zeca. */
+.nest-memory > .workspace[hidden] { display: none; }
+.profile-hero { display: flex; gap: var(--space-4); align-items: flex-start; }
+.profile-portrait { flex: none; display: block; width: 72px; height: 72px; border-radius: var(--radius-card); overflow: hidden; background: var(--float); }
+.profile-portrait-canvas { display: block; image-rendering: pixelated; }
+.profile-who { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.profile-name { min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile-about { margin: 0; color: var(--fg-dim); font-size: var(--text-s); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.profile-state { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--raised); color: var(--fg-dim); font-size: var(--text-s); }
+.profile-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted); }
+.profile-state.is-working { color: var(--ok); }
+.profile-state.is-working::before { background: var(--ok); }
+.profile-state.is-waiting { color: var(--warn); }
+.profile-state.is-waiting::before { background: var(--warn); }
+.profile-state.is-failed { color: var(--error-text); }
+.profile-state.is-failed::before { background: var(--error); border-radius: 2px; }
+.profile-state.is-asleep::before { background: transparent; border: 1.5px solid var(--fg-muted); box-sizing: border-box; }
+.profile-body { display: grid; gap: var(--space-5); padding-top: var(--space-5); }
+.profile-block { display: grid; gap: var(--space-2); }
+.profile-block h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--fg-dim); font-size: var(--text-s); font-weight: 600; }
+.profile-block p { margin: 0; }
+.profile-live { font-weight: 600; }
+.profile-live.is-working { color: var(--ok); }
+.profile-live.is-waiting { color: var(--warn); }
+.profile-dim { color: var(--fg-dim); font-size: var(--text-s); }
+.profile-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--raised); color: var(--fg-dim); line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.profile-actions { display: flex; gap: var(--space-2); }
+.profile-block > .btn { justify-self: start; }
+.profile-lines { display: grid; }
+.profile-line { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--chrome-line); }
+.profile-label { padding-top: 5px; color: var(--fg-dim); font-size: var(--text-s); }
+.profile-value { min-width: 0; padding-top: 4px; }
+.profile-inline { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.profile-inline > :first-child { flex: none; }
+.profile-inline > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile-select { max-width: 100%; height: 28px; margin-top: -4px; padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--float); color: var(--fg); font: inherit; font-size: var(--text-s); }
+.profile-instructions { margin: 0; color: var(--fg-dim); font-size: var(--text-s); line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.profile-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+/* One line each: a long skill name ends in an ellipsis and says itself whole on hover. */
+.profile-chip { display: block; max-width: 100%; box-sizing: border-box; height: 24px; line-height: 22px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--control-border); border-radius: 999px; color: var(--fg-dim); font-size: var(--text-s); }
+.profile-link { height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); font-size: var(--text-s); }
+.profile-link:hover { background: var(--raised); color: var(--fg); }
+.profile-foot { padding-top: var(--space-2); }
+.profile-body :is(button, select):focus-visible { outline: none; box-shadow: var(--focus-shadow); }
+/* Connections: one row per forge, its repository and Enable or Disable. */
+.profile-conns { display: grid; gap: var(--space-2); }
+.profile-conn-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.profile-input { box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: var(--text-s); }
+.profile-input:disabled { border-color: transparent; background: none; color: var(--fg); padding-left: 0; }
+.profile-error { margin: 4px 0 0; color: var(--error-text); font-size: var(--text-s); line-height: 1.4; }
+.profile-error[hidden] { display: none; }
+/* The rarer actions: quiet rows under the editor's button. */
+.profile-more { display: grid; gap: 2px; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--chrome-line); }
+.profile-action { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); font-size: var(--text-s); text-align: left; }
+.profile-action:hover { background: var(--raised); color: var(--fg); }
+.profile-action.danger { color: var(--error-text); }
+.profile-action.danger:hover { background: color-mix(in srgb, var(--error) 12%, transparent); }
+.profile-body :is(input):focus-visible { outline: none; box-shadow: var(--focus-shadow); }

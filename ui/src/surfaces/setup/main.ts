@@ -49,7 +49,7 @@ const seen = new Set<Step>(["welcome"]);
 /** Asking whether to leave, in the footer, after Escape or the close mark. */
 let leaving = false;
 let language: string | null = null;
-let zeca = true, zecaSpecies = "atratus", zecaLook = "auto", flock: Flock = "brazil", visitors = true;
+let zecaSpecies = "atratus", zecaLook = "auto", flock: Flock = "brazil", visitors = true;
 /** The Flock's Type: "vults" (the birds) or a drawn cast's id. */
 let cast = VULTS;
 /** The Type whose list Zeca's step shows. Picking a Type only browses: Zeca changes with a figure. */
@@ -135,8 +135,8 @@ function castGroups(c: CastEntry, picked: CastMember | null, pick?: (m: CastMemb
     return [...(g.label ? [el("h2", { class: "setup-label", text: t(g.label) })] : []), list];
   });
 }
-/** The bird the last page shows: Zeca, or with him off the flock's first. */
-const hostSet = () => (zeca ? zecaSet() : speciesSet((FLOCK_POOLS[flock] ?? FLOCK_POOLS.brazil)[0]!));
+/** The bird the last page shows: Zeca. */
+const hostSet = () => zecaSet();
 
 // ── Pieces ────────────────────────────────────────────────────────────────────
 
@@ -366,13 +366,7 @@ function zecaStep(): HTMLElement[] {
   const others = SPECIES.filter((x) => x.family !== "new-world");
   return [
     ...head("Zeca", t("The bird who chats, listens and remembers. Choose who he is and how he looks.")),
-    feature("zeca", t("Zeca and Chat"), t("Chats and listens. Off, Chat stops; the flock, cards and dictation keep working."), zeca, async (on) => {
-      await Bridge.setZeca(on);
-      zeca = on;
-      render();
-    }),
-    ...(zeca
-      ? [
+    ...[
           el("section", { class: "setup-zeca" },
             el("div", { class: "setup-zeca-portrait" }, bird(zecaSet, (x) => x.clips.idle, 4, t("Zeca, in the look you picked"))),
             el("div", { class: "setup-zeca-about" },
@@ -394,8 +388,7 @@ function zecaStep(): HTMLElement[] {
                 el("h2", { class: "setup-label", text: t("Vultures of Africa, Europe and Asia") }),
                 el("div", { class: "species-grid" }, ...others.map(speciesCard)),
               ]),
-        ]
-      : []),
+        ],
   ];
 }
 
@@ -604,14 +597,11 @@ function doneStep(): HTMLElement[] {
   const line = (ok: boolean, text: string) => el("li", { class: ok ? "on" : "" }, icon(ok ? "check" : "close", 14), el("span", { text }));
   const ready = !!voice?.ready;
   return [
-    el("div", { class: "setup-hero" }, bird(hostSet, (s) => s.clips.done ?? s.clips.idle, 6, zeca ? t("Zeca, happy") : t("A bird of your flock"))),
+    el("div", { class: "setup-hero" }, bird(hostSet, (s) => s.clips.done ?? s.clips.idle, 6, t("Zeca, happy"))),
     el("h1", { class: "setup-hello", text: t("All set") }),
-    el("p", { class: "lede", text: zeca
-      ? t("Zeca waits at the top of your screen. Everything here is in Settings too, and this setup opens again from Settings, General.")
-      : t("Your flock waits at the top of your screen. Everything here is in Settings too, and this setup opens again from Settings, General.") }),
+    el("p", { class: "lede", text: t("Zeca waits at the top of your screen. Everything here is in Settings too, and this setup opens again from Settings, General.") }),
     el("ul", { class: "setup-summary" },
       line(connected.length > 0, connected.length ? t("Agents connected: {names}", { names: connected.map((a) => a.name).join(", ") }) : t("No agent connected yet")),
-      line(zeca, zeca ? t("Zeca and Chat are on") : t("Zeca and Chat are off")),
       line(ready, ready ? t("Dictation is ready") : dictation ? t("Dictation needs a voice model") : t("Dictation is off")),
       line(on.length > 0, on.length ? t("Connections on: {names}", { names: on.map((c) => c.name).join(", ") }) : t("No connection on"))),
   ];
@@ -735,7 +725,6 @@ async function start(): Promise<void> {
     setLang(s.lang);
     applyTheme(s.theme ?? DEFAULT_THEME, true);
     language = s.language;
-    zeca = s.zeca;
     zecaSpecies = s.zecaSpecies;
     zecaLook = s.zecaLook;
     flock = s.flock;

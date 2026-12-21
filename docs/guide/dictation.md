@@ -2,7 +2,6 @@
 
 Speak and your words become text in whatever app you were using. Everything runs on this
 computer: the speech model is local, audio stays in memory, and nothing is ever sent with Enter.
-Dictation works with Zeca on or off.
 
 Voice commands and talking with Zeca have their own page, [Voice](voice.md); recording a meeting
 is [Meetings](meetings.md).

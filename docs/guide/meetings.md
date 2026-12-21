@@ -1,7 +1,7 @@
 # Meetings
 
 Record a meeting, both your microphone and what the computer plays, and get a local transcript.
-Up to four hours, on Linux, with Zeca on or off. Recording and transcribing make no network request;
+Up to four hours, on Linux. Recording and transcribing make no network request;
 a summary is a separate, optional step.
 
 ## Record

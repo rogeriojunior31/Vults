@@ -17,14 +17,6 @@ export function setZecaSpecies(id: string): void {
   zeca = id;
 }
 
-let on = true;
-/** Zeca on or off (Settings → Flock; ADR 0005). Off, there is no chat and an empty wire stays
- *  empty. */
-export function setZeca(shown: boolean): void {
-  on = shown;
-}
-export const zecaShown = (): boolean => on;
-
 let look: string | null = null;
 /** What Zeca wears (the view's `look`: the core picks it by the date and the settings). */
 export function setZecaLook(id: string | null): void {

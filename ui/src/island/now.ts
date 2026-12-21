@@ -25,9 +25,8 @@ const sourceKey = (s: AttentionSource): string => s.kind === "request" ? `reques
   : s.kind === "connection" ? `connection:${s.connector}:${s.item}`
   : s.kind === "alert" ? `alert:${s.key}` : s.kind;
 
-export function nowItems(v: ViewModel, zeca: boolean): AttentionItem[] {
+export function nowItems(v: ViewModel): AttentionItem[] {
   return (v.inbox ?? []).filter(({ source: s, level }) => {
-    if (s.kind === "chat" || s.kind === "memory") return zeca;
     if (s.kind !== "connection" || level === "failed") return true;
     const row = v.boards?.find(b => b.connector === s.connector)?.rows.find(r => r.item === s.item);
     return !!row && !isSeen(s.connector, row);
@@ -35,7 +34,7 @@ export function nowItems(v: ViewModel, zeca: boolean): AttentionItem[] {
 }
 
 /** This only presents core/app's inbox. Refreshing, seeing and opening never decide a card. */
-export function createNow(on: NowActions): { element: HTMLElement; update(v: ViewModel, zeca: boolean, usage?: UsageWindow[]): void } {
+export function createNow(on: NowActions): { element: HTMLElement; update(v: ViewModel, usage?: UsageWindow[]): void } {
   const heading = el("h2");
   const allSeen = el("button", { class: "now-seen" });
   const feed = el("div", { class: "now-feed" });
@@ -50,15 +49,14 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
   let rows: Row[] = [];
   let signature = "";
   let view: ViewModel;
-  let enabled = true;
   const draw = () => {
-    const sig = JSON.stringify([view.inbox, view.sessions, view.boards, view.alerts, usage, enabled, currentLang(), seenSig()]);
+    const sig = JSON.stringify([view.inbox, view.sessions, view.boards, view.alerts, usage, currentLang(), seenSig()]);
     if (sig === signature) return;
     signature = sig;
     const had = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.now : null;
     const top = feed.scrollTop;
     rows = [];
-    for (const item of nowItems(view, enabled)) {
+    for (const item of nowItems(view)) {
       const s = item.source;
       const key = sourceKey(s);
       const add = (title: string, detail: string, glyph: IconName, open: () => void, seen?: () => void) => rows.push({ key, title, detail, glyph, open, seen, level: item.level });
@@ -101,11 +99,11 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
           break;
         }
         case "chat":
-          if (enabled) add(s.count === 1 ? t("Zeca's chat needs 1 answer") : t("Zeca's chat needs {n} answers", { n: s.count }),
+          add(s.count === 1 ? t("Zeca's chat needs 1 answer") : t("Zeca's chat needs {n} answers", { n: s.count }),
             t("Open Chat to review each request."), "chat", on.chat);
           break;
         case "memory":
-          if (enabled) add(s.count === null ? t("Could not read memory proposals.")
+          add(s.count === null ? t("Could not read memory proposals.")
             : s.count === 1 ? t("A memory proposal is waiting") : t("{n} memory proposals are waiting", { n: s.count }),
             t("You decide what Zeca keeps."), "list", on.memory);
           break;
@@ -138,5 +136,5 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
     }
   };
   allSeen.addEventListener("click", () => { rows.forEach(r => r.seen?.()); draw(); on.relayout(); });
-  return { element, update(v, zeca, windows = usage) { view = v; enabled = zeca; usage = windows; draw(); } };
+  return { element, update(v, windows = usage) { view = v; usage = windows; draw(); } };
 }

@@ -129,10 +129,9 @@ pub async fn conversation_list(
     }
 }
 
-/// Zeca's chat with him off, or a specialist that is off or archived: no files go in.
-async fn may_attach(app: &AppHandle, actor: &ActorId) -> Result<(), String> {
+/// A specialist that is off or archived: no files go in.
+async fn may_attach(actor: &ActorId) -> Result<(), String> {
     match actor {
-        ActorId::Zeca if !crate::settings::zeca(app) => Err("Zeca is off (Settings → Zeca).".into()),
         ActorId::Zeca => Ok(()),
         ActorId::Specialist(profile) => {
             let key = profile.clone();
@@ -169,7 +168,7 @@ pub async fn conversation_pick_files(
         crate::NEST
     };
     state.check_generation(generation)?;
-    may_attach(&app, &actor).await?;
+    may_attach(&actor).await?;
     // One chooser at a time: a double click would open two, both able to hand files in.
     if PICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return Err("A file chooser is already open.".into());
@@ -193,7 +192,7 @@ pub async fn conversation_pick_files(
     .await
     .map_err(|_| "Could not choose files. Your draft stays here.")?;
     state.check_generation(generation)?;
-    may_attach(&app, &actor).await?;
+    may_attach(&actor).await?;
     if picked.len() > MAX_ATTACHMENTS {
         return Err("Attach at most 16 files and 20 MB in total.".into());
     }

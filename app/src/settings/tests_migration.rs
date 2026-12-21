@@ -95,7 +95,6 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         notifications: true,
         quiet_when_watching: true,
         keep_awake: true,
-        zeca: true,
         widget: None,
         open_links: OpenLinks::System,
         session_names: Vec::new(),
@@ -459,12 +458,16 @@ fn specialist_access_is_per_profile_and_defaults_to_ask() {
 }
 
 #[test]
-fn zeca_is_on_until_turned_off() {
-    assert!(Settings::default().zeca);
-    let (s, aside) = read(r#"{ "version": 5, "presence": "quiet" }"#);
-    assert!(s.zeca && aside.is_none(), "a file from before the switch has him");
-    let (s, clean) = parse(r#"{ "version": 6, "zeca": false }"#);
-    assert!(clean && !s.zeca);
+fn a_saved_zeca_switch_is_read_and_dropped() {
+    // Zeca is always on now: the old switch, either way, reads cleanly and is not written back.
+    for text in [
+        r#"{ "version": 6, "zeca": false }"#,
+        r#"{ "version": 6, "zeca": true }"#,
+    ] {
+        let (s, aside) = read(text);
+        assert!(aside.is_none());
+        assert!(!serde_json::to_string(&s).unwrap().contains("\"zeca\""));
+    }
 }
 
 #[test]

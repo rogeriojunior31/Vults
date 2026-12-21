@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 77e53af25e69 -->
+<!-- source: acd5938523c9 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -72,28 +72,11 @@ nenhum, e acrescenta óculos escuros e catorze trajes
 sem estação. **Clique com o botão direito no Zeca** na ilha para escolher ali mesmo: ele veste o que
 estiver sob o ponteiro, um clique fica com ele, Escape o deixa como estava. Só o Zeca os usa.
 
-![Settings, Zeca: o Zeca ligado ou desligado, o que ele veste, quando ele fala sem você pedir e os urubus das Américas para escolher a espécie dele](../../assets/settings-zeca.png)
+![Settings, Zeca: o que ele veste, quando ele fala sem você pedir e os urubus das Américas para escolher a espécie dele](../../assets/settings-zeca.png)
 
 ![Settings, Flock: de onde vêm as espécies do bando, visitantes raros e as vinte e uma espécies do mundo todo](../../assets/settings-flock.png)
 
 ![Os visuais do Zeca: os quatro sazonais, os óculos escuros e os catorze trajes com chapéus, óculos, grills e correntes](../../assets/zeca-looks.png)
-
-<a id="without-zeca"></a>
-
-### Sem o Zeca
-
-O Zeca é opcional. **Settings → Zeca → Zeca** o desliga; o bando continua funcionando: sessões no
-fio, cards de permissão e de pergunta, os atalhos de Allow / Deny, notificações, conectores e as
-predefinições. O que vai com ele:
-
-- O chat, sua aba, os arquivos soltos na ilha, o Chat do Nest, o *Chat…* da bandeja e o microfone
-  do Chat. O [ditado independente](dictation.md#dictate-into-any-app) e seu atalho continuam
-  disponíveis. Os medidores de uso ficam: eles leem as assinaturas dos seus agentes.
-- O olá dele na inicialização.
-- O lugar dele no fio: a sessão da frente fica ali como a própria ave, e sem ninguém rodando a pílula
-  diz *Nothing running*.
-
-Ligue-o de volta no mesmo lugar; sem reiniciar, nos dois casos.
 
 <a id="compact-open-and-hidden"></a>
 
@@ -211,8 +194,7 @@ empoleirado, trabalhando, de asas abertas com uma marca âmbar (algo espera por 
 
 - **Clique** nele e a ilha abre no canto do painel. Ela se recolhe quando o ponteiro sai, com
   **Mini** ou Escape, e quando você abre as Settings.
-- **Clique com o botão direito** nele para o menu: *Chat…* (com o Zeca ligado), *Nest…* (também com
-  o Zeca desligado), *Set up agents…*, as quatro predefinições (Linux), *Quit*.
+- **Clique com o botão direito** nele para o menu: *Chat…*, *Nest…*, *Set up agents…*, as quatro predefinições (Linux), *Quit*.
 - Um card abre a ilha junto ao painel, e o Zeca chama atenção na bandeja até você responder. Allow e
   Deny são sempre cliques no card.
 - Novidades de conectores tocam seu som mas não abrem a ilha: clique no Zeca para lê-las.
@@ -304,8 +286,7 @@ apresentação (tamanho e sons). Embaixo ficam as abas:
 O Now mantém cada solicitação separada, mesmo quando uma sessão tem várias. Sua contagem destaca
 solicitações e falhas. **Seen** e **Mark all seen** ocultam notícias tranquilas das conexões até elas
 mudarem; falhas e solicitações continuam. As marcações ficam neste computador e não mudam o GitHub.
-Uma caixa vazia mostra **Nothing needs your attention**. Com o Zeca desligado, o bando independente
-e as conexões continuam; os itens do Chat e da memória dele desaparecem.
+Uma caixa vazia mostra **Nothing needs your attention**.
 
 Um card pendente fica na frente até ser respondido ou explicitamente adiado. Depois, o Now pode
 abrir e trazer qualquer card adiado de volta pela sua solicitação. Os cards mantêm o prazo original
@@ -467,7 +448,7 @@ Os atalhos globais funcionam de qualquer janela:
   em qualquer app em foco, inclusive o Vults. Nunca abre o Chat; use seu botão de microfone para ditar no rascunho. **Ctrl+Alt+X** cancela a voz;
   **Ctrl+Alt+B** copia novamente o último ditado.
 - **Ctrl+Alt+Z**, segurado por pelo menos 300 ms, fala um [comando de voz local](voice.md#voice-commands)
-  para o Vults, inclusive com o Zeca desligado. Nunca digita em outro aplicativo nem responde a cards.
+  para o Vults. Nunca digita em outro aplicativo nem responde a cards.
 - **Ctrl+Alt+1**, **Ctrl+Alt+2** e **Ctrl+Alt+3** trocam para Mini, Quick e Room.
 - **Ctrl+K**, na ilha aberta ou no Nest, abre a [paleta](nest.md).
 - **Ctrl+Alt+Space** abre a ilha e entrega o teclado a ela até ela se recolher:

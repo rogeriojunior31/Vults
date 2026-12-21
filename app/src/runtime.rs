@@ -1837,10 +1837,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         let mut view = state.view();
         #[cfg(windows)]
         windows_terminals.decorate(&mut view);
-        if crate::settings::zeca(&app) {
-            view.inbox.extend(crate::chat::attention(&app));
-            view.inbox.extend(crate::memory::attention(&app));
-        }
+        view.inbox.extend(crate::chat::attention(&app));
+        view.inbox.extend(crate::memory::attention(&app));
         view.inbox.sort_by_key(|i| std::cmp::Reverse(i.level));
         if last_view.as_ref() != Some(&view) {
             publish_view(&app, &view);

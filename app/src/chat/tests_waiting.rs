@@ -331,19 +331,13 @@ fn the_chats_access_answers_what_the_user_chose_and_nothing_more() {
 #[test]
 fn an_island_drop_goes_to_the_chat_it_shows() {
     set_island_recipient(None);
-    assert_eq!(island_takes_drops(true), Some(None), "Zeca's chat");
-    assert_eq!(
-        island_takes_drops(false),
-        None,
-        "Zeca off and no specialist: nothing copied"
-    );
+    assert_eq!(island_takes_drops(), None, "Zeca's chat");
     set_island_recipient(Some("custom-3".into()));
     assert_eq!(
-        island_takes_drops(false),
-        Some(Some("custom-3".into())),
-        "a specialist, Zeca off"
+        island_takes_drops(),
+        Some("custom-3".into()),
+        "the specialist shown"
     );
-    assert_eq!(island_takes_drops(true), Some(Some("custom-3".into())));
     set_island_recipient(None);
     let dropped = |folders: Vec<String>| Dropped {
         copied: vec!["/inbox/a.txt".into()],

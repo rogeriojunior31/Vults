@@ -157,7 +157,6 @@ pub struct Public {
     pub quiet_when_watching: bool,
     #[serde(rename = "keepAwake")]
     pub keep_awake: bool,
-    pub zeca: bool,
     /// Activity's local history (the island's gear reads it here, without the history itself).
     pub history: bool,
     pub widget: Option<crate::widget::Corner>,
@@ -267,7 +266,6 @@ fn public(s: Settings, autostart: bool) -> Public {
         notifications: s.notifications,
         quiet_when_watching: s.quiet_when_watching,
         keep_awake: s.keep_awake,
-        zeca: s.zeca,
         history: s.history,
         widget: s.widget,
         open_links: s.open_links,

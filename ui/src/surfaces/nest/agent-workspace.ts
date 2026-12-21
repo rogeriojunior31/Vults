@@ -15,6 +15,7 @@ import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./sk
 import { openSkillPacks } from "./skill-packs";
 import { openSkillReader } from "./skill-reader";
 import { specialistLiveState } from "./specialist-board";
+import { editorAside } from "./editor-aside";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openModalShell, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
@@ -45,7 +46,7 @@ export interface AgentWorkspaceBackend {
 const initialState = (): AgentProfileState => ({
   version: 0, defaults: { executor: "claude", model: null, effort: null }, archived: false,
 });
-const view = (profile: AgentProfile): Example => {
+export const view = (profile: AgentProfile): Example => {
   const state = profile.state ?? initialState();
   const defaults = state.defaults;
   const local = defaults.executor === "api" && (profile.providers ?? []).some(p => p.id === defaults.provider && p.local);
@@ -97,7 +98,7 @@ const engineMark = (id: string, name: string, size = 24) => {
   return tile;
 };
 /** Zeca, pinned first in the roster: his own card is his detail, and Settings stays his editor. */
-export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCanvasElement; watch(change: () => void): void }
+export interface ZecaLead { element: HTMLElement; face(): HTMLCanvasElement; watch(change: () => void): void }
 const ZECA = "zeca";
 const face = (agent: Example) => faceCanvas(specialistSpriteSet(agent.species, agent.look).set, 44);
 
@@ -198,6 +199,9 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   };
   // The control that opened the editor: closing it gives the focus back there, not to the page.
   let opener: { id: string | null; defaults: boolean } | null = null;
+  // Set while the editor is open in the Chat's dialog: closing the draft closes the dialog, with what was saved.
+  let closedHook: ((saved: string | null) => void) | null = null;
+  let savedId: string | null = null;
   let closedAt = 0;
   const begin = (agent: Example | null, onlyDefaults=false) => {
     if(pending||agent?.archived)return; opener = { id: agent?.id ?? null, defaults: onlyDefaults }; original=agent; defaultsOnly=onlyDefaults; feedback.textContent=""; saveError="";
@@ -485,7 +489,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
           try { await backend.check(profile.id, agent.check ?? null); profile = { ...profile, check: agent.check ?? null }; }
           catch { feedback.textContent = t("Could not save who checks this specialist's answers."); }
         }
-        replace(profile); selected = profile.id; draft = null; pending = false; query = ""; closedAt = Date.now(); draw();
+        replace(profile); selected = savedId = profile.id; draft = null; pending = false; query = ""; closedAt = Date.now(); draw();
         refocus(); return true;
       }, failure => { pending = false; saveError = errorText(failure); draw(); return false; });
     };
@@ -496,7 +500,12 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     previewPromptBtn.type = "button";
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
     testBtn.type = "button";
-    form.append(el("div", { class: "specialist-editor-flow" }, identity, ...(defaultsOnly ? [engine, trust] : [personality, skills(agent), engine, trust])),
+    const skillsPart = defaultsOnly ? null : skills(agent);
+    // In the Chat's dialog the bird stands in a live preview beside the editor, with its sections.
+    if (closedHook) form.append(editorAside(form, hero, () => ({ name: defaultsOnly && original ? nameOf(original) : agent.title, engine: { brand: agent.executor === "api" || agent.executor === "local" ? agent.provider : agent.executor, text: `${executorName(agent)} · ${agent.model.trim() || t("Default model")}` }, access: accessName(agent.access), skills: agent.skills.length }),
+      [{ node: identity, title: t("Identity"), done: () => !!agent.title.trim() }, ...(defaultsOnly ? [] : [{ node: personality, title: t("Personality"), done: () => !!base.trim() }, { node: skillsPart!, title: t("Skills"), done: () => agent.skills.length > 0 }]),
+        { node: engine, title: t("Engine"), done: () => true }, { node: trust, title: t("Access"), done: () => true }]));
+    form.append(el("div", { class: "specialist-editor-flow" }, identity, ...(defaultsOnly ? [engine, trust] : [personality, skillsPart!, engine, trust])),
       el("footer", { class: "agent-preview-save" }, error, save, unsaved, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
@@ -609,8 +618,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       if (!zeca || (query && !"zeca".includes(query.toLocaleLowerCase()))) return [];
       const choice = button("", () => pick(ZECA));
       choice.className = "specialist-row specialist-zeca-row"; choice.dataset.example = ZECA; choice.setAttribute("aria-pressed", String(selected === ZECA || !examples.some(a => a.id === selected)));
-      const portrait = zeca.face(); portrait.classList.toggle("off", !zeca.on());
-      choice.append(portrait, el("span", { class: "specialist-card-meta" }, el("strong", { text: "Zeca" }), el("span", { text: zeca.on() ? t("Your companion") : t("Off") })));
+      const portrait = zeca.face();
+      choice.append(portrait, el("span", { class: "specialist-card-meta" }, el("strong", { text: "Zeca" }), el("span", { text: t("Your companion") })));
       return [choice];
     };
     const paintResults = () => {
@@ -653,13 +662,15 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     scene.setActive(false);
     refreshCards = null;
     root.classList.toggle("is-roster", !draft);
+    // The dialog closes after the page is back on its list, so the Specialists tab never shows a left editor.
+    if (!draft && closedHook) { const hook = closedHook; closedHook = null; draw(); hook(savedId); return; }
     if (!draft) {
       root.replaceChildren(catalogue()); if (pending) busy(true); motion();
       if (opener && !root.contains(document.activeElement)) refocus();
       return;
     }
-    const backBtn = button(t("Back to specialists"), () => leave(() => {}));
-    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: t("Back to specialists") }));
+    const backBtn = button(closedHook ? t("Close") : t("Back to specialists"), () => leave(() => {}));
+    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon(closedHook ? "close" : "arrowLeft", 13, 2), el("span", { text: closedHook ? t("Close") : t("Back to specialists") }));
     // Each editor says what it edits: a new specialist, a copy of a template, one of yours, or only its defaults.
     const title = defaultsOnly && original ? t("Conversation defaults")
       : !original ? t("New specialist") : original.built_in ? t("Copy of {name}", { name: nameOf(original) }) : t("Edit specialist");
@@ -690,6 +701,16 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   draw();
   return { element: root, visible, relabel: draw,
     setLabs(on: Record<string, boolean>) { labs = on; draw(); },
+    /** The editor alone (a new specialist, or one to edit), for the Chat's dialog; `closed` gets the saved id, or null. */
+    openEditor(id: string | null, closed: (saved: string | null) => void, copy = false) {
+      savedId = null; closedHook = closed;
+      const agent = id ? examples.find(a => a.id === id) ?? null : null;
+      // Your own specialist opens to edit; a template to its defaults, as its card's Edit does, or to a copy.
+      begin(agent, !!agent?.built_in && !copy);
+      if (!draft) { closedHook = null; closed(null); }
+    },
+    /** Leaves the editor as its Close does: asks first when it has changes. */
+    closeEditor() { leave(() => {}); },
     setZeca(lead: ZecaLead) { zeca = lead; lead.watch(() => refreshCards?.()); if (!draft) draw(); },
     /** Only unsaved changes stop a leave; a draft left as it opened just closes. */
     beforeLeave(proceed: () => void) { if (dirty() && !pending) leave(proceed); else proceed(); },

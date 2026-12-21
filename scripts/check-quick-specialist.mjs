@@ -140,7 +140,6 @@ const recipients = quickRecipients({
   setAccess: async (id, access) => calls.push(["access", id, access]),
   panel: (backend, identity) => new ChatPanel(backend, () => {}, { window: "island", specialist: identity }),
   swap: (previous, next) => { swaps.push([previous, next]); previous.toggle(false); host.replaceChildren(next.element); next.toggle(true); },
-  zecaOn: () => true,
 });
 await companion.restore();
 companion.toggle(true);
@@ -228,7 +227,7 @@ assert.equal(recipients.takes(undefined), true, "a refusal the page said itself 
 assert.match(render, /dropped: \(d\) => \{\s*\/\/[^\n]*\n\s*if \(recipients\.takes\(d\.recipient\)\) chat\.attach\(d\.copied, d\.refused, d\.folders\);/);
 assert.match(main, /Bridge\.onFiles\(\(d\) => \(d\.to === "island" \|\| !nestShown\) && island\.dropped\(d\)\)/);
 
-// With Zeca off his chat is off, and Quick's chat tab stays for the specialists (only them listed).
+// Zeca is always first; the specialists follow, the archived ones left out.
 const offCalls = [];
 let offDraft = { text: "", files: [], folder: null, provider: "claude", mentions: [] };
 const offApi = {
@@ -242,24 +241,19 @@ const archived = { ...reviewer, id: "custom-6", title: "Old", state: { archived:
 const offCompanion = new ChatPanel({ current: async () => null, draft: async () => ({ text: "", files: [], folder: null, provider: "claude", generation: 1 }),
   saveDraft: async () => {}, models: async () => [], pick: async () => ({}), setPick: async () => {}, conversations: async () => [], keyboard() {},
   ...Object.fromEntries(["send", "reset", "open", "decide", "stop"].map(name => [name, async () => { throw new Error("Zeca's chat is off"); }])) }, () => {});
-offCompanion.setEnabled(false);
 const offHost = new Element("main"); offHost.append(offCompanion.element);
 const off = quickRecipients({
   companion: offCompanion, profiles: async () => [archived, writer], api: offApi,
   panel: (backend, identity) => new ChatPanel(backend, () => {}, { window: "island", specialist: identity }),
   swap: (_previous, next) => { offHost.replaceChildren(next.element); next.toggle(true); },
-  zecaOn: () => false,
 });
-assert.equal(off.available(), false, "no tab before the profiles are read");
 await off.load();
-assert.equal(off.available(), true, "a specialist to talk to: the Chat tab shows");
-assert.equal(await off.ready(), true, "opening the chat with Zeca off shows a specialist");
-assert.equal(off.profile(), "custom-5", "the first one not archived");
+assert.equal(off.available(), true, "a specialist to talk to");
 const offPicker = off.element.querySelector("select");
-assert.deepEqual(offPicker.options.map(o => o.value), ["custom-5"], "the picker lists only specialists");
-assert.equal(await off.select(null), false, "Zeca's own chat stays off");
+assert.deepEqual(offPicker.options.map(o => o.value), ["zeca", "custom-5"], "Zeca, then the specialists not archived");
+assert.equal(await off.select("custom-5"), true);
 assert.equal(off.profile(), "custom-5");
-assert.match(render, /\.\.\.\(zecaShown\(\) \|\| recipients\.available\(\)\s*\? \[\s*tab\("chat", "chat", t\("Chat"\), \(\) => \{[^}]*openChat\(\);/, "the tab is there while a specialist is");
+assert.match(render, /tab\("chat", "chat", t\("Chat"\), \(\) => \{[^}]*openChat\(\);/, "Quick always has its Chat tab");
 
 // A file dropped on the island while this specialist is shown is its explicit attachment, sent
 // with its own command (the app checks it is an inbox copy, as for its paperclip).
@@ -314,4 +308,4 @@ assert.equal(sessionName(run), "Reviewer");
 assignSpecies([run, { ...run, id: "plain", specialist: null }]);
 assert.equal(speciesOf("claude:vults-specialist/custom-3"), dress(speciesSet("gypaetus"), "crown"), "the run wears its profile's look");
 assert.equal(speciesOf("claude:plain"), speciesSet("gypaetus"), "any other bird wears none");
-console.log("check-quick-specialist: Quick picks Zeca or a profile through the Nest's commands, keeps one owner, lets a card keep the island, dresses the run's bird, opens its chat from it, offers specialists with Zeca off, routes drops to the chat shown and keeps a draft through a hand-off");
+console.log("check-quick-specialist: Quick picks Zeca or a profile through the Nest's commands, keeps one owner, lets a card keep the island, dresses the run's bird, opens its chat from it, lists Zeca then the specialists, routes drops to the chat shown and keeps a draft through a hand-off");

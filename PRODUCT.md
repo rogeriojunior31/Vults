@@ -57,8 +57,8 @@ users recognize the product and understand its state without obscuring the task.
 
 ## Capabilities and Constraints
 
-- Zeca is optional. Independent dictation and agent monitoring must not require
-  users to enable him.
+- Zeca is always there. Independent dictation and agent monitoring must not depend
+  on his chat.
 - Local transcription and optional provider processing are separate choices.
   Interfaces must identify when audio or text can leave the computer, which
   provider is involved and which spending controls apply.

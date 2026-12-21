@@ -41,6 +41,15 @@ export function running(pick: ChatPick, models: ModelChoice[]): { model: ModelCh
   return { model, id: pick.model ?? model?.id ?? null, effort: pick.effort ?? model?.defaultEffort ?? null };
 }
 
+/** The efforts a pick can run at: the model's own, else (no model named) what its CLI takes by default. */
+export function effortsFor(p: ChatProvider, pick: ChatPick, all: ModelChoice[]): string[] {
+  const model = running(pick, all).model;
+  if (model) return model.efforts;
+  if (pick.model) return [];
+  return isCliEngine(p) && CLI_ENGINES[p].anyEffortByDefault ? Object.keys(EFFORTS)
+    : all.length ? Object.keys(EFFORTS).filter((e) => all.every((m) => m.efforts.includes(e))) : Object.keys(EFFORTS);
+}
+
 /** A model's provider when its label reads "provider/Name" (OpenCode's), else null. */
 const modelGroup = (label: string): string | null => /^[\w.-]+\/./.test(label) ? label.slice(0, label.indexOf("/")) : null;
 /** A model's label without its provider prefix. */
@@ -218,9 +227,7 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
       : query && !bchoices.length ? [el("p", { class: "picker-note", text: t("No model matches.") })] : []),
   );
   // Effort: only what the chosen model takes (all of them for Claude's default).
-  const bcurrent = breal.model;
-  const shared = all.length ? Object.keys(EFFORTS).filter((e) => all.every((m) => m.efforts.includes(e))) : Object.keys(EFFORTS);
-  const efforts = bcurrent ? bcurrent.efforts : bpick.model ? [] : isCliEngine(browsing) && CLI_ENGINES[browsing].anyEffortByDefault ? Object.keys(EFFORTS) : shared;
+  const efforts = effortsFor(browsing, bpick, all);
   const effortRow = efforts.length && browsing !== "api" ? el("div", { class: "picker-effort" },
     el("span", { class: "menu-label", text: t("Effort") }),
     el("div", { class: "picker-effort-options" },

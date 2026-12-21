@@ -19,7 +19,7 @@ export interface NestRoutinesApi {
   fullAccessApply(id: number, enable: boolean, fingerprint: string): Promise<void>;
   openConversation?: (profile: string, conversationId: number) => Promise<void>;
   openSettings?: () => void;
-  /** Back to the Specialists page; none where the view is a page of its own (Settings), which
+  /** Closes its dialog over the Chat; none where the view is a page of its own (Settings), which
    *  then draws its own title. */
   back?: () => void;
   onCount?: (count: number) => void;
@@ -265,8 +265,8 @@ export function createNestRoutines(api: NestRoutinesApi): {
 
     // Only where there is a page to go back to; in Settings the editor's own Cancel leads back.
     const backBtn = api.back ? el("button", {
-      class: "btn secondary",
-      text: editing ? t("Back to scheduled tasks") : t("Back to specialists"),
+      class: "btn secondary routines-back",
+      text: editing ? t("Back to scheduled tasks") : t("Close"),
       onclick: () => {
         if (editing) { editing = null; paint(); }
         else api.back?.();

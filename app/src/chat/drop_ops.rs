@@ -39,12 +39,9 @@ pub(crate) fn set_island_recipient(profile: Option<String>) {
 }
 
 /// Who takes a drop on the island now: a specialist shown there (its files are its own explicit
-/// attachments, as its paperclip's), Zeca on or off; or Zeca's chat, with him on.
-pub(crate) fn island_takes_drops(zeca: bool) -> Option<Option<String>> {
-    match ISLAND_RECIPIENT.lock().ok().and_then(|r| r.clone()) {
-        Some(profile) => Some(Some(profile)),
-        None => zeca.then_some(None),
-    }
+/// attachments, as its paperclip's), or else Zeca's chat (None).
+pub(crate) fn island_takes_drops() -> Option<String> {
+    ISLAND_RECIPIENT.lock().ok().and_then(|r| r.clone())
 }
 
 #[derive(serde::Serialize)]
@@ -54,12 +51,9 @@ pub(crate) struct Refused {
     pub(crate) reason: &'static str,
 }
 
-/// Files dropped on the island go to the chat it shows, Zeca's or a specialist's; with neither
-/// (Zeca off, no specialist shown) nothing is copied.
+/// Files dropped on the island go to the chat it shows, Zeca's or a specialist's.
 pub fn on_island_drop(app: &AppHandle, dropped: &[PathBuf]) {
-    if let Some(recipient) = island_takes_drops(crate::settings::zeca(app)) {
-        send_files(app, dropped, ISLAND, recipient);
-    }
+    send_files(app, dropped, ISLAND, island_takes_drops());
 }
 
 fn send_files(app: &AppHandle, dropped: &[PathBuf], to: &'static str, recipient: Option<String>) {
@@ -155,9 +149,6 @@ pub(crate) fn copy_dropped(paths: &[PathBuf], to: &'static str) -> Dropped {
 
 /// Something is being dragged over the island (true) or left it (false).
 pub fn on_drag(app: &AppHandle, over: bool) {
-    if island_takes_drops(crate::settings::zeca(app)).is_none() {
-        return;
-    }
     let _ = app.emit_to(ISLAND, "drag", over);
 }
 
