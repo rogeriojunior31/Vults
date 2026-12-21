@@ -1,4 +1,6 @@
 import type {
+  Addressed,
+  Addressee,
   AgentDefaults,
   AgentGithubGrant,
   AgentProfileState,
@@ -108,6 +110,9 @@ export interface ChatBackend {
   memory?: (text: string, folder: string | null, generation?: number) => Promise<MemorySaid | null>;
   /** `/continue` (W7): words for a stopped session in the folder, or null for any other text. */
   handoff?: (text: string, folder: string | null, generation?: number) => Promise<MemorySaid | null>;
+  /** `@Specialist` at the start of a message: who can be addressed, and the message sent to one. */
+  addressees?: () => Promise<Addressee[]>;
+  address?: (profile: string, text: string) => Promise<Addressed>;
   /** Who answers the chat's cards (ADR 0002); the app takes only less access from here. */
   setAccess?: (access: ChatAccess) => Promise<void>;
   /** Settings' Chat page, where more access is given. */
@@ -229,7 +234,7 @@ export type Message =
   /** `provider`: the engine that wrote it, kept when the conversation moves to another. */
   | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number; provider?: ChatProvider }
   /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
-  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string } }
+  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string }; /** A specialist's answer, by its name. */ from?: string }
   | Ask;
 
 /** Rows a markdown table shows in Quick before handing the rest to the Room. */

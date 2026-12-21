@@ -858,6 +858,21 @@ conversation controls wait for it to finish. If saving or switching fails, the d
 stay in place for retry. A delayed request cannot replace a conversation selected more recently in
 another window, change its profile identity or close a running turn's approval cards.
 
+### Ask a specialist from Zeca's chat
+
+Start a message in Zeca's chat with a specialist's name, as in `@Reviewer look at the rate limiter
+before I merge`. Typing `@` at the start of the message lists your specialists (any agent not
+archived) under **Ask a specialist**. The message then goes to that specialist instead of Zeca, in
+a new conversation of its own: its instructions, engine, model, project and permissions, and its
+cards in that conversation, as if you had sent it from its chat. No card asks first: you wrote the
+message yourself.
+
+While it works, Zeca's chat says so; then its answer shows there under its name, or why it could
+not answer. Zeca never reads that answer, and it is not kept in his conversation: the specialist's
+own conversation keeps the whole run. A specialist does one task at a time; files attached to the
+message stay in the composer for your next one. A name that is not a specialist's, or an `@` later
+in the message, sends the message to Zeca as usual.
+
 ### Zeca hands a task to a specialist
 
 A beta, off until you turn on **Zeca hands tasks to specialists** in **Settings → Labs**. It works

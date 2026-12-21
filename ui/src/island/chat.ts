@@ -34,7 +34,7 @@ import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode
 import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
-import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
+import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBanner } from "../chat/scheduled-mark";
@@ -45,7 +45,7 @@ import type { ScheduleOrigin } from "../contracts"; import { executorProvider, f
 import { VoiceInput, type Voice } from "../chat/voice-input";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
-  GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID, referenceError,
+  GITHUB_CONTROL_EFFECT, REFERENCE_ERRORS, RESUME_SAID, referenceError,
   type ActivityMessage, type Ask, type ChatBackend, type ChatPanelOptions,
   type Folder, type MemorySaid, type Message, type Refused, type ResumeView, type VoiceBackend,
 } from "../chat/types";
@@ -443,7 +443,7 @@ export class ChatPanel {
       hasMenuOpen: () => this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen,
       closeMenus: () => this.closeMenus(),
       fetchSkills: this.backend.skills ? folder => this.backend.skills!(folder) : undefined,
-      fetchPaths: this.backend.paths ? (folder, query) => this.backend.paths!(folder, query) : undefined,
+      fetchPaths: this.backend.paths ? (folder, query) => this.backend.paths!(folder, query) : undefined, fetchAddressees: this.opts.specialist ? undefined : this.backend.addressees,
       onNewCommand: () => this.ask("new"),
       onDraftEdited: () => { this.grow(); this.paintSend(); this.keepDraft(); },
     });
@@ -1547,6 +1547,11 @@ export class ChatPanel {
     }, 80);
   }
 
+  private saidHost(): SaidHost {
+    return { input: this.input, messages: () => this.messages, source: () => this.sourceVersion, keepDraft: () => this.keepDraft(),
+      shown: () => { this.announceReply(); this.paint(); this.toEnd(); }, error: message => this.receive({ kind: "error", message }) };
+  }
+
   private announceReply(): void {
     let start = this.messages.length - 1;
     while (start >= 0 && this.messages[start].who !== "you") start--;
@@ -2070,36 +2075,15 @@ export class ChatPanel {
     const source = this.sourceVersion;
     const generation = this.generation;
     const folder = this.folder;
-    // The user's own words for memory or continuation, kept by the app: never a turn, never sent to
-    // a model. With files attached the command takes only the text, and the files wait for the next
-    // message; where nothing keeps commands (the lab), nothing is sent.
+    // The user's own words for memory, continuation or a specialist, answered by the app: never a
+    // turn of Zeca's. Where nothing keeps commands (the lab), nothing is sent.
     const memory = /^\/(remember|forget)(\s|$)/.test(text);
-    const handoff = /^\/continue(\s|$)/.test(text);
-    if (!this.opts.specialist && (memory || handoff)) {
+    if (!this.opts.specialist && (memory || /^\/continue(\s|$)/.test(text))) {
       const command = memory ? this.backend.memory : this.backend.handoff;
-      if (!command) return;
-      let answer: MemorySaid | null;
-      try {
-        answer = await command(text, folder, generation);
-      } catch (e) {
-        if (source === this.sourceVersion) this.receive({ kind: "error", message: String(e) });
-        return;
-      }
-      if (source !== this.sourceVersion) return;
-      if (answer) {
-        if (this.input.value.trim() === text) {
-          this.input.value = "";
-          this.keepDraft();
-        }
-        this.messages.push({ who: "you", at: Date.now(), text, files: [] });
-        const said = MEMORY_SAID.has(answer.said) ? t(answer.said) : answer.said;
-        this.messages.push({ who: "zeca", text: answer.detail ? `${said}\n${answer.detail}` : said });
-        this.announceReply();
-        this.paint();
-        this.toEnd();
-        return;
-      }
+      if (!command || await sayCommand(this.saidHost(), text, () => command(text, folder, generation))) return;
     }
+    const { addressees, address } = this.backend;
+    if (!this.opts.specialist && addressees && address && await sayToSpecialist(this.saidHost(), text, addressees, address)) return;
     const mentions = this.mentions.filter(m => text.includes(m.token));
     const wasStarted = this.started;
     const sentMessage: Message = { who: "you", at: Date.now(), text, files, mentions };
@@ -2453,6 +2437,7 @@ export class ChatPanel {
       back.setAttribute("aria-label", t("Open {title}", { title: back.textContent ?? title }));
       return el("p", { class: "msg note note-link" }, el("span", { text: m.text }), back);
     }
+    if (m.who === "note" && m.from) return addressedNode(m.from, m.text, this.opts.render ?? renderFull, replyCopyButton(m.text));
     if (m.who === "note") return el("p", { class: "msg note", text: m.text });
     if (m.who === "you") {
       const tools = el("div", { class: "msg-tools" });

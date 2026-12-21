@@ -4460,4 +4460,11 @@ export default {
   "Could not delete this specialist.": "无法删除此专家。",
   "Archived, read only": "已归档，只读",
   "Archived ({count})": "已归档（{count}）",
+  "Write what to ask {name} after its name.": "在 {name} 的名字后面写下要问它的内容。",
+  "{name} is working on it. Its own conversation keeps the whole run.": "{name} 正在处理。它自己的对话保存完整的运行过程。",
+  "{name} was stopped before it answered.": "{name} 在回答前被停止了。",
+  "{name} could not answer: {error}": "{name} 无法回答：{error}",
+  "{name} answered": "{name} 的回答",
+  "Specialist": "专家",
+  "Ask a specialist": "询问专家",
 } satisfies Record<string, string>;

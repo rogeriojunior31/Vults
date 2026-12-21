@@ -167,8 +167,7 @@ pub fn serve_mcp_if_asked() -> bool {
 }
 
 pub fn run() {
-    // Filled in setup, past the single-instance check: a second launch must not move folders or
-    // write the log of the one already running. Held here so the log flushes when the app quits.
+    // Filled past the single-instance check (a second launch leaves the running one's log); flushes on quit.
     let log_guard = std::sync::Arc::new(std::sync::Mutex::new(None));
     let first = log_guard.clone();
     let context = tauri::generate_context!();
@@ -320,6 +319,8 @@ pub fn run() {
                     records::nest_traces,
                     records::nest_usage,
                     handoff::continue_command,
+                    handoff::specialist_addressees,
+                    handoff::specialist_address,
                     policies::policies_list,
                     policies::policy_preview,
                     policies::policy_accept,
@@ -537,8 +538,7 @@ pub fn run() {
                 && !SURFACES.contains(&win.label())
             {
                 away(win.app_handle());
-                // Back from minimized (Wayland says no state for it): the Nest is in sight again,
-                // and the island steps aside (ADR 0006).
+                // Back from minimized (Wayland says no state): the Nest is in sight, the island steps aside.
                 if win.label() == NEST_WINDOW {
                     use tauri::Emitter;
                     let _ = win.app_handle().emit_to(ISLAND, "nest-open", true);

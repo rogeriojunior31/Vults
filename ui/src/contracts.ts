@@ -227,6 +227,12 @@ export type ResumeView = { conversation: number; at: number | null; waiting: boo
 export type ActorId = { kind: "zeca" } | { kind: "specialist"; profile: string };
 
 export type ChatAnswer = "allow" | "deny" | "always" | "accept-edits";
+/** A specialist a message in Zeca's chat can start with (`@Reviewer …`), and how its run ended. */
+export type Addressee = { id: string; title: string; about: string };
+export type Addressed =
+  | { kind: "answered"; text: string; conversation: number | null }
+  | { kind: "stopped"; conversation: number | null }
+  | { kind: "failed"; message: string; conversation: number | null };
 export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
 export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[]; plan_mode?: boolean };
 export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; plan_mode?: boolean; queued?: ChatQueued[] };

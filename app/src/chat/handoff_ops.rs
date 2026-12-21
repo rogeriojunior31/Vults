@@ -71,6 +71,15 @@ pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Re
     hand_off(app, profile, task, None, None).await.map(|(run, _)| run)
 }
 
+/// A message the user started with `@Specialist` in Zeca's chat: a hand-off of their own words.
+pub(crate) async fn address(
+    app: &AppHandle,
+    profile: &str,
+    text: String,
+) -> Result<(Delegated, Option<i64>), String> {
+    hand_off(app, profile, text, None, None).await
+}
+
 /// What a scheduled task's run is given (S6): its access on the task, its card deadline, a
 /// flag the run sets when a card waited past it, optional vulture override, and optional
 /// conversation to continue.

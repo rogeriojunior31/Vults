@@ -1,5 +1,7 @@
 //! `/continue` in the chat: words for a watched session that has
 //! stopped, resumed here (`continuation::continue_session`). Typed by the user, sent to no model of Zeca's.
+//! `@Specialist` at the start of a message in Zeca's chat: the user's own words go to that
+//! specialist, in a new conversation of its own, and its answer back to the window, never to Zeca.
 
 use std::path::PathBuf;
 
@@ -60,4 +62,100 @@ pub async fn continue_command(
     Ok(Some(said(
         crate::continuation::continue_session(app.clone(), cwd.to_string_lossy().into_owned(), words).await,
     )))
+}
+
+/// A specialist a message in Zeca's chat can start with: every one not archived.
+#[derive(Serialize)]
+pub struct Addressee {
+    id: String,
+    title: String,
+    about: String,
+}
+
+#[tauri::command]
+pub async fn specialist_addressees(window: tauri::Webview) -> Result<Vec<Addressee>, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("only the chat can do this".into());
+    }
+    let all = crate::chat::delegates().await;
+    Ok(all
+        .into_iter()
+        .map(|(id, title, about)| Addressee { id, title, about })
+        .collect())
+}
+
+/// How a message the user addressed to a specialist ended, and the conversation that keeps it.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Addressed {
+    Answered {
+        text: String,
+        conversation: Option<i64>,
+    },
+    Stopped {
+        conversation: Option<i64>,
+    },
+    Failed {
+        message: String,
+        conversation: Option<i64>,
+    },
+}
+
+impl Addressed {
+    fn of(run: crate::delegate::Delegated, conversation: Option<i64>) -> Self {
+        use crate::delegate::Delegated;
+        match run {
+            Delegated::Answered(text) => Self::Answered { text, conversation },
+            Delegated::Stopped => Self::Stopped { conversation },
+            Delegated::Failed(message) => Self::Failed {
+                message,
+                conversation,
+            },
+        }
+    }
+}
+
+/// The user's own words, so no card: sending them is the click, as in the specialist's own chat.
+/// The run is a hand-off as Zeca's `specialist_ask` (its profile, engine, access and cards).
+#[tauri::command]
+pub async fn specialist_address(
+    app: AppHandle,
+    window: tauri::Webview,
+    profile: String,
+    text: String,
+) -> Result<Addressed, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("only the chat can do this".into());
+    }
+    let task = text.trim();
+    if task.is_empty() || task.chars().count() > crate::delegate::TASK {
+        return Err("A message for a specialist holds 1 to 8000 characters.".into());
+    }
+    let (run, conversation) = crate::chat::address(&app, &profile, task.to_owned()).await?;
+    Ok(Addressed::of(run, conversation))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::delegate::Delegated;
+
+    #[test]
+    fn an_addressed_run_says_how_it_ended_and_where_it_is_kept() {
+        let answered = Addressed::of(Delegated::Answered("Looks good.".into()), Some(7));
+        assert_eq!(
+            serde_json::to_value(answered).unwrap(),
+            serde_json::json!({ "kind": "answered", "text": "Looks good.", "conversation": 7 })
+        );
+        let stopped = Addressed::of(Delegated::Stopped, None);
+        assert_eq!(
+            serde_json::to_value(stopped).unwrap(),
+            serde_json::json!({ "kind": "stopped", "conversation": null })
+        );
+        let failed = Addressed::of(Delegated::Failed("No engine.".into()), Some(3));
+        assert_eq!(
+            serde_json::to_value(failed).unwrap(),
+            serde_json::json!({ "kind": "failed", "message": "No engine.", "conversation": 3 })
+        );
+    }
 }

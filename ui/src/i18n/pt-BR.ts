@@ -4460,4 +4460,11 @@ export default {
   "Could not delete this specialist.": "Não foi possível excluir este especialista.",
   "Archived, read only": "Arquivado, só leitura",
   "Archived ({count})": "Arquivados ({count})",
+  "Write what to ask {name} after its name.": "Escreva o que pedir a {name} depois do nome dele.",
+  "{name} is working on it. Its own conversation keeps the whole run.": "{name} está trabalhando nisso. A conversa dele guarda a execução inteira.",
+  "{name} was stopped before it answered.": "{name} foi parado antes de responder.",
+  "{name} could not answer: {error}": "{name} não conseguiu responder: {error}",
+  "{name} answered": "{name} respondeu",
+  "Specialist": "Especialista",
+  "Ask a specialist": "Pedir a um especialista",
 } satisfies Record<string, string>;

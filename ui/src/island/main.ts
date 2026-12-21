@@ -99,6 +99,7 @@ const island = createIsland(document.getElementById("island")!, {
     openFlock: () => void changeView(() => Bridge.openNest("flock")),
     memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
     handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
+    addressees: Bridge.specialistAddressees, address: Bridge.specialistAddress,
     pick: (folder) => Bridge.chatPick(folder),
     setPick: (folder, provider, pick) => Bridge.setChatPick(folder, provider, pick),
     projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),

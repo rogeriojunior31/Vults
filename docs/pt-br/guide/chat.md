@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: e2e7a44cf96a -->
+<!-- source: 03a605da51f6 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -927,6 +927,23 @@ os controles de conversa aguardam a conclusão. Se salvar ou trocar falhar, o ra
 permanecem para tentar novamente. Um pedido atrasado não pode substituir uma conversa selecionada
 mais recentemente em outra janela, mudar a identidade do perfil ou encerrar os cards de aprovação
 de um turno em andamento.
+
+<a id="ask-a-specialist-from-zecas-chat"></a>
+
+### Pedir a um especialista pelo chat do Zeca
+
+Comece uma mensagem no chat do Zeca com o nome de um especialista, como em `@Reviewer look at the
+rate limiter before I merge`. Digitar `@` no início da mensagem lista seus especialistas
+(qualquer agente não arquivado) em **Pedir a um especialista**. A mensagem vai então para esse
+especialista em vez do Zeca, numa conversa nova dele: as instruções, a engine, o modelo, o projeto
+e as permissões dele, e os cards dele nessa conversa, como se você a tivesse enviado do chat dele.
+Nenhum card pergunta antes: foi você quem escreveu a mensagem.
+
+Enquanto ele trabalha, o chat do Zeca avisa; depois a resposta aparece ali sob o nome dele, ou o
+motivo de não ter respondido. O Zeca nunca lê essa resposta, e ela não fica na conversa dele: a
+conversa do próprio especialista guarda a execução inteira. Um especialista faz uma tarefa por vez;
+arquivos anexados à mensagem ficam no campo de texto para a próxima. Um nome que não é de um
+especialista, ou um `@` mais adiante na mensagem, manda a mensagem para o Zeca como sempre.
 
 <a id="zeca-hands-a-task-to-a-specialist"></a>
 
