@@ -159,6 +159,8 @@ export interface ChatPanelOptions {
     providers?: AgentProvider[];
     species: string;
     look: string;
+    /** A template's task, offered in its empty chat. */
+    sample?: string;
   };
   /** Initial work log visibility mode (defaults to `"all"`). */
   workLog?: ChatWorkLog;

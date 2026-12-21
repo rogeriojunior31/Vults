@@ -406,6 +406,8 @@ export default {
   "When concluding: mark what is confirmed, what is inferred and what is unknown.": "Ao concluir: marque o que está confirmado, o que é dedução e o que é desconhecido.",
   "When reporting research: lead with the answer, then the evidence, then the open questions.": "Ao relatar uma pesquisa: comece pela resposta, depois as evidências, depois as perguntas em aberto.",
   "Introduce yourself in a few lines: what you do, how you work, and which pinned skills you follow and when.": "Apresente-se em poucas linhas: o que você faz, como trabalha e quais skills fixadas você segue e quando.",
+  "Try a sample task": "Testar uma tarefa de exemplo",
+  "Ask it to introduce itself": "Pedir para ele se apresentar",
   "Try it": "Testar",
   "Yours": "Sua",
   "Kept copy": "Cópia mantida",

@@ -617,7 +617,7 @@ export function createNest(
         const existing = profilePanels.get(selectedProfile.id);
         if (existing) next = existing;
         else {
-          const identity = { github:selectedProfile.github, snapshots:selectedProfile.connector_snapshots, name: selectedProfile.title, builtIn: selectedProfile.built_in, revision: selectedProfile.revision, latestRevision: selectedProfile.revision, state: selectedProfile.state, providers: selectedProfile.providers, species: selectedProfile.species, look: selectedProfile.look };
+          const identity = { github:selectedProfile.github, snapshots:selectedProfile.connector_snapshots, name: selectedProfile.title, builtIn: selectedProfile.built_in, revision: selectedProfile.revision, latestRevision: selectedProfile.revision, state: selectedProfile.state, providers: selectedProfile.providers, species: selectedProfile.species, look: selectedProfile.look, sample: selectedProfile.sample };
           let panel: ChatPanel | undefined;
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };

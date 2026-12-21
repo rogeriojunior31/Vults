@@ -5,7 +5,7 @@
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
-import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines";
+import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines"; import { NAME_BY_ID } from "../agents"; import { specialistDraft, specialistOffer, TRY_ID } from "../chat/specialist-offer";
 import { chatCaps } from "../capabilities.gen";
 import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
@@ -791,7 +791,7 @@ export class ChatPanel {
     return !!this.opts.specialist.state?.archived || this.specialistChoiceSaving || (!this.started && defaults.executor === "api" && !!this.folder);
   }
 
-  private specialistEngineLabel = (p: ChatProvider = this.provider): string => t("{engine} · isolated", { engine: p === "acp:antigravity" ? "Antigravity" : this.engineName(p) });
+  private specialistEngineLabel = (p: ChatProvider = this.provider): string => t("{engine} · isolated", { engine: this.engineName(p) });
   /** Who wrote a reply: its own engine when it was saved with one, the chat's otherwise. */
   private writer = (m?: Message): string => {
     const p = (m?.who === "zeca" && m.provider) || this.provider;
@@ -901,7 +901,7 @@ export class ChatPanel {
 
   /** The engine as the island's pill names it. */
   private engineName(p: ChatProvider): string {
-    if (p.startsWith("acp:")) return this.engines?.acp?.find((a) => a.id === p)?.title ?? p.slice(4);
+    if (p.startsWith("acp:")) return this.engines?.acp?.find((a) => a.id === p)?.title ?? NAME_BY_ID[p.slice(4)] ?? p.slice(4); // before they are read
     return p === "api" ? this.api.label : isCliEngine(p) ? CLI_ENGINES[p].name : p;
   }
 
@@ -939,7 +939,7 @@ export class ChatPanel {
   }
 
   private chooseSuggestion(id: string): void {
-    if (!this.enabled) return;
+    if (!this.enabled) return; if (this.opts.specialist) { if (id === TRY_ID) this.draft(specialistDraft(this.opts.specialist.sample)); return; }
     const offered = this.offers?.suggestions.find(q => q.id === id);
     if (!offered) {
       if (!this.offers && SUGGESTIONS.includes(id)) this.draft(t(id));
@@ -1052,7 +1052,7 @@ export class ChatPanel {
     this.paintSetupNotice();
     this.intro.hidden = this.compact && (this.messages.length > 0 || this.busy);
     this.syncEmptyPerch();
-    const questions = this.compact || this.opts.specialist ? [] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
+    const questions = this.compact ? [] : this.opts.specialist ? [specialistOffer(this.opts.specialist.sample)] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
     this.offerButtons(this.suggestions, questions.map(q => ({ id: q.id, text: q.text })), id => this.chooseSuggestion(id));
     const labels = { explain: t("Explain more simply"), next: t("What should I check next?"), flock: t("Open Flock") };
     // Only what fits the reply at hand, never the same three every time: simpler when it was long

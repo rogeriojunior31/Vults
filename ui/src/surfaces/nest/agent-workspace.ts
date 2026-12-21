@@ -2,7 +2,7 @@
 import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentSkill, LibrarySkill, SkillLibrary, AgentStateChange, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { t } from "../../i18n"; import { specialistDraft } from "../../chat/specialist-offer";
 import { SPECIES } from "../../character/flock";
 import { LOOK_GROUPS } from "../../character/looks";
 import { specialistSpriteSet } from "../../character/specialist";
@@ -510,8 +510,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     return form;
   };
   // A template brings its own task; the user's own specialist is asked to show how it would work.
-  const tryDraft = (agent: Example) => agent.sample ? t(agent.sample)
-    : t("Introduce yourself in a few lines: what you do, how you work, and which pinned skills you follow and when.");
+  const tryDraft = (agent: Example) => specialistDraft(agent.sample);
   const openSpecialistChat = (agent: Example, draft?: string) => {
     if (agent.archived) return;
     selected = agent.id;

@@ -406,6 +406,8 @@ export default {
   "When concluding: mark what is confirmed, what is inferred and what is unknown.": "下结论时：标明哪些已确认、哪些是推断、哪些未知。",
   "When reporting research: lead with the answer, then the evidence, then the open questions.": "汇报研究时：先给答案，再给证据，最后是待解决的问题。",
   "Introduce yourself in a few lines: what you do, how you work, and which pinned skills you follow and when.": "用几行话介绍你自己：你做什么、如何工作，以及你遵循哪些固定的技能、在什么时候使用。",
+  "Try a sample task": "试一个示例任务",
+  "Ask it to introduce itself": "请它自我介绍",
   "Try it": "试用",
   "Yours": "你的",
   "Kept copy": "保留的副本",

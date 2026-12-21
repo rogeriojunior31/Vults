@@ -103,7 +103,7 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     const identity: Identity = {
       github: profile.github, snapshots: profile.connector_snapshots, name: profile.title, builtIn: profile.built_in,
       revision: profile.revision, latestRevision: profile.revision, state: profile.state, providers: profile.providers,
-      species: profile.species, look: profile.look,
+      species: profile.species, look: profile.look, sample: profile.sample,
     };
     const adapter = specialistBackend(deps.api!, profile, identity);
     if (deps.setAccess) adapter.setAccess = async access => { await deps.setAccess!(profile.id, access); profile.access = access; };

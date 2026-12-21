@@ -101,7 +101,8 @@
     state: { version: 1, archived: false, defaults: { executor, model, effort: "high" } } });
   const profiles = [
     profile("developer", "Developer", "Builds features and fixes bugs in your repositories.", "aura", "headphones", "claude", "claude-opus-5-5"),
-    profile("reviewer", "Reviewer", "Reads a change before you merge it and says what to fix.", "melambrotus", "sunglasses", "codex", "gpt-5.5"),
+    { ...profile("reviewer", "Reviewer", "Reads a change before you merge it and says what to fix.", "melambrotus", "sunglasses", "codex", "gpt-5.5"),
+      sample: "Review the changes on this branch compared with main. List what must be fixed before merging, most severe first, with the file and line of each problem." },
     profile("researcher", "Researcher", "Looks things up on the web and in your docs, with sources.", "burrovianus", "bucket-hat", "claude", "claude-sonnet-5-5"),
   ];
   const usage = [
@@ -221,7 +222,13 @@
     chat_models: [{ id: "claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "medium", "high", "xhigh"], default: true, defaultEffort: "high" },
       { id: "claude-sonnet-5-5", label: "Sonnet 5.5", efforts: ["low", "medium", "high"] }],
     chat_pick: { claude: { model: "claude-opus-5-5", effort: "high" } },
-    conversation_current: conversation,
+    // Zeca's conversation, or a specialist's empty one with its own name and bird.
+    conversation_current: ({ actor } = {}) => {
+      if (actor?.kind !== "specialist") return conversation;
+      const p = profiles.find((x) => x.id === actor.profile) ?? profiles[0];
+      return { generation: 1, conversation: null, choice: null, draft: { text: "", files: [], folder: null, provider: null },
+        profileTitle: p.title, profileRevision: p.revision, profileSpecies: p.species, profileLook: p.look };
+    },
     conversation_list: conversations,
     chat_draft: { generation: 1, text: "", files: [], folder: "/home/me/work/api-server", provider: "claude" },
     shortcut_keys: { talk: "Ctrl+Alt+Space", dictate: "Ctrl+Alt+D", island: "Ctrl+Alt+V", chat: "Ctrl+Alt+C" },
