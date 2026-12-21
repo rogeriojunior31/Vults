@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: 8d6ca675ade1 -->
+<!-- source: 79817bb90546 -->
 
 Uma tarefa agendada é um prompt que o Zeca ou um dos seus especialistas roda num horário, sem
 janela aberta: uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução
@@ -12,8 +12,8 @@ tarefas agendadas têm a própria página, **Configurações → Tarefas agendad
 <a id="making-one"></a>
 ## Criando uma
 
-Abra **Configurações → Tarefas agendadas**, ou **Especialistas → Tarefas agendadas** na Sala (o botão
-com relógio ao lado de **Criar especialista**, no topo da lista, mostrando a contagem de tarefas), e
+Abra **Configurações → Tarefas agendadas**, ou, no **Chat** do Nest, o botão **Tarefas agendadas** no
+pé da coluna da esquerda (com a contagem de tarefas), que as abre numa janela por cima do Chat, e
 escolha **New scheduled task**. Sem nenhuma tarefa ainda, três modelos começam uma num clique
 (**Morning PR brief**, **Midday test check**, **End-of-day wrap-up**). O editor pergunta:
 

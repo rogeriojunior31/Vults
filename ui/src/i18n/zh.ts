@@ -4120,7 +4120,6 @@ export default {
   "Configuration checks passed. This specialist is ready to save and open in Chat.": "配置检查已通过。这位专家可以保存并在聊天中打开。",
   "Review the highlighted checks before saving.": "保存前请检查高亮项。",
   "Executor capabilities": "执行器能力",
-  "Open Specialists": "打开专家",
   "Leave this specialist without saving?": "不保存就离开此专家？",
   "Your changes to this specialist have not been saved. Save them before leaving, discard them, or continue editing.": "你对此专家的更改尚未保存。离开前请保存、放弃，或继续编辑。",
   "Continue editing": "继续编辑",

@@ -10,9 +10,9 @@ Scheduled tasks**.
 
 ## Making one
 
-Open **Settings → Scheduled tasks**, or **Specialists → Scheduled tasks** in the Room (the clock
-button beside **Create specialist** at the top of the list, showing the task count), and choose
-**New scheduled task**. With no task yet, three templates start one in a click (**Morning PR
+Open **Settings → Scheduled tasks**, or in the Nest's **Chat** the **Scheduled tasks** button at the
+bottom of the left column (with the task count), which opens them in a dialog over the Chat, and
+choose **New scheduled task**. With no task yet, three templates start one in a click (**Morning PR
 brief**, **Midday test check**, **End-of-day wrap-up**). The editor asks:
 
 1. **What**: the task's title, prompt, and an optional folder (empty uses the runner's own project).

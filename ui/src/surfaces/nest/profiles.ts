@@ -181,6 +181,8 @@ export function createProfiles(
     element,
     edit,
     manage,
+    /** Reads every profile again and tells the Chat, as opening the page did: a newer revision, access or state. */
+    async sync() { const rows = await load().catch(() => null); if (!rows) return; workspace?.update(rows); rows.forEach(profile => changed?.(profile)); },
     relabel() {
       routinesLabel.textContent = t("Scheduled tasks");
       workspace?.relabel();

@@ -4120,7 +4120,6 @@ export default {
   "Configuration checks passed. This specialist is ready to save and open in Chat.": "Las comprobaciones pasaron. Este especialista está listo para guardar y abrir en el Chat.",
   "Review the highlighted checks before saving.": "Revisa los puntos destacados antes de guardar.",
   "Executor capabilities": "Capacidades del ejecutor",
-  "Open Specialists": "Abrir Especialistas",
   "Leave this specialist without saving?": "¿Salir de este especialista sin guardar?",
   "Your changes to this specialist have not been saved. Save them before leaving, discard them, or continue editing.": "Tus cambios en este especialista no se han guardado. Guárdalos antes de salir, descártalos o sigue editando.",
   "Continue editing": "Seguir editando",

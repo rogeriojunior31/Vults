@@ -16,11 +16,10 @@ import { icon as islandIcon, type IconName } from "../../island/icons";
 const icon = (name: IconName, size: number) => islandIcon(name, size, 1.6);
 import { sizeMenu } from "../../sizes";
 
-export type NestTab = "flock" | "chat" | "specialists" | "activity" | "connections" | "dictation";
-// Specialists is its own place: the Flock watches sessions, this tab manages who you talk to.
+export type NestTab = "flock" | "chat" | "activity" | "connections" | "dictation";
+// Specialists live in the Chat: its roster lists them, its side panel manages the one open.
 export const NEST_TABS: NestTab[] = [
   "flock",
-  "specialists",
   "chat",
   "dictation",
   "connections",
@@ -30,7 +29,6 @@ export const NEST_TABS: NestTab[] = [
 const TAB_ICONS: Record<NestTab | "settings", IconName> = {
   flock: "birds",
   chat: "messages",
-  specialists: "specialist",
   activity: "pulse",
   connections: "plugZap",
   dictation: "voice",
@@ -200,7 +198,6 @@ export function createNestHead(on: NestHeadActions): NestHead {
     const words: Record<NestTab, string> = {
       flock: t("Flock"),
       chat: t("Chat"),
-      specialists: t("Specialists"),
       activity: t("Activity"),
       connections: t("Connections"),
       dictation: t("Dictation"),

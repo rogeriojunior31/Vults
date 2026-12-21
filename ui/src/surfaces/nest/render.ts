@@ -277,7 +277,7 @@ export function createNest(
   const flock = createFlock({
     ...backend.flock,
     // A specialist's bird opens its chat here, the Nest's (S8).
-    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); }, openProfile: (s) => { if (s.specialist) { profiles.closeRoutines(); profiles.select(s.specialist.profile); show("specialists"); } },
+    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); }, openProfile: (s) => { if (s.specialist) manageProfile(s.specialist.profile); },
     setup: () => backend.settings("agents"),
     // Ask Zeca about a session: the Chat, with the question ready to finish or send.
     ask: (s) => {
@@ -590,6 +590,8 @@ export function createNest(
   arrangeChatHeader();
 
   /** A specialist's chat from its bird or tag: its profile read first if it was not yet. */
+  /** A specialist's settings: its chat, with the side panel open on Settings. */
+  function manageProfile(id: string): void { void profiles.sync().then(() => openProfileChat(id)).then(() => { if (activeProfile?.id !== id) return; show("chat"); profilePanel.show(activeProfile, "settings"); setMemory(true); }); }
   async function openProfileChat(id: string): Promise<void> {
     if (!recipientProfiles.has(id)) await loadRecipients();
     const profile = recipientProfiles.get(id);
@@ -630,7 +632,7 @@ export function createNest(
           let panel: ChatPanel | undefined;
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
-          adapter.openSettings = () => { profiles.select(selectedProfile.id); show("specialists"); };
+          adapter.openSettings = () => manageProfile(selectedProfile.id);
           panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, ...replyLinks, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => profiles.openRoutines(taskId) });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
@@ -760,7 +762,6 @@ export function createNest(
   );
 
   // True while the Specialists tab shows: the Flock's live keys and need strip read it.
-  let profilesShown = false;
   const profiles = createProfiles(() => backend.profiles?.() ?? Promise.reject(), backend.profileSave, backend.profileAccess, async (profile, draft) => {
     if (!await selectRecipient(profile)) throw new Error(recipientError.textContent ?? t("Could not load {name}.", { name: t("Chat") })); if (draft) chat.draft(draft);
   }, profile => {
@@ -775,13 +776,12 @@ export function createNest(
   }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
     ...backend.routines, openSettings: () => backend.settings("tasks"),
     openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
-  } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete);
+  } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete); profiles.routinesChanged(); // no page of its own reads the count now
   const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), dress: next => backend.dressZeca(next), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
     chat: chatPane,
-    specialists: el("div", { class: "nest-pane nest-specialists-pane" }, profiles.element),
     activity: activityPane,
     dictation: el("div", { class: "nest-pane nest-dictation-pane" }, dictationArea.element),
     connections: el("div", { class: "nest-pane nest-connections-pane" }, connections.element),
@@ -822,7 +822,7 @@ export function createNest(
   let sub: Sub = "week";
   const currentPlace = () => tab === "activity" ? sub : tab === "dictation" ? `dictation-${dictationArea.current()}` : tab;
   /** Unsaved work in the tab shown asks first: a meeting's text, a specialist's draft. */
-  const guardLeave = (proceed: () => void) => tab === "dictation" ? dictationArea.beforeLeave(proceed) : tab === "specialists" ? profiles.beforeLeave(proceed) : proceed();
+  const guardLeave = (proceed: () => void) => tab === "dictation" ? dictationArea.beforeLeave(proceed) : proceed();
   const portraitSpace = window.matchMedia("(min-height: 561px)");
   const portraitNarrow = window.matchMedia("(max-width: 600px)");
   function paintPortrait(): void {
@@ -883,12 +883,10 @@ export function createNest(
     if (!confirmed && tab !== id) { guardLeave(() => show(id, true)); return; }
     if (id === "chat" && !zecaOn && !activeProfile) id = "flock";
     tab = id;
-    profilesShown = id === "specialists";
     if (id !== "chat") closeChatOptions(false);
     if (id !== "activity") rememberPlace();
     for (const k of TABS) panes[k].hidden = k !== id;
     head.set(id);
-    profiles.visible(profilesShown);
     paintNeeds();
     // The habitat draws only while it is in sight.
     flock.setActive(id === "flock" && !document.hidden && !last?.locked);
@@ -1062,7 +1060,8 @@ export function createNest(
     // Saved before Specialists had its tab, a place under the Flock opens there.
     if (id === "flock-routines") { profiles.openRoutines(); return; }
     if (id.startsWith("flock-routine:")) { const tid = Number(id.slice(14)); if (Number.isInteger(tid) && tid > 0) profiles.openRoutines(tid); else profiles.openRoutines(); return; }
-    if (id === "flock-profiles" || id === "specialists") { profiles.closeRoutines(); show("specialists"); return; }
+    // Specialists had a tab of their own; they live in the Chat now.
+    if (id === "flock-profiles" || id === "specialists") { profiles.closeRoutines(); show("chat"); if (activeProfile) manageProfile(activeProfile.id); return; }
     if (id === "memory") {
       if (zecaOn) { void selectRecipient(null).then(() => setMemory(true)); }
       return;

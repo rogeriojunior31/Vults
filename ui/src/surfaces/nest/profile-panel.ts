@@ -56,7 +56,7 @@ function executor(p: AgentProfile): { brand: string; text: string } {
 }
 
 /** The specialist's tabs and pages, inside the side panel (render.ts shows it in place of Zeca's). */
-export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElement; show: (profile: AgentProfile | null) => void; refresh: () => void; relabel: () => void } {
+export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElement; show: (profile: AgentProfile | null, at?: Tab) => void; refresh: () => void; relabel: () => void } {
   // The side panel's own workspace frame: its tab row lines up with the panel's buttons.
   const element = el("div", { class: "workspace profile-panel" });
   element.hidden = true;
@@ -207,7 +207,7 @@ export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElem
 
   return {
     element,
-    show(next) { if (next?.id !== profile?.id) tab = "work"; profile = next; element.hidden = !next; paint(); },
+    show(next, at) { if (at) tab = at; else if (next?.id !== profile?.id) tab = "work"; profile = next; element.hidden = !next; paint(); },
     // The app's view arrives often: repaint only when what the panel says changed, so an open
     // menu or a pressed button is never swapped from under the pointer.
     refresh: () => {

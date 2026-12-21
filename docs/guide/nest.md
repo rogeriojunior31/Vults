@@ -64,17 +64,17 @@ bar's controls and the footer reachable.
 When there is room, the header counts the flock (*4 sessions*; who needs you is the **Flock** tab's badge) and holds the song your player is playing
 (with Now playing on; previous, play/pause and next beside it), the moon while do not disturb lasts
 (a click ends it), the search (the palette, as **Ctrl+K**) and the presentation menu: it names the
-size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds six tabs in this order: **Flock**, **Specialists**, **Chat**, **Dictation**,
+size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds five tabs in this order: **Flock**, **Chat**, **Dictation**,
 **Connections** and **Activity**. They show their icons, the number that needs you on **Flock** and the connectors' rows on **Connections**, and
 **Settings** at the right, which opens Settings as a dialog over the Nest: the Nest dims and stays
 as it was under it, and the close button, **Esc** or a click on the dimmed Nest brings you back to
-it (**Alt+1** to **6** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
+it (**Alt+1** to **5** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
 failed); a click opens **Flock** with it in front (a card that waits comes first there), where you
 answer it. Settings stays a page of its own, in its own window: it is the only one that changes an
 agent's config, a key, a policy or a phone, and it never shows an agent's text. The menu keeps
 the tab you are on: **Room** is the window, **Full** the whole screen (**Esc** goes
 back to Room), **Quick** closes the Nest and opens the island, **Mini** closes it and leaves the
-pill. **Alt+1** to **Alt+6** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, the pencil (**Zeca's look**) opens his page in
+pill. **Alt+1** to **Alt+5** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, the pencil (**Zeca's look**) opens his page in
 Settings, **Open terminal** brings up the terminal of the session in front, and **Back to the
 island** brings the island up.
 
@@ -96,25 +96,30 @@ its unsaved text and selection during an unrelated update.
 
 ## Agent profiles
 
-Open the **Specialists** tab to inspect the built-in Developer, Reviewer and Researcher profiles.
-It is a list and its detail, like the Flock: the list at the left, the one you pick at the right.
-Zeca is the list's first row; pick him to turn him on or off, or open his chat, his look, his
-memory or his page in Settings. Your specialists follow, then the templates, those waiting for you
-first, then those at work, each with its state in words; **Archived** unfolds the archived ones.
+Specialists live in the **Chat** tab. Its left column lists Zeca first, then the built-in Developer,
+Reviewer and Researcher templates and your own specialists, each with its state in words, and each
+bird's conversations under it. **Archived (n)**, below them, unfolds the archived ones, dimmed and
+read only. Search filters birds and conversations, and ↑/↓ move through them. **+** beside
+**Specialists** opens **Create specialist**, and **Scheduled tasks**, at the bottom, opens them in a
+dialog over the Chat.
 
-![The Specialists tab: Zeca first, your specialists, then the Developer, Reviewer and Researcher templates; the Developer's detail with its instructions, live activity and pinned skills](../assets/nest-specialists.png)
-
-Search filters the list, and ↑/↓ move through it. In a narrow window the detail sits below the list.
-Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
-**Save and leave**, **Discard and leave** or **Continue editing**.
-A run that failed reads **Failed**, never **Done today**. **More** holds **Preview prompt**,
-**Export** and, for your own specialists, **Archive specialist** and **Delete specialist**.
+Choose a bird to talk to it. **Side panel**, at the top right, shows that bird's pages: Zeca's memory,
+changes, files and project, or a specialist's **Work** and **Settings**. **Work** says what it does
+now (**Open the Flock** shows its session), what it did today (a run that failed reads **Failed**,
+never **Done today**) and its scheduled tasks (**Show all** opens the dialog). **Settings** shows its
+model, access, instructions, skills and, for the Developer and Reviewer, its GitHub, GitLab and Gitea
+access: a repository and **Enable** or **Disable**. Below them sit **Edit specialist**, **Preview
+prompt**, **Export**, **Create a copy** for a template and, for your own specialists, **Archive
+specialist** (or **Unarchive**) and **Delete specialist**.
 Archiving hides one and keeps what it did; deleting asks first, then takes it for good with its
 conversations, its scheduled tasks and the connector access you gave it (never while it works or
 waits on a card). **Check configuration** in the editor checks the draft before you save it. The editor's
 tone, length and language chips write one `Style:` line at the end of the instructions, in English
 for the model, and show your choice again when you reopen it.
-Choose a row to read its instructions and explicit revision. **Create specialist**, above the list, opens a dedicated
+**Create specialist**, **Edit specialist** and **Create a copy** open the editor in a dialog over the
+Chat, with a live preview of the bird and its sections beside it in a wide window. Leaving it with
+unsaved changes (**Close**, **Esc**) asks first: **Save and leave**, **Discard and leave** or
+**Continue editing**. Saving closes it and opens that specialist in the Chat. **Create specialist** opens a
 blank editor: enter your own name and instructions without choosing or copying a preset.
 **Create a copy** remains available on built-in profiles and fills the same editor with that
 profile's instructions and appearance. The editor puts name and instructions first, with appearance
@@ -125,8 +130,8 @@ specialist, and a template's **Conversation defaults**, show the access and save
 Built-in profiles remain unchanged: a template's instructions, skills and look stay as they are, and
 **Create a copy** is how you change them, while its access, engine and connections are yours to set.
 The space the instructions and pinned skills take reads as a percentage. A specialist at work shows
-**Show in Flock** under **Live activity**, and its session card in the Flock offers **Specialist
-profile**, back to this tab.
+**Open the Flock** under **Work**, and its session card in the Flock offers **Specialist profile**,
+which opens its **Settings** in the Chat.
 In **Appearance**, choose a **Species** and an **Accessory**; the preview uses the same sprites as
 the flock. Accessories are fixed choices, including **None**, without seasonal changes.
 The card shows the saved appearance after saving. In **Pinned skills**, choose from the built-in
@@ -135,8 +140,8 @@ revision. A skill from your library (yours or a pack's) lives in one place, a fo
 Vults' data, and a specialist uses it from there: on this computer Claude Code reaches it through a
 link (a symbolic link, or on Windows a junction), so editing your skill or updating its pack
 reaches every specialist that pinned it, in its next turn. A profile also saves a copy, which it
-keeps using if the skill leaves the library. Pinned skills do not enable tools. **Read full skill**, on each skill's row
-and in a specialist's **Skills** tab, opens the skill in a dialog to read before you pin it: when to
+keeps using if the skill leaves the library. Pinned skills do not enable tools. **Read full skill**, on each skill's row,
+opens the skill in a dialog to read before you pin it: when to
 use it, where it comes from (built in, yours, a pack's, a kept copy), its text formatted or as plain
 text, the reference documents a pack's skill brings as tabs beside it, and **Copy**. Under
 **Engine**, the engine is a choice of cards, each with its maker's logo (Claude Code, Codex,
@@ -149,9 +154,7 @@ a failure path, walks the risky paths and orders its findings by severity; **Res
 primary sources, separates facts from guesses and leads with the answer. Each skill is a short
 document of steps and a definition of done, pinned to the template that uses it and kept by
 **Create a copy**. A skill's row says when to use it; its full text is what the model reads, in
-English, as written. **Try it**, beside **Open specialist chat**, opens the chat with a sample task in
-the box (your own specialists get a request to introduce themselves and their skills); nothing is
-sent until you send it, so pick the project folder first.
+English, as written.
 
 You can write your own skills too. In the editor's **Pinned skills**, **New skill** asks for a title,
 a name (lowercase letters, digits and dashes, fixed once saved), when to use it and its text, up to
@@ -182,14 +185,9 @@ until **Apply update** (**Cancel** leaves the pack as it was). **Remove** takes 
 keeps its copy. Reference documents load only where skills load on demand (Claude Code on this
 computer); elsewhere the brief names them.
 
-The profile catalog keeps the birds in a compact list beside the selected profile. Its animated
-bird greets you on click and follows your appearance choices in the editor; hidden pages stop
-animation, and reduced motion keeps it still. **Open specialist chat** and **Create a copy** sit
-beside the selected bird, with its access choice below. Expand
-**Instructions**, **Pinned skills** or **Source** for the complete retained content and execution scope.
-Opening waits for an access save to finish, and a failed opening stays visible with a retryable action.
-Choose **Open specialist chat** to start or resume that profile in the existing **Chat** tab.
-The recipient selector switches between Zeca and profiles, using the same composer, transcript,
+The editor's animated bird greets you on click and follows your appearance choices; hidden pages
+stop animation, and reduced motion keeps it still.
+The Chat's left column switches between Zeca and profiles, using the same composer, transcript,
 history sidebar and approval cards while retaining each recipient's draft and conversation. The
 animated perch and reply signatures show the species and accessory pinned to that conversation,
 including when Zeca is off. Changing the profile affects new conversations; an older conversation
@@ -202,8 +200,8 @@ While a specialist's turn runs, its profile's bird is on the wire, one for the r
 ends it shows done for a few seconds and leaves, or stays failed until you open its chat or dismiss
 it. Clicking it opens that specialist's chat here; the Chat page of this guide says more.
 
-Each profile has its own access level, chosen in its editor (**Change access and engine** in its
-**Access & engine** tab, which shows the current one): **Asks first** is the default, **Your
+Each profile has its own access level, chosen in its editor (**Edit specialist**; its **Settings**
+in the side panel show the current one): **Asks first** is the default, **Your
 policies** applies the policies you accepted, and **Full access** answers what those policies leave
 open. Policy denies block the call. Destructive commands, policy asks and actions after reading outside
 content still show an approval card. Choose any access level directly in the Chat picker or the profile; opening Settings is not required.
@@ -215,12 +213,11 @@ Custom profiles live in the local database, independently of conversation histor
 retains earlier revisions. A stale editor is rejected instead of overwriting newer changes;
 cancel and reopen to read the latest revision. Failed saves preserve your draft. Drafts also
 survive navigation within the current window, but are not saved across an app restart.
-The catalog and specialist Chat work with Zeca off and do not access his private memory. Saving a
+Specialists and their Chat work with Zeca off and do not access his private memory. Saving a
 profile does not start an agent, send a provider request, write agent configuration or change permissions.
 
-**Back to Flock** returns to your existing session view. Waiting-session chips remain available
-while reading profiles; open one to review its card in the Flock. A failed catalog read offers
-**Try again** and does not start an agent or make a provider request.
+A failed read of the specialists offers **Try again** and does not start an agent or make a provider
+request.
 
 ## Flock
 

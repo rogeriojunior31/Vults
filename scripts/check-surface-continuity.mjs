@@ -239,11 +239,13 @@ for (const width of [480, 760, 900, 1180]) {
         stop: async () => {}, reset: async () => { specialistGeneration = 8; return { provider: "claude", generation: 8, profileTitle: "Reviewer", profileRevision: 2, profileSpecies: "atratus", profileLook: "none", conversation: null, draft: specialistDraft }; },
         rename: async () => {}, remove: async () => ({current:false,reset:null}),
       };
-      nest.open("specialists"); await tick();
-      page.querySelector(".agent-preview-card").click();
-      nodes(page.querySelector(".agent-preview-detail")).find(n => n.tag === "button" && n.textContent === "Open specialist chat").click();
+      // Specialists have no tab of their own: the old place opens the Chat, where the roster lists them.
+      assert.equal(page.querySelector("#nest-tab-specialists"), null, "No Specialists tab");
+      nest.open("specialists"); await tick(); await tick();
+      assert.equal(nest.current(), "chat", "The old Specialists place opens the Chat");
+      page.querySelectorAll(".roster-who").find(b => b.dataset.recipient === "reviewer").fire("click");
       await tick(); await tick();
-      assert.equal(nest.current(), "chat", "A profile opens the existing Chat tab");
+      assert.equal(nest.current(), "chat", "A specialist opens in the Chat");
       // The roster marks who the conversation goes to: there is no separate recipient picker.
       assert.equal(page.querySelector(".chat-recipient-picker"), null);
       const chosen = () => page.querySelectorAll(".roster-who").find(b => b.getAttribute("aria-current") === "true")?.dataset.recipient;
@@ -307,8 +309,10 @@ for (const width of [480, 760, 900, 1180]) {
       choose("reviewer"); await tick(); await tick();
       assert.ok(sharedMain.textContent.includes("Profile-only answer"), "Switching back reuses the production panel and transcript");
       backend.profiles = async () => [{ ...specialist, revision: 2, access: "full" }];
-      nest.open("flock-profiles"); await tick();
-      page.querySelector(".agent-profile-chat-open").click(); await tick(); await tick();
+      // The old Specialists place reads the profiles again and opens this one's settings in the Chat.
+      nest.open("flock-profiles"); await tick(); await tick(); await tick();
+      assert.equal(page.querySelector(".profile-panel").querySelectorAll(".workspace-tab").find(b => b.classList.contains("on"))?.textContent, "Settings", "It opens on the specialist's Settings");
+      assert.equal(page.querySelector(".nest-memory").hidden, false, "in the side panel"); page.querySelector(".nest-memory-toggle").click(); await tick();
       const revisionNotice = sharedMain.querySelector(".chat-profile-notice");
       assert.equal(revisionNotice.hidden, false, "An older pinned conversation explicitly discloses the available revision");
       assert.ok(revisionNotice.textContent.includes("revision 1"));
@@ -668,7 +672,7 @@ for (const width of [480, 760, 900, 1180]) {
         assert.deepEqual(settingsRoutes, ["dictation"], "The work area links to the central Dictation settings owner");
       }
       const panes = page.children.filter(node => node.getAttribute("role") === "tabpanel");
-      assert.equal(panes.length, 6);
+      assert.equal(panes.length, 5);
       assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab === "chat" ? "flock" : tab}`],
         "Only the selected pane is shown, with Zeca-off Chat returning to Flock");
     }
@@ -1319,7 +1323,7 @@ console.log("check-surface-continuity: Week initial error/retry, retained recap 
 console.log("check-surface-continuity: Week export pending/duplicate guard, retained privacy, captured period, stale-result isolation, encoder/save failure retry, cancellation and accessible success");
 
 
-assert.deepEqual(NEST_TABS, ["flock", "specialists", "chat", "dictation", "connections", "activity"]);
+assert.deepEqual(NEST_TABS, ["flock", "chat", "dictation", "connections", "activity"]);
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
   for (let n = 1; n <= 6; n++) {

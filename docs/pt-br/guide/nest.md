@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 40810b1a468f -->
+<!-- source: a934b1eba97e -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -63,17 +63,17 @@ mantendo os controles do cabeçalho e o rodapé acessíveis.
 Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de você fica no badge da aba **Flock**) e traz a música que o seu player está tocando
 (com o Now playing ligado; anterior, tocar/pausar e próxima ao lado), a lua enquanto o não perturbe
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
-o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz seis abas nesta ordem: **Bando**, **Especialistas**, **Chat**, **Ditado**,
+o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz cinco abas nesta ordem: **Bando**, **Chat**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
 **Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
 fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
-volta a ele (**Alt+1** a **6** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
+volta a ele (**Alt+1** a **5** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
 de você (ou que falhou); um clique abre **Flock** com ela na frente (um card que espera vem
 primeiro ali), onde você o responde. As Configurações continuam uma página própria, na janela delas: são a única que muda a
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.
-**Alt+1** a **Alt+6** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, o lápis (**Zeca's look**) abre a página dele nas
+**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, o lápis (**Zeca's look**) abre a página dele nas
 Configurações, **Open terminal** traz o terminal da sessão da frente e **Back to the island** traz a
 ilha.
 
@@ -380,27 +380,32 @@ abrem o único lugar que liga um conector ([Conectores](connectors.md)).
 <a id="agent-profiles"></a>
 ## Perfis de agentes
 
-Abra a aba **Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
-Pesquisador. Ela é uma lista e seu detalhe, como o Bando: a lista à esquerda, o escolhido à direita.
-O Zeca é a primeira linha da lista; escolha-o para ligar ou desligar, ou abrir o chat, o visual, a
-memória ou a página dele nas Configurações. Depois vêm os seus especialistas e os modelos prontos,
-primeiro os que esperam por você, depois os que estão trabalhando, cada um com seu estado escrito;
-**Arquivados** abre os arquivados.
+Os especialistas moram na aba **Chat**. A coluna da esquerda lista o Zeca primeiro, depois os
+modelos prontos Desenvolvedor, Revisor e Pesquisador e os seus especialistas, cada um com seu estado
+escrito e as conversas dele embaixo. **Arquivados (n)**, abaixo deles, abre os arquivados, esmaecidos
+e só para leitura. A busca filtra aves e conversas, e ↑/↓ andam por elas. O **+** ao lado de
+**Especialistas** abre **Criar especialista**, e **Tarefas agendadas**, no pé da coluna, abre as
+tarefas numa janela por cima do Chat.
 
-![A aba Especialistas: o Zeca primeiro, os seus especialistas e depois os modelos Developer, Reviewer e Researcher; o detalhe do Developer com as instruções, a atividade ao vivo e as skills fixadas](../../assets/nest-specialists.png)
-
-A busca filtra a lista, e ↑/↓ andam por ela. Numa janela estreita
-o detalhe fica abaixo da lista. Sair de um especialista com mudanças não salvas
-(Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
-**Continuar editando**.
-Uma execução que falhou aparece como **Falhou**, nunca como **Concluído hoje**. **Mais** reúne
-**Ver prompt**, **Exportar** e, nos seus especialistas, **Arquivar especialista** e **Apagar especialista**.
+Escolha uma ave para conversar com ela. **Painel lateral**, no alto à direita, mostra as páginas
+dessa ave: a memória, as mudanças, os arquivos e o projeto do Zeca, ou **Trabalho** e
+**Configurações** de um especialista. **Trabalho** diz o que ele faz agora (**Abrir o Bando** mostra
+a sessão), o que fez hoje (uma execução que falhou aparece como **Falhou**, nunca como **Concluído
+hoje**) e as tarefas agendadas dele (**Mostrar todos** abre a janela). **Configurações** mostra o
+modelo, o acesso, as instruções, as skills e, no Desenvolvedor e no Revisor, o acesso ao GitHub,
+GitLab e Gitea: um repositório e **Ligar** ou **Desligar**. Abaixo ficam **Editar especialista**,
+**Ver prompt**, **Exportar**, **Criar uma cópia** num modelo pronto e, nos seus especialistas,
+**Arquivar especialista** (ou **Desarquivar**) e **Apagar especialista**.
 Arquivar esconde o especialista e mantém o que ele fez; apagar pergunta antes e depois o remove de vez,
 com as conversas, as tarefas agendadas e o acesso a conectores que você deu a ele (nunca enquanto ele
 trabalha ou espera um card). **Verificar configuração** no editor confere o rascunho antes
 de salvar. Os chips de tom, tamanho e idioma do editor escrevem uma linha `Style:` no fim das
-instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha uma linha para ler suas instruções e a revisão explícita. **Criar especialista**, acima da lista, abre
-um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
+instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre.
+**Criar especialista**, **Editar especialista** e **Criar uma cópia** abrem o editor numa janela por
+cima do Chat, com uma prévia ao vivo da ave e das seções ao lado numa janela larga. Sair dele com
+mudanças não salvas (**Fechar**, **Esc**) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
+**Continuar editando**. Salvar fecha o editor e abre o especialista no Chat. **Criar especialista** abre
+um editor em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
 integrado. **Criar uma cópia** continua disponível nos perfis integrados e preenche o mesmo editor
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e
 skills opcionais ao lado numa janela larga e abaixo numa janela estreita. **Salvar perfil** cria um
@@ -410,8 +415,8 @@ perfil personalizado com acesso Ask por padrão; escolha outro nível de acesso 
 integrados permanecem inalterados: as instruções, as skills e a aparência de um modelo pronto ficam
 como estão, e **Criar uma cópia** é o jeito de mudá-las, enquanto o acesso, o motor e as conexões
 você define. O espaço que as instruções e as skills fixadas ocupam aparece em porcentagem. Um
-especialista trabalhando mostra **Mostrar no Bando** em **Atividade ao vivo**, e o cartão da sessão
-dele no Bando oferece **Perfil do especialista**, de volta a esta aba.
+especialista trabalhando mostra **Abrir o Bando** em **Trabalho**, e o cartão da sessão dele no
+Bando oferece **Perfil do especialista**, que abre as **Configurações** dele no Chat.
 Em **Aparência**, escolha uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do
 bando. Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais.
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills
@@ -421,8 +426,7 @@ skill nos dados do Vults, e o especialista a usa de lá: neste computador o Clau
 por um link (um link simbólico, ou no Windows uma junction), então editar sua skill ou atualizar o
 pacote dela chega a todo especialista que a fixou, no próximo turno. O perfil também salva uma
 cópia, que ele continua usando se a skill sair da biblioteca.
-Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha de skill e na aba
-**Skills** de um especialista, abre a skill num diálogo para ler antes de fixá-la: quando usá-la, de
+Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha de skill, abre a skill num diálogo para ler antes de fixá-la: quando usá-la, de
 onde ela vem (integrada, sua, de um pacote, uma cópia mantida), o texto formatado ou como texto puro,
 os documentos de referência que a skill de um pacote traz como abas ao lado dele, e **Copiar**. Em
 **Motor**, o motor é uma escolha de cartões, cada um com o logo de quem o faz (Claude Code, Codex,
@@ -435,10 +439,7 @@ sustenta com um local e um caminho de falha, percorre os caminhos arriscados e o
 gravidade; **Pesquisador** cita fontes primárias, separa fatos de suposições e começa pela resposta.
 Cada skill é um documento curto de passos e um critério de pronto, fixado no modelo que a usa e
 mantido por **Criar uma cópia**. A linha de uma skill diz quando usá-la; o texto completo é o que o
-modelo lê, em inglês, como foi escrito. **Testar**, ao lado de **Abrir chat do especialista**, abre o
-chat com uma tarefa de exemplo na caixa (seus próprios especialistas recebem um pedido para se
-apresentar e apresentar suas skills); nada é enviado até você enviar, então escolha antes a pasta do
-projeto.
+modelo lê, em inglês, como foi escrito.
 
 Você também pode escrever suas próprias skills. Em **Skills fixadas**, no editor, **Nova skill** pede
 um título, um nome (letras minúsculas, dígitos e hífens, fixo depois de salvo), quando usá-la e o
@@ -473,14 +474,9 @@ até **Aplicar atualização** (**Cancelar** deixa o pacote como estava).
 documentos de referência só carregam onde as skills carregam sob demanda (o Claude Code neste
 computador); nos outros casos o brief cita os nomes deles.
 
-O catálogo mantém as aves numa lista compacta ao lado do perfil selecionado. A ave animada
-cumprimenta ao clicar e acompanha as escolhas de aparência no editor; páginas ocultas param a
-animação, e o movimento reduzido mantém a ave parada. **Abrir chat do especialista** e **Criar uma
-cópia** ficam ao lado da ave selecionada, com a escolha de acesso abaixo.
-Expanda **Instruções**, **Skills fixadas** ou **Origem** para consultar o conteúdo completo e o escopo
-de execução. A abertura espera o acesso terminar de salvar; uma falha fica visível e permite tentar
-novamente. Escolha **Abrir chat do especialista** para iniciar ou retomar esse perfil na aba **Chat** existente.
-O seletor de destinatário alterna entre Zeca e os perfis, com o mesmo compositor, conversa, histórico
+A ave animada do editor cumprimenta ao clicar e acompanha as escolhas de aparência; páginas ocultas
+param a animação, e o movimento reduzido mantém a ave parada.
+A coluna da esquerda do Chat alterna entre Zeca e os perfis, com o mesmo compositor, conversa, histórico
 lateral e cartões de aprovação, preservando o rascunho e a conversa de cada destinatário. O poleiro
 animado e as assinaturas das respostas mostram a espécie e o acessório fixados nessa conversa,
 inclusive com o Zeca desligado. Editar o perfil afeta novas conversas; uma conversa antiga mostra
@@ -494,8 +490,8 @@ turno termina, ela aparece como concluída por alguns segundos e sai, ou fica co
 você abrir o chat dela ou dispensar. Clicar nela abre o chat daquele especialista aqui; a página Chat
 deste guia diz mais.
 
-Cada perfil tem seu próprio nível de acesso, escolhido no editor dele (**Alterar acesso e motor** na
-aba **Acesso e motor**, que mostra o atual): **Pergunta antes** é o padrão, **Suas
+Cada perfil tem seu próprio nível de acesso, escolhido no editor dele (**Editar especialista**; as
+**Configurações** dele no painel lateral mostram o atual): **Pergunta antes** é o padrão, **Suas
 políticas** aplica as políticas aceitas, e **Acesso total** responde o que as políticas deixam em
 aberto. As recusas das políticas bloqueiam a chamada. Comandos destrutivos, perguntas das políticas e ações
 depois de ler conteúdo externo ainda mostram um cartão de aprovação. Escolha qualquer nível de acesso diretamente no seletor do Chat ou no perfil, sem abrir as configurações.
@@ -508,13 +504,12 @@ Os perfis personalizados ficam no banco local, independentes do histórico de co
 salvamento mantém as revisões anteriores. Um editor desatualizado é rejeitado em vez de sobrescrever
 alterações mais recentes; cancele e abra novamente para ler a última revisão. Falhas ao salvar
 preservam o rascunho. Os rascunhos também sobrevivem à navegação na janela atual, mas não são
-salvos ao reiniciar o app. O catálogo e o Chat do especialista funcionam com o Zeca desligado e não
+salvos ao reiniciar o app. Os especialistas e o Chat deles funcionam com o Zeca desligado e não
 acessam sua memória privada. Salvar um perfil não inicia agentes, não faz solicitações a provedores,
 não escreve configurações de agentes nem altera permissões.
 
-**Voltar ao Bando** retorna à visualização existente das suas sessões. Os indicadores de sessões
-aguardando continuam disponíveis durante a leitura; abra um para revisar o cartão no Bando. Uma
-falha de leitura oferece **Tentar novamente**, sem iniciar agentes nem fazer solicitações a provedores.
+Uma falha ao ler os especialistas oferece **Tentar novamente**, sem iniciar agentes nem fazer
+solicitações a provedores.
 
 <a id="dictation"></a>
 
