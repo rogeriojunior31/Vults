@@ -4455,4 +4455,8 @@ export default {
   "Could not open this session. Try again.": "No se pudo abrir esta sesión. Inténtalo de nuevo.",
   "This message is no longer kept.": "Este mensaje ya no se conserva.",
   "Hidden: said after the session read outside content.": "Oculto: dicho después de que la sesión leyera contenido externo.",
+  "Specialists and conversations": "Especialistas y conversaciones",
+  "All conversations ({count})": "Todas las conversaciones ({count})",
+  "Search specialists and conversations": "Buscar especialistas y conversaciones",
+  "No specialist or conversation matches “{query}”.": "Ningún especialista ni conversación coincide con “{query}”.",
 } satisfies Record<string, string>;

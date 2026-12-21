@@ -4455,4 +4455,8 @@ export default {
   "Could not open this session. Try again.": "无法打开此会话。请重试。",
   "This message is no longer kept.": "此消息已不再保留。",
   "Hidden: said after the session read outside content.": "已隐藏：在会话读取外部内容之后所说。",
+  "Specialists and conversations": "专家与对话",
+  "All conversations ({count})": "全部对话（{count}）",
+  "Search specialists and conversations": "搜索专家和对话",
+  "No specialist or conversation matches “{query}”.": "没有与“{query}”匹配的专家或对话。",
 } satisfies Record<string, string>;

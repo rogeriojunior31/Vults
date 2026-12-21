@@ -4,6 +4,8 @@ import { DICTATION_WORK_PAGES } from "./dictation/navigation";
 import { createDictationArea, type DictationAreaBackend } from "./dictation/area";
 import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
+import { rosterColumn } from "./roster";
+import { zecaSet, zecaSpecies } from "../../island/flock";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createActionBar } from "./project-actions";
@@ -425,7 +427,15 @@ export function createNest(
   recentButton.setAttribute("aria-pressed", String(wide.matches));
   recentButton.setAttribute("aria-controls", "nest-recent");
   recent.element.id = "nest-recent";
-  const recentPanel = sidePanel(recent.element, "recent", "Conversations", 248, "left", 180, 360);
+  const recentPanel = sidePanel(recent.element, "recent", "Chat", 272, "left", 220, 400);
+  const { roster, showAll } = rosterColumn(recent, {
+    zeca: () => ({ on: zecaOn, set: zecaSet(), key: `${zecaSpecies()}/${zecaLook()}/${castNow()}` }), profiles: () => [...recipientProfiles.values()], sessions: () => last?.sessions ?? [],
+    active: () => activeProfile?.id ?? null, conversations: () => chat.conversations(), select: (profile) => { void selectRecipient(profile); },
+    open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
+    fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
+    create: () => { profiles.closeRoutines(); show("specialists"); }, busy: () => !chat.canLeave(),
+    routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+  }, silent => loadRecipients(silent));
   /** The conversation going on, for the title: asked with Recent, whatever the window's width. */
   let titled = 0;
   const refreshTitle = () => {
@@ -436,7 +446,9 @@ export function createNest(
     if (tab !== "chat") return;
     refreshTitle(); void loadRecipients(true);
     workspaceBar?.refresh();
-    if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
+    if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) {
+      if (recent.element.classList.contains("all")) recent.refresh(); else roster.refresh();
+    }
   };
   wide.addEventListener("change", () => {
     recentButton.setAttribute("aria-pressed", String(wide.matches ? !chatPane.classList.contains("no-recent") : chatPane.classList.contains("recent-open")));
@@ -444,9 +456,6 @@ export function createNest(
     if (!wide.matches && !chatPane.classList.contains("recent-open") && recent.element.contains(document.activeElement)) recentButton.focus();
     if (mounted) paintPortrait();
   });
-  const recipientPicker = el("select", { class: "place chat-recipient-picker" });
-  recipientPicker.setAttribute("aria-label", t("Recipient"));
-  const recipientControl = el("div", { class: "chat-recipient-control" }, recipientPicker, icon("chevronDown", 11, 2));
   const recipientErrorMessage = el("p");
   recipientErrorMessage.setAttribute("role", "alert");
   const recipientErrorDetail = el("pre");
@@ -485,13 +494,7 @@ export function createNest(
     recipientRetry = retry;
     recipientError.hidden = false;
   };
-  const fillRecipients = () => {
-    const zeca = el("option", { text: "Zeca" }); zeca.value = "zeca"; zeca.disabled = !zecaOn;
-    recipientPicker.replaceChildren(zeca, ...[...recipientProfiles.values()].filter(profile => !profile.state?.archived || profile.id === activeProfile?.id).map(profile => {
-      const option = el("option", { text: profile.built_in ? t(profile.title) : profile.title }); option.value = profile.id; return option;
-    }));
-    recipientPicker.value = activeProfile?.id ?? "zeca";
-  };
+  const fillRecipients = () => { roster.refresh(); }; // the roster repaints when a bird is added, renamed, archived or chosen
   // A user's Retry and the silent preload count apart: one never orphans the other's busy state.
   let profilesRequest = 0, silentLoad = false, profilesLoaded = false;
   const loadRecipients = async (silent = false) => {
@@ -516,8 +519,6 @@ export function createNest(
       }
     }
   };
-  recipientPicker.addEventListener("pointerenter", () => { void loadRecipients(true); }); recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
-  recipientPicker.addEventListener("change", () => { void selectRecipient(recipientProfiles.get(recipientPicker.value) ?? null); });
   const companionHead = chat.element.querySelector<HTMLElement>(".chat-head")!;
   panelHeads.set(chat, companionHead);
   const chatControls = el("div", { class: "chat-controls" }, companionHead);
@@ -525,7 +526,7 @@ export function createNest(
   const optionsSummary = el("summary", { class: "chat-ico" }, icon("chevronDown", 14));
   const optionsBody = el("div", { class: "nest-chat-options-body" });
   const chatOptions = el("details", { class: "nest-chat-options" }, optionsSummary, optionsBody);
-  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
+  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
   let controlHead = companionHead;
   const headOrder = new WeakMap<HTMLElement, Node[]>();
   function closeChatOptions(returnFocus: boolean): void {
@@ -538,7 +539,7 @@ export function createNest(
     if (order) controlHead.replaceChildren(...order);
     // The short header moved the title into its menu: back beside the workspace bar.
     chatTitleGroup.prepend(chatTitle);
-    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
+    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
     optionsBody.replaceChildren();
   }
   function arrangeChatHeader(): void {
@@ -614,7 +615,7 @@ export function createNest(
     const returnFocus = recipientError.contains(document.activeElement);
     clearRecipientError();
     // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
-    recipientPicker.disabled = true; previous.element.inert = true;
+    roster.element.inert = true; previous.element.inert = true;
     try {
       if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Zeca)."));
       await previous.flushDraft();
@@ -650,7 +651,7 @@ export function createNest(
       restoreChatHeader();
       previous.toggle(false);
       chat = next; activeProfile = profile;
-      recent.clear();
+      recent.clear(); showAll(false);
       chatTitle.textContent = t("New conversation");
       controlHead = panelHeads.get(chat)!;
       chatControls.replaceChildren(controlHead);
@@ -671,7 +672,7 @@ export function createNest(
       return false;
     } finally {
       if (mine === recipientRequest) {
-        recipientPicker.disabled = false; previous.element.inert = false;
+        roster.element.inert = false; previous.element.inert = false;
         restoreRecipientFocus(returnFocus);
       }
     }
@@ -712,8 +713,8 @@ export function createNest(
     }
     recentButton.setAttribute("aria-pressed", String(open));
     if (open) {
-      recent.refresh();
-      recent.element.querySelector<HTMLInputElement>(".nest-recent-search")?.focus();
+      if (recent.element.classList.contains("all")) { recent.refresh(); recent.element.querySelector<HTMLInputElement>(".nest-recent-search")?.focus(); }
+      else { roster.refresh(); roster.focus(); }
     } else if (returnFocus) recentButton.focus();
     if (mounted) paintPortrait();
   }
@@ -904,7 +905,6 @@ export function createNest(
     tellShown();
   }
   const relabel = () => {
-    recipientPicker.setAttribute("aria-label", t("Recipient"));
     recipientRetryButton.textContent = t("Try again");
     recipientErrorSummary.textContent = t("Technical details");
     optionsSummary.title = t("Conversation options");
@@ -932,8 +932,8 @@ export function createNest(
     openIn?.relabel();
     workspaceBar?.relabel();
     memoryBack.textContent = t("Back to Chat");
-    recentButton.title = t("Recent");
-    recentButton.setAttribute("aria-label", t("Recent"));
+    recentButton.title = t("Specialists and conversations");
+    recentButton.setAttribute("aria-label", t("Specialists and conversations"));
     memoryPanel.relabel(); recentPanel.relabel(); workspace.relabel();
     foot.relabel();
     head.relabel();
@@ -1022,14 +1022,14 @@ export function createNest(
     paintPortrait();
     tellShown();
   });
-  let waiting: number | null = null; onFigureReady(() => { zecaCard.relabel(); paintPortrait(); }); onCastsChanged(() => { zecaCard.relabel(); paintPortrait(); if (last) view(last); }); // a sheet arrived; a pack's cast joined
+  let waiting: number | null = null; onFigureReady(() => { zecaCard.relabel(); paintPortrait(); roster.redraw(); }); onCastsChanged(() => { zecaCard.relabel(); paintPortrait(); roster.redraw(); if (last) view(last); }); // a sheet arrived; a pack's cast joined
   const view = (v: ViewModel) => {
     dictationArea.commandTargetsChanged(v.sessions);
     last = v;
     for (const panel of profilePanels.values()) panel.setFolders(v.sessions.flatMap(s => s.cwd ? [{cwd:s.cwd,project:s.project}] : []), null);
     dictationArea.setActive(tab === "dictation" && !v.locked);
     if (v.locked) chat.cancelVoice();
-    void loadUserCasts(); if ((v.look ?? null) !== zecaLook() || v.cast !== castNow()) { setZecaLook(v.look ?? null); setCast(v.cast); zecaCard.relabel(); }
+    void loadUserCasts(); if ((v.look ?? null) !== zecaLook() || v.cast !== castNow()) { setZecaLook(v.look ?? null); setCast(v.cast); zecaCard.relabel(); roster.refresh(); }
     paintPortrait();
     head.setDnd(!!v.dnd);
     head.setCounts({

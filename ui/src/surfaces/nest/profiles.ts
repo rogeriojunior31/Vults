@@ -132,6 +132,8 @@ export function createProfiles(
     updateAccess(id: string, access: ChatAccess) { workspace?.updateAccess(id, access); },
     updateSessions(sessions: SessionView[]) { lastSessions = sessions; workspace?.updateSessions(sessions); },
     openRoutines,
+    /** Scheduled tasks counted at the last read, for the Chat's roster. */
+    routineCount: () => taskCount,
     closeRoutines() { routinesOpen = false; routinesView?.visible(false); draw(); },
     routinesChanged() {
       refreshCount();
