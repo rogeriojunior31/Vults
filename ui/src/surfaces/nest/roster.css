@@ -55,3 +55,9 @@
 .roster-back { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); font-size: var(--text-s); }
 .roster-back:hover { background: var(--raised); color: var(--fg); }
 .roster-back:focus-visible { outline: none; box-shadow: var(--focus-shadow); }
+/* Archived specialists: behind their own toggle under the list, read but quieter. */
+.roster-archived { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; margin-top: 6px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-muted); font-size: var(--text-s); text-align: left; }
+.roster-archived:hover { background: var(--raised); color: var(--fg); }
+.roster-archived:focus-visible { outline: none; box-shadow: var(--focus-shadow); }
+.roster-face-wrap.is-archived { opacity: .55; filter: grayscale(.6); }
+.roster-who:has(.is-archived) .roster-name { color: var(--fg-dim); }

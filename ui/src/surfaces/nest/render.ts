@@ -657,7 +657,7 @@ export function createNest(
       chatMain.replaceChildren(chat.element);
       chat.element.querySelector(".log-box")?.prepend(chat.perchSlot);
       chat.perchSlot.append(portraitButton);
-      workspace.element.hidden = !!profile; profilePanel.show(profile); // one side panel: its tabs follow the chosen bird
+      workspace.element.hidden = !!profile; profilePanel.show(profile); if (!profile && !memoryPane.hidden) memory.refresh(); // one side panel: its tabs follow the chosen bird
       arrangeChatHeader();
       head.setZeca(zecaOn || !!profile);
       clearRecipientError();

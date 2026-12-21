@@ -4474,4 +4474,6 @@ export default {
   "{forge} repository": "Repositorio en {forge}",
   "Could not update {forge} access. Check the connector, repository and account, then try again.": "No se pudo actualizar el acceso a {forge}. Revisa el conector, el repositorio y la cuenta, y vuelve a intentarlo.",
   "Could not delete this specialist.": "No se pudo eliminar este especialista.",
+  "Archived, read only": "Archivado, solo lectura",
+  "Archived ({count})": "Archivados ({count})",
 } satisfies Record<string, string>;

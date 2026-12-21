@@ -115,6 +115,8 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
   // What the last paint showed. The roster is asked to repaint on every chat change and hover;
   // rebuilding unchanged rows would swap the button under a pressed mouse and lose the click.
   let shown = "";
+  /** Archived specialists stay out of the list until asked for (a search finds them too). */
+  let showArchived = false;
   const paint = (force = false) => {
     const query = search.value.trim().toLowerCase();
     const activeId = on.active();
@@ -123,8 +125,8 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     const said = JSON.stringify([query, activeId, zeca.on, zeca.key, on.busy(), on.routines?.count() ?? 0, locale(),
       on.profiles().map(p => [p.id, p.title, p.about, p.species, p.look, !!p.state?.archived, specialistLiveState(p, sessions).statusLine, specialistLiveState(p, sessions).tone]),
       rows.map(c => [c.id, c.title, c.current, c.pinned, c.archived, c.updatedMs, c.running, c.waiting, c.failed])]);
-    if (!force && said === shown) return;
-    shown = said;
+    if (!force && said + showArchived === shown) return;
+    shown = said + showArchived;
     const parts: HTMLElement[] = [];
     const matches = (name: string, active: boolean) => !query || name.toLowerCase().includes(query)
       || active && rows.some(c => c.title.toLowerCase().includes(query));
@@ -137,15 +139,25 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     if (create) create.title = t("New specialist");
     parts.push(el("div", { class: "roster-head" }, el("span", { text: t("Specialists") }), create));
     let any = false;
-    for (const p of on.profiles()) {
-      if (p.state?.archived && p.id !== activeId) continue;
+    const row = (p: AgentProfile, archived: boolean) => {
       const name = nameOf(p);
-      if (!matches(name, p.id === activeId)) continue;
+      if (!matches(name, p.id === activeId)) return;
       any = true;
       const live = specialistLiveState(p, sessions);
       const f = face(p.id, `${p.species}/${p.look}`, specialistSpriteSet(p.species, p.look).set,
         () => specialistLiveState(p, on.sessions()).column === "working" ? "think" : null);
-      parts.push(item(p.id, name, live.column === "asleep" ? ((p.built_in ? t(p.about) : p.about) || live.statusLine) : live.statusLine, live.tone, f, p.id === activeId, () => on.select(p), query));
+      const line = archived ? t("Archived, read only") : live.column === "asleep" ? ((p.built_in ? t(p.about) : p.about) || live.statusLine) : live.statusLine;
+      parts.push(item(p.id, name, line, archived ? "is-asleep is-archived" : live.tone, f, p.id === activeId, () => on.select(p), query));
+    };
+    const archived = on.profiles().filter(p => p.state?.archived);
+    for (const p of on.profiles()) if (!p.state?.archived) row(p, false);
+    if (archived.length) {
+      const open = showArchived || !!query || archived.some(p => p.id === activeId);
+      const toggle = el("button", { class: "roster-archived", onclick: () => { showArchived = !showArchived; paint(); list.querySelector<HTMLElement>(".roster-archived")?.focus(); } },
+        icon(open ? "chevronDown" : "chevron", 12, 2), el("span", { text: t("Archived ({count})", { count: archived.length }) }));
+      toggle.setAttribute("aria-expanded", String(open));
+      if (!query) parts.push(toggle);
+      if (open) for (const p of archived) row(p, true);
     }
     if (!any && query) parts.push(el("p", { class: "roster-empty", text: t("No specialist or conversation matches “{query}”.", { query: search.value.trim() }) }));
     list.replaceChildren(...parts);

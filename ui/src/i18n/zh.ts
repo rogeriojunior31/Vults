@@ -4474,4 +4474,6 @@ export default {
   "{forge} repository": "{forge} 仓库",
   "Could not update {forge} access. Check the connector, repository and account, then try again.": "无法更新 {forge} 访问权限。请检查连接器、仓库和账户，然后重试。",
   "Could not delete this specialist.": "无法删除此专家。",
+  "Archived, read only": "已归档，只读",
+  "Archived ({count})": "已归档（{count}）",
 } satisfies Record<string, string>;
