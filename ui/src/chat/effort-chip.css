@@ -1,0 +1,13 @@
+/* The composer's effort chip (effort-chip.ts): a sibling of the model chip, its menu above it. */
+.effort-box { position: relative; flex: none; }
+.effort-box[hidden] { display: none; }
+.effort-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--fg-dim); }
+.effort-chip:hover:not(:disabled) { color: var(--fg); }
+.effort-box .effort-menu { min-width: 168px; padding: 6px; gap: 2px; }
+.effort-box .effort-menu:not(.on) { display: none; }
+.effort-box .effort-menu.on { display: flex; flex-direction: column; }
+.effort-option { display: flex; align-items: center; gap: 8px; width: 100%; background: none; }
+.effort-option > svg { margin-left: auto; color: var(--mark); }
+.effort-option:hover, .effort-option:focus-visible { background: var(--raised); }
+.effort-option.on { color: var(--fg-bright); font-weight: 600; }
+.effort-option:focus-visible { outline: none; box-shadow: var(--focus-shadow); }

@@ -4464,4 +4464,5 @@ export default {
   "Access": "权限",
   "No skills yet": "还没有技能",
   "No instructions yet": "还没有说明",
+  "Effort: {effort}": "力度：{effort}",
 } satisfies Record<string, string>;

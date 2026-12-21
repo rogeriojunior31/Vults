@@ -23,7 +23,7 @@ import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
 import { FAVORITE_MODELS_KEY, HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
-import { EFFORTS, modelName, readFavorites, renderModelPicker, running } from "../chat/model-picker";
+import { EFFORTS, effortsFor, modelName, readFavorites, renderModelPicker, running } from "../chat/model-picker"; import { createEffortChip } from "../chat/effort-chip";
 import { fallbackNote, paintPlanUsage, resumeOfferNode } from "../chat/plan-usage";
 import { locale, t, tk } from "../i18n";
 import { failure } from "../errors";
@@ -322,6 +322,8 @@ export class ChatPanel {
   private usageTimer: number | undefined;
   private selectionLabel = "";
   private readonly modelMenu = el("div", { class: "menu model-menu" });
+  // Effort beside the model, one click (the picker keeps its own row); sent as the picker sends it.
+  private readonly effortChip = createEffortChip((effort) => { const pick = this.picks[this.provider] ?? {}; if (this.opts.specialist) void this.chooseSpecialist({ model: pick.model ?? null, effort }, this.provider); else { this.choose({ model: pick.model, effort }, this.provider); this.paintHead(); this.changed(); } });
   /** The engine whose models the picker shows; null shows the one in use. */
   private browsing: ChatProvider | null = null;
   /** What the picker's model search holds. */
@@ -693,7 +695,7 @@ export class ChatPanel {
         el("div", { class: "composer-row" }, this.input, this.voice.wave),
         el("div", { class: "composer-foot" },
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
-          el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
+          el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu), compact ? null : this.effortChip.element,
           ...(compact ? [] : [el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu)]),
           this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.voice.mic, this.send))),
     );
@@ -2938,22 +2940,17 @@ export class ChatPanel {
     const label = real.effort ? `${model} · ${t(EFFORTS[real.effort] ?? real.effort)}` : model;
     {
       // One control retains the engine, model and effort; Quick stacks its labels to save width.
-      this.modelButton.classList.add("engine");
-      this.modelButton.replaceChildren(
-        brandMark(this.provider === "api" ? this.api.label : this.provider, this.engineName(this.provider), 16),
-        el("span", { class: "engine-labels" },
-          el("span", { class: "engine-name", text: spec ? this.specialistEngineLabel() : this.engineName(this.provider) }),
-          ...(api ? [] : [el("span", { class: "engine-model", text: label })]),
-        ),
-        this.planUsage,
-        icon("chevronDown", 11, 2.2),
-      );
+      this.modelButton.classList.add("engine"); // the Nest's effort is its own chip; Quick keeps it in the label
+      this.modelButton.replaceChildren(brandMark(this.provider === "api" ? this.api.label : this.provider, this.engineName(this.provider), 16),
+        el("span", { class: "engine-labels" }, el("span", { class: "engine-name", text: spec ? this.specialistEngineLabel() : this.engineName(this.provider) }),
+          ...(api ? [] : [el("span", { class: "engine-model", text: this.compact ? label : model })])), this.planUsage, icon("chevronDown", 11, 2.2));
       this.selectionLabel = api ? this.engineName(this.provider) : t("{engine}, {model}", { engine: this.engineName(this.provider), model: label });
       this.modelButton.setAttribute("aria-expanded", String(this.modelOpen));
       if (spec) {
         this.modelButton.disabled = this.navigating || this.busy || this.specialistChoiceSaving || !!spec.state?.archived || !this.backend.setSpecialistChoice;
         this.modelButton.title = specDefaults && !this.started && fallsBackToCodex(specDefaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
       }
+      this.effortChip.paint({ efforts: api ? [] : effortsFor(this.provider, pick, choices), current: real.effort, disabled: !!spec && (this.modelButton.disabled || (this.started && !this.backend.setSpecialistPick)) });
     }
     this.paintUsage();
     this.modelMenu.classList.toggle("on", this.modelOpen);
@@ -3199,9 +3196,9 @@ export class ChatPanel {
     if (choice && panel?.menu.classList.contains("on")) {
       const next = [...panel.menu.querySelectorAll<HTMLElement>("button, input")].find(control => control.dataset.choice === choice);
       if (next) {
-        if (draft) {
-          const input = next as HTMLInputElement;
-          input.value = draft.value;
+        // Only an input takes the draft back: a button can share its key (an empty label).
+        if (draft && next.tagName === "INPUT") {
+          const input = next as HTMLInputElement; input.value = draft.value;
           if (draft.start !== null && draft.end !== null) input.setSelectionRange(draft.start, draft.end);
         }
         next.focus({ preventScroll: true });

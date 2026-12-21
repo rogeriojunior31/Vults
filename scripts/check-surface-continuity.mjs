@@ -326,7 +326,7 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,false,"API specialists can send without inheriting companion capabilities");
       assert.ok(page.querySelector(".model").textContent.includes("ollama"));
       assert.ok(sharedMain.querySelector(".chat-caption").textContent.includes("selected files"));
-      assert.equal(page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).hidden,true,"API specialists cannot read a project");
+      assert.equal(page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")&&!n.classList.contains("effort-chip")).hidden,true,"API specialists cannot read a project");
       assert.equal(specialistInput.value,"","New conversations clear the former project's draft");
       specialistInput.value="API question";specialistInput.fire("input");specialistInput.fire("keydown",{key:"Enter",preventDefault(){}});await tick();
       assert.deepEqual(specialistCalls.at(-1),["reviewer","API question",8,null,[]]);
