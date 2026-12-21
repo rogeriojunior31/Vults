@@ -229,6 +229,8 @@ export type ActorId = { kind: "zeca" } | { kind: "specialist"; profile: string }
 export type ChatAnswer = "allow" | "deny" | "always" | "accept-edits";
 /** A specialist a message in Zeca's chat can start with (`@Reviewer …`), and how its run ended. */
 export type Addressee = { id: string; title: string; about: string; builtIn: boolean };
+/** A message addressed to a specialist as Zeca's conversation keeps it (a line of kind `addressed`). */
+export type AddressedLine = { name: string; asked: string; state: "answered" | "stopped" | "failed"; text: string };
 export type Addressed =
   | { kind: "answered"; text: string; conversation: number | null }
   | { kind: "stopped"; conversation: number | null }

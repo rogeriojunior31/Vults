@@ -56,7 +56,7 @@ const nest = createNest(
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
-      addressees: Bridge.specialistAddressees, address: Bridge.specialistAddress,
+      addressees: Bridge.specialistAddressees, address: Bridge.specialistAddress, keepAddressed: Bridge.addressedKeep,
       setAccess: (access) => Bridge.setChatAccess(access),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),

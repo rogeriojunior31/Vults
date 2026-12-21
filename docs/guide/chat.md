@@ -871,8 +871,11 @@ cards in that conversation, as if you had sent it from its chat. No card asks fi
 message yourself.
 
 While it works, Zeca's chat says so; then its answer shows there under its name, or why it could
-not answer. Zeca never reads that answer, and it is not kept in his conversation: the specialist's
-own conversation keeps the whole run. A specialist does one task at a time; files attached to the
+not answer. Your message and that answer are one entry in Zeca's conversation, kept with it (a
+conversation starts for it when the chat had none yet) and shown when you open it again, but
+never a turn of his: Zeca never reads it, no engine taking the conversation over is given it, and
+**Rewind to here** and **Edit and send again** leave it out. The specialist's own conversation
+keeps the whole run. A specialist does one task at a time; files attached to the
 message stay in the composer for your next one. A name that is not a specialist's, or an `@` later
 in the message, sends the message to Zeca as usual.
 

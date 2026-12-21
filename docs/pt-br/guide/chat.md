@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 9267240f30ed -->
+<!-- source: 84c2181df306 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -943,8 +943,11 @@ e as permissões dele, e os cards dele nessa conversa, como se você a tivesse e
 Nenhum card pergunta antes: foi você quem escreveu a mensagem.
 
 Enquanto ele trabalha, o chat do Zeca avisa; depois a resposta aparece ali sob o nome dele, ou o
-motivo de não ter respondido. O Zeca nunca lê essa resposta, e ela não fica na conversa dele: a
-conversa do próprio especialista guarda a execução inteira. Um especialista faz uma tarefa por vez;
+motivo de não ter respondido. A sua mensagem e essa resposta são uma entrada só na conversa do
+Zeca, guardada com ela (uma conversa começa para isso quando o chat ainda não tinha uma) e mostrada
+quando você a abre de novo, mas nunca um turno dele: o Zeca nunca a lê, nenhum motor que assuma a
+conversa a recebe, e **Rewind to here** e **Edit and send again** a deixam de fora. A conversa do
+próprio especialista guarda a execução inteira. Um especialista faz uma tarefa por vez;
 arquivos anexados à mensagem ficam no campo de texto para a próxima. Um nome que não é de um
 especialista, ou um `@` mais adiante na mensagem, manda a mensagem para o Zeca como sempre.
 

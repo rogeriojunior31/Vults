@@ -143,10 +143,73 @@ pub async fn specialist_address(
     Ok(Addressed::of(run, conversation))
 }
 
+/// A message addressed to a specialist and how it ended, as the window keeps it in Zeca's
+/// conversation once the answer came while that conversation was still the one shown.
+#[derive(Serialize, serde::Deserialize, Debug, PartialEq)]
+pub struct AddressedLine {
+    name: String,
+    asked: String,
+    state: String,
+    text: String,
+}
+
+impl AddressedLine {
+    /// Only an ended run, bounded: the name and words the user sent, an answer at most 256 KB.
+    fn checked(self) -> Result<Self, String> {
+        let ended = ["answered", "stopped", "failed"].contains(&self.state.as_str());
+        if !ended || self.name.trim().is_empty() || self.name.len() > 200 {
+            return Err("Not a message addressed to a specialist.".into());
+        }
+        if self.asked.chars().count() > crate::delegate::TASK + 210 || self.text.len() > 256 * 1024 {
+            return Err("Too long to keep.".into());
+        }
+        Ok(self)
+    }
+}
+
+#[tauri::command]
+pub async fn addressed_keep(
+    app: AppHandle,
+    window: tauri::Webview,
+    line: AddressedLine,
+) -> Result<(), String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("only the chat can do this".into());
+    }
+    let line = line.checked()?;
+    let text = serde_json::to_string(&line).map_err(|e| e.to_string())?;
+    crate::chat::keep_addressed(&app, &line.asked, text).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::delegate::Delegated;
+
+    #[test]
+    fn only_an_ended_bounded_addressed_line_is_kept() {
+        let line = |state: &str, text: usize| AddressedLine {
+            name: "Reviewer".into(),
+            asked: "@Reviewer look".into(),
+            state: state.into(),
+            text: "x".repeat(text),
+        };
+        assert!(line("answered", 10).checked().is_ok());
+        assert!(line("failed", 10).checked().is_ok());
+        assert!(
+            line("working", 10).checked().is_err(),
+            "a run still going is not kept"
+        );
+        assert!(line("answered", 300 * 1024).checked().is_err());
+        assert!(
+            AddressedLine {
+                name: " ".into(),
+                ..line("answered", 1)
+            }
+            .checked()
+            .is_err()
+        );
+    }
 
     #[test]
     fn an_addressed_run_says_how_it_ended_and_where_it_is_kept() {

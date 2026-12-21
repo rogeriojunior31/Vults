@@ -4473,4 +4473,5 @@ export default {
   "If his plan runs out, new conversations go on with {engine}, on {model}, until it resets.": "Se o plano dele acabar, as conversas novas seguem com {engine}, no {model}, até o plano renovar.",
   "If his plan runs out, new conversations go on with {engine} until it resets.": "Se o plano dele acabar, as conversas novas seguem com {engine} até o plano renovar.",
   "A conversation already going never switches. Each specialist uses its own engine and model, chosen in its chat.": "Uma conversa em andamento nunca troca. Cada especialista usa o próprio motor e modelo, escolhidos no chat dele.",
+  "A message for a specialist that could not be read.": "Uma mensagem para um especialista que não pôde ser lida.",
 } satisfies Record<string, string>;

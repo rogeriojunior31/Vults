@@ -321,6 +321,7 @@ pub fn run() {
                     handoff::continue_command,
                     handoff::specialist_addressees,
                     handoff::specialist_address,
+                    handoff::addressed_keep,
                     policies::policies_list,
                     policies::policy_preview,
                     policies::policy_accept,
@@ -1577,8 +1578,7 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
             };
             let builder =
                 WebviewBuilder::new(NEST, WebviewUrl::App(page("nest.html", nest).into())).transparent(true);
-            // On Linux the window's box sizes its child; auto-resize would pin it to a size
-            // request and grow the window.
+            // On Linux the window's box sizes its child; auto-resize would pin it to a size request and grow the window.
             #[cfg(not(target_os = "linux"))]
             let builder = builder.auto_resize();
             if let Err(e) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), size) {

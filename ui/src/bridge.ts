@@ -12,7 +12,7 @@ import { sessionRef, type SessionId } from "./session-key";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
 import { followLinkClicks, systemBrowser } from "./links";
 import type {
-  Activity as SettingsActivity, Addressed, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
+  Activity as SettingsActivity, Addressed, AddressedLine, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
   ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
@@ -38,7 +38,7 @@ import type {
 } from "./contracts";
 
 export type {
-  Addressed, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
+  Addressed, AddressedLine, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
   ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
@@ -1205,7 +1205,7 @@ export const Bridge = {
   roostSharePreview: (key: string) => invoke<SharePreview>("roost_share_preview", { key }),
   roostShareApply: (key: string, file: string, fingerprint: string) => invoke<void>("roost_share_apply", { key, file, fingerprint }),
   continueCommand: (text: string, folder: string | null, generation?: number) => invoke<{ said: string; detail: string | null } | null>("continue_command", { text, folder, generation }),
-  specialistAddressees: () => invoke<Addressee[]>("specialist_addressees"), specialistAddress: (profile: string, text: string) => invoke<Addressed>("specialist_address", { profile, text }),
+  specialistAddressees: () => invoke<Addressee[]>("specialist_addressees"), specialistAddress: (profile: string, text: string) => invoke<Addressed>("specialist_address", { profile, text }), addressedKeep: (line: AddressedLine) => invoke<void>("addressed_keep", { line }),
   nestHistory: () => invoke<HistoryView>("nest_history"),
   nestAudit: () => invoke<AuditRow[]>("nest_audit"),
   nestTraces: () => invoke<TraceRow[]>("nest_traces"),

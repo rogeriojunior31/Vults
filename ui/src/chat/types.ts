@@ -1,5 +1,6 @@
 import type {
   Addressed,
+  AddressedLine,
   Addressee,
   AgentDefaults,
   AgentGithubGrant,
@@ -113,6 +114,7 @@ export interface ChatBackend {
   /** `@Specialist` at the start of a message: who can be addressed, and the message sent to one. */
   addressees?: () => Promise<Addressee[]>;
   address?: (profile: string, text: string) => Promise<Addressed>;
+  keepAddressed?: (line: AddressedLine) => Promise<void>;
   /** Who answers the chat's cards (ADR 0002); the app takes only less access from here. */
   setAccess?: (access: ChatAccess) => Promise<void>;
   /** Settings' Chat page, where more access is given. */
@@ -234,7 +236,9 @@ export type Message =
   /** `provider`: the engine that wrote it, kept when the conversation moves to another. */
   | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number; provider?: ChatProvider }
   /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
-  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string }; /** A specialist's answer, by its name. */ from?: string }
+  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string };
+      /** A message the user addressed to a specialist and how it ended; `text` is its answer or error. */
+      addressed?: { name: string; asked: string; state: "working" | AddressedLine["state"] } }
   | Ask;
 
 /** Rows a markdown table shows in Quick before handing the rest to the Room. */

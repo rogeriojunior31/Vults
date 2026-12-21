@@ -34,7 +34,7 @@ import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode
 import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
-import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { watchSignIn } from "../chat/sign-in-watch"; import { addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
+import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { watchSignIn } from "../chat/sign-in-watch"; import { addressedMessage, addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBanner } from "../chat/scheduled-mark";
@@ -2085,8 +2085,8 @@ export class ChatPanel {
       const command = memory ? this.backend.memory : this.backend.handoff;
       if (!command || await sayCommand(this.saidHost(), text, () => command(text, folder, generation))) return;
     }
-    const { addressees, address } = this.backend;
-    if (!this.opts.specialist && addressees && address && await sayToSpecialist(this.saidHost(), text, addressees, address)) return;
+    const { addressees, address, keepAddressed } = this.backend;
+    if (!this.opts.specialist && addressees && address && await sayToSpecialist(this.saidHost(), text, addressees, address, keepAddressed)) return;
     const mentions = this.mentions.filter(m => text.includes(m.token));
     const wasStarted = this.started;
     const sentMessage: Message = { who: "you", at: Date.now(), text, files, mentions };
@@ -2440,7 +2440,7 @@ export class ChatPanel {
       back.setAttribute("aria-label", t("Open {title}", { title: back.textContent ?? title }));
       return el("p", { class: "msg note note-link" }, el("span", { text: m.text }), back);
     }
-    if (m.who === "note" && m.from) return addressedNode(m.from, m.text, this.opts.render ?? renderFull, replyCopyButton(m.text));
+    if (m.who === "note" && m.addressed) return addressedNode(m, this.opts.render ?? renderFull, replyCopyButton);
     if (m.who === "note") return el("p", { class: "msg note", text: m.text });
     if (m.who === "you") {
       const tools = el("div", { class: "msg-tools" });
@@ -2667,7 +2667,7 @@ export class ChatPanel {
       if (l.who === "error") return { who: "zeca", text: l.text, error: true, at: l.ms };
       if (l.who === "activity") return { who: "activity", data: readActivity(l.text), ended: true };
       if (l.who === "stopped") return { who: "note", text: t("Stopped.") };
-      if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
+      if (l.who === "addressed") return addressedMessage(l.text); if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
       return { who: "zeca", text: l.text, at: l.ms, provider: l.provider };
     });
     for (const message of saved) this.appeared.add(message);

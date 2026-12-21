@@ -4473,4 +4473,5 @@ export default {
   "If his plan runs out, new conversations go on with {engine}, on {model}, until it resets.": "如果他的计划用完，新对话会改用 {engine}（模型为 {model}），直到计划重置。",
   "If his plan runs out, new conversations go on with {engine} until it resets.": "如果他的计划用完，新对话会继续使用 {engine}，直到计划重置。",
   "A conversation already going never switches. Each specialist uses its own engine and model, chosen in its chat.": "进行中的对话不会切换。每个专家使用自己的引擎和模型，在它的聊天中选择。",
+  "A message for a specialist that could not be read.": "一条无法读取的专家消息。",
 } satisfies Record<string, string>;

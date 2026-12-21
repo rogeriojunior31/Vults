@@ -416,6 +416,9 @@
   font-size: inherit;
   line-height: 1.45;
 }
+/* The message and its end as one entry, laid out as the thread's own messages are. */
+.addressed { display: contents; }
+.addressed-words { margin: 0; white-space: pre-wrap; }
 .note-from-name { display: block; font-size: var(--text-s); color: var(--fg-muted); font-weight: 600; }
 .hint,
 .typing {

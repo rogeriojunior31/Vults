@@ -80,6 +80,26 @@ pub(crate) async fn address(
     hand_off(app, profile, text, None, None).await
 }
 
+/// Keeps a message the user addressed to a specialist, with its end, in Zeca's open conversation,
+/// or in a new one when the chat has none yet. Its own kind of line (`addressed`): shown when the
+/// conversation opens again, and skipped by every reader that gives lines to a model.
+pub(crate) async fn keep_addressed(app: &AppHandle, asked: &str, line: String) -> Result<(), String> {
+    let state = super::front(app);
+    let id = match state.current() {
+        Some(id) => id,
+        None => {
+            let new = {
+                let chat = state.chat.lock().await;
+                super::engine_ops::new_conversation(&chat, asked, &[], None)
+            };
+            let id = super::store(move |s| s.conversation_new(&new, crate::traces::now_ms())).await?;
+            state.set_saved(Some(id));
+            id
+        }
+    };
+    super::store(move |s| s.conversation_say(id, "addressed", &line, &[], crate::traces::now_ms())).await
+}
+
 /// What a scheduled task's run is given (S6): its access on the task, its card deadline, a
 /// flag the run sets when a card waited past it, optional vulture override, and optional
 /// conversation to continue.

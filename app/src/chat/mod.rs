@@ -56,7 +56,7 @@ pub(crate) use drop_ops::set_island_recipient;
 pub use drop_ops::{chat_paste, clean_inbox, on_drag, on_island_drop};
 pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_session};
 pub(crate) use handoff_ops::{
-    Scheduled, address, check_ready, delegate, delegates, scheduled, specialist_busy,
+    Scheduled, address, check_ready, delegate, delegates, keep_addressed, scheduled, specialist_busy,
 };
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) use routing::voice_command;
