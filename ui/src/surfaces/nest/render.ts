@@ -1,5 +1,4 @@
-import { specialistBackend } from "../../island/specialist";
-import { createProfiles } from "./profiles";
+import { specialistBackend } from "../../island/specialist"; import { createProfiles } from "./profiles";
 import { DICTATION_WORK_PAGES } from "./dictation/navigation";
 import { createDictationArea, type DictationAreaBackend } from "./dictation/area";
 import { createDictationStatistics } from "./dictation/statistics";
@@ -18,8 +17,7 @@ import { createPlans } from "./plans";
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
 import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday, Theme } from "../../bridge";
-import { currentTheme } from "../../theme";
-import { el } from "../../dom";
+import { currentTheme } from "../../theme"; import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
 import { t } from "../../i18n";
 import { sameSession, sessionKey } from "../../session-key";
@@ -350,7 +348,9 @@ export function createNest(
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
-  const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { profiles.select(p.id); show("specialists"); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+  // The editor's dialog closed: a new specialist opens in the Chat, an edited one repaints its panel.
+  const edited = (id: string | null) => { const p = id ? recipientProfiles.get(id) : undefined; roster.refresh(); if (p && activeProfile?.id === id) profilePanel.show(p); else if (p) void selectRecipient(p); };
+  const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { void profiles.edit(p.id, edited); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
     setAccess: async (p, access) => { await backend.profileAccess?.(p.id, access); profiles.updateAccess(p.id, access); profilePanels.get(p.id)?.setAccess(access); if (activeProfile?.id === p.id) activeProfile.access = access; } });
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element, profilePanel.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
@@ -433,7 +433,7 @@ export function createNest(
     active: () => activeProfile?.id ?? null, conversations: () => chat.conversations(), select: (profile) => { void selectRecipient(profile); },
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
-    create: () => { profiles.closeRoutines(); show("specialists"); }, busy: () => !chat.canLeave(), routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+    create: () => { void profiles.edit(null, edited); }, busy: () => !chat.canLeave(), routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
   }, silent => loadRecipients(silent));
   /** The conversation going on, for the title: asked with Recent, whatever the window's width. */
   let titled = 0;

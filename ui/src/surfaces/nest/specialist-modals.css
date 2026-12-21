@@ -351,3 +351,15 @@ section.agent-preview .specialist-exec-filter {
 .specialist-modal-foot .btn.danger { display: inline-flex; align-items: center; gap: 6px; color: var(--error-text); border-color: color-mix(in srgb, var(--error-text) 40%, var(--border)); }
 .specialist-modal-foot .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
 .specialist-more-menu .specialist-delete { color: var(--error-text); }
+
+/* The specialist editor over the Chat (profiles.ts): the Specialists page's own editor, given the room
+   of a large dialog; the editor scrolls inside and its save bar stays at the bottom. */
+.specialist-editor-overlay { padding: 24px; }
+.specialist-modal-dialog.specialist-editor-dialog { width: min(824px, 100%); height: min(92vh, 980px); max-height: none; }
+.specialist-editor-dialog > section.agent-preview { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 20px 28px 0; overflow-y: auto; box-sizing: border-box; }
+.specialist-editor-dialog .agent-preview-save { position: sticky; bottom: 0; z-index: 2; background: var(--panel); }
+@media (max-width: 760px) {
+  .specialist-editor-overlay { padding: 0; }
+  .specialist-modal-dialog.specialist-editor-dialog { height: 100%; border-radius: 0; }
+  .specialist-editor-dialog > section.agent-preview { padding: 16px 16px 0; }
+}

@@ -198,6 +198,9 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   };
   // The control that opened the editor: closing it gives the focus back there, not to the page.
   let opener: { id: string | null; defaults: boolean } | null = null;
+  // Set while the editor is open in the Chat's dialog: closing the draft closes the dialog, with what was saved.
+  let closedHook: ((saved: string | null) => void) | null = null;
+  let savedId: string | null = null;
   let closedAt = 0;
   const begin = (agent: Example | null, onlyDefaults=false) => {
     if(pending||agent?.archived)return; opener = { id: agent?.id ?? null, defaults: onlyDefaults }; original=agent; defaultsOnly=onlyDefaults; feedback.textContent=""; saveError="";
@@ -485,7 +488,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
           try { await backend.check(profile.id, agent.check ?? null); profile = { ...profile, check: agent.check ?? null }; }
           catch { feedback.textContent = t("Could not save who checks this specialist's answers."); }
         }
-        replace(profile); selected = profile.id; draft = null; pending = false; query = ""; closedAt = Date.now(); draw();
+        replace(profile); selected = savedId = profile.id; draft = null; pending = false; query = ""; closedAt = Date.now(); draw();
         refocus(); return true;
       }, failure => { pending = false; saveError = errorText(failure); draw(); return false; });
     };
@@ -653,13 +656,14 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     scene.setActive(false);
     refreshCards = null;
     root.classList.toggle("is-roster", !draft);
+    if (!draft && closedHook) { const hook = closedHook; closedHook = null; hook(savedId); return; }
     if (!draft) {
       root.replaceChildren(catalogue()); if (pending) busy(true); motion();
       if (opener && !root.contains(document.activeElement)) refocus();
       return;
     }
-    const backBtn = button(t("Back to specialists"), () => leave(() => {}));
-    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: t("Back to specialists") }));
+    const backBtn = button(closedHook ? t("Close") : t("Back to specialists"), () => leave(() => {}));
+    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon(closedHook ? "close" : "arrowLeft", 13, 2), el("span", { text: closedHook ? t("Close") : t("Back to specialists") }));
     // Each editor says what it edits: a new specialist, a copy of a template, one of yours, or only its defaults.
     const title = defaultsOnly && original ? t("Conversation defaults")
       : !original ? t("New specialist") : original.built_in ? t("Copy of {name}", { name: nameOf(original) }) : t("Edit specialist");
@@ -690,6 +694,16 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   draw();
   return { element: root, visible, relabel: draw,
     setLabs(on: Record<string, boolean>) { labs = on; draw(); },
+    /** The editor alone (a new specialist, or one to edit), for the Chat's dialog; `closed` gets the saved id, or null. */
+    openEditor(id: string | null, closed: (saved: string | null) => void) {
+      savedId = null; closedHook = closed;
+      const agent = id ? examples.find(a => a.id === id) ?? null : null;
+      // Your own specialist opens to edit; a template to its defaults, as its card's Edit does.
+      begin(agent, !!agent?.built_in);
+      if (!draft) { closedHook = null; closed(null); }
+    },
+    /** Leaves the editor as its Close does: asks first when it has changes. */
+    closeEditor() { leave(() => {}); },
     setZeca(lead: ZecaLead) { zeca = lead; lead.watch(() => refreshCards?.()); if (!draft) draw(); },
     /** Only unsaved changes stop a leave; a draft left as it opened just closes. */
     beforeLeave(proceed: () => void) { if (dirty() && !pending) leave(proceed); else proceed(); },

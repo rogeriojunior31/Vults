@@ -34,6 +34,8 @@ export function createProfiles(
   let zeca: ZecaLead | null = null;
   let showSession: ((session: SessionView) => void) | undefined;
   let labs: Record<string, boolean> = {};
+  /** The editor's dialog over the Chat, while it holds the workspace. */
+  let dialog: HTMLElement | null = null;
 
   const routinesLabel = el("span", { text: t("Scheduled tasks") });
   const routinesCount = el("span", { class: "agent-routines-count", text: "0" });
@@ -90,7 +92,7 @@ export function createProfiles(
     }
     routinesOpen = false;
     routinesView?.visible(false);
-    if (workspace) {
+    if (workspace && !dialog) {
       // Re-appending the same workspace detaches it for a moment, which drops the focus inside it.
       if (element.firstChild !== workspace.element) element.replaceChildren(workspace.element);
       else while (workspace.element.nextSibling) workspace.element.nextSibling.remove();
@@ -115,9 +117,34 @@ export function createProfiles(
       refreshCount();
     }, () => { if (mine === request) { pending = false; failed = true; draw(); } });
   }
+  /** The specialist editor over the Chat: a new one (id null) or one to edit. The Specialists page lends
+   *  it its workspace and gets it back on close; `done` gets the saved id, or null. */
+  async function edit(id: string | null, done: (saved: string | null) => void) {
+    if (dialog) return;
+    if (!workspace) {
+      const rows = await load().catch(() => null);
+      if (!rows) { done(null); return; }
+      workspace ??= createAgentWorkspace(rows, backend); workspace.updateSessions(lastSessions); workspace.setLabs(labs); if (zeca) workspace.setZeca(zeca);
+    }
+    const ws = workspace, opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); ws.closeEditor(); } };
+    const box = el("div", { class: "specialist-modal-dialog specialist-editor-dialog" }, ws.element);
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", id ? t("Edit specialist") : t("New specialist"));
+    // A click on the backdrop never drops a draft: only Close, Cancel or Escape leave, asking first.
+    dialog = el("div", { class: "specialist-modal-overlay specialist-editor-overlay" }, box);
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(dialog); ws.visible(true);
+    ws.openEditor(id, saved => {
+      document.removeEventListener("keydown", onKey, true);
+      dialog?.remove(); dialog = null; draw(); if (!active) ws.visible(false);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      done(saved);
+    });
+  }
   draw();
   return {
     element,
+    edit,
     relabel() {
       routinesLabel.textContent = t("Scheduled tasks");
       workspace?.relabel();
