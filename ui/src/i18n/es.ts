@@ -4263,7 +4263,6 @@ export default {
   "Runs with Your policies (never higher than who runs it).": "Se ejecuta con Tus políticas (nunca por encima de quien lo ejecuta).",
   "Runs with Asks first (never higher than who runs it).": "Se ejecuta con Pregunta antes (nunca por encima de quien lo ejecuta).",
   "Prompts Zeca or your specialists run on a schedule, with no window open.": "Prompts que Zeca o tus especialistas ejecutan según un horario, sin ninguna ventana abierta.",
-  "Turn Zeca on or create a specialist first: a scheduled task runs as one of them.": "Activa a Zeca o crea un especialista primero: una tarea programada se ejecuta como uno de ellos.",
   "Let scheduled tasks start on their own. Each run calls the engine of Zeca or of its specialist on your behalf, at most 48 runs a day, each kept in the local trace.": "Deja que las tareas programadas empiecen solas. Cada ejecución llama al motor de Zeca o de su especialista en tu nombre, como máximo 48 ejecuciones al día, cada una guardada en el registro local.",
   "Quick settings": "Ajustes rápidos",
   "Basics": "Básico",

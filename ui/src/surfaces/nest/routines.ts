@@ -324,8 +324,6 @@ export function createNestRoutines(api: NestRoutinesApi): {
           onTaskUpdated: reload,
         });
         body.push(editorHandle.element);
-      } else if (!specialists.length) {
-        body.push(el("p", { class: "note", text: t("Turn Zeca on or create a specialist first: a scheduled task runs as one of them.") }));
       } else if (!tasks.length) {
         const templates = [
           {

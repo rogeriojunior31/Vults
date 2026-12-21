@@ -4263,7 +4263,6 @@ export default {
   "Runs with Your policies (never higher than who runs it).": "按“你的策略”运行（不会高于运行者的权限）。",
   "Runs with Asks first (never higher than who runs it).": "按“先询问”运行（不会高于运行者的权限）。",
   "Prompts Zeca or your specialists run on a schedule, with no window open.": "Zeca 或你的专家按计划运行的提示词，无需打开窗口。",
-  "Turn Zeca on or create a specialist first: a scheduled task runs as one of them.": "请先打开 Zeca 或创建一个专家：计划任务会以其中之一的身份运行。",
   "Let scheduled tasks start on their own. Each run calls the engine of Zeca or of its specialist on your behalf, at most 48 runs a day, each kept in the local trace.": "让计划任务自行开始。每次运行都会代表你调用 Zeca 或其专家的引擎，每天最多 48 次，每次都记录在本地追踪中。",
   "Quick settings": "快速设置",
   "Basics": "基础",
