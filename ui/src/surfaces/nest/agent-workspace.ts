@@ -15,6 +15,7 @@ import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./sk
 import { openSkillPacks } from "./skill-packs";
 import { openSkillReader } from "./skill-reader";
 import { specialistLiveState } from "./specialist-board";
+import { editorAside } from "./editor-aside";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openModalShell, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
@@ -499,7 +500,12 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     previewPromptBtn.type = "button";
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
     testBtn.type = "button";
-    form.append(el("div", { class: "specialist-editor-flow" }, identity, ...(defaultsOnly ? [engine, trust] : [personality, skills(agent), engine, trust])),
+    const skillsPart = defaultsOnly ? null : skills(agent);
+    // In the Chat's dialog the bird stands in a live preview beside the editor, with its sections.
+    if (closedHook) form.append(editorAside(form, hero, () => ({ name: defaultsOnly && original ? nameOf(original) : agent.title, engine: { brand: agent.executor === "api" || agent.executor === "local" ? agent.provider : agent.executor, text: `${executorName(agent)} · ${agent.model.trim() || t("Default model")}` }, access: accessName(agent.access), skills: agent.skills.length }),
+      [{ node: identity, title: t("Identity"), done: () => !!agent.title.trim() }, ...(defaultsOnly ? [] : [{ node: personality, title: t("Personality"), done: () => !!base.trim() }, { node: skillsPart!, title: t("Skills"), done: () => agent.skills.length > 0 }]),
+        { node: engine, title: t("Engine"), done: () => true }, { node: trust, title: t("Access"), done: () => true }]));
+    form.append(el("div", { class: "specialist-editor-flow" }, identity, ...(defaultsOnly ? [engine, trust] : [personality, skillsPart!, engine, trust])),
       el("footer", { class: "agent-preview-save" }, error, save, unsaved, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
@@ -656,7 +662,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     scene.setActive(false);
     refreshCards = null;
     root.classList.toggle("is-roster", !draft);
-    if (!draft && closedHook) { const hook = closedHook; closedHook = null; hook(savedId); return; }
+    // The dialog closes after the page is back on its list, so the Specialists tab never shows a left editor.
+    if (!draft && closedHook) { const hook = closedHook; closedHook = null; draw(); hook(savedId); return; }
     if (!draft) {
       root.replaceChildren(catalogue()); if (pending) busy(true); motion();
       if (opener && !root.contains(document.activeElement)) refocus();

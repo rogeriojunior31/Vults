@@ -355,8 +355,8 @@ section.agent-preview .specialist-exec-filter {
 /* The specialist editor over the Chat (profiles.ts): the Specialists page's own editor, given the room
    of a large dialog; the editor scrolls inside and its save bar stays at the bottom. */
 .specialist-editor-overlay { padding: 24px; }
-.specialist-modal-dialog.specialist-editor-dialog { width: min(824px, 100%); height: min(92vh, 980px); max-height: none; }
-.specialist-editor-dialog > section.agent-preview { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 20px 28px 0; overflow-y: auto; box-sizing: border-box; }
+.specialist-modal-dialog.specialist-editor-dialog { width: min(1080px, 100%); height: min(92vh, 980px); max-height: none; }
+.specialist-modal-dialog.specialist-editor-dialog > section.agent-preview { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 20px 28px 0; overflow-y: auto; box-sizing: border-box; }
 .specialist-editor-dialog .agent-preview-save { position: sticky; bottom: 0; z-index: 2; background: var(--panel); }
 @media (max-width: 760px) {
   .specialist-editor-overlay { padding: 0; }

@@ -4465,4 +4465,7 @@ export default {
   "No skills yet": "还没有技能",
   "No instructions yet": "还没有说明",
   "Effort: {effort}": "力度：{effort}",
+  "Sections": "部分",
+  "Identity": "身份",
+  "Pinned skills: {count}": "固定技能：{count}",
 } satisfies Record<string, string>;

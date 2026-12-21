@@ -4465,4 +4465,7 @@ export default {
   "No skills yet": "Aún no hay skills",
   "No instructions yet": "Aún no hay instrucciones",
   "Effort: {effort}": "Esfuerzo: {effort}",
+  "Sections": "Secciones",
+  "Identity": "Identidad",
+  "Pinned skills: {count}": "Skills fijadas: {count}",
 } satisfies Record<string, string>;
