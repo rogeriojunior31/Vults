@@ -585,7 +585,7 @@ does not change the permission checks. Collapsing a card never grants access.
 
 ![Zeca asks in the chat before running a command](../assets/island-chat-permission.png)
 
-![Settings, Chat: the engine new conversations start with, what happens when a plan is at its limit, naming conversations, the work log, and your Claude Code and Codex setup](../assets/settings-chat.png)
+![Settings, Chat: the models as two sentences, the engine and model Zeca uses and the ones new conversations go on with while a plan is at its limit, naming conversations, the work log, and your Claude Code and Codex setup](../assets/settings-chat.png)
 
 - It reads files in that folder freely.
 - Every command and every edit shows up in the conversation as a card like the island's own: what
@@ -652,18 +652,20 @@ The chat runs the `claude` or `codex` command you already logged into, so it use
 subscription and Vults never reads your credentials. Both stream the reply as it is written:
 Claude through `claude -p`, Codex through one long-lived `codex app-server`.
 
-**Settings → Chat → New conversations** holds what a new conversation starts with. *New
-conversations start with* picks the engine *New conversation* uses (Claude Code, Codex or your API
-provider), or the last one used; for Claude Code and Codex, *Its model* picks its model, the same
-choice the chat's model picker saves.
+**Settings → Chat → Models** says what a new conversation starts with as two sentences, with
+the choices in them. *When you talk to Zeca, he uses …* picks the engine *New conversation* uses
+(Claude Code, Codex or your API provider), or the last one used; for Claude Code and Codex, the
+model beside it is the same choice the chat's model picker saves.
 
-**Settings → Chat → When a plan runs out** picks the engine a new conversation starts
+*If his plan runs out, new conversations go on with …* picks the engine a new conversation starts
 with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
 still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The
 chat says why (*Claude Code is at its limit until 18:00, so this conversation starts with Codex.*).
 A specialist's new conversation follows it too, to the other CLI only (an API specialist works
-without a project), and only for that conversation: its profile keeps its executor. A conversation
-already going never switches by itself; a model's own weekly row does not count.
+without a project), and only for that conversation: its profile keeps its executor. For Claude Code and Codex the
+sentence shows that engine's model too, and changing it there changes what that engine starts with
+anywhere. A conversation already going never switches by itself; a model's own weekly row does not
+count.
 
 ### Your setup
 

@@ -1,87 +1,13 @@
-import { Bridge, type ChatAccess, type ChatProvider, type ChatWorkLog, type WebEngine } from "../../../bridge";
+import { Bridge, type ChatAccess, type ChatWorkLog, type WebEngine } from "../../../bridge";
 import { chatCaps } from "../../../capabilities.gen";
 import { el } from "../../../dom";
-import { CLI_ENGINES, isCliEngine } from "../../../engines";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
-import { labOn } from "../../../labs";
 import { button, confirmed, row, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { dropdown, fullAccessConfirm, segmented } from "./controls";
-
-/** The engine and model *New conversation* starts with (T1). The model is the chat's own pick for
- *  that engine, the one its picker saves for its empty folder. */
-function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
-  const { state } = ctx;
-  const engine: ChatProvider | null = state.chatEngine;
-  const shown = isCliEngine(engine) ? engine : null;
-  if (shown && state.newModels?.engine !== shown) {
-    state.newModels = { engine: shown, models: null, model: null };
-    void Promise.all([Bridge.chatModels(shown), Bridge.chatPick(null)]).then(
-      ([models, picks]) => {
-        if (state.newModels?.engine !== shown) return;
-        state.newModels = { engine: shown, models, model: picks[shown]?.model ?? null };
-        ctx.render();
-      },
-      () => {
-        if (state.newModels?.engine === shown) {
-          state.newModels = { engine: shown, models: [], model: null };
-          ctx.render();
-        }
-      },
-    );
-  }
-  const rows = [
-    row(
-      t("New conversations start with"),
-      t("The engine New conversation uses. One already going never switches."),
-      dropdown<ChatProvider | null>(
-        [
-          { value: null, label: t("The last one used") },
-          { value: "claude", label: CLI_ENGINES.claude.name },
-          { value: "codex", label: CLI_ENGINES.codex.name },
-          { value: "api", label: t("API provider") },
-        ],
-        withDefault("chatEngine", state.chatEngine),
-        async (v) => {
-          await Bridge.setChatEngine(v);
-          state.chatEngine = v;
-          ctx.render();
-        },
-      ),
-      {
-        projectOverride: state.projectOverrides.engine.length > 0
-          ? { projects: state.projectOverrides.engine, onJump: () => ctx.choosePage("projects") }
-          : undefined,
-      },
-    ),
-  ];
-  if (shown && state.newModels?.models?.length) {
-    const models = state.newModels.models;
-    rows.push(
-      row(
-        t("Its model"),
-        t("What a new conversation with {engine} starts with. The chat's model picker changes it too.", { engine: CLI_ENGINES[shown].name }),
-        // The CLI's default is shown by its name; a vague "Default model" only when it names none.
-        dropdown<string | null>(
-          [...(models.some((m) => m.default) ? [] : [{ value: null, label: t("Default model") }]), ...models.map((m) => ({ value: m.id, label: m.label }))],
-          state.newModels.model ?? models.find((m) => m.default)?.id ?? null,
-          async (v) => {
-            await Bridge.setChatPick(null, shown, { model: v, effort: null });
-            if (state.newModels) state.newModels.model = v;
-          },
-        ),
-        {
-          projectOverride: state.projectOverrides.model.length > 0
-            ? { projects: state.projectOverrides.model, onJump: () => ctx.choosePage("projects") }
-            : undefined,
-        },
-      ),
-    );
-  }
-  return rows;
-}
+import { modelSentences } from "./model-sentences";
 
 /** Zeca's web: off until turned on, an engine, its key or address. */
 function webRows(ctx: SettingsPageContext): HTMLElement[] {
@@ -208,36 +134,8 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
       class: "lede",
       text: t("How Zeca's conversations start and run."),
     }),
-    el("h2", { class: "settings-group-title", text: t("New conversations") }),
-    el(
-      "section",
-      { class: "card rows" },
-      ...newConversationRows(ctx),
-    ),
-    el("h2", { class: "settings-group-title", text: t("When a plan runs out") }),
-    el(
-      "section",
-      { class: "card rows" },
-      row(
-        t("When a plan is at its limit"),
-        t("New conversations start with this engine until the plan resets. One already going never switches."),
-        dropdown<ChatProvider | null>(
-          [
-            { value: null, label: t("Keep the chosen engine") },
-            { value: "claude", label: CLI_ENGINES.claude.name },
-            { value: "codex", label: CLI_ENGINES.codex.name },
-            { value: "api", label: t("API provider") },
-          ],
-          withDefault("chatFallback", state.chatFallback),
-          async (v) => {
-            await Bridge.setChatFallback(v);
-            state.chatFallback = v;
-          },
-        ),
-      ),
-      // Settling idle conversations is on Agents → Advanced, beside the engines it releases.
-      ...(labOn(state.labs, "resume-after-limit") ? [el("p", { class: "note", text: t("Idle conversations are settled from Agents, under Advanced.") })] : []),
-    ),
+    el("h2", { class: "settings-group-title", text: t("Models") }),
+    el("section", { class: "card rows sentences" }, ...modelSentences(ctx)),
     el("h2", { class: "settings-group-title", text: t("In a conversation") }),
     el(
       "section",

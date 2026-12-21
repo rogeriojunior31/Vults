@@ -31,6 +31,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 - **Specialists**: on Antigravity and Grok Build a specialist gets its GitHub tools too, as on Claude Code and Codex; its tool service keeps one address for the whole conversation, since these agents open their tools once.
 
+- **Settings → Chat**: the models read as two sentences with the choices in them (*When you talk to Zeca, he uses Claude Code, on Opus 5.5. If his plan runs out, new conversations go on with Codex, on GPT-5.5, until it resets.*); the engine used while a plan is at its limit now shows its model, and changes it.
 - **Chat**: after **Sign in** opens an engine's own login in a terminal, the chat notices when it is done and shows the engine signed in, with its models, without **Check again**.
 - **Specialists**: a specialist's conversations can be pinned and archived, as Zeca's; a pinned one stays listed however old. **New conversation here** in a project and a dropped folder open a specialist's chat in that folder too (not on an API engine, which opens no folder). Its empty chat offers its template's task, or asks it to introduce itself.
 

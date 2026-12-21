@@ -121,7 +121,8 @@ export interface SettingsState {
   chatTitles: boolean;
   chatSettleDays: number | null;
   engineModels: Map<string, { models: ModelChoice[] | null; failed: boolean; filter: string; def: string | null }>;
-  newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null;
+  /** Each CLI engine's models and the one a new conversation starts with (Settings → Chat). */
+  newModels: Partial<Record<"claude" | "codex", { models: ModelChoice[] | null; model: string | null }>>;
   dictationInsert: boolean;
   dictationCaption: boolean;
   dictationCommands: boolean;

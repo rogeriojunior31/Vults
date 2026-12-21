@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 312f9e85d1e0 -->
+<!-- source: 9267240f30ed -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -626,7 +626,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ![O Zeca pergunta no chat antes de rodar um comando](../../assets/island-chat-permission.png)
 
-![Settings, Chat: o motor com que as conversas novas começam, o que acontece quando um plano chega ao limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
+![Settings, Chat: os modelos em duas frases, o motor e o modelo que o Zeca usa e os que as conversas novas usam enquanto um plano está no limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
 
 - Ele lê arquivos daquela pasta livremente.
 - Todo comando e toda edição aparecem na conversa como um card igual ao da própria ilha: o que o Zeca
@@ -703,19 +703,21 @@ O chat roda o comando `claude` ou `codex` em que você já fez login, então ele
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
 
-**Settings → Chat → New conversations** reúne com o que uma conversa nova começa. *New
-conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
-provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
-escolha que o seletor de modelos do chat salva.
+**Settings → Chat → Models** diz com o que uma conversa nova começa em duas frases, com as
+escolhas dentro delas. *When you talk to Zeca, he uses …* escolhe o motor que *New conversation* usa
+(Claude Code, Codex ou o seu provedor de API), ou o último usado; para Claude Code e Codex, o modelo
+ao lado é a mesma escolha que o seletor de modelos do chat salva.
 
-**Settings → Chat → When a plan runs out** escolhe o motor com que uma conversa nova
+*If his plan runs out, new conversations go on with …* escolhe o motor com que uma conversa nova
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
 100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
 pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
 então esta conversa começa com Codex.*). A conversa nova de um especialista também
 segue essa escolha, só para o outro CLI (um especialista de API trabalha sem projeto) e só naquela
-conversa: o perfil dele mantém o executor. Uma conversa já em andamento nunca troca sozinha; a cota
-semanal própria de um modelo não conta.
+conversa: o perfil dele mantém o executor. Para Claude Code e Codex a
+frase mostra também o modelo desse motor, e trocá-lo ali troca com o que esse motor começa em
+qualquer lugar. Uma conversa já em andamento nunca troca sozinha; a cota semanal própria de um
+modelo não conta.
 
 <a id="your-setup"></a>
 

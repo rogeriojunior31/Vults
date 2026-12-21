@@ -64,7 +64,7 @@
     dictationCaption: true, dictationInsert: true, dictationInsertAvailable: true, dictationWayland: false, sounds: true, volume: 60,
     autostart: true, foldAfter: 8, openOnHover: false, monitor: null, islandSpot: "top", nowPlaying: false, codexUsage: true,
     antigravityUsage: false, grokUsage: false, claudeUsage: true, claudeResets: false, priceUpdates: true, usageKeepDays: 90, priceOverrides: {},
-    nativeChat: true, chatFallback: null, chatEngine: "claude", chatTitles: true, chatSettleDays: null, chatAccess: "ask", chatWorkLog: "all",
+    nativeChat: true, chatFallback: "codex", chatEngine: "claude", chatTitles: true, chatSettleDays: null, chatAccess: "ask", chatWorkLog: "all",
     memory: true, journalSummary: true, localEmbeddings: false, memorySuggest: true, sleep: false, zecaSpeaks: "debrief", routines: true,
     zecaSpecies: "atratus", zecaLook: "none", flock: "brazil", cast: "vults", visitors: false, presence: "island", notifications: true,
     quietWhenWatching: true, keepAwake: false, history: true, widget: null, openLinks: "system", dndUntil: null, setupDone: true,
@@ -216,12 +216,15 @@
     text_question_depart: { seq: 1, surface: "none", phase: "idle", offer: null },
     connectors_status: [{ id: "github", enabled: true, lastOk: Math.floor(now / 1000) - 60, error: null, watching: 4, overBudget: false, account: "me", host: "github.com" }],
     app_settings: settings,
+    project_override_summary: { engine: [], model: [], instructions: [] },
     current_view: () => demo.view,
     usage,
     chat_engines: { claude: "signed-in", codex: "signed-in", acp: [] },
-    chat_models: [{ id: "claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "medium", "high", "xhigh"], default: true, defaultEffort: "high" },
-      { id: "claude-sonnet-5-5", label: "Sonnet 5.5", efforts: ["low", "medium", "high"] }],
-    chat_pick: { claude: { model: "claude-opus-5-5", effort: "high" } },
+    chat_models: ({ provider } = {}) => provider === "codex"
+      ? [{ id: "gpt-5.5", label: "GPT-5.5", efforts: ["low", "medium", "high"], default: true, defaultEffort: "medium" }]
+      : [{ id: "claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "medium", "high", "xhigh"], default: true, defaultEffort: "high" },
+        { id: "claude-sonnet-5-5", label: "Sonnet 5.5", efforts: ["low", "medium", "high"] }],
+    chat_pick: { claude: { model: "claude-opus-5-5", effort: "high" }, codex: { model: "gpt-5.5", effort: "medium" } },
     // Zeca's conversation, or a specialist's empty one with its own name and bird.
     conversation_current: ({ actor } = {}) => {
       if (actor?.kind !== "specialist") return conversation;
