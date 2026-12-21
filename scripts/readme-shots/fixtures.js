@@ -248,7 +248,7 @@
     editors_found: [],
     agent_profiles: profiles,
     // `@Reviewer …` in Zeca's chat: the specialist answers after a moment.
-    specialist_addressees: () => profiles.map((p) => ({ id: p.id, title: p.title, about: p.about })),
+    specialist_addressees: () => profiles.map((p) => ({ id: p.id, title: p.title, about: p.about, builtIn: false })),
     specialist_address: ({ profile }) => new Promise((done) => setTimeout(() => done(profile === "reviewer"
       ? { kind: "answered", text: "Two things before you merge:\n\n- `limiter.rs` resets the window on every retry, so a burst gets through.\n- No test covers the 429 path.", conversation: 9 }
       : { kind: "failed", message: "Codex is not signed in here.", conversation: null }), 2500)),

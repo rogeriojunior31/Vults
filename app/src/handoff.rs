@@ -70,6 +70,9 @@ pub struct Addressee {
     id: String,
     title: String,
     about: String,
+    /// One that ships with Vults: the window shows its title and line in the user's language.
+    #[serde(rename = "builtIn")]
+    built_in: bool,
 }
 
 #[tauri::command]
@@ -80,7 +83,12 @@ pub async fn specialist_addressees(window: tauri::Webview) -> Result<Vec<Address
     let all = crate::chat::delegates().await;
     Ok(all
         .into_iter()
-        .map(|(id, title, about)| Addressee { id, title, about })
+        .map(|(id, title, about)| Addressee {
+            built_in: !id.starts_with("custom-"),
+            id,
+            title,
+            about,
+        })
         .collect())
 }
 

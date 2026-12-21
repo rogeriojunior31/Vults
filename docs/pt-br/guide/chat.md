@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 03a605da51f6 -->
+<!-- source: 312f9e85d1e0 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -34,7 +34,8 @@ Os motores vêm em dois grupos, **Your setup** (os
 CLIs do Claude Code e do Codex, cada um *Signed in*, *Installed* ou *Not installed*: o Vults só olha
 pergunta ao próprio CLI, `claude auth status` ou `codex login status`, e lê só se ele tem login,
 usando como reserva se o arquivo de login existe; **Sign in** ao lado de um sem login abre um
-terminal com o login do próprio CLI, que o Vults nunca vê; depois, cada agente que fala ACP e está
+terminal com o login do próprio CLI, que o Vults nunca vê, e o chat então confere de novo a cada
+poucos segundos por alguns minutos, então ele aparece com login feito, com seus modelos, assim que você termina; depois, cada agente que fala ACP e está
 instalado aqui (Qwen Code, Copilot CLI, Kimi Code e Grok Build só depois de ligados em **Settings → Labs**,
 até cada um ser testado num turno de verdade), como Antigravity (`agy acp`, com a telemetria dele desligada), OpenCode, Qwen Code,
 Copilot CLI, Kimi Code ou Grok Build, que usa o próprio modelo e as próprias configurações de permissão, como

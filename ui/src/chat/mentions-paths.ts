@@ -1,5 +1,5 @@
 import type { Addressee, ChatMention, ChatProvider, SessionView } from "../bridge";
-import { addresseeToken } from "./addressed";
+import { addresseeToken, shownAddressees } from "./addressed";
 import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
@@ -197,7 +197,7 @@ export class ChatMentionsController {
     if (this.start === 0 && this.host.fetchAddressees) {
       if (Date.now() - this.known.at > 10_000) {
         this.known.at = Date.now();
-        void this.host.fetchAddressees().then(list => { this.known.list = list; this.refresh(); }, () => {});
+        void this.host.fetchAddressees().then(list => { this.known.list = shownAddressees(list); this.refresh(); }, () => {});
       }
       for (const a of this.known.list.filter(a => `${a.title} ${a.about}`.toLocaleLowerCase().includes(query))) {
         const token = addresseeToken(a.title);

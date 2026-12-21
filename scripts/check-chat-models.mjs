@@ -1443,3 +1443,28 @@ console.log("check-chat-models: New/Open single flight, save/reset failure reten
   assert.ok(panel.element.textContent.includes("Could not open a terminal. Run claude auth login in a terminal of the WSL distro archlinux."));
   console.log("check-chat-models: a distro folder's engines, models and sign-in are asked of the distro");
 }
+
+// Sign in opens the engine's own login in a terminal; the chat then reads the engines again on
+// its own, and once that engine says signed in the notice goes, with no Check again pressed.
+{
+  let reads = 0;
+  const panel = new ChatPanel({
+    models: async () => [{ id: "m", label: "Model", efforts: [] }],
+    engines: async () => (++reads > 2 ? { claude: "signed-in", codex: "signed-in", acp: [] } : { claude: "installed", codex: "signed-in", acp: [] }),
+    signIn: async () => {},
+    pick: async () => ({}), keyboard() {},
+  }, () => {}, { window: "nest" });
+  await tick();
+  panel.toggle?.(true); await tick(); await tick();
+  const notice = "Claude Code is installed but not signed in.";
+  assert.ok(panel.element.textContent.includes(notice), "an installed engine says it is not signed in");
+  const inert = globalThis.setTimeout, queued = [];
+  globalThis.setTimeout = fn => queued.push(fn);
+  nodes(panel.element).find(n => n.tag === "button" && n.textContent === "Sign in").click();
+  await tick();
+  for (let i = 0; i < 4 && queued.length; i++) { queued.shift()(); await tick(); await tick(); }
+  globalThis.setTimeout = inert;
+  assert.ok(reads >= 3, "the engines are read again after the sign-in opened");
+  assert.ok(!panel.element.textContent.includes(notice), "the notice goes once the engine is signed in");
+  console.log("check-chat-models: after Sign in, the chat sees the login on its own");
+}

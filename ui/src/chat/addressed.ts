@@ -15,6 +15,10 @@ export interface SaidHost {
   error(message: string): void;
 }
 
+/** The specialists as the user reads them: one that ships with Vults by its translated title. */
+export const shownAddressees = (list: unknown): Addressee[] => (Array.isArray(list) ? list as Addressee[] : [])
+  .map(a => (a.builtIn ? { ...a, title: t(a.title), about: t(a.about) } : a));
+
 /** How a specialist's name opens a message: `@Reviewer`, or quoted when it has spaces. */
 export const addresseeToken = (title: string): string => (/[\s"]/u.test(title) ? `@${JSON.stringify(title)}` : `@${title}`);
 
@@ -60,7 +64,7 @@ export async function sayToSpecialist(
   h: SaidHost, text: string, list: () => Promise<Addressee[]>, ask: (profile: string, text: string) => Promise<Addressed>,
 ): Promise<boolean> {
   if (!text.startsWith("@")) return false;
-  const found = addressedIn(text, await list().catch(() => []));
+  const found = addressedIn(text, shownAddressees(await list().catch(() => [])));
   if (!found) return false;
   const { who, words } = found;
   if (!words) {

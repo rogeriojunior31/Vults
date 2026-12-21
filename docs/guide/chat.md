@@ -34,7 +34,8 @@ Its engines come in two groups, **Your
 setup** (the Claude Code and Codex CLIs, each *Signed in*, *Installed* or *Not installed*: Vults only
 asks the CLI itself, `claude auth status` or `codex login status`, and reads only whether it is
 signed in, falling back to whether its login file is there; **Sign in** beside one that is not opens
-a terminal with that CLI's own sign-in, which Vults never sees; then every agent that speaks
+a terminal with that CLI's own sign-in, which Vults never sees, and the chat then checks again
+every few seconds for a few minutes, so it shows signed in, with its models, once you finish; then every agent that speaks
 ACP and is installed here (Qwen Code, Copilot CLI, Kimi Code and Grok Build only once turned on in
 **Settings → Labs**, until each is checked with a live turn), such as Antigravity (`agy acp`, its telemetry off), OpenCode, Qwen Code,
 Copilot CLI, Kimi Code or Grok Build, which uses its own model and its own permission settings, as in its

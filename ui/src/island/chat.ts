@@ -34,7 +34,7 @@ import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode
 import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
-import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
+import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { watchSignIn } from "../chat/sign-in-watch"; import { addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBanner } from "../chat/scheduled-mark";
@@ -213,7 +213,7 @@ export class ChatPanel {
   /** The API chat: offered only while it can be used (a key saved, or a local model). */
   private api: ApiStatus = { ready: false, label: t("API") };
   /** How each CLI engine stands, asked each time the menu opens; none until it answers. */
-  private engines: ChatEngines | null = null;
+  private engines: ChatEngines | null = null; private stopSignIn = () => {};
   private enginesAsked = 0;
   /** The machine the engines and models in hand were read for: a distro's name, or "" for this computer. */
   private enginesMachine = "";
@@ -664,8 +664,7 @@ export class ChatPanel {
       this.log.classList.toggle("scrolled", this.log.scrollTop > 2);
       if (this.following) this.jump.classList.remove("on");
     });
-    // One header for who it talks to and the conversation; what runs and where sits in the
-    // composer's own footer, under the draft, in Quick and the Room alike.
+    // One header for who it talks to and the conversation; what runs and where sits in the composer's own footer, under the draft, in Quick and the Room alike.
     const compact = this.compact;
     if (!compact) {
       this.emptyPerch = createRoomEmptyPerch(() => this.input.focus({ preventScroll: true }));
@@ -976,7 +975,7 @@ export class ChatPanel {
   private followMachine(): void {
     const machine = distroOf(this.folder) ?? "";
     if (machine === this.enginesMachine) return;
-    this.enginesMachine = machine;
+    this.enginesMachine = machine; this.stopSignIn();
     this.engines = null;
     this.models = {};
     this.modelsFailed = {};
@@ -1005,7 +1004,7 @@ export class ChatPanel {
     });
     const signIn = state === "installed" && this.backend.signIn
       ? el("button", { class: "btn", text: t("Sign in"), onclick: () => {
-          this.backend.signIn?.(p, this.folder).then(() => this.refreshEngines(), () => {
+          this.backend.signIn?.(p, this.folder).then(() => this.awaitSignIn(p), () => {
             this.messages.push({ who: "note", text: this.noTerminal(SIGN_IN[p]!, distro) });
             this.paint();
           });
@@ -1023,6 +1022,12 @@ export class ChatPanel {
   }
 
   /** Reads the engines' state again (after a sign-in in the terminal, or on opening). */
+  /** The login runs in its own terminal: the engine shows signed in, and its models, once it is done. */
+  private awaitSignIn(p: ChatProvider): void {
+    const read = this.backend.engines; this.stopSignIn(); if (!read) return;
+    this.stopSignIn = watchSignIn(() => read(this.folder), p, e => { this.engines = e; delete this.models[p]; delete this.modelsFailed[p]; this.paintOffers(); this.paintHead(); this.changed(); });
+  }
+
   private refreshEngines(): void {
     const asked = ++this.enginesAsked;
     this.enginesMachine = distroOf(this.folder) ?? "";
@@ -1641,8 +1646,7 @@ export class ChatPanel {
   attach(paths: string[], refused: Refused[] = [], folders: string[] = []): void {
     this.setDragOver(false);
     this.paintDrop();
-    // A folder dropped on a chat that hasn't started is where it works; on one going, it goes into
-    // the draft by its path, for the agent to look in.
+    // A folder dropped on a chat that hasn't started is where it works; on one going, it goes into the draft by its path, for the agent to look in.
     if (folders.length === 1 && !paths.length && !this.started && !this.messages.length && this.provider !== "api") {
       this.setPlace(folders[0]);
       folders = [];
@@ -1661,8 +1665,7 @@ export class ChatPanel {
       this.swallowUntil = Clock.now() + SWALLOW_MS;
       window.setTimeout(() => Sound.play("swallow"), 450);
       window.setTimeout(() => this.changed(), SWALLOW_MS);
-      // Carried across the zone, then onto the next message. The zone is the island's: the Nest's
-      // paperclip puts them straight on the next message.
+      // Carried across the zone, then onto the next message. The zone is the island's: the Nest's paperclip puts them straight on the next message.
       const carried = { paths: fresh };
       this.carried = carried;
       if (!this.compact) {
@@ -2941,8 +2944,7 @@ export class ChatPanel {
     if (!this.modelOpen) return;
     const browsing = this.browsing && this.providers().includes(this.browsing) ? this.browsing : this.provider;
     if (browsing !== "api") this.loadModels(browsing);
-    // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with the
-    // other engine; an empty one simply starts with it.
+    // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with the other engine; an empty one simply starts with it.
     const switchTo = (p: ChatProvider) => {
       if (p === this.provider) return;
       if (spec) void this.chooseSpecialist({}, p);
@@ -2977,7 +2979,7 @@ export class ChatPanel {
       showAll: () => { this.modelsAll = true; this.paintHead(); },
       favorites: () => this.paintHead(),
       signIn: (p, command) => this.backend.signIn?.(p, this.folder).then(
-        () => { this.engines = null; },
+        () => this.awaitSignIn(p),
         () => { this.messages.push({ who: "note", text: this.noTerminal(command, this.engines?.distro ?? null) }); this.paint(); },
       ),
       settings: () => { this.modelOpen = false; repaint(); this.backend.openSettings?.(); },
@@ -3213,8 +3215,7 @@ export class ChatPanel {
       this.thinking = null;
       return;
     }
-    // One line for the turn, its words changed in place: a repaint keeps the log's nodes, and a
-    // selection in them.
+    // One line for the turn, its words changed in place: a repaint keeps the log's nodes, and a selection in them.
     if (!this.thinking) {
       this.thinking = el("div", { class: "typing" }, el("span", { class: "typing-dots" }, el("i", {}), el("i", {}), el("i", {})),
         el("span", { class: "typing-words" }), el("span", { class: "typing-time" }));
@@ -3312,8 +3313,7 @@ export class ChatPanel {
     this.paintOffers();
     this.paintHead();
     this.voice.paint();
-    // While a turn runs and nothing waits on the user: before the first word, and between a
-    // reply's words and its tools, when the CLI can go quiet for a while.
+    // While a turn runs and nothing waits on the user: before the first word, and between a reply's words and its tools, when the CLI can go quiet for a while.
     const waiting = this.busy && !this.pendingAsk();
     this.paintThinking(waiting);
     this.paintApprovalQueue();
