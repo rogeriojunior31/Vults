@@ -363,3 +363,18 @@ section.agent-preview .specialist-exec-filter {
   .specialist-modal-dialog.specialist-editor-dialog { height: 100%; border-radius: 0; }
   .specialist-editor-dialog > section.agent-preview { padding: 16px 16px 0; }
 }
+
+/* Scheduled tasks over the Chat (profiles.ts): the list and its editor scroll inside the dialog. */
+.specialist-modal-dialog.routines-dialog { width: min(980px, 100%); height: auto; max-height: min(88vh, 900px); }
+.specialist-modal-dialog.routines-dialog > .nest-routines { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; overflow-y: auto; align-content: start; padding: 20px 28px 24px; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .routines-overlay { padding: 0; }
+  .specialist-modal-dialog.routines-dialog { height: 100%; border-radius: 0; }
+  .specialist-modal-dialog.routines-dialog > .nest-routines { padding: 16px; }
+}
+/* The task form's fields are Settings' .field (pages.css), which the Nest never loads: the same look here. */
+.routines-dialog .field { box-sizing: border-box; width: 100%; max-width: none; min-height: 34px; padding: 6px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg-bright); font: var(--text-s)/1.5 var(--font); outline: none; transition: border-color var(--motion-fast) var(--ease-out); }
+.routines-dialog textarea.field { font-family: var(--mono); resize: vertical; }
+.routines-dialog input.field[type="time"] { width: auto; }
+.routines-dialog .field:focus { border-color: var(--focus-border); }
+.routines-dialog .field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

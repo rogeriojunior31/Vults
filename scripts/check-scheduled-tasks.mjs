@@ -25,6 +25,7 @@ class Element {
   append(...nodes) { for (const node of nodes) { if (!node) continue; node.parent = this; this.children.push(node); } }
   replaceChildren(...nodes) { this.text = ""; for (const c of this.children) c.parent = null; this.children = []; this.append(...nodes); }
   addEventListener(event, fn) { (this.listeners[event] ??= []).push(fn); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
   fire(event, arg = {}) {
     for (const fn of this.listeners[event] ?? []) fn({ preventDefault() {}, stopPropagation() {}, ...arg });
     if (event === "click" && this.tag === "button" && this.type === "submit" && !this.disabled) {
@@ -64,6 +65,8 @@ globalThis.document = {
   createTextNode: text => { const node = new Element("text"); node.textContent = text; return node; },
   body: new Element("body"), documentElement: new Element("html"), activeElement: null, hidden: false,
   addEventListener(e, fn) { (docListeners[e] ??= []).push(fn); },
+  removeEventListener(e, fn) { docListeners[e] = (docListeners[e] ?? []).filter(f => f !== fn); },
+  querySelector: () => null,
 };
 globalThis.document.activeElement = globalThis.document.body;
 globalThis.window = {
@@ -289,7 +292,16 @@ assert.equal(outcomeWords(null), "Not run yet.");
   assert.match(text(headerBtn), /Scheduled tasks1/);
   headerBtn.fire("click");
   await settle();
-  assert.match(text(profiles.element), /Prompts Zeca or your specialists run on a schedule/);
+  // Scheduled tasks open in a dialog over the Chat, not inside the Specialists page.
+  const dialog = globalThis.document.body.querySelector(".routines-overlay");
+  assert.ok(dialog, "Scheduled tasks open in their own dialog");
+  assert.match(text(dialog), /Prompts Zeca or your specialists run on a schedule/);
+  assert.doesNotMatch(text(profiles.element), /Prompts Zeca or your specialists run on a schedule/);
+  const close = dialog.querySelector(".routines-back");
+  assert.equal(text(close), "Close");
+  close.fire("click");
+  await settle();
+  assert.equal(globalThis.document.body.querySelector(".routines-overlay"), null, "Close removes the dialog");
 }
 
-console.log("check-scheduled-tasks: Settings + Specialists Scheduled tasks, vulture override, diffed full_access, Scheduled mark and Edit task");
+console.log("check-scheduled-tasks: Settings + Scheduled tasks dialog, vulture override, diffed full_access, Scheduled mark and Edit task");

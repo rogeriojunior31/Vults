@@ -52,13 +52,7 @@ export function createProfiles(
   const routinesView = routinesBackend
     ? createNestRoutines({
         ...routinesBackend,
-        back: () => {
-          routinesOpen = false;
-          routinesView?.visible(false);
-          draw();
-          refreshCount();
-          routinesBtn.focus({ preventScroll: true });
-        },
+        back: () => closeRoutines(),
         onCount: updateCount,
       })
     : null;
@@ -68,13 +62,35 @@ export function createProfiles(
     void routinesBackend.list().then((list) => updateCount(list.tasks.length), () => {});
   };
 
+  // Scheduled tasks open in a dialog over whatever is in front (the Chat, mostly), wherever they are asked from.
+  let routinesDialog: HTMLElement | null = null;
+  let routinesOpener: HTMLElement | null = null;
+  const onRoutinesKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".specialist-modal-overlay:not(.routines-overlay)")) return;
+    e.preventDefault(); e.stopPropagation();
+    // As its own button: from a task back to the list, from the list closed.
+    routinesDialog?.querySelector<HTMLButtonElement>(".routines-back")?.click();
+  };
+  const closeRoutines = () => {
+    if (!routinesDialog) return;
+    document.removeEventListener("keydown", onRoutinesKey, true);
+    routinesDialog.remove(); routinesDialog = null; routinesOpen = false;
+    routinesView?.visible(false); refreshCount();
+    if (routinesOpener?.isConnected) routinesOpener.focus({ preventScroll: true });
+  };
   const openRoutines = (editTaskId?: number) => {
     if (!routinesView || !routinesBackend) return;
+    if (!routinesDialog) {
+      routinesOpener = document.activeElement as HTMLElement | null;
+      const box = el("div", { class: "specialist-modal-dialog routines-dialog" }, routinesView.element);
+      box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", t("Scheduled tasks"));
+      routinesDialog = el("div", { class: "specialist-modal-overlay routines-overlay" }, box);
+      document.addEventListener("keydown", onRoutinesKey, true);
+      document.body.append(routinesDialog);
+    }
     routinesOpen = true;
-    workspace?.visible(false);
-    routinesView.visible(active);
+    routinesView.visible(true);
     routinesView.open(editTaskId);
-    draw();
   };
 
   const unavailable = () => Promise.reject("unavailable");
@@ -85,14 +101,6 @@ export function createProfiles(
     showSession: session => showSession?.(session),
   };
   const draw = () => {
-    if (routinesOpen && routinesView && routinesBackend) {
-      workspace?.visible(false);
-      routinesView.visible(active);
-      element.replaceChildren(routinesView.element);
-      return;
-    }
-    routinesOpen = false;
-    routinesView?.visible(false);
     if (workspace && !dialog) {
       // Re-appending the same workspace detaches it for a moment, which drops the focus inside it.
       if (element.firstChild !== workspace.element) element.replaceChildren(workspace.element);
@@ -189,10 +197,10 @@ export function createProfiles(
     openRoutines,
     /** Scheduled tasks counted at the last read, for the Chat's roster. */
     routineCount: () => taskCount,
-    closeRoutines() { routinesOpen = false; routinesView?.visible(false); draw(); },
+    closeRoutines,
     routinesChanged() {
       refreshCount();
-      if (routinesOpen && routinesView && active) routinesView.reload();
+      if (routinesOpen && routinesView) routinesView.reload();
     },
     labsChanged(on: Record<string, boolean>) {
       labs = on;
@@ -202,14 +210,10 @@ export function createProfiles(
     },
     visible(on: boolean) {
       const entering = on && !active; active = on;
-      workspace?.visible(on && !routinesOpen);
-      routinesView?.visible(on && routinesOpen);
+      // The tasks' dialog lives over every tab: only the page itself follows the tab.
+      if (!dialog) workspace?.visible(on);
       if (!on) { request++; pending = false; }
-      else if (entering && !failed) {
-        if (routinesOpen) routinesView?.reload();
-        else refresh();
-        refreshCount();
-      }
+      else if (entering && !failed) { refresh(); refreshCount(); }
     },
   };
 }

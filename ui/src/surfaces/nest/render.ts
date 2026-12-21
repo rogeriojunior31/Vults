@@ -350,7 +350,7 @@ export function createNest(
   // The editor's dialog closed: a new specialist opens in the Chat, an edited one repaints its panel.
   const edited = (id: string | null) => { const p = id ? recipientProfiles.get(id) : undefined; roster.refresh(); if (p && activeProfile?.id === id) profilePanel.show(p); else if (p) void selectRecipient(p); };
   const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { void profiles.edit(p.id, edited); }, copy: p => { void profiles.edit(p.id, edited, true); }, get manage() { return profiles.manage; }, // made further down
-    removed: p => { recipientProfiles.delete(p.id); profilePanels.delete(p.id); void selectRecipient(null).then(() => roster.refresh()); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+    removed: p => { recipientProfiles.delete(p.id); profilePanels.delete(p.id); void selectRecipient(null).then(() => roster.refresh()); }, routines: { open: () => profiles.openRoutines(), count: () => profiles.routineCount() },
     setAccess: async (p, access) => { await backend.profileAccess?.(p.id, access); profiles.updateAccess(p.id, access); profilePanels.get(p.id)?.setAccess(access); if (activeProfile?.id === p.id) activeProfile.access = access; } });
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element, profilePanel.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
@@ -433,7 +433,7 @@ export function createNest(
     active: () => activeProfile?.id ?? null, conversations: () => chat.conversations(), select: (profile) => { void selectRecipient(profile); },
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
-    create: () => { void profiles.edit(null, edited); }, busy: () => !chat.canLeave(), routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+    create: () => { void profiles.edit(null, edited); }, busy: () => !chat.canLeave(), routines: { open: () => profiles.openRoutines(), count: () => profiles.routineCount() },
   }, silent => loadRecipients(silent));
   /** The conversation going on, for the title: asked with Recent, whatever the window's width. */
   let titled = 0;
@@ -631,7 +631,7 @@ export function createNest(
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
           adapter.openSettings = () => { profiles.select(selectedProfile.id); show("specialists"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, ...replyLinks, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, ...replyLinks, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => profiles.openRoutines(taskId) });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -1060,8 +1060,8 @@ export function createNest(
   };
   const open = (id: string) => {
     // Saved before Specialists had its tab, a place under the Flock opens there.
-    if (id === "flock-routines") { show("specialists"); profiles.openRoutines(); return; }
-    if (id.startsWith("flock-routine:")) { const tid = Number(id.slice(14)); show("specialists"); if (Number.isInteger(tid) && tid > 0) profiles.openRoutines(tid); return; }
+    if (id === "flock-routines") { profiles.openRoutines(); return; }
+    if (id.startsWith("flock-routine:")) { const tid = Number(id.slice(14)); if (Number.isInteger(tid) && tid > 0) profiles.openRoutines(tid); else profiles.openRoutines(); return; }
     if (id === "flock-profiles" || id === "specialists") { profiles.closeRoutines(); show("specialists"); return; }
     if (id === "memory") {
       if (zecaOn) { void selectRecipient(null).then(() => setMemory(true)); }
