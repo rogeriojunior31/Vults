@@ -964,24 +964,24 @@ mod settings_link_tests {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]
-    fn reopening_nest_keeps_its_tab_but_explicit_routes_and_zeca_off_win() {
-        assert_eq!(super::restored_tab(None, Some("audit"), true), "audit");
+    fn reopening_nest_keeps_its_tab_but_explicit_routes_win() {
+        assert_eq!(super::restored_tab(None, Some("audit")), "audit");
         assert_eq!(
-            super::restored_tab(Some("connections"), Some("audit"), true),
+            super::restored_tab(Some("connections"), Some("audit")),
             "connections"
         );
-        assert_eq!(super::restored_tab(None, Some("chat"), false), "flock");
-        assert_eq!(super::restored_tab(None, Some("dictation"), false), "dictation");
+        assert_eq!(super::restored_tab(None, Some("chat")), "chat");
+        assert_eq!(super::restored_tab(None, Some("dictation")), "dictation");
         assert_eq!(
-            super::restored_tab(Some("dictation"), Some("settings"), true),
+            super::restored_tab(Some("dictation"), Some("settings")),
             "dictation"
         );
         assert_eq!(
-            super::restored_tab(None, Some("flock-profiles"), false),
+            super::restored_tab(None, Some("flock-profiles")),
             "flock-profiles"
         );
         assert_eq!(
-            super::restored_tab(None, Some("dictation-statistics"), false),
+            super::restored_tab(None, Some("dictation-statistics")),
             "dictation-statistics"
         );
         for tab in [
@@ -991,11 +991,11 @@ mod tests {
             "dictation-dictionary",
             "dictation-snippets",
         ] {
-            assert_eq!(super::restored_tab(Some(tab), None, false), tab);
+            assert_eq!(super::restored_tab(Some(tab), None), tab);
         }
-        assert_eq!(super::restored_tab(Some("<script>"), Some("cost"), true), "cost");
-        assert_eq!(super::restored_tab(None, None, true), "flock");
-        assert_eq!(super::restored_tab(None, Some("tasks"), true), "flock");
+        assert_eq!(super::restored_tab(Some("<script>"), Some("cost")), "cost");
+        assert_eq!(super::restored_tab(None, None), "flock");
+        assert_eq!(super::restored_tab(None, Some("tasks")), "flock");
     }
 
     #[test]
@@ -1064,63 +1064,37 @@ mod tests {
             });
         }
         let pending = std::sync::Mutex::new(None);
-        super::finish_island_return(app.handle(), &pending, Some("chat"), true);
+        super::finish_island_return(app.handle(), &pending, Some("chat"));
         assert!(events.lock().unwrap().is_empty());
-        for (size, asked, last, zeca, expected) in [
-            ("quick", Some("chat"), Some("chat"), true, ("open-chat", "null")),
-            (
-                "quick",
-                Some("activity"),
-                Some("activity"),
-                true,
-                ("open-now", "null"),
-            ),
+        for (size, asked, last, expected) in [
+            ("quick", Some("chat"), Some("chat"), ("open-chat", "null")),
+            ("quick", Some("activity"), Some("activity"), ("open-now", "null")),
             (
                 "quick",
                 Some("connections"),
                 Some("connections"),
-                false,
                 ("open-now", "null"),
             ),
-            (
-                "quick",
-                Some("chat"),
-                Some("audit"),
-                true,
-                ("shortcut", "\"open\""),
-            ),
-            (
-                "quick",
-                Some("settings"),
-                Some("chat"),
-                true,
-                ("shortcut", "\"open\""),
-            ),
-            ("quick", None, Some("chat"), true, ("shortcut", "\"open\"")),
-            (
-                "quick",
-                Some("chat"),
-                Some("chat"),
-                false,
-                ("shortcut", "\"open\""),
-            ),
-            ("mini", Some("chat"), Some("chat"), true, ("shortcut", "\"fold\"")),
+            ("quick", Some("chat"), Some("audit"), ("shortcut", "\"open\"")),
+            ("quick", Some("settings"), Some("chat"), ("shortcut", "\"open\"")),
+            ("quick", None, Some("chat"), ("shortcut", "\"open\"")),
+            ("mini", Some("chat"), Some("chat"), ("shortcut", "\"fold\"")),
         ] {
             *pending.lock().unwrap() = Some((size.into(), asked.map(str::to_owned)));
             let before = events.lock().unwrap().len();
-            super::finish_island_return(app.handle(), &pending, last, zeca);
+            super::finish_island_return(app.handle(), &pending, last);
             assert_eq!(
                 events.lock().unwrap().last().unwrap(),
                 &(expected.0, expected.1.into())
             );
-            super::finish_island_return(app.handle(), &pending, last, zeca);
+            super::finish_island_return(app.handle(), &pending, last);
             assert_eq!(events.lock().unwrap().len(), before + 1);
         }
         // A failed close reopens the Nest and cancels its pending return.
         *pending.lock().unwrap() = Some(("quick".into(), Some("chat".into())));
         *pending.lock().unwrap() = None;
         let before = events.lock().unwrap().len();
-        super::finish_island_return(app.handle(), &pending, Some("chat"), true);
+        super::finish_island_return(app.handle(), &pending, Some("chat"));
         assert_eq!(events.lock().unwrap().len(), before);
     }
 
