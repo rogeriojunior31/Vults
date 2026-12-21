@@ -4459,4 +4459,10 @@ export default {
   "All conversations ({count})": "Todas las conversaciones ({count})",
   "Search specialists and conversations": "Buscar especialistas y conversaciones",
   "No specialist or conversation matches “{query}”.": "Ningún especialista ni conversación coincide con “{query}”.",
+  "Nothing yet today": "Nada todavía hoy",
+  "Work": "Trabajo",
+  "Access": "Acceso",
+  "No skills yet": "Aún no hay skills",
+  "No instructions yet": "Aún no hay instrucciones",
+  "Profile": "Perfil",
 } satisfies Record<string, string>;

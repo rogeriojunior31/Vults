@@ -4,7 +4,7 @@ import { DICTATION_WORK_PAGES } from "./dictation/navigation";
 import { createDictationArea, type DictationAreaBackend } from "./dictation/area";
 import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
-import { rosterColumn } from "./roster";
+import { rosterColumn } from "./roster"; import { createProfilePanel } from "./profile-panel";
 import { zecaSet, zecaSpecies } from "../../island/flock";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
@@ -351,6 +351,8 @@ export function createNest(
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
+  const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { profiles.select(p.id); show("specialists"); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+    setAccess: async (p, access) => { await backend.profileAccess?.(p.id, access); profiles.updateAccess(p.id, access); profilePanels.get(p.id)?.setAccess(access); if (activeProfile?.id === p.id) activeProfile.access = access; } });
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
   memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
@@ -382,8 +384,7 @@ export function createNest(
   // Recent, beside the conversation in a wide window: the saved ones and a new one.
   const recent = createRecent({
     list: () => chat.conversations(),
-    open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
-    fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
+    open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); }, fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
     freshIn: (folder) => { if (chat.workIn(folder) && !wide.matches) setRecent(false, true); },
     busy: () => !chat.canLeave(),
     close: () => setRecent(false, true),
@@ -433,8 +434,7 @@ export function createNest(
     active: () => activeProfile?.id ?? null, conversations: () => chat.conversations(), select: (profile) => { void selectRecipient(profile); },
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
-    create: () => { profiles.closeRoutines(); show("specialists"); }, busy: () => !chat.canLeave(),
-    routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+    create: () => { profiles.closeRoutines(); show("specialists"); }, busy: () => !chat.canLeave(), routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
   }, silent => loadRecipients(silent));
   /** The conversation going on, for the title: asked with Recent, whatever the window's width. */
   let titled = 0;
@@ -526,7 +526,7 @@ export function createNest(
   const optionsSummary = el("summary", { class: "chat-ico" }, icon("chevronDown", 14));
   const optionsBody = el("div", { class: "nest-chat-options-body" });
   const chatOptions = el("details", { class: "nest-chat-options" }, optionsSummary, optionsBody);
-  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
+  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, chatControls, memoryButton, profilePanel.button, chatOptions);
   let controlHead = companionHead;
   const headOrder = new WeakMap<HTMLElement, Node[]>();
   function closeChatOptions(returnFocus: boolean): void {
@@ -539,7 +539,7 @@ export function createNest(
     if (order) controlHead.replaceChildren(...order);
     // The short header moved the title into its menu: back beside the workspace bar.
     chatTitleGroup.prepend(chatTitle);
-    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
+    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, chatControls, memoryButton, profilePanel.button, chatOptions);
     optionsBody.replaceChildren();
   }
   function arrangeChatHeader(): void {
@@ -584,7 +584,7 @@ export function createNest(
       // After the conversation in the page, so the keyboard meets the composer first; drawn left.
       chatMain,
       recent.element,
-      memoryPane,
+      memoryPane, profilePanel.element,
     ),
     recipientError,
   );
@@ -658,7 +658,7 @@ export function createNest(
       chatMain.replaceChildren(chat.element);
       chat.element.querySelector(".log-box")?.prepend(chat.perchSlot);
       chat.perchSlot.append(portraitButton);
-      memoryButton.hidden = !!profile; setMemory(false);
+      memoryButton.hidden = !!profile; setMemory(false); profilePanel.show(profile);
       arrangeChatHeader();
       head.setZeca(zecaOn || !!profile);
       clearRecipientError();
@@ -934,7 +934,7 @@ export function createNest(
     memoryBack.textContent = t("Back to Chat");
     recentButton.title = t("Specialists and conversations");
     recentButton.setAttribute("aria-label", t("Specialists and conversations"));
-    memoryPanel.relabel(); recentPanel.relabel(); workspace.relabel();
+    memoryPanel.relabel(); recentPanel.relabel(); workspace.relabel(); profilePanel.relabel();
     foot.relabel();
     head.relabel();
     companionChat.relabel();
@@ -1042,7 +1042,7 @@ export function createNest(
     flock.setActive(tab === "flock" && !document.hidden && !v.locked);
     flock.update(v);
     if (mounted) paintPortrait();
-    connections.update(v); profiles.updateSessions(v.sessions);
+    connections.update(v); profiles.updateSessions(v.sessions); profilePanel.refresh();
     paintNeeds();
     // A moving flock may move By project; it reads the repositories, so not on every view.
     if (tab !== "activity" || sub !== "projects" || waiting !== null) return;

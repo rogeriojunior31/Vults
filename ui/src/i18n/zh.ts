@@ -4459,4 +4459,10 @@ export default {
   "All conversations ({count})": "全部对话（{count}）",
   "Search specialists and conversations": "搜索专家和对话",
   "No specialist or conversation matches “{query}”.": "没有与“{query}”匹配的专家或对话。",
+  "Nothing yet today": "今天还没有",
+  "Work": "工作",
+  "Access": "权限",
+  "No skills yet": "还没有技能",
+  "No instructions yet": "还没有说明",
+  "Profile": "资料",
 } satisfies Record<string, string>;
