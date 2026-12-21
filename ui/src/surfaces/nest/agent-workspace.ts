@@ -46,7 +46,7 @@ export interface AgentWorkspaceBackend {
 const initialState = (): AgentProfileState => ({
   version: 0, defaults: { executor: "claude", model: null, effort: null }, archived: false,
 });
-const view = (profile: AgentProfile): Example => {
+export const view = (profile: AgentProfile): Example => {
   const state = profile.state ?? initialState();
   const defaults = state.defaults;
   const local = defaults.executor === "api" && (profile.providers ?? []).some(p => p.id === defaults.provider && p.local);
@@ -702,11 +702,11 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   return { element: root, visible, relabel: draw,
     setLabs(on: Record<string, boolean>) { labs = on; draw(); },
     /** The editor alone (a new specialist, or one to edit), for the Chat's dialog; `closed` gets the saved id, or null. */
-    openEditor(id: string | null, closed: (saved: string | null) => void) {
+    openEditor(id: string | null, closed: (saved: string | null) => void, copy = false) {
       savedId = null; closedHook = closed;
       const agent = id ? examples.find(a => a.id === id) ?? null : null;
-      // Your own specialist opens to edit; a template to its defaults, as its card's Edit does.
-      begin(agent, !!agent?.built_in);
+      // Your own specialist opens to edit; a template to its defaults, as its card's Edit does, or to a copy.
+      begin(agent, !!agent?.built_in && !copy);
       if (!draft) { closedHook = null; closed(null); }
     },
     /** Leaves the editor as its Close does: asks first when it has changes. */

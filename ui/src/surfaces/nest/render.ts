@@ -19,8 +19,7 @@ import { createPlans } from "./plans";
 import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday, Theme } from "../../bridge";
 import { currentTheme } from "../../theme"; import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
-import { t } from "../../i18n";
-import { sameSession, sessionKey } from "../../session-key";
+import { t } from "../../i18n"; import { sameSession, sessionKey } from "../../session-key";
 import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
@@ -350,7 +349,8 @@ export function createNest(
     backend.projectDefaults ?? null, addReviewChip);
   // The editor's dialog closed: a new specialist opens in the Chat, an edited one repaints its panel.
   const edited = (id: string | null) => { const p = id ? recipientProfiles.get(id) : undefined; roster.refresh(); if (p && activeProfile?.id === id) profilePanel.show(p); else if (p) void selectRecipient(p); };
-  const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { void profiles.edit(p.id, edited); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
+  const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { void profiles.edit(p.id, edited); }, copy: p => { void profiles.edit(p.id, edited, true); }, get manage() { return profiles.manage; }, // made further down
+    removed: p => { recipientProfiles.delete(p.id); profilePanels.delete(p.id); void selectRecipient(null).then(() => roster.refresh()); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
     setAccess: async (p, access) => { await backend.profileAccess?.(p.id, access); profiles.updateAccess(p.id, access); profilePanels.get(p.id)?.setAccess(access); if (activeProfile?.id === p.id) activeProfile.access = access; } });
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element, profilePanel.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
@@ -617,8 +617,8 @@ export function createNest(
     roster.element.inert = true; previous.element.inert = true;
     try {
       if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Zeca)."));
-      await previous.flushDraft();
-      if (mine !== recipientRequest) return false;
+      // A deleted specialist's draft has nowhere to go: its failure never keeps the user there.
+      await previous.flushDraft().catch(e => { if (previous === companionChat || [...profilePanels.values()].includes(previous)) throw e; }); if (mine !== recipientRequest) return false;
       let next = companionChat;
       if (profile) {
         const selectedProfile = rememberProfile(profile);
@@ -770,7 +770,7 @@ export function createNest(
     profilePanels.get(profile.id)?.setProfileState(profile.state);
     profilePanels.get(profile.id)?.setProfileGithub(profile.github);
     profilePanels.get(profile.id)?.setProfileSnapshots(profile.connector_snapshots);
-    if (activeProfile?.id === profile.id) activeProfile = profile;
+    if (activeProfile?.id === profile.id) { activeProfile = profile; profilePanel.show(profile); }
     fillRecipients();
   }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
     ...backend.routines, openSettings: () => backend.settings("tasks"),

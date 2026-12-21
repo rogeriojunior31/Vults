@@ -11,6 +11,8 @@ import { brandMark } from "../../brands";
 import { specialistSpriteSet } from "../../character/specialist";
 import { liveFace } from "./face";
 import { specialistLiveState } from "./specialist-board";
+import { exportSpecialistProfile, openPromptPreviewModal } from "./specialist-modals";
+import { view } from "./agent-workspace";
 import "./profile-panel.css";
 
 export interface ProfilePanelActions {
@@ -21,7 +23,20 @@ export interface ProfilePanelActions {
   /** The full editor (name, look, instructions, skills, model). */
   edit: (profile: AgentProfile) => void;
   routines?: { open: () => void; count: () => number };
+  /** A template's copy, in the editor's dialog. */
+  copy?: (profile: AgentProfile) => void;
+  manage?: {
+    archive: (profile: AgentProfile, archived: boolean) => Promise<void>;
+    connect?: (profile: AgentProfile, provider: Provider, enabled: boolean, repository: string) => Promise<void>;
+    /** Asks first; true once deleted. */
+    remove?: (profile: AgentProfile, name: string) => Promise<boolean>;
+  };
+  removed?: (profile: AgentProfile) => void;
 }
+type Provider = "github" | "gitlab" | "gitea";
+// Only these may read a repository, as on the Specialists page (specialist-detail.ts).
+const CONNECTS = ["developer", "reviewer"];
+const PROVIDERS: [Provider, string, string][] = [["github", "GitHub", "owner/name"], ["gitlab", "GitLab", "group/subgroup/project"], ["gitea", "Gitea", "owner/name"]];
 
 type Tab = "work" | "settings";
 const ACCESS: [ChatAccess, string][] = [["ask", "Asks first"], ["accept-edits", "Accept edits"], ["policies", "Your policies"], ["full", "Full access"]];
@@ -93,8 +108,8 @@ export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElem
     const skills = p.skills.length
       ? el("div", { class: "profile-chips" }, ...p.skills.map(s => { const name = s.library != null ? s.title : t(s.title); const chip = el("span", { class: "profile-chip", text: name }); chip.title = name; return chip; }))
       : el("span", { class: "profile-dim", text: t("No skills yet") });
-    const github = p.github?.enabled
-      ? el("span", { class: "profile-inline" }, brandMark("github", "GitHub", 13), el("span", { text: p.github.repository }))
+    const github = on.manage?.connect && CONNECTS.includes(p.id) ? connections(p)
+      : p.github?.enabled ? el("span", { class: "profile-inline" }, brandMark("github", "GitHub", 13), el("span", { text: p.github.repository }))
       : el("span", { class: "profile-dim", text: t("Off") });
     return [
       el("div", { class: "profile-lines" },
@@ -104,7 +119,46 @@ export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElem
         line(t("Skills"), skills),
         line(t("Connections"), github)),
       el("div", { class: "profile-foot" }, el("button", { class: "btn", onclick: () => on.edit(p) }, icon("pencil", 13, 2), el("span", { text: t("Edit specialist") }))),
+      more(p),
     ];
+  };
+
+  /** One row per forge: its repository, and Enable or Disable; the grant is saved at once. */
+  const connections = (p: AgentProfile): HTMLElement => el("div", { class: "profile-conns" }, ...PROVIDERS.map(([id, label, hint]) => {
+    const grant = id === "github" ? p.github : p.connector_snapshots?.[id];
+    const enabled = !!grant?.enabled;
+    const repository = el("input", { class: "profile-input" }) as HTMLInputElement;
+    repository.value = grant?.repository ?? ""; repository.placeholder = hint; repository.disabled = enabled;
+    repository.setAttribute("aria-label", t("{forge} repository", { forge: label }));
+    const said = el("p", { class: "profile-error" }); said.setAttribute("role", "alert"); said.hidden = true;
+    const toggle = el("button", { class: "profile-link", onclick: () => {
+      toggle.disabled = repository.disabled = true; said.hidden = true;
+      void on.manage!.connect!(p, id, !enabled, repository.value.trim()).then(() => paint(), () => {
+        toggle.disabled = false; repository.disabled = enabled; said.hidden = false;
+        said.textContent = t("Could not update {forge} access. Check the connector, repository and account, then try again.", { forge: label });
+      });
+    } }, el("span", { text: enabled ? t("Disable") : t("Enable") }));
+    return el("div", { class: "profile-conn" }, el("div", { class: "profile-conn-row" }, brandMark(id, label, 14), repository, toggle), said);
+  }));
+
+  /** The rarer things: read the prompt, export, a template's copy, archive or delete one of yours. */
+  const more = (p: AgentProfile): HTMLElement => {
+    const archived = !!p.state?.archived;
+    const said = el("p", { class: "profile-error" }); said.setAttribute("role", "alert"); said.hidden = true;
+    const act = (iconName: Parameters<typeof icon>[0], words: string, run: () => void, danger = false) =>
+      el("button", { class: `profile-action${danger ? " danger" : ""}`, onclick: run }, icon(iconName, 13, 2), el("span", { text: words }));
+    const detail = view(p);
+    return el("div", { class: "profile-more" },
+      act("file", t("Preview prompt"), () => openPromptPreviewModal(detail, { name: nameOf(p), executorLabel: executor(p).text, accessLabel: t(ACCESS.find(([id]) => id === p.access)?.[1] ?? "Asks first") })),
+      act("openOut", t("Export"), () => exportSpecialistProfile(detail, nameOf(p))),
+      p.built_in && on.copy ? act("copy", t("Create a copy"), () => on.copy!(p)) : null,
+      !p.built_in && on.manage ? act("archive", archived ? t("Unarchive") : t("Archive specialist"), () => {
+        void on.manage!.archive(p, !archived).then(() => undefined, () => { said.textContent = t("Could not update this specialist."); said.hidden = false; });
+      }) : null,
+      !p.built_in && on.manage?.remove ? act("trash", t("Delete specialist"), () => {
+        void on.manage!.remove!(p, nameOf(p)).then(gone => { if (gone) on.removed?.(p); });
+      }, true) : null,
+      said);
   };
 
   const paint = () => {

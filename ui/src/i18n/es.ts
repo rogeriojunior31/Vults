@@ -4468,4 +4468,10 @@ export default {
   "Sections": "Secciones",
   "Identity": "Identidad",
   "Pinned skills: {count}": "Skills fijadas: {count}",
+  "Disable": "Desactivar",
+  "Enable": "Activar",
+  "Could not update this specialist.": "No se pudo actualizar este especialista.",
+  "{forge} repository": "Repositorio en {forge}",
+  "Could not update {forge} access. Check the connector, repository and account, then try again.": "No se pudo actualizar el acceso a {forge}. Revisa el conector, el repositorio y la cuenta, y vuelve a intentarlo.",
+  "Could not delete this specialist.": "No se pudo eliminar este especialista.",
 } satisfies Record<string, string>;

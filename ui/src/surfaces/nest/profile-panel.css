@@ -43,3 +43,17 @@
 .profile-link:hover { background: var(--raised); color: var(--fg); }
 .profile-foot { padding-top: var(--space-2); }
 .profile-body :is(button, select):focus-visible { outline: none; box-shadow: var(--focus-shadow); }
+/* Connections: one row per forge, its repository and Enable or Disable. */
+.profile-conns { display: grid; gap: var(--space-2); }
+.profile-conn-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.profile-input { box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: var(--text-s); }
+.profile-input:disabled { border-color: transparent; background: none; color: var(--fg); padding-left: 0; }
+.profile-error { margin: 4px 0 0; color: var(--error-text); font-size: var(--text-s); line-height: 1.4; }
+.profile-error[hidden] { display: none; }
+/* The rarer actions: quiet rows under the editor's button. */
+.profile-more { display: grid; gap: 2px; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--chrome-line); }
+.profile-action { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); font-size: var(--text-s); text-align: left; }
+.profile-action:hover { background: var(--raised); color: var(--fg); }
+.profile-action.danger { color: var(--error-text); }
+.profile-action.danger:hover { background: color-mix(in srgb, var(--error) 12%, transparent); }
+.profile-body :is(input):focus-visible { outline: none; box-shadow: var(--focus-shadow); }

@@ -6,6 +6,7 @@ import { icon } from "../../island/icons";
 import { createAgentWorkspace, type AgentWorkspaceBackend, type ZecaLead } from "./agent-workspace";
 import { createNestRoutines, type NestRoutinesApi } from "./routines";
 import { viewState } from "./view-state";
+import { openModalShell } from "./specialist-modals";
 
 export type ProfilesRoutinesBackend = Omit<NestRoutinesApi, "back" | "onCount">;
 
@@ -119,7 +120,7 @@ export function createProfiles(
   }
   /** The specialist editor over the Chat: a new one (id null) or one to edit. The Specialists page lends
    *  it its workspace and gets it back on close; `done` gets the saved id, or null. */
-  async function edit(id: string | null, done: (saved: string | null) => void) {
+  async function edit(id: string | null, done: (saved: string | null) => void, copy = false) {
     if (dialog) return;
     if (!workspace) {
       const rows = await load().catch(() => null);
@@ -139,12 +140,39 @@ export function createProfiles(
       dialog?.remove(); dialog = null; draw(); if (!active) ws.visible(false);
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       done(saved);
-    });
+    }, copy);
   }
+  /** What the Chat's side panel changes on a specialist, saved here and told back through `changed`. */
+  const manage = {
+    archive: (p: AgentProfile, archived: boolean) => (setState ?? unavailable)(p.id, p.state?.version ?? 0, { action: "archive", archived })
+      .then(state => { changed?.({ ...p, state }); }),
+    connect: setGithub || setSnapshot ? (p: AgentProfile, provider: "github" | "gitlab" | "gitea", enabled: boolean, repository: string) => provider === "github"
+      ? (setGithub ?? unavailable)(p.id, p.github?.version ?? 0, enabled, repository).then(github => { changed?.({ ...p, github }); })
+      : (setSnapshot ?? unavailable)(p.id, provider, p.connector_snapshots?.[provider]?.version ?? 0, enabled, repository)
+        .then(grant => { changed?.({ ...p, connector_snapshots: { ...p.connector_snapshots, [provider]: grant } }); }) : undefined,
+    /** Asks first (Keep is the default), then deletes; true once it is gone. */
+    remove: remove ? (p: AgentProfile, name: string) => new Promise<boolean>(settle => {
+      const said = el("p", { class: "agent-feedback" }); said.setAttribute("role", "alert"); said.hidden = true;
+      let close = (): void => {};
+      const keep = el("button", { class: "btn secondary", text: t("Keep"), onclick: () => { close(); settle(false); } });
+      const yes = el("button", { class: "btn danger" }, icon("trash", 13, 2), el("span", { text: t("Delete specialist") }));
+      yes.addEventListener("click", () => {
+        yes.disabled = keep.disabled = true; said.hidden = true;
+        void remove(p.id, p.state?.version ?? 0).then(() => { close(); refresh(); settle(true); },
+          () => { yes.disabled = keep.disabled = false; said.textContent = t("Could not delete this specialist."); said.hidden = false; });
+      });
+      close = openModalShell(t("Delete specialist"), "trash", [
+        el("p", { text: t("Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.", { name }) }),
+        el("p", { class: "note", text: t("Archive it instead to hide it and keep what it did.") }), said,
+      ], [keep, yes]);
+      keep.focus();
+    }) : undefined,
+  };
   draw();
   return {
     element,
     edit,
+    manage,
     relabel() {
       routinesLabel.textContent = t("Scheduled tasks");
       workspace?.relabel();

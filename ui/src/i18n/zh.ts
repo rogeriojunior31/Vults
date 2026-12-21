@@ -4468,4 +4468,10 @@ export default {
   "Sections": "部分",
   "Identity": "身份",
   "Pinned skills: {count}": "固定技能：{count}",
+  "Disable": "停用",
+  "Enable": "启用",
+  "Could not update this specialist.": "无法更新此专家。",
+  "{forge} repository": "{forge} 仓库",
+  "Could not update {forge} access. Check the connector, repository and account, then try again.": "无法更新 {forge} 访问权限。请检查连接器、仓库和账户，然后重试。",
+  "Could not delete this specialist.": "无法删除此专家。",
 } satisfies Record<string, string>;
