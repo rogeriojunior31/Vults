@@ -250,7 +250,9 @@ for (const width of [480, 760, 900, 1180]) {
       const choose = (id) => page.querySelectorAll(".roster-who").find(b => b.dataset.recipient === id).fire("click");
       const rosterFocus = () => page.querySelector(".roster").fire("focusin", { relatedTarget: null });
       assert.equal(chosen(), "reviewer");
-      assert.equal(page.querySelector(".nest-memory-toggle").hidden,true,"A specialist never exposes companion memory controls");
+      // One side panel for every bird: a specialist shows its own pages there, never Zeca's memory.
+      assert.equal(page.querySelectorAll(".workspace").find(n => !n.classList.contains("profile-panel")).hidden,true,"A specialist never exposes companion memory controls");
+      assert.equal(page.querySelector(".profile-panel").hidden,false,"The side panel holds the specialist's pages");
       assert.equal(page.querySelector(".specialist-chat-view"), null, "No parallel specialist chat screen");
       const sharedMain = page.querySelector(".nest-chat-main");
       const specialistCanvas = sharedMain.querySelector(".scene");

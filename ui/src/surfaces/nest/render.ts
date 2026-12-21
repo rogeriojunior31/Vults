@@ -350,9 +350,9 @@ export function createNest(
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
-  const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const profilePanel = createProfilePanel({ sessions: () => last?.sessions ?? [], showSession: s => { backend.flock.focus(s); show("flock"); }, edit: p => { profiles.select(p.id); show("specialists"); }, routines: { open: () => { show("specialists"); profiles.openRoutines(); }, count: () => profiles.routineCount() },
     setAccess: async (p, access) => { await backend.profileAccess?.(p.id, access); profiles.updateAccess(p.id, access); profilePanels.get(p.id)?.setAccess(access); if (activeProfile?.id === p.id) activeProfile.access = access; } });
+  const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element, profilePanel.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 360, 1120, 0.72, () => setMemory(false, true)); // min: its four tabs and two buttons fit
   memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
@@ -363,13 +363,12 @@ export function createNest(
     memoryLabel,
   );
   const setMemory = (open: boolean, returnFocus = false) => {
-    if (open && activeProfile) return;
     memoryPane.hidden = !open;
     memoryButton.classList.toggle("on", open);
     memoryButton.setAttribute("aria-pressed", String(open));
     if (open) {
       if (window.innerWidth <= 1100) setRecent(false);
-      memory.refresh();
+      if (!activeProfile) memory.refresh();
       if (matchMedia("(max-width: 600px)").matches) {
         chat.cancelVoice();
         memoryBack.focus();
@@ -526,7 +525,7 @@ export function createNest(
   const optionsSummary = el("summary", { class: "chat-ico" }, icon("chevronDown", 14));
   const optionsBody = el("div", { class: "nest-chat-options-body" });
   const chatOptions = el("details", { class: "nest-chat-options" }, optionsSummary, optionsBody);
-  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, chatControls, memoryButton, profilePanel.button, chatOptions);
+  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
   let controlHead = companionHead;
   const headOrder = new WeakMap<HTMLElement, Node[]>();
   function closeChatOptions(returnFocus: boolean): void {
@@ -539,7 +538,7 @@ export function createNest(
     if (order) controlHead.replaceChildren(...order);
     // The short header moved the title into its menu: back beside the workspace bar.
     chatTitleGroup.prepend(chatTitle);
-    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, chatControls, memoryButton, profilePanel.button, chatOptions);
+    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, chatControls, memoryButton, chatOptions);
     optionsBody.replaceChildren();
   }
   function arrangeChatHeader(): void {
@@ -584,7 +583,7 @@ export function createNest(
       // After the conversation in the page, so the keyboard meets the composer first; drawn left.
       chatMain,
       recent.element,
-      memoryPane, profilePanel.element,
+      memoryPane,
     ),
     recipientError,
   );
@@ -658,7 +657,7 @@ export function createNest(
       chatMain.replaceChildren(chat.element);
       chat.element.querySelector(".log-box")?.prepend(chat.perchSlot);
       chat.perchSlot.append(portraitButton);
-      memoryButton.hidden = !!profile; setMemory(false); profilePanel.show(profile);
+      workspace.element.hidden = !!profile; profilePanel.show(profile); // one side panel: its tabs follow the chosen bird
       arrangeChatHeader();
       head.setZeca(zecaOn || !!profile);
       clearRecipientError();
@@ -926,8 +925,8 @@ export function createNest(
     const recordWords: Record<string, string> = { history: t("Agents"), traces: t("Zeca"), audit: t("Answers and changes") };
     for (const b of recordButtons) b.textContent = recordWords[b.dataset.record!]!;
     recordSwitch.setAttribute("aria-label", t("Log"));
-    memoryButton.title = t("Memory");
-    memoryButton.setAttribute("aria-label", t("Memory"));
+    memoryButton.title = t("Side panel");
+    memoryButton.setAttribute("aria-label", t("Side panel"));
     memoryLabel.textContent = t("Side panel");
     openIn?.relabel();
     workspaceBar?.relabel();

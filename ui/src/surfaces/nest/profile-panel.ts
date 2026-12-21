@@ -1,6 +1,7 @@
-// The specialist beside its conversation (the Chat's right panel): who it is, what it does now,
-// and how it is set up. Everyday changes (access) happen here; the full editor stays one click
-// away. Zeca keeps his own side panel (Memory, Changes, Files).
+// The specialist in the Chat's side panel: who it is, what it does now, and how it is set up.
+// The side panel is one for every bird: Zeca's tabs (Memory, Changes, Files, Project) or these,
+// in the same frame, tab row and buttons. Everyday changes (access) happen here; the full
+// editor stays one click away.
 import type { AgentProfile, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
@@ -20,7 +21,6 @@ export interface ProfilePanelActions {
   /** The full editor (name, look, instructions, skills, model). */
   edit: (profile: AgentProfile) => void;
   routines?: { open: () => void; count: () => number };
-  close: () => void;
 }
 
 type Tab = "work" | "settings";
@@ -40,34 +40,12 @@ function executor(p: AgentProfile): { brand: string; text: string } {
   return { brand: d.executor, text: [EXECUTORS[d.executor] ?? d.executor, d.model ?? t("Default model"), d.effort].filter(Boolean).join(" · ") };
 }
 
-const OPEN = "vults.profile-panel";
-
-/** The panel, and its toggle for the Chat's title bar: shown only while a specialist is chosen. */
-export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): { element: HTMLElement; button: HTMLElement; show: (profile: AgentProfile | null) => void; refresh: () => void; relabel: () => void } {
-  const element = el("aside", { class: "profile-panel" });
-  element.id = "nest-profile-panel";
+/** The specialist's tabs and pages, inside the side panel (render.ts shows it in place of Zeca's). */
+export function createProfilePanel(on: ProfilePanelActions): { element: HTMLElement; show: (profile: AgentProfile | null) => void; refresh: () => void; relabel: () => void } {
+  // The side panel's own workspace frame: its tab row lines up with the panel's buttons.
+  const element = el("div", { class: "workspace profile-panel" });
   element.hidden = true;
   let profile: AgentProfile | null = null;
-  let open = true;
-  try { open = localStorage.getItem(OPEN) !== "closed"; } catch { /* Open by default without local storage. */ }
-  const label = el("span", { class: "nest-memory-label" });
-  const button = el("button", { class: "chat-ico profile-toggle", onclick: () => setOpen(!open, !open) }, icon("sideRight", 15, 1.6), label);
-  button.setAttribute("aria-controls", element.id);
-  button.hidden = true;
-  const setOpen = (next: boolean, focus = false) => {
-    open = next;
-    try { localStorage.setItem(OPEN, next ? "open" : "closed"); } catch { /* Keep the in-memory choice. */ }
-    sync();
-    if (next && focus) element.querySelector<HTMLElement>(".profile-tab.on")?.focus();
-    else if (!next && element.contains(document.activeElement)) button.focus();
-  };
-  const sync = () => {
-    element.hidden = !profile || !open;
-    button.hidden = !profile;
-    button.classList.toggle("on", !!profile && open);
-    button.setAttribute("aria-pressed", String(!!profile && open));
-  };
-  const on: ProfilePanelActions = { ...given, close: () => setOpen(false) };
   let tab: Tab = "work";
   let faceFor = "";
   let lastLive = "";
@@ -141,14 +119,11 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
     }
     const live = specialistLiveState(p, on.sessions());
     lastLive = JSON.stringify([p.id, live.statusLine, live.tone, live.session?.project, on.routines?.count() ?? 0]);
-    const close = el("button", { class: "profile-close", onclick: on.close }, icon("close", 14, 2));
-    close.setAttribute("aria-label", t("Close"));
-    close.title = t("Close");
-    const tabs = el("div", { class: "profile-tabs" });
+    const tabs = el("div", { class: "workspace-tabs" });
     tabs.setAttribute("role", "tablist");
     const entries: [Tab, string][] = [["work", t("Work")], ["settings", t("Settings")]];
     for (const [id, words] of entries) {
-      const b = el("button", { class: `profile-tab${tab === id ? " on" : ""}`, text: words, onclick: () => { tab = id; paint(); element.querySelector<HTMLElement>(".profile-tab.on")?.focus({ focusVisible: false } as FocusOptions); } });
+      const b = el("button", { class: `workspace-tab${tab === id ? " on" : ""}`, text: words, onclick: () => { tab = id; paint(); element.querySelector<HTMLElement>(".workspace-tab.on")?.focus({ focusVisible: false } as FocusOptions); } });
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(tab === id));
       b.tabIndex = tab === id ? 0 : -1;
@@ -158,33 +133,35 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
         if (n === null) return;
         e.preventDefault();
         tab = entries[(n + entries.length) % entries.length][0]; paint();
-        element.querySelector<HTMLElement>(".profile-tab.on")?.focus();
+        element.querySelector<HTMLElement>(".workspace-tab.on")?.focus();
       });
       tabs.append(b);
     }
-    const body = el("div", { class: "profile-body" }, ...(tab === "work" ? work(p) : settings(p)));
-    body.setAttribute("role", "tabpanel");
-    element.replaceChildren(
+    const page = el("div", { class: "profile-body" }, ...(tab === "work" ? work(p) : settings(p)));
+    page.setAttribute("role", "tabpanel");
+    const scroll = element.querySelector(".workspace-body")?.scrollTop ?? 0;
+    const body = el("div", { class: "workspace-body" },
       el("header", { class: "profile-hero" }, portrait,
         el("div", { class: "profile-who" },
-          el("div", { class: "profile-name-row" }, el("h2", { class: "profile-name", text: nameOf(p) }), close),
+          el("h2", { class: "profile-name", text: nameOf(p) }),
           aboutOf(p) ? el("p", { class: "profile-about", text: aboutOf(p) }) : null,
           el("span", { class: `profile-state ${live.tone}`, text: live.label }))),
-      tabs, body);
+      page);
+    element.replaceChildren(tabs, body);
+    body.scrollTop = scroll;
   };
 
   return {
     element,
-    button,
-    show(next) { profile = next; sync(); paint(); },
+    show(next) { if (next?.id !== profile?.id) tab = "work"; profile = next; element.hidden = !next; paint(); },
     // The app's view arrives often: repaint only when what the panel says changed, so an open
     // menu or a pressed button is never swapped from under the pointer.
     refresh: () => {
-      if (!profile || element.hidden) return;
+      if (!profile || element.closest("[hidden]")) return;
       const live = specialistLiveState(profile, on.sessions());
       const said = JSON.stringify([profile.id, live.statusLine, live.tone, live.session?.project, on.routines?.count() ?? 0]);
       if (said !== lastLive) paint();
     },
-    relabel() { label.textContent = t("Profile"); button.title = t("Profile"); button.setAttribute("aria-label", t("Profile")); if (profile) paint(); },
+    relabel() { if (profile) paint(); },
   };
 }
