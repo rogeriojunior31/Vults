@@ -4464,5 +4464,4 @@ export default {
   "Access": "Acceso",
   "No skills yet": "Aún no hay skills",
   "No instructions yet": "Aún no hay instrucciones",
-  "Profile": "Perfil",
 } satisfies Record<string, string>;
