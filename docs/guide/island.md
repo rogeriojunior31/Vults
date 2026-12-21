@@ -72,7 +72,7 @@ him as he was. Only Zeca wears them.
 
 ![The compact island: Zeca with the session in front, and vults with their badges](../assets/island-compact-flock.png)
 
-![Mini: the flock alone in the pill, five sessions, a finished one with a green dot and a failed one with a red square](../assets/island-mini.png)
+![Mini: the flock alone in the pill, four sessions, a finished one with a green dot, and a hairline per plan under the wire](../assets/island-mini.png)
 
 **Compact** (the presentation menu's **Mini**), the island is a small pill with no text, only the flock:
 Zeca on the left with the session in front, up to eight vults spread along the wire, and under it a
@@ -370,7 +370,7 @@ A Claude Code session's card shows its title beside the project: the name you ga
 `/rename`, or else the one Claude Code gave it. Two sessions in the same folder are told apart by
 it, in the card, the Nest's Flock search and the chat's session mentions.
 
-![A session opened from the flock: Flock to go back, a dot per session, its card and Open in Cursor](../assets/island-session.png)
+![A session opened from the flock: Flock to go back, a dot per session, api-server editing limiter.rs with its steps and cost, and Open terminal](../assets/island-session.png)
 
 **Open terminal** on its card brings its terminal forward:
 

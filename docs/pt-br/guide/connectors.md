@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 4e3beed29468 -->
+<!-- source: 5f049404dee6 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -18,7 +18,7 @@ subpasta, por exemplo `https://git.example.com:8443/team/`) e um token com os es
 Não acrescente `/api/v1`. Salve a conexão e
 depois ative **Gitea** separadamente. Não é necessário instalar uma CLI.
 
-![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com uma execução falhando no branch main, e o detalhe dela com Ask Zeca why, o que quebrou e os checks que falharam](../../assets/nest-connections.png)
+![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com dois pull requests para revisar e dois seus, um com um check falhando, e o detalhe do escolhido com Review with Zeca e os checks rodando](../../assets/nest-connections.png)
 
 A URL e o token são armazenados juntos no cofre do sistema. O token nunca entra nas configurações ou snapshots.
 As configurações mostram a URL, mas nunca leem o token de volta. Um token vazio mantém o salvo

@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: acd5938523c9 -->
+<!-- source: f84fead40771 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -84,7 +84,7 @@ estiver sob o ponteiro, um clique fica com ele, Escape o deixa como estava. Só 
 
 ![A ilha compacta: o Zeca com a sessão da frente, e vults com seus selos](../../assets/island-compact-flock.png)
 
-![Mini: só o bando na pílula, cinco sessões, uma terminada com um ponto verde e uma que falhou com um quadrado vermelho](../../assets/island-mini.png)
+![Mini: só o bando na pílula, quatro sessões, uma terminada com um ponto verde e uma linha fina por plano embaixo do fio](../../assets/island-mini.png)
 
 **Compacta** (o **Mini** do menu de apresentação), a ilha é uma pequena pílula sem texto, só o bando:
 o Zeca à esquerda com a sessão da frente, até oito vults espalhados pelo fio e, embaixo, uma linha
@@ -412,7 +412,7 @@ O card de uma sessão do Claude Code mostra o título dela ao lado do projeto: o
 com `/rename`, ou então o que o próprio Claude Code deu. É ele que distingue duas sessões na mesma
 pasta, no card, na busca do Flock no Nest e nas menções a sessões no chat.
 
-![Uma sessão aberta pelo bando: Flock para voltar, um ponto por sessão, o card dela e Open in Cursor](../../assets/island-session.png)
+![Uma sessão aberta pelo bando: Flock para voltar, um ponto por sessão, o api-server editando limiter.rs com os passos e o custo, e Open terminal](../../assets/island-session.png)
 
 **Open terminal** no card dela traz o terminal para a frente:
 

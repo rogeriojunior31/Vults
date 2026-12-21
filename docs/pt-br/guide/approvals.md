@@ -1,5 +1,5 @@
 # Aprovando pela ilha
-<!-- source: a733f839bee1 -->
+<!-- source: bd5e31a21569 -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
@@ -16,7 +16,7 @@ Um turno do Codex cujas aprovações vão para o revisor automático do próprio
 esses pedidos sozinho. Só um turno que o arquivo da sessão prova ser automático pula o card;
 qualquer outro mostra.
 
-![Um card de permissão com o comando inteiro, Deny, Allow e Always allow](../../assets/island-approval.png)
+![Um card de permissão: o Codex pede para dar push no branch do checkout, com o comando git push inteiro, a pasta de trabalho, o que ele faz, Deny, Allow e Always allow](../../assets/island-approval.png)
 
 O card ocupa toda a largura da ilha até você responder ou adiá-lo explicitamente. Depois de uma resposta ele diz o que aconteceu por um
 instante (**Allowed** em verde, **Denied** em vermelho) antes de a próxima coisa aparecer.

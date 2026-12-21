@@ -16,7 +16,7 @@ subfolder, for example `https://git.example.com:8443/team/`) and an access token
 using Actions. Do not append `/api/v1`. Save the
 connection, then switch **Gitea** on separately. No CLI installation is required.
 
-![Connections with GitHub on: its sections and repositories on the left, the Inbox with a failing run on the main branch, and its detail with Ask Zeca why, what broke and the failing checks](../assets/nest-connections.png)
+![Connections with GitHub on: its sections and repositories on the left, the Inbox with two pull requests to review and two of yours, one with a failing check, and the selected one's detail with Review with Zeca and its running checks](../assets/nest-connections.png)
 
 The URL and token are stored together in the OS keyring. The token never enters settings files or snapshots.
 Settings can display the URL but never reads back the token. A blank token retains the saved
