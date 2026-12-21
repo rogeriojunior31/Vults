@@ -12,7 +12,6 @@ import { locale, t, tk } from "../i18n";
 import { icon, type IconName } from "./icons";
 import { presenceNow } from "./fsm";
 import { usageLabel } from "../cost";
-import { zecaShown } from "./flock";
 import { type Ticker, tickerSteps } from "./ticker";
 import { hunkRows } from "../cards/diff-preview";
 import {
@@ -258,7 +257,7 @@ function emptyBody(actions: CardActions): HTMLElement[] {
     ];
   return [
     el("div", { class: "title", text: t("Nothing running right now.") }),
-    ...(zecaShown() ? askZeca(actions) : [el("div", { class: "sub", text: t("Start Claude Code, Codex or another agent in a terminal and it lands on the wire.") })]),
+    ...askZeca(actions),
   ];
 }
 

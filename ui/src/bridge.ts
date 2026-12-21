@@ -841,8 +841,6 @@ export const Bridge = {
   onSettingsModal(cb: (open: boolean) => void): Dispose {
     return onEvent("settings-modal", cb);
   },
-  /** Zeca on or off: off, no chat, mic or talk shortcut; the flock keeps working. */
-  setZeca: (on: boolean) => Bridge.applySettingsPatch({ field: "zeca", value: on }),
   /** Build capability only; this does not inspect model files or microphone readiness. */
   voiceConversationOptions: () => invoke<{ available: boolean; semantic: boolean }>("voice_conversation_options"),
   voiceConversationRoutes: () => invoke<VoiceRoutes>("voice_conversation_routes"),

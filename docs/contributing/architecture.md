@@ -27,7 +27,7 @@ one; `scripts/check-layers.sh` checks it in CI (tests may reach further).
 
 Only `app` wires the layers together: Connect never calls into Experience, and Core knows neither.
 That keeps a new surface cheap (it draws `State::view` and sends intents)
-and keeps Zeca optional: he uses Chat, Voice and
+and keeps Zeca apart: he uses Chat, Voice and
 Connect, and none of them knows about him. His body is in Experience; his brain is the `zeca`
 crate in Connect, which reads the flock but never answers a permission
 .

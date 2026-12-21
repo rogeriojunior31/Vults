@@ -1,5 +1,5 @@
 # Voz
-<!-- source: ca1904c21195 -->
+<!-- source: ae6e5040a1eb -->
 
 Três jeitos de usar a voz além do [ditado](dictation.md): comandos que controlam o bando e o
 computador, uma conversa falada com o Zeca e respostas faladas à pergunta de um agente. A voz
@@ -9,7 +9,7 @@ computador, uma conversa falada com o Zeca e respostas faladas à pergunta de um
 
 ## Comandos de voz
 
-**Segure Ctrl+Alt+Z**, diga um comando e solte. Os comandos funcionam com o Zeca desligado e são
+**Segure Ctrl+Alt+Z**, diga um comando e solte. Os comandos são
 interpretados neste computador pelo mesmo modelo de fala do ditado; nenhum outro modelo e nenhuma
 rede são usados. Português, inglês e espanhol são suportados.
 

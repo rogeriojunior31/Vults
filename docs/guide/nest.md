@@ -2,8 +2,7 @@
 
 The Nest is Vults' own window, for when the island is too small: the whole flock, the
 chat, what happened and your connections. Open it from the tray icon (**Nest…**) or with the arrow
-at the top of the island's chat. It is built when you open it and gone when you close it, and it
-opens with Zeca off too, without its Chat. While it is open the island steps aside, pill and birds
+at the top of the island's chat. It is built when you open it and gone when you close it. While it is open the island steps aside, pill and birds
 and all: one surface on screen at a time. The Nest has no system title bar: its own header moves it
 (a double click fills the screen) and its edges and corners resize it. It first opens large (up to
 1180 × 820, within the screen), then at the size you last left it. It comes back when the Nest closes or goes back to
@@ -41,7 +40,7 @@ Minimizing the Nest returns the island and its approval shortcuts. Opening the N
 again restores the window; minimizing does not change its saved Room size.
 
 Reopening from the tray keeps your last tab and Activity subsection until Vults exits.
-Opening a specific view takes priority. If Zeca is off, a saved Chat tab opens Flock. Quick's **Now**
+Opening a specific view takes priority. Quick's **Now**
 opens a connection directly in its selected detail, clearing an old filter that would hide it;
 a memory proposal opens Chat's Memory panel. Neither route performs an action. Returning
 from Activity or Connections to Quick opens Now.
@@ -74,7 +73,7 @@ answer it. Settings stays a page of its own, in its own window: it is the only o
 agent's config, a key, a policy or a phone, and it never shows an agent's text. The menu keeps
 the tab you are on: **Room** is the window, **Full** the whole screen (**Esc** goes
 back to Room), **Quick** closes the Nest and opens the island, **Mini** closes it and leaves the
-pill. **Alt+1** to **Alt+5** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, the pencil (**Zeca's look**) opens his page in
+pill. **Alt+1** to **Alt+5** pick a tab in that order; **Ctrl+N** opens Chat with a new conversation. At the bottom, the pencil (**Zeca's look**) opens his page in
 Settings, **Open terminal** brings up the terminal of the session in front, and **Back to the
 island** brings the island up.
 
@@ -84,8 +83,8 @@ restores the previous choice; it never reports success for an unsuccessful write
 
 **Ctrl+K**, in the Nest or the open island (when it has the keyboard: opened with Ctrl+Alt+Space, or
 in its chat), opens the palette: type to jump to a session, to start
-`/continue` or `/remember` in the chat (with Zeca on), or to open a tab. In the Nest it also finds
-your saved conversations, **New conversation** (with Zeca on) and every Settings page. It
+`/continue` or `/remember` in the chat, or to open a tab. In the Nest it also finds
+your saved conversations, **New conversation** and every Settings page. It
 never answers a card: a session that waits for you only leads to its card.
 
 Settings uses one page heading and groups related controls consistently. General's
@@ -189,11 +188,10 @@ The editor's animated bird greets you on click and follows your appearance choic
 stop animation, and reduced motion keeps it still.
 The Chat's left column switches between Zeca and profiles, using the same composer, transcript,
 history sidebar and approval cards while retaining each recipient's draft and conversation. The
-animated perch and reply signatures show the species and accessory pinned to that conversation,
-including when Zeca is off. Changing the profile affects new conversations; an older conversation
+animated perch and reply signatures show the species and accessory pinned to that conversation. Changing the profile affects new conversations; an older conversation
 shows its pinned revision and the latest available revision. Start a new conversation to use it. It runs
 through an isolated Claude Code session with only the pinned profile and skills: no project or flock
-context, files, voice, or Zeca memory. It remains available when Zeca is off. Its saved conversations
+context, files, voice, or Zeca memory. Its saved conversations
 and approval cards stay inside the selected profile and never appear in Zeca's Chat history.
 Quick's chat picks its recipient the same way and shows the same conversation, draft and cards.
 While a specialist's turn runs, its profile's bird is on the wire, one for the run. When the turn
@@ -213,7 +211,7 @@ Custom profiles live in the local database, independently of conversation histor
 retains earlier revisions. A stale editor is rejected instead of overwriting newer changes;
 cancel and reopen to read the latest revision. Failed saves preserve your draft. Drafts also
 survive navigation within the current window, but are not saved across an app restart.
-Specialists and their Chat work with Zeca off and do not access his private memory. Saving a
+Specialists and their Chat do not access Zeca's private memory. Saving a
 profile does not start an agent, send a provider request, write agent configuration or change permissions.
 
 A failed read of the specialists offers **Try again** and does not start an agent or make a provider
@@ -273,7 +271,7 @@ actions. A finished or failed turn shows its last reply or error. **Snooze**, **
   your editor, since Vults has no diff of it.
 - **Activity** shows the kept recent steps and their start times.
 
-With Zeca on, **Ask Zeca** on the card opens Chat with a question about that session ready to send;
+**Ask Zeca** on the card opens Chat with a question about that session ready to send;
 while the card waits for an answer it holds only its answers, and **Ask Zeca** sits beside the tabs.
 
 Metrics distinguish current context, cumulative session consumption and the time each agent actually reports. **Session details** shows model/provider metadata, native versus catalog cost provenance, and independent reading ages for cost, time and context. Partial reports preserve other channels; an explicit Claude context reset clears its old gauge.
@@ -389,7 +387,7 @@ The right button opens the **Side panel** beside the conversation. **Memory** is
 remembers: what waits for your yes, the files and their history ([Zeca's memory](memory.md)).
 **Changes** lists the files the agent changed in this conversation with their diffs, and **Files**
 finds files and folders in its folder; a click in either puts the path in the draft. Before anything is said, the
-composer waits in the middle with a few questions to start. Without Zeca there is no Chat tab.
+composer waits in the middle with a few questions to start.
 
 ## Activity
 
@@ -484,7 +482,7 @@ turns one on ([Connectors](connectors.md)).
 
 ## Dictation
 
-The fourth tab opens [dictation history](dictation.md#history), including with Zeca off.
+The third tab opens [dictation history](dictation.md#history).
 Its side navigation groups History, Voice commands, Voice conversation and Meetings under *Voice*,
 and Dictionary, Snippets and Styles under *Your words*. **Dictation settings** opens the
 configuration pages: Voice, Keyboard shortcuts, Command settings, Vocabulary, Styles, Paste,

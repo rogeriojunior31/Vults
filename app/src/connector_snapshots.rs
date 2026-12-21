@@ -8,7 +8,6 @@ use vults_chat::tools::{Tool, Tools};
 pub(crate) const PROVIDERS: [&str; 2] = ["gitlab", "gitea"];
 fn allowed(settings: &crate::settings::Settings, provider: &str) -> bool {
     PROVIDERS.contains(&provider)
-        && settings.zeca
         && settings.connectors.get(provider) == Some(&true)
         && settings.zeca_connector_snapshots.get(provider) == Some(&true)
 }
@@ -243,20 +242,14 @@ mod tests {
         );
     }
     #[test]
-    fn switches_are_independent_default_off_and_require_the_companion_and_connector() {
-        let mut s = crate::settings::Settings {
-            zeca: true,
-            ..Default::default()
-        };
+    fn switches_are_independent_default_off_and_require_the_connector() {
+        let mut s = crate::settings::Settings::default();
         s.connectors.insert("gitlab".into(), true);
         assert!(!allowed(&s, "gitlab"));
         s.zeca_connector_snapshots.insert("gitlab".into(), true);
         assert!(allowed(&s, "gitlab"));
         assert!(!allowed(&s, "gitea"));
         assert!(!allowed(&s, "github"));
-        s.zeca = false;
-        assert!(!allowed(&s, "gitlab"));
-        s.zeca = true;
         s.connectors.insert("gitlab".into(), false);
         assert!(!allowed(&s, "gitlab"));
         let copy: crate::settings::Settings =

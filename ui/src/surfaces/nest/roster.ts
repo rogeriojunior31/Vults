@@ -15,7 +15,7 @@ import "./roster.css";
 
 export interface RosterActions {
   /** Zeca's figure, and a key that changes with his species, look and cast. */
-  zeca: () => { on: boolean; set: SpriteSet; key: string };
+  zeca: () => { set: SpriteSet; key: string };
   profiles: () => readonly AgentProfile[];
   sessions: () => readonly SessionView[];
   /** The bird whose conversation shows: a profile id, or null for Zeca. */
@@ -122,7 +122,7 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     const activeId = on.active();
     const sessions = on.sessions();
     const zeca = on.zeca();
-    const said = JSON.stringify([query, activeId, zeca.on, zeca.key, on.busy(), on.routines?.count() ?? 0, locale(),
+    const said = JSON.stringify([query, activeId, zeca.key, on.busy(), on.routines?.count() ?? 0, locale(),
       on.profiles().map(p => [p.id, p.title, p.about, p.species, p.look, !!p.state?.archived, specialistLiveState(p, sessions).statusLine, specialistLiveState(p, sessions).tone]),
       rows.map(c => [c.id, c.title, c.current, c.pinned, c.archived, c.updatedMs, c.running, c.waiting, c.failed])]);
     if (!force && said + showArchived === shown) return;
@@ -130,7 +130,7 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     const parts: HTMLElement[] = [];
     const matches = (name: string, active: boolean) => !query || name.toLowerCase().includes(query)
       || active && rows.some(c => c.title.toLowerCase().includes(query));
-    if (zeca.on && matches("Zeca", activeId === null)) {
+    if (matches("Zeca", activeId === null)) {
       const f = face("zeca", zeca.key, zeca.set, () => null);
       parts.push(item("zeca", "Zeca", t("Your companion"), "is-zeca", f, activeId === null, () => on.select(null), query));
     }

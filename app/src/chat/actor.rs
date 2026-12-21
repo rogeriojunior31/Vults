@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 use tokio::sync::{Mutex, oneshot};
 use vults_chat::{Chat, Provider};
 use vults_store::conversations::ConversationId;
@@ -299,7 +299,6 @@ pub fn chat_take_queued(
 /// Preparing a question never resets a conversation or grants permission to send it.
 #[tauri::command]
 pub fn chat_prepare_zeca(
-    app: AppHandle,
     window: tauri::Webview,
     host: tauri::State<'_, ChatHost>,
     generation: u32,
@@ -307,9 +306,6 @@ pub fn chat_prepare_zeca(
     let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
-    }
-    if !crate::settings::zeca(&app) {
-        return Err("Zeca is off (Settings → Zeca).".into());
     }
     state.check_companion(generation)
 }

@@ -1,8 +1,8 @@
 # Reuniões
-<!-- source: 8f3634e1ab74 -->
+<!-- source: 5a4f9d97885f -->
 
 Grave uma reunião, tanto o seu microfone quanto o que o computador toca, e receba uma transcrição
-local. Até quatro horas, no Linux, com o Zeca ligado ou desligado. Gravar e transcrever não fazem
+local. Até quatro horas, no Linux. Gravar e transcrever não fazem
 nenhuma requisição de rede; o resumo é um passo à parte e opcional.
 
 <a id="record"></a>

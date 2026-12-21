@@ -6,7 +6,7 @@ the computer, a spoken conversation with Zeca, and spoken answers to an agent's 
 
 ## Voice commands
 
-**Hold Ctrl+Alt+Z**, say a command, release. Commands work with Zeca off and are interpreted on this
+**Hold Ctrl+Alt+Z**, say a command, release. Commands are interpreted on this
 computer by the same speech model as dictation; no other model and no network is used. English,
 Portuguese and Spanish are supported.
 

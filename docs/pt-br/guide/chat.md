@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 1e201ebc9e64 -->
+<!-- source: f6044c91c4da -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -73,7 +73,7 @@ agora?** acrescentam uma pergunta ao rascunho editável. **Abrir Flock** aparece
 sessões e abre o Flock existente, salvando esse rascunho. Esses controles também aparecem
 no Quick; somem durante um turno ou quando o último resultado falhou ou foi interrompido.
 As saudações e sugestões usam regras locais, sem chamada ao modelo, fala, notificação ou
-resposta a uma permissão. Com o Zeca desligado, elas não abrem o Chat.
+resposta a uma permissão.
 
 O Zeca escuta brevemente enquanto você digita, pensa enquanto espera pelo modelo ou pela
 transcrição de voz e busca enquanto uma ferramenta informada está em execução. Quando
@@ -90,9 +90,6 @@ opcional/Enviar à direita; o clipe mantém o nome acessível
 e a dica **Anexar um arquivo**. Os cartões de arquivos ficam numa faixa própria acima dele. Suas mensagens ficam em balões à direita;
 as respostas seguem na coluna da conversa.
 
-O chat é do Zeca: com ele desligado (**Settings → Zeca → Zeca**) não há Chat nem
-microfone do Chat, e arquivos soltos na ilha não são aceitos. O [ditado local independente](dictation.md#dictate-into-any-app)
-continua funcionando, inclusive sua tecla de fala. Veja [Sem o Zeca](island.md#without-zeca).
 Altere as teclas globais em Configurações do Sistema → Atalhos; **Settings → Keyboard shortcuts**
 mostra os vínculos informados pelo desktop.
 
@@ -445,8 +442,7 @@ Um clique marca a espera: um minuto depois que o limite volta, o Vults envia *co
 naquela conversa, na sessão dela, como se você tivesse digitado, e a resposta segue ali (por trás da
 conversa em que você está, se abriu outra). Só uma espera por conversa; o Quick e o Ninho mostram a
 mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Lab e sair do
-Vults também a encerram; desligar o Zeca encerra as esperas das conversas dele, não as de um
-especialista. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
+Vults também a encerram. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
 conversa que estiver respondendo quando o limite voltar fica como está.
 
 O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Agents → Advanced** (*Never* até você
@@ -549,13 +545,11 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 ## Falando em vez de digitar
 
 O ditado independente tem suas páginas de configuração em **Ditado**. **Ditado > Voz** reúne
-o modelo e idioma falado compartilhados. O ditado continua disponível
-com o Zeca desligado.
+o modelo e idioma falado compartilhados.
 
 Ligue uma vez em **Ditado > Voz**: baixe um modelo (*Base* tem 60 MB e é rápido; *Small*
 e *Large v3 Turbo* entendem melhor sotaques e nomes). Um microfone aparece ao lado de Enviar, à direita do rascunho,
-tanto no Nest quanto na ilha, no chat do Zeca e no de um especialista (que funciona com o Zeca
-desligado): as palavras vão para o rascunho. **Test** num modelo instalado grava quatro segundos e mostra o que ele
+tanto no Nest quanto na ilha, no chat do Zeca e no de um especialista: as palavras vão para o rascunho. **Test** num modelo instalado grava quatro segundos e mostra o que ele
 ouviu, na memória: nada é salvo.
 
 - Clique no microfone e fale. Ele para sozinho depois de cerca de 1,5 s de silêncio após as suas
@@ -650,7 +644,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
   O próprio card de uma chamada dessas já avisa, antes de ela rodar, que o que ela lê vem de fora
   deste computador e pode tentar conduzir a conversa.
 - **Always in this chat** permite aquela chamada exata de novo (o comando e a entrada inteiros,
-  não o texto do card) sem card, até a conversa acabar: **New**, outro motor, ou o Zeca desligado.
+  não o texto do card) sem card, até a conversa acabar: **New** ou outro motor.
   Um card que não consegue nomear a chamada inteira não tem esse botão. Toda vez que a regra
   responde, o chat mostra *Allowed for this conversation* e o log de auditoria guarda. Comandos
   destrutivos sempre perguntam: nunca oferecem esse botão, e uma regra existente da conversa
@@ -858,9 +852,7 @@ O Quick também conversa com especialistas. O seletor no cabeçalho do chat esco
 e mostra a conversa, o rascunho e os cartões de aprovação desse perfil: os mesmos que o Nest mostra,
 mantidos por um único dono em qualquer janela. Um cartão esperando na conversa mostrada fica à frente;
 o destinatário só muda depois que você responde, e um cartão de uma sessão continua tomando o lugar
-do chat. Editar um perfil continua no Nest. Com o Zeca desligado, a aba **Chat** do Quick continua
-enquanto você tiver um especialista: ela abre no último com quem você falou, ou no primeiro, e o
-seletor lista só especialistas, já que o chat do próprio Zeca está desligado.
+do chat. Editar um perfil continua no Nest.
 
 Enquanto o turno de um especialista roda, o perfil fica no fio como uma única ave da sua espécie, com
 o seu acessório e o seu nome, pensando, trabalhando ou esperando por você conforme o turno. A CLI do
@@ -890,8 +882,7 @@ rascunho da mensagem e mantém iguais as instruções, skills, permissões e pad
 anterior ativa e diz o motivo no seletor. Agentes por API
 continuam sem acesso ao terminal ou projeto; escolha uma pasta vazia antes de mudar para um provedor API.
 
-O clipe do especialista abre um seletor de arquivos para aquele perfil e conversa, inclusive com
-Zeca desligado. Escolher arquivos nunca os envia automaticamente. Eles ficam acima do campo até
+O clipe do especialista abre um seletor de arquivos para aquele perfil e conversa. Escolher arquivos nunca os envia automaticamente. Eles ficam acima do campo até
 serem removidos ou enviados; uma mensagem só com arquivos é permitida. Uma conversa nova ou mudança
 de fonte descarta o resultado de um seletor pendente. Trocar de destinatário não entrega os arquivos
 ao Zeca ou a outro perfil. Os limites são 16 anexos e 20 MB no total por mensagem; cópias ausentes,
@@ -905,7 +896,7 @@ externo: com **Asks first** ou **Your policies** os cards avisam; o acesso total
 não habilitam ferramentas da API, GitHub ou acesso ao projeto.
 
 Arquivos soltos na ilha vão para o chat que o Quick mostra: com um especialista na tela, eles viram
-anexos dele, como se escolhidos pelo clipe, com o Zeca ligado ou não. Valem as mesmas regras: cópias
+anexos dele, como se escolhidos pelo clipe. Valem as mesmas regras: cópias
 na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta vai
 como no chat do Zeca: antes da primeira mensagem ela vira o projeto do especialista, depois entra no
 rascunho pelo caminho. O @ de um especialista lista os arquivos da pasta dele (nunca as sessões do
@@ -1026,7 +1017,7 @@ voltam mesmo assim.
 Em **Bando → Especialistas**, selecione **Desenvolvedor** ou **Revisor**, informe um repositório
 exato como `owner/name` e clique em **Ativar GitHub**. A conexão GitHub já deve estar ligada e ter
 saldo de requisições. A autorização salva mostra conta e host antes de iniciar um turno. Cada perfil
-é independente, começa desligado e funciona com Zeca desligado. Cópias não herdam autorização.
+é independente e começa desligado. Cópias não herdam autorização.
 
 O executor escolhido pode usar as leituras limitadas e ferramentas aprovadas de issues, pull requests,
 revisões, Actions e merge desse repositório. Executores API de nuvem compatíveis rodam essas ferramentas no Vults; provedores locais mantêm apenas mensagens.

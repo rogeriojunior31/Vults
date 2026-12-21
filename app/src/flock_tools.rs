@@ -138,7 +138,7 @@ impl GithubSource {
     }
     fn audience_allowed(&self, settings: &crate::settings::Settings) -> bool {
         match &self.grant {
-            None => settings.zeca && settings.zeca_github_work_item,
+            None => settings.zeca_github_work_item,
             Some((profile, expected)) => crate::specialist_github::grant_active(settings, profile, expected),
         }
     }
@@ -336,7 +336,7 @@ impl Source for GithubSource {
         self.state::<crate::settings::SettingsState>()
             .0
             .lock()
-            .map(|s| s.zeca && s.zeca_github_snapshot)
+            .map(|s| s.zeca_github_snapshot)
             .unwrap_or(false)
     }
     fn github_work_item_allowed(&self) -> bool {

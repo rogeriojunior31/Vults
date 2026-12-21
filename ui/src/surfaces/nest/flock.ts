@@ -191,7 +191,6 @@ export function createFlock(on: FlockActions & FlockAsk): {
   element: HTMLElement;
   flush: () => Promise<void>;
   update: (v: ViewModel) => void;
-  setZeca: (shown: boolean) => void;
   setActive: (shown: boolean) => void;
   /** Full shows the plans' usage under the details. */
   setFull: (full: boolean) => void;
@@ -488,7 +487,6 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let onlyNeeds = false;
   let status: FlockPlace["status"] = null;
   let choosing = false;
-  let zeca = true;
   let full = false;
   let detail: Detail = "session";
   let edited = false;
@@ -983,7 +981,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         "div",
         { class: "app-card-actions" },
         s.raise === true ? fid(el("button", { class: "outline", text: openIn(s), onclick: () => on.jump(s) }), "act:jump") : null,
-        zeca && !permission && !question ? askZeca(s, "act:ask") : null, // while a decision waits: by the tabs
+        !permission && !question ? askZeca(s, "act:ask") : null, // while a decision waits: by the tabs
         s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
       // No card for it: it asks in its terminal (its card expired or went there, or it has none).
@@ -1231,7 +1229,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
           return b;
         }),
       );
-      patch(tabAsk, false, ...(zeca && v.approval && askedBy(v.approval, front) ? [askZeca(front, "act:ask-tabs")] : []));
+      patch(tabAsk, false, ...(v.approval && askedBy(v.approval, front) ? [askZeca(front, "act:ask-tabs")] : []));
       patch(detailBody, false, ...(detail === "session" ? overview(front) : detail === "diff" ? changes(front) : activity(front)));
       detailBody.setAttribute("aria-labelledby", `nest-detail-${detail}`);
     }
@@ -1499,7 +1497,6 @@ export function createFlock(on: FlockActions & FlockAsk): {
       stepDiffCache.clear();
       statusHolds.dispose();
     },
-    setZeca: (shown) => { zeca = shown; draw(); },
     setActive: (shown) => {
       if (!shown) closeMenu(false);
       active = shown;

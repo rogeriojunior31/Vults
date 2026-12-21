@@ -62,26 +62,11 @@ beside it: in the look you pick, in his own feathers on Auto) keeps one look all
 island to pick one in place: he wears whatever the pointer rests on, a click keeps it, Escape leaves
 him as he was. Only Zeca wears them.
 
-![Settings, Zeca: Zeca on or off, what he wears, when he speaks unasked, and the vultures of the Americas to choose his species](../assets/settings-zeca.png)
+![Settings, Zeca: what he wears, when he speaks unasked, and the vultures of the Americas to choose his species](../assets/settings-zeca.png)
 
 ![Settings, Flock: where the flock's species come from, rare visitors, and the twenty-one species of the whole world](../assets/settings-flock.png)
 
 ![Zeca's looks: the four seasonal ones, sunglasses, and the fourteen outfits with hats, shades, grills and chains](../assets/zeca-looks.png)
-
-### Without Zeca
-
-Zeca is optional. **Settings → Zeca → Zeca** turns him off; the flock keeps working: sessions on the
-wire, permission and question cards, the Allow / Deny shortcuts, notifications, connectors and the
-presets. What goes with him:
-
-- The chat, its tab, files dropped on the island, the Nest's Chat, the tray's *Chat…*, the
-  Chat microphone. Independent [dictation](dictation.md#dictate-into-any-app) and its
-  shortcut stay available. The usage meters stay: they read your agents' subscriptions.
-- His hello at start-up.
-- His place on the wire: the session in front sits there as its own bird, and with nobody running
-  the pill reads *Nothing running*.
-
-Turn him back on in the same place; no restart either way.
 
 ## Compact, open and hidden
 
@@ -190,7 +175,7 @@ state: perched, working, wings open with an amber mark (something waits for you)
 
 - **Click** him and the island opens in the panel's corner. It folds once the pointer leaves, with
   **Mini** or Escape, and when you open Settings.
-- **Right-click** him for the menu: *Chat…* (with Zeca on), *Nest…* (with Zeca off too), *Set up
+- **Right-click** him for the menu: *Chat…*, *Nest…*, *Set up
   agents…*, the four presets (Linux), *Quit*.
 - A card opens the island by the panel, and Zeca calls for attention in the tray until you answer.
   Allow and Deny are always clicks on the card.
@@ -273,8 +258,7 @@ presentation menu (size and sounds). Under it, its tabs are:
 Now keeps each request separate, even when one session has several. Its count highlights
 requests and failures. **Seen** and **Mark all seen** hide quiet connection news until it changes;
 failures and requests remain. The marks stay on this computer and change nothing on GitHub.
-An empty inbox says **Nothing needs your attention**. With Zeca off, the independent flock
-and connections remain; his Chat and Memory items disappear.
+An empty inbox says **Nothing needs your attention**.
 
 A pending card stays in front until answered or explicitly skipped. Then Now can open and
 bring any deferred card back by its request. Cards keep their original deadline and question draft.
@@ -422,7 +406,7 @@ Global shortcuts work from any window:
   in any focused app, including Vults. It never opens Chat; use its microphone button for draft input. **Ctrl+Alt+X** cancels voice;
   **Ctrl+Alt+B** copies the last dictation again.
 - **Ctrl+Alt+Z**, held for at least 300 ms, speaks a [local voice command](voice.md#voice-commands)
-  for Vults, including with Zeca off. It never types into another app or answers a card.
+  for Vults. It never types into another app or answers a card.
 - **Ctrl+Alt+1**, **Ctrl+Alt+2** and **Ctrl+Alt+3** switch to Mini, Quick and Room.
 - **Ctrl+K**, in the open island or the Nest, opens the [palette](nest.md).
 - **Ctrl+Alt+Space** opens the island and hands it the keyboard until it folds:

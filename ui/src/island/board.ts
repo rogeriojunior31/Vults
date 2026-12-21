@@ -60,7 +60,7 @@ export interface ConnectionsActions {
   show(connector: string): void;
   /** The Nest's Connections, where a connector is turned on. */
   add(): void;
-  /** Opens the chat with these words in the composer, for the user to send; absent with Zeca off. */
+  /** Opens the chat with these words in the composer, for the user to send. */
   ask?(text: string): void;
   /** A row or all of them marked seen: the card is drawn again without them. */
   seen?(): void;

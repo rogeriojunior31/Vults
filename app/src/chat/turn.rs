@@ -18,11 +18,11 @@ use super::engine_ops::{agent_kind, engine_label, engine_name, fallback_said, ne
 use super::models_ops::{chat_engines, effort_fits, filled, folder_key, known_models, pick_for};
 use super::routing::{
     Origin, SHARED_CHECKOUT, Sync, busy_folders, cli_settings, every_state, front, replying, route_delta,
-    route_sync, specialist_sync, sync, wire_end, wire_run,
+    route_sync, specialist_sync, wire_end, wire_run,
 };
 use super::specialist_defaults::{
     best_defaults, check_specialist_state, new_specialist, profile_access_key, specialist_brief,
-    specialist_project, turn_profile, zeca_switch_blocks_turn,
+    specialist_project, turn_profile,
 };
 use super::turn_stream::{
     EndedState, McpToolsConfig, SaidState, WireRunState, build_context, configure_mcp_and_tools,
@@ -154,18 +154,12 @@ pub(crate) async fn send(
     if !companion && (origin.is_voice() || !mentions.is_empty()) {
         return Err("Specialist conversations do not accept voice commands or flock mentions.".into());
     }
-    if zeca_switch_blocks_turn(crate::settings::zeca(&app), !companion) {
-        return Err("Zeca is off (Settings → Zeca).".into());
-    }
     let memories = if companion {
         crate::recall::passages(&app, &text, crate::recall::PREFETCH, true).await
     } else {
         Vec::new()
     };
     origin.check(&app)?;
-    if zeca_switch_blocks_turn(crate::settings::zeca(&app), !companion) {
-        return Err("Zeca is off (Settings → Zeca).".into());
-    }
     if !chat.started() && companion {
         let (api, model) = api_choice(&app);
         chat.set_api(api, model);
@@ -621,42 +615,6 @@ pub(crate) async fn send(
     crate::runtime::recheck(&app);
     drop(chat);
     Ok(())
-}
-
-/// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
-/// Codex app-server a chat may keep alive.
-pub fn stop(app: &AppHandle) {
-    crate::resume::cancel_zeca(app);
-    for state in app.state::<ChatHost>().all() {
-        end_turn(&state);
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let state = front(&app);
-        let mut chat = state.chat.lock().await;
-        let provider = chat.provider();
-        *chat = Chat::new(provider, paths::chat_dir());
-        let (draft, generation) = state
-            .mutate_slot(|slot| {
-                let draft = slot.draft.clone();
-                slot.current = None;
-                slot.specialist_choice = None;
-                slot.profile = None;
-                slot.live = Live::default();
-                slot.generation = slot.generation.saturating_add(1);
-                (draft, slot.generation)
-            })
-            .unwrap_or_default();
-        sync(
-            &app,
-            Sync::Reset {
-                from: "settings".into(),
-                provider,
-                generation,
-                draft: Some(draft),
-            },
-        );
-    });
 }
 
 pub(crate) fn end_turn(state: &ChatState) {

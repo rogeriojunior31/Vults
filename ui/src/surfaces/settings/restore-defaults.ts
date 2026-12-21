@@ -59,7 +59,6 @@ const SIMPLE_SPECS: SimpleSpec[] = [
   { prop: "chatSettleDays", label: tk("Settle idle conversations"), patch: (value: number | null) => ({ field: "chatSettleDays", value }) },
   { prop: "chatAccess", label: tk("Who answers Zeca's cards"), patch: (value: AppSettings["chatAccess"]) => ({ field: "chatAccess", value }) },
   { prop: "routines", label: tk("Scheduled runs"), patch: (value: boolean) => ({ field: "routines", value }) },
-  { prop: "zeca", label: tk("Zeca on"), patch: (value: boolean) => ({ field: "zeca", value }) },
   { prop: "zecaSpecies", label: tk("Zeca's species"), patch: (value: string) => ({ field: "zecaSpecies", value }) },
   { prop: "zecaLook", label: tk("What he wears"), patch: (value: AppSettings["zecaLook"]) => ({ field: "zecaLook", value }) },
   { prop: "zecaSpeaks", label: tk("When Zeca speaks unasked"), patch: (value: AppSettings["zecaSpeaks"]) => ({ field: "zecaSpeaks", value }) },

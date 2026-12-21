@@ -1,5 +1,5 @@
 # Arquitetura
-<!-- source: 80d8e4bf23cc -->
+<!-- source: 9e25e3d6f33b -->
 
 O acompanhamento de agentes flui num só sentido, por um único loop de execução:
 
@@ -30,7 +30,7 @@ mais baixa; `scripts/check-layers.sh` verifica isso na CI (os testes podem ir al
 
 Só o `app` liga as camadas entre si: Connect nunca chama Experience, e Core não conhece nenhuma das duas.
 Isso mantém barata uma superfície nova (ela desenha `State::view` e envia intents)
-e mantém o Zeca opcional: ele usa Chat, Voice e
+e mantém o Zeca à parte: ele usa Chat, Voice e
 Connect, e nenhum deles sabe que ele existe. O corpo dele fica em Experience; o cérebro é o
 crate `zeca` em Connect, que lê o bando mas nunca responde a uma permissão
 .

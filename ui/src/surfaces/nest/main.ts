@@ -3,7 +3,7 @@ import { dictationStatus } from "../../island/dictation";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
 import { watchChatTextSize } from "../../chat/text-size";
 // The Nest: the Panel and Full sizes (ADR 0006), a window built when opened and gone when closed
-// (ADR 0006, D6). It opens with Zeca off too, without its Chat. Its Chat is the island's
+// (ADR 0006, D6). Its Chat is the island's
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
@@ -251,7 +251,6 @@ const nest = createNest(
     setTheme: (theme) => void Bridge.setTheme(theme).catch((e: unknown) => console.warn("theme not changed", e)),
     savePlace: async tab => { ++navigationRevision; questions.depart(); await Bridge.nestTabSet(tab); },
     openDictation: () => void Bridge.openNest("dictation"),
-    setZeca: (on) => void Bridge.setZeca(on),
     // Back to the island is Quick: the Nest closes and the island opens (ADR 0006).
     island: () => void changeSize(() => Bridge.setSize("quick", nest.current())),
     sound: (on) => void Bridge.setSounds(on),
@@ -351,7 +350,7 @@ void Bridge.appSettings().then((s) => {
   setLang(s.lang);
   questions.relabel();
   dictation.relabel();
-  nest.setZeca(s.zeca);
+  nest.relabel(); // the Nest was built before the language was known
   nest.setLabs(s.labs ?? {});
   nest.setSound(s.sounds);
   nest.setSpecies(s.zecaSpecies);
@@ -359,9 +358,8 @@ void Bridge.appSettings().then((s) => {
   nest.chat.setFallback(s.chatFallback ?? null);
   nest.chat.setAccess(s.chatAccess);
   nest.setWorkLog(s.chatWorkLog ?? "all");
-  // Asked for the Chat before Zeca was known to be on.
-  // Not if the user went elsewhere meanwhile.
-  if (navigationReady && s.zeca && ["chat", "memory"].includes(asked) && nest.current() === "flock") nest.open(asked);
+  // Asked for the Chat before the settings were read; not if the user went elsewhere meanwhile.
+  if (navigationReady && ["chat", "memory"].includes(asked) && nest.current() === "flock") nest.open(asked);
 });
 void Bridge.apiKeyStatus().then((api) => nest.chat.setApi(api));
 Bridge.onSettings((s) => {
@@ -376,7 +374,6 @@ Bridge.onSettings((s) => {
     dictation.relabel();
     nest.relabel();
   }
-  if (s.zeca !== undefined) nest.setZeca(s.zeca);
   if (s.labs !== undefined) nest.setLabs(s.labs);
   if (s.sounds !== undefined) nest.setSound(s.sounds);
   if (s.zecaSpecies !== undefined) nest.setSpecies(s.zecaSpecies);

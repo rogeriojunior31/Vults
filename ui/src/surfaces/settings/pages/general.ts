@@ -7,7 +7,6 @@ import { button, row, toggle, withDefault } from "../pieces";
 import { createRestoreDefaults } from "../restore-defaults";
 import { foldRow, presenceRow } from "./island";
 import { dndRow, soundsRow } from "./sound";
-import { zecaOnRow } from "./zeca";
 import type { PriceOverride, SettingsPageContext } from "./context";
 import { dropdown, segmented } from "./controls";
 
@@ -270,7 +269,7 @@ export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
     el("p", { class: "lede", text: t("What you change most, then startup, where links open, updates and defaults.") }),
     // The switches Quick offers, in one place: each is the same row its own page has.
     el("h2", { class: "settings-group-title", text: t("Quick settings") }),
-    el("section", { class: "card rows" }, zecaOnRow(ctx), soundsRow(ctx), dndRow(ctx), presenceRow(ctx), foldRow(ctx)),
+    el("section", { class: "card rows" }, soundsRow(ctx), dndRow(ctx), presenceRow(ctx), foldRow(ctx)),
     // The same switches as their pages, not copies: say where the rest of each lives.
     el(
       "p",

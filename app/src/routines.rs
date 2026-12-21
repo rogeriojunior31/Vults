@@ -404,7 +404,6 @@ pub async fn routines_list(app: AppHandle, window: tauri::Webview) -> Result<Lis
         }
     };
     let specialists = std::iter::once(zeca)
-        .filter(|_| crate::settings::zeca(&app))
         .chain(delegates.into_iter().map(|(id, title, _)| {
             let (species, look) = specialist_appearance(&id, &custom);
             let engine = states

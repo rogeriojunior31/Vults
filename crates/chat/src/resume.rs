@@ -134,7 +134,7 @@ impl<K: Eq + Hash + Clone + Send + 'static> Waits<K> {
         gone.map(|(_, task)| task.abort()).is_some()
     }
 
-    /// Cancels every wait (Zeca off, quitting).
+    /// Cancels every wait (quitting).
     pub fn cancel_all(&self) {
         let all: Vec<_> = self
             .running
@@ -286,7 +286,7 @@ mod tests {
         assert!(!waits.cancel(&1));
         advance(Duration::from_secs(100) + GRACE).await;
         assert_eq!(fired.load(Ordering::SeqCst), 1, "only the one not cancelled");
-        // Every wait cancelled at once (quitting, Zeca off).
+        // Every wait cancelled at once (quitting).
         waits.start(3, now + 200, now, fire.clone()).unwrap();
         waits.start(4, now + 200, now, fire.clone()).unwrap();
         waits.cancel_all();

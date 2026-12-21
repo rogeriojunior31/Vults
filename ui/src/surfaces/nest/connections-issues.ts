@@ -41,7 +41,7 @@ type Deps = {
   read: (q: IssueQuery, after: string | null) => Promise<IssuePage>;
   reading: ReturnType<typeof createItemDetail> | null;
   open: (repository: string, number: number) => void;
-  /** Zeca's chat with a question in its composer; null while Zeca is off. */
+  /** Zeca's chat with a question in its composer. */
   ask: () => ((text: string) => void) | null;
   fid: <E extends HTMLElement>(e: E, id: string) => E;
   redraw: () => void;

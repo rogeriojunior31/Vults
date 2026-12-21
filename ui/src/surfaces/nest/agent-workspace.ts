@@ -98,7 +98,7 @@ const engineMark = (id: string, name: string, size = 24) => {
   return tile;
 };
 /** Zeca, pinned first in the roster: his own card is his detail, and Settings stays his editor. */
-export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCanvasElement; watch(change: () => void): void }
+export interface ZecaLead { element: HTMLElement; face(): HTMLCanvasElement; watch(change: () => void): void }
 const ZECA = "zeca";
 const face = (agent: Example) => faceCanvas(specialistSpriteSet(agent.species, agent.look).set, 44);
 
@@ -618,8 +618,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       if (!zeca || (query && !"zeca".includes(query.toLocaleLowerCase()))) return [];
       const choice = button("", () => pick(ZECA));
       choice.className = "specialist-row specialist-zeca-row"; choice.dataset.example = ZECA; choice.setAttribute("aria-pressed", String(selected === ZECA || !examples.some(a => a.id === selected)));
-      const portrait = zeca.face(); portrait.classList.toggle("off", !zeca.on());
-      choice.append(portrait, el("span", { class: "specialist-card-meta" }, el("strong", { text: "Zeca" }), el("span", { text: zeca.on() ? t("Your companion") : t("Off") })));
+      const portrait = zeca.face();
+      choice.append(portrait, el("span", { class: "specialist-card-meta" }, el("strong", { text: "Zeca" }), el("span", { text: t("Your companion") })));
       return [choice];
     };
     const paintResults = () => {

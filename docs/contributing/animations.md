@@ -136,7 +136,6 @@ pill has no room over the heads and keeps its badges.
 
 - Zeca is never a session's bird: he sits on the empty wire and in the chat. The session in front (the one that needs
   you, the one you picked, or the first to arrive) takes his spot in its own bird; every other session is a vult.
-  With Zeca turned off (Settings → Zeca) an empty wire stays empty: no idle Zeca, no signature of his.
 - A new session's vult glides in from the right and lands; a session that ends takes off and flies away.
 - Each running subagent sends out a scout: a Cathartes (the vultures that find food by smell)
   takes off from its session's perch and circles low beside it, and flies off when the subagent

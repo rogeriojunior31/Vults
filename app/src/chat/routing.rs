@@ -229,11 +229,6 @@ impl Origin {
     pub(crate) fn check<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) -> Result<(), String> {
         let settings = app.state::<SettingsState>();
         let saved = settings.0.lock().map_err(|_| "settings are busy")?;
-        // Window sends resolve their recipient before checking the Zeca switch: profile Chat has
-        // its own availability. Voice commands always target the companion.
-        if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_, None) | Self::Scheduled(..))) {
-            return Err("Zeca is off (Settings → Zeca).".into());
-        }
         #[cfg(any(target_os = "linux", windows))]
         if let Self::Voice(ticket, generation) = self {
             front(app).check_companion(*generation)?;

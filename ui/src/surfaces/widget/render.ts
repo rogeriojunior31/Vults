@@ -3,7 +3,7 @@
 // answers a card (ADR 0006). It draws from the same view as the island.
 import type { SessionView, ViewModel } from "../../bridge";
 import { idleClip } from "../../island/behavior";
-import { assignSpecies, zecaShown } from "../../island/flock";
+import { assignSpecies } from "../../island/flock";
 import { BIRD_W, Scene, type SceneLayout } from "../../island/scene";
 import { t } from "../../i18n";
 import { sessionKey } from "../../session-key";
@@ -93,8 +93,8 @@ export function createWidget(root: HTMLElement, actions: WidgetActions): Widget 
     const { front, birds } = pick(view);
     shown = birds;
     assignSpecies(birds);
-    // Zeca stays on an empty wire, as on the island; with him off it stays empty (ADR 0005).
-    const idle = !front && zecaShown() ? { clip: idleClip(), agent: "claude" as const, alone: true } : null;
+    // Zeca stays on an empty wire, as on the island.
+    const idle = !front ? { clip: idleClip(), agent: "claude" as const, alone: true } : null;
     scene.update(birds, front, idle);
     text.replaceChildren(
       ...counts(view, paused).map((line) => {

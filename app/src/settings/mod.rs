@@ -339,9 +339,6 @@ pub struct Settings {
     /// The computer does not suspend while agents work (a logind `sleep` inhibitor; the screen still locks).
     #[serde(default = "yes")]
     pub keep_awake: bool,
-    /// Zeca, the companion who chats and listens. Off, the flock still works (ADR 0005).
-    #[serde(default = "yes")]
-    pub zeca: bool,
     /// The corner widget's corner; none (the default) for no widget.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
@@ -633,7 +630,7 @@ impl Settings {
 
     #[cfg(any(target_os = "linux", windows, test))]
     pub fn command_chat(&self) -> bool {
-        self.dictation_commands && self.dictation_command_chat && self.zeca
+        self.dictation_commands && self.dictation_command_chat
     }
 
     pub fn dictation_capture_options(&self) -> vults_audio::CaptureOptions {
@@ -733,7 +730,6 @@ impl Default for Settings {
             notifications: true,
             quiet_when_watching: true,
             keep_awake: true,
-            zeca: true,
             widget: None,
             open_links: OpenLinks::System,
             session_names: Vec::new(),

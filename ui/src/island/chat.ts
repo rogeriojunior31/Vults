@@ -1508,7 +1508,7 @@ export class ChatPanel {
     });
   }
 
-  /** Zeca on or off: off, the chat closes and nothing opens it (ADR 0005). */
+  /** Off, the chat closes and nothing opens it (the checks close a panel this way). */
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (!on) {

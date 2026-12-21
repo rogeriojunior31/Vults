@@ -1,10 +1,9 @@
 # O Nest
-<!-- source: a934b1eba97e -->
+<!-- source: 60238ea89586 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
-seta no topo do chat da ilha. Ele é criado quando você abre e some quando você fecha, e abre também
-com o Zeca desligado, só que sem o Chat. Enquanto ele está aberto a ilha sai, com pílula e aves: uma
+seta no topo do chat da ilha. Ele é criado quando você abre e some quando você fecha. Enquanto ele está aberto a ilha sai, com pílula e aves: uma
 superfície na tela por vez. O Nest não tem a barra de título do sistema: o cabeçalho dele o move (um
 clique duplo ocupa a tela) e as bordas e os cantos o redimensionam. Ele abre grande da primeira vez
 (até 1180 × 820, dentro da tela), e depois no tamanho em que você o deixou. Ela volta quando o Nest fecha ou volta para **Quick** ou **Mini**. Um
@@ -43,7 +42,7 @@ Minimizar o Nest devolve a ilha e seus atalhos de aprovação. Abrir o Nest de n
 restaura a janela; minimizar não altera o tamanho salvo da Sala.
 
 Reabrir pela bandeja mantém a última aba e subseção de Atividade até você sair do Vults.
-Abrir uma tela específica tem prioridade. Com Zeca desligado, uma aba Chat salva abre o Flock.
+Abrir uma tela específica tem prioridade.
 
 Fechar pelo comando do desktop (como **Alt+F4**) também espera o salvamento do
 rascunho do Chat, da navegação e das buscas nos registros. Se salvar ou fechar
@@ -73,7 +72,7 @@ primeiro ali), onde você o responde. As Configurações continuam uma página p
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.
-**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, o lápis (**Zeca's look**) abre a página dele nas
+**Alt+1** a **Alt+5** escolhem uma aba nessa ordem; **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, o lápis (**Zeca's look**) abre a página dele nas
 Configurações, **Open terminal** traz o terminal da sessão da frente e **Back to the island** traz a
 ilha.
 
@@ -83,8 +82,8 @@ restaura a escolha anterior; uma gravação malsucedida nunca aparece como concl
 
 **Ctrl+K**, no Nest ou na ilha aberta (quando ela tem o teclado: aberta com Ctrl+Alt+Space, ou no
 chat dela), abre a paleta: digite para pular para uma sessão, para
-começar `/continue` ou `/remember` no chat (com o Zeca ligado), ou para abrir uma
-aba. No Nest ela também acha as suas conversas salvas, **New conversation** (com o Zeca ligado) e
+começar `/continue` ou `/remember` no chat, ou para abrir uma
+aba. No Nest ela também acha as suas conversas salvas, **New conversation** e
 cada página das Configurações. Ela nunca responde um card: uma sessão que espera por você só leva até o card dela.
 
 As Configurações usam um título por página e agrupam os controles relacionados de
@@ -155,7 +154,7 @@ going** e **Dismiss** continuam numa sessão sinalizada por silêncio. Abaixo do
   sem inventar contagens de linhas, e abre no seu editor, já que o Vults não tem o diff dele.
 - **Activity** mostra os passos recentes guardados e seus horários de início.
 
-Com o Zeca ligado, **Ask Zeca** no card abre o Chat com uma pergunta sobre aquela sessão pronta para
+**Ask Zeca** no card abre o Chat com uma pergunta sobre aquela sessão pronta para
 enviar; enquanto o card espera uma resposta ele mostra só as respostas, e **Ask Zeca** fica ao lado das abas.
 
 As métricas separam contexto atual, consumo acumulado e o tempo que cada agente informa. **Session details** mostra modelo/provedor, origem do custo e a idade de leitura independente de custo, tempo e contexto. Relatórios parciais preservam os outros canais; um reset explícito do contexto do Claude limpa o medidor antigo.
@@ -278,8 +277,7 @@ O botão à direita abre o **Painel lateral** ao lado da conversa. **Memory** é
 lembra: o que espera o seu sim, os arquivos e o histórico deles ([A memória do Zeca](memory.md)).
 **Changes** lista os arquivos que o agente mudou nesta conversa com os seus diffs, e **Files** acha
 arquivos e pastas na pasta dela; um clique em qualquer um põe o caminho no rascunho. Antes de
-qualquer mensagem, o compositor espera no meio com algumas perguntas para começar. Sem o Zeca não há
-aba Chat.
+qualquer mensagem, o compositor espera no meio com algumas perguntas para começar.
 
 ## Activity
 
@@ -478,11 +476,9 @@ A ave animada do editor cumprimenta ao clicar e acompanha as escolhas de aparên
 param a animação, e o movimento reduzido mantém a ave parada.
 A coluna da esquerda do Chat alterna entre Zeca e os perfis, com o mesmo compositor, conversa, histórico
 lateral e cartões de aprovação, preservando o rascunho e a conversa de cada destinatário. O poleiro
-animado e as assinaturas das respostas mostram a espécie e o acessório fixados nessa conversa,
-inclusive com o Zeca desligado. Editar o perfil afeta novas conversas; uma conversa antiga mostra
+animado e as assinaturas das respostas mostram a espécie e o acessório fixados nessa conversa. Editar o perfil afeta novas conversas; uma conversa antiga mostra
 a revisão fixada e a revisão mais recente disponível. Inicie uma nova conversa para usá-la. Ela usa uma sessão isolada do Claude Code com apenas o perfil e as skills fixadas: sem
-contexto de projeto ou do bando, arquivos, voz ou memória do Zeca. Continua disponível com o Zeca
-desligado. O histórico e os cartões de aprovação ficam no perfil selecionado e nunca aparecem no
+contexto de projeto ou do bando, arquivos, voz ou memória do Zeca. O histórico e os cartões de aprovação ficam no perfil selecionado e nunca aparecem no
 histórico do Chat do Zeca.
 O chat do Quick escolhe o destinatário do mesmo jeito e mostra a mesma conversa, rascunho e cartões.
 Enquanto o turno de um especialista roda, a ave do perfil fica no fio, uma para o turno. Quando o
@@ -504,8 +500,7 @@ Os perfis personalizados ficam no banco local, independentes do histórico de co
 salvamento mantém as revisões anteriores. Um editor desatualizado é rejeitado em vez de sobrescrever
 alterações mais recentes; cancele e abra novamente para ler a última revisão. Falhas ao salvar
 preservam o rascunho. Os rascunhos também sobrevivem à navegação na janela atual, mas não são
-salvos ao reiniciar o app. Os especialistas e o Chat deles funcionam com o Zeca desligado e não
-acessam sua memória privada. Salvar um perfil não inicia agentes, não faz solicitações a provedores,
+salvos ao reiniciar o app. Os especialistas e o Chat deles não acessam a memória privada do Zeca. Salvar um perfil não inicia agentes, não faz solicitações a provedores,
 não escreve configurações de agentes nem altera permissões.
 
 Uma falha ao ler os especialistas oferece **Tentar novamente**, sem iniciar agentes nem fazer
@@ -515,8 +510,7 @@ solicitações a provedores.
 
 ## Ditado
 
-A quarta aba abre o [histórico de ditado](dictation.md#history), inclusive com o Zeca
-desligado. A navegação lateral reúne Histórico, Comandos de voz, Conversa por voz e Reuniões em
+A terceira aba abre o [histórico de ditado](dictation.md#history). A navegação lateral reúne Histórico, Comandos de voz, Conversa por voz e Reuniões em
 *Voice*, e Dicionário, Trechos e Estilos em *Your words*. **Dictation settings** abre as páginas de
 configuração: Voz, Atalhos de teclado, Configurações dos comandos, Vocabulário, Estilos, Colagem,
 Privacidade e Diagnóstico. O editor compartilhado de modelo e idioma

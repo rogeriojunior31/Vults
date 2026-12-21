@@ -206,9 +206,9 @@ for (const width of [480, 760, 900, 1180]) {
         else { await close({ preventDefault() {} }); if (size === "quick") machine.open(0); else machine.fold(0); }
       }); },
     };
-    const mount = async zeca => {
+    const mount = async () => {
       page?.remove(); page = new Element("main"); document.body.append(page);
-      nest = createNest(page, backend, zeca); nest.view(view); nest.open(place);
+      nest = createNest(page, backend); nest.view(view); nest.open(place);
       await tick(); await nest.chat.restore();
     };
     let region;
@@ -297,9 +297,6 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,false,"New defaults never replace a bound conversation executor");
       nest.profileStateChanged("reviewer",{...agentState,version:3,archived:false});
 
-      nest.setZeca(false); assert.equal(nest.current(), "chat", "Specialists remain available with Zeca off");
-      assert.equal(active.get(specialistCanvas), true, "Zeca off keeps the selected specialist portrait active");
-      nest.setZeca(true);
       choose("zeca"); await tick(); await tick();
       assert.equal(sharedMain.querySelector(".scene"), specialistCanvas, "Recipient changes keep one scene owner");
       assert.notEqual(specialistScene.zeca.set, specialistSet, "Returning to Zeca restores his own appearance");
@@ -564,9 +561,6 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(work.querySelector("canvas"), canvas);
     }
     let voiceWork = await startRealtime("speaking");
-    nest.setZeca(false);
-    assert.equal(active.get(canvas), false); assert.equal(voiceWork.querySelector(".voice-conversation-character").hidden, true);
-    nest.setZeca(true); assert.equal(active.get(canvas), true);
     window.innerHeight = 360;
     for (const media of mediaChanges.filter(media => media.query.includes("height"))) media.fn();
     assert.equal(active.get(canvas), false);
@@ -660,7 +654,7 @@ for (const width of [480, 760, 900, 1180]) {
     machine.openPinned(); machine.fold(0);
     assert.equal(machine.mode, "open", "A pending card stays reachable even after a Mini request");
     await mount(true); hiddenIsland();
-    nest.setZeca(false); nest.open("chat"); assert.equal(nest.current(), "flock");
+    nest.open("flock"); assert.equal(nest.current(), "flock");
     assert.ok(page.textContent.includes("Current permission"));
     await nest.flushState(); await close({ preventDefault() {} }); await mount(false);
     assert.equal(nest.current(), "flock"); assert.deepEqual(draft, expectedDraft);
@@ -673,8 +667,8 @@ for (const width of [480, 760, 900, 1180]) {
       }
       const panes = page.children.filter(node => node.getAttribute("role") === "tabpanel");
       assert.equal(panes.length, 5);
-      assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab === "chat" ? "flock" : tab}`],
-        "Only the selected pane is shown, with Zeca-off Chat returning to Flock");
+      assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab}`],
+        "Only the selected pane is shown");
     }
     assert.equal(dictationReads, readsBefore + 1, "History loads when its own tab opens, not while Chat is selected");
     assert.ok(!page.querySelector(".dictation-history").textContent.includes("Reading dictation history"), "Opening Dictation settles its loading state");
@@ -1327,7 +1321,7 @@ assert.deepEqual(NEST_TABS, ["flock", "chat", "dictation", "connections", "activ
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
   for (let n = 1; n <= 6; n++) {
-    assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }, zeca), tabs[n - 1]);
+    assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }), NEST_TABS[n - 1]);
   }
   const commands = [], routes = [];
   const items = paletteItems({ sessions: [], focus() {}, review() {},
@@ -1534,7 +1528,7 @@ const nowView = { sessions: [attentionSession], approval: null, alerts: [], boar
   { level: 'needs-you', source: { kind: 'chat', count: 2 } }, { level: 'info', source: { kind: 'memory', count: 1 } },
 ] };
 document.body.replaceChildren(nowUI.element);
-nowUI.update(nowView, true);
+nowUI.update(nowView);
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 6);
 assert.deepEqual(nowEvents, [], 'Drawing the inbox has no effects');
 const nowAt = id => nowUI.element.querySelector(`[data-now="${id}"]`);
@@ -1542,7 +1536,7 @@ nowAt('request:offer-two').click();
 assert.deepEqual(nowEvents, [['request', 'offer-two']], 'Each offer opens by its own id, including deferred offers of one session');
 const focusNow = nowAt('request:offer-one'); focusNow.focus();
 nowUI.element.querySelector('.now-feed').scrollTop = 91;
-nowUI.update({ ...nowView, sessions: [{ ...attentionSession, step: 'updated metadata' }] }, true);
+nowUI.update({ ...nowView, sessions: [{ ...attentionSession, step: 'updated metadata' }] });
 assert.equal(document.activeElement.dataset.now, 'request:offer-one');
 assert.equal(nowUI.element.querySelector('.now-feed').scrollTop, 91);
 nowAt('connection:github:now-failed').click(); nowAt('chat').click(); nowAt('memory').click();
@@ -1552,11 +1546,9 @@ assert.equal(document.activeElement.dataset.now, 'request:offer-one', 'Seen hand
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 5, 'Seen only removes quiet connection news; failures and cards stay');
 assert.ok(nowAt('connection:github:now-failed')); assert.ok(nowAt('request:offer-one'));
 assert.equal(nowEvents.length, 4, 'Marking seen sends no backend action');
-nowUI.update(nowView, false);
-assert.equal(nowUI.element.querySelectorAll('.now-row').length, 3, 'Zeca off removes only his Chat and Memory items');
-nowUI.update({ ...nowView, inbox: [{ level: 'info', source: { kind: 'memory', count: null } }] }, true);
+nowUI.update({ ...nowView, inbox: [{ level: 'info', source: { kind: 'memory', count: null } }] });
 assert.ok(nowUI.element.textContent.includes('Could not read memory proposals.'));
-nowUI.update({ ...nowView, inbox: [] }, true);
+nowUI.update({ ...nowView, inbox: [] });
 assert.ok(nowUI.element.textContent.includes('Nothing needs your attention'));
 assert.equal(nowUI.element.querySelectorAll('.now-row').length, 0, 'The renderer never reconstructs a competing inbox from sessions or boards');
 assert.equal(nowEvents.length, 4);

@@ -382,7 +382,6 @@ mod tests {
         let mut s = crate::settings::Settings::default();
         let g = grant();
         s.connectors.insert("gitlab".into(), true);
-        s.zeca = false;
         s.specialist_connector_snapshots
             .entry("developer".into())
             .or_default()
@@ -391,7 +390,6 @@ mod tests {
         assert!(!active(&s, "reviewer", "gitlab", &g));
         assert!(!active(&s, "developer", "gitea", &g));
         assert!(!active(&s, "researcher", "gitlab", &g));
-        s.zeca = true;
         s.zeca_connector_snapshots.insert("gitea".into(), true);
         assert!(!active(&s, "reviewer", "gitea", &g));
         let mut changed = g.clone();

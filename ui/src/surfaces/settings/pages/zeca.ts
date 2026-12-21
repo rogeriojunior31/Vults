@@ -130,20 +130,6 @@ function speakingChoice(ctx: SettingsPageContext): HTMLElement {
   return box;
 }
 
-/** Zeca on or off: here and in General → Quick settings. */
-export function zecaOnRow(ctx: SettingsPageContext): HTMLElement {
-  const { state } = ctx;
-  return row(
-    t("Zeca on"),
-    t("Chats and listens. Off, Chat stops; the flock, cards and dictation keep working."),
-    toggle(state.zeca, async (on) => {
-      await Bridge.setZeca(on);
-      state.zeca = on;
-      ctx.render();
-    }),
-  );
-}
-
 export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   setCast(state.cast); void loadUserCasts();
@@ -219,7 +205,6 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       !state.zecaLook || state.zecaLook === "auto" || state.zecaLook === "none" ? t("Zeca, in his own feathers") : t("Zeca, in the look you picked"),
     );
   labelPreview();
-  zecaCanvas.hidden = !state.zeca;
   // He greets the pointer, as the characters' cards do.
   let heroHover: number | null = null;
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -242,7 +227,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
       c.clearRect(0, 0, canvas.width, canvas.height);
       drawFrame(c, set, frame, 10, WIRE - perchOf(set), SCALE);
     }
-    if (state.zeca) {
+    {
       const set = figureSet(state.zecaSpecies, look, false);
       const hello = heroHover !== null ? set.clips.hello : undefined;
       const frame = hello ? frameAt(hello, performance.now() - heroHover!) : frameAt(set.clips.idle, performance.now());
@@ -280,20 +265,13 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), member && worn !== VULTS ? el("span", { class: "zeca-hero-species", text: splitLabel(member.label)[0] }) : species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
         el("p", {
           class: "row-about",
-          text: state.zeca
-            ? t("Zeca is the bird in front: the session that needs you, or the one you picked.")
-            : t("Zeca is off: the session in front keeps its own bird."),
+          text: t("Zeca is the bird in front: the session that needs you, or the one you picked."),
         }),
-        el(
-          "div",
-          { class: "rows" },
-          zecaOnRow(ctx),
-        ),
       ),
     ),
     el(
       "div",
-      { class: state.zeca ? "zeca-details" : "zeca-details zeca-inactive" },
+      { class: "zeca-details" },
       el("h2", { class: "settings-group-title", text: t("Look") }),
       el(
         "section",

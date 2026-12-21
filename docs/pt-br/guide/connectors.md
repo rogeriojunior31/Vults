@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: edf13a18006b -->
+<!-- source: 4e3beed29468 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -99,7 +99,7 @@ inicia novas consultas. Os testes locais não comprovam a aceitação com uma co
 
 Em **Settings > Repositories and issues**, no **What Zeca can do** do GitLab ou do Gitea, ligue **Read the
 latest board** (`gitlab_snapshot` ou `gitea_snapshot`) separadamente.
-Ambos vêm desligados e exigem o Zeca e o respectivo conector ligados. Chats por API do companheiro
+Ambos vêm desligados e exigem o respectivo conector ligado. Chats por API do companheiro
 compatíveis e voz em tempo real leem o painel existente sem executar CLI, acessar o cofre, consultar
 a rede ou consumir orçamento. Cada chamada verifica novamente permissão, pausa e bloqueio.
 Reconectar o Gitea recusa linhas da geração anterior até que um novo painel completo esteja disponível.
@@ -224,7 +224,7 @@ seus repositórios, que envolvem você, atribuídas a você, abertas
 por você ou que mencionam você; atualizadas recentemente ou mais novas primeiro. A busca pergunta ao
 GitHub no **Enter** (`repo:` e `label:` funcionam ali como no GitHub), o menu de labels filtra o que
 já foi carregado e **Load more** traz a próxima página. Uma issue abre no mesmo detalhe de um pull
-request, com **Open in GitHub** e, com o Zeca ligado, **Ask Zeca about it**. A aba pesquisa quando
+request, com **Open in GitHub** e **Ask Zeca about it**. A aba pesquisa quando
 abre e quando um filtro muda, nunca num intervalo.
 
 Em uma issue, **Act on it** comenta, fecha ou reabre, edita as labels (as do próprio repositório) e

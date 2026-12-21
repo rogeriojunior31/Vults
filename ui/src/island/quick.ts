@@ -167,7 +167,6 @@ export interface QuickSettings {
   foldAfter: number;
   /** Activity's local history. */
   history: boolean;
-  zeca: boolean;
   sounds: boolean;
   flock: Flock;
 }
@@ -186,7 +185,6 @@ export interface QuickSettingsActions {
   setPresence(p: Presence): void;
   setFoldAfter(seconds: number): void;
   setHistory(on: boolean): void;
-  setZeca(on: boolean): void;
   setSounds(on: boolean): void;
   setFlock(flock: Flock): void;
   /** Another of the pages drawn here. */
@@ -365,7 +363,6 @@ export function settingsQuick(
     "div",
     { class: "card quick quick-settings" },
     head,
-    row("Zeca", t("Your optional companion: off, the flock and the cards work as ever."), swap(s.zeca, (v) => on.setZeca(v), "Zeca")),
     row(t("Play sounds"), t("8-bit blips when a session needs you, finishes or fails."), swap(s.sounds, (v) => on.setSounds(v), t("Play sounds"))),
     width ? row(
       t("Mini and Quick width"),

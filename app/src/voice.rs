@@ -277,10 +277,6 @@ pub fn voice_start(
     }
 
     crate::doctor::dictation::stop_mic(&app);
-    // Zeca's chat needs him on; a specialist's runs without him, as its turns do.
-    if owner.is_none() && !crate::settings::zeca(&app) {
-        return Err("Zeca is off (Settings → Zeca).".into());
-    }
     if !ready(&app) {
         return Err("Choose a voice model in Settings → Dictation → Voice input first.".into());
     }
@@ -424,7 +420,7 @@ pub fn recording(app: &AppHandle) -> bool {
         .is_some_and(|s| s.recording.lock().map_or(true, |r| r.is_some()))
 }
 
-/// Zeca off, or a new recording: stop the microphone regardless of its surface.
+/// A new recording: stop the microphone regardless of its surface.
 pub fn cancel(app: &AppHandle) {
     drop(
         app.state::<VoiceState>()

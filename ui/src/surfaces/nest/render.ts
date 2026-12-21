@@ -15,7 +15,7 @@ import { createUsagePage } from "./usage-page";
 import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
-// Specialist recipients remain available with Zeca off.
+// Specialists live in the Chat: its roster lists them, its side panel manages the one open.
 import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday, Theme } from "../../bridge";
 import { currentTheme } from "../../theme"; import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
@@ -63,8 +63,6 @@ export interface Nest {
   meetingsErased: () => void;
   /** Spend or its budget changed: refresh the open records. */
   spendChanged: () => void;
-  /** Zeca switched on or off: the Chat tab comes or goes. */
-  setZeca: (on: boolean) => void;
   /** The Labs that are on, for the palette's Settings pages. */
   setLabs: (on: Record<string, boolean>) => void;
   /** Opens a tab by its id (`flock`, `chat`, `activity`, `connections`, or an Activity
@@ -150,8 +148,6 @@ export interface NestBackend {
   settings: (section?: string) => void;
   /** The palette's *Theme* items; the app announces the change to every window. */
   setTheme?: (theme: Theme) => void;
-  /** The footer's switch. */
-  setZeca: (on: boolean) => void;
   /** The footer's way back. */
   island: () => void;
   /** The header's sound button. */
@@ -229,7 +225,6 @@ function costPart(
 export function createNest(
   root: HTMLElement,
   backend: NestBackend,
-  zeca: boolean,
   startFull = false,
 ): Nest {
   // Its wire leaves 32 rows: a character's staff and a condor's hop go over them.
@@ -291,12 +286,7 @@ export function createNest(
     // *Work on this* (X6) and *Send to the session*: the Chat in the folder given, else in a clone
     // of the repository when one is known, the draft ready; nothing is sent.
     work: (repository, draft, folder) => { void workIn(repository, draft, folder); },
-    zeca: () =>
-      zecaOn
-        ? (text: string) => {
-            void askCompanion(text);
-          }
-        : null,
+    zeca: () => (text: string) => { void askCompanion(text); },
   });
   const dictationArea = createDictationArea(
     backend.dictation,
@@ -429,7 +419,7 @@ export function createNest(
   recent.element.id = "nest-recent";
   const recentPanel = sidePanel(recent.element, "recent", "Chat", 272, "left", 220, 400);
   const { roster, showAll } = rosterColumn(recent, {
-    zeca: () => ({ on: zecaOn, set: zecaSet(), key: `${zecaSpecies()}/${zecaLook()}/${castNow()}` }), profiles: () => [...recipientProfiles.values()], sessions: () => last?.sessions ?? [],
+    zeca: () => ({ set: zecaSet(), key: `${zecaSpecies()}/${zecaLook()}/${castNow()}` }), profiles: () => [...recipientProfiles.values()], sessions: () => last?.sessions ?? [],
     active: () => activeProfile?.id ?? null, conversations: () => chat.conversations(), select: (profile) => { void selectRecipient(profile); },
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
@@ -618,7 +608,6 @@ export function createNest(
     // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
     roster.element.inert = true; previous.element.inert = true;
     try {
-      if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Zeca)."));
       // A deleted specialist's draft has nowhere to go: its failure never keeps the user there.
       await previous.flushDraft().catch(e => { if (previous === companionChat || [...profilePanels.values()].includes(previous)) throw e; }); if (mine !== recipientRequest) return false;
       let next = companionChat;
@@ -661,7 +650,6 @@ export function createNest(
       chat.perchSlot.append(portraitButton);
       workspace.element.hidden = !!profile; profilePanel.show(profile); if (!profile && !memoryPane.hidden) memory.refresh(); // one side panel: its tabs follow the chosen bird
       arrangeChatHeader();
-      head.setZeca(zecaOn || !!profile);
       clearRecipientError();
       fillRecipients();
       show("chat");
@@ -681,7 +669,6 @@ export function createNest(
 
   /** Zeca's chat working in `folder`: a project's *Chat here*. */
   async function chatIn(folder: string): Promise<void> {
-    if (!zecaOn) return;
     const selected = await selectRecipient(null);
     if (!selected || chat !== companionChat) return;
     show("chat");
@@ -689,7 +676,6 @@ export function createNest(
   }
 
   async function workIn(repository: string, draft: string, given: string | null): Promise<void> {
-    if (!zecaOn) return;
     const folder = given ?? await backend.folderFor?.(repository).catch(() => null) ?? null;
     if (folder) await chatIn(folder);
     else {
@@ -702,7 +688,7 @@ export function createNest(
 
   async function askCompanion(text: string): Promise<void> {
     const selected = await selectRecipient(null);
-    if (selected && chat === companionChat && zecaOn) await companionChat.askZeca(text);
+    if (selected && chat === companionChat) await companionChat.askZeca(text);
   }
 
   function setRecent(open: boolean, returnFocus = false): void {
@@ -777,7 +763,7 @@ export function createNest(
     ...backend.routines, openSettings: () => backend.settings("tasks"),
     openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete); profiles.routinesChanged(); // no page of its own reads the count now
-  const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), dress: next => backend.dressZeca(next), memory: () => open("memory"),
+  const zecaCard = createZecaCard({ dress: next => backend.dressZeca(next), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
@@ -800,14 +786,12 @@ export function createNest(
     media: backend.media,
     endDnd: backend.endDnd,
   });
-  let zecaOn = zeca;
   /** The session in front, whose terminal the footer opens. */
   const front = () => {
     const f = last?.focus;
     return f ? last?.sessions.find((s) => sameSession(s, f)) : undefined;
   };
   const foot = createNestFoot({
-    zeca: (on) => backend.setZeca(on),
     look: () => guardLeave(backend.look),
     terminal: () => {
       const s = front();
@@ -827,20 +811,19 @@ export function createNest(
   const portraitNarrow = window.matchMedia("(max-width: 600px)");
   function paintPortrait(): void {
     const voice = tab === "dictation" ? dictationArea.character() : null;
-    dictationArea.perch.hidden = !voice || !zecaOn;
-    const welcome = tab === "flock" && zecaOn ? flock.element.querySelector<HTMLElement>(".flock-welcome:not([hidden]) .flock-welcome-perch") : null;
+    dictationArea.perch.hidden = !voice;
+    const welcome = tab === "flock" ? flock.element.querySelector<HTMLElement>(".flock-welcome:not([hidden]) .flock-welcome-perch") : null;
     const destination = voice?.element ?? welcome ?? portraitButton.querySelector(".perch")!;
     // Only the visible conversation owns this canvas; voice feedback never opens another surface.
     if (portrait.canvas.parentElement !== destination) destination.append(portrait.canvas);
-    const available = voice ? zecaOn : zecaOn || !!activeProfile;
     const name = voice ? "Zeca" : chat.recipientName();
     portraitButton.setAttribute("aria-label", t("Greet {name}", { name }));
     portraitButton.title = t("Greet {name}", { name });
-    portrait.setActive(available && !document.hidden && !last?.locked
+    portrait.setActive(!document.hidden && !last?.locked
       && root.isConnected && portraitSpace.matches && (!!voice || !!welcome || tab === "chat"
         && !(portraitNarrow.matches && !memoryPane.hidden)
         && (wide.matches || !chatPane.classList.contains("recent-open"))));
-    portrait.update([], null, available ? { clip: voice?.clip ?? chat.clip(Clock.now()), agent: voice ? "other" : chat.agent(), immediate: !!voice, set: voice ? undefined : chat.specialistAppearance() ?? undefined } : null);
+    portrait.update([], null, { clip: voice?.clip ?? chat.clip(Clock.now()), agent: voice ? "other" : chat.agent(), immediate: !!voice, set: voice ? undefined : chat.specialistAppearance() ?? undefined });
   }
   portraitSpace.addEventListener("change", paintPortrait);
   portraitNarrow.addEventListener("change", paintPortrait);
@@ -881,7 +864,6 @@ export function createNest(
   }
   function show(id: Tab, confirmed = false): void {
     if (!confirmed && tab !== id) { guardLeave(() => show(id, true)); return; }
-    if (id === "chat" && !zecaOn && !activeProfile) id = "flock";
     tab = id;
     if (id !== "chat") closeChatOptions(false);
     if (id !== "activity") rememberPlace();
@@ -947,18 +929,6 @@ export function createNest(
   };
   /** The Labs that are on: the palette offers a Settings page behind one only then. */
   let labs: Record<string, boolean> = {};
-  const setZeca = (on: boolean) => {
-    zecaOn = on;
-    companionChat.setEnabled(on);
-    head.setZeca(on || !!activeProfile);
-    fillRecipients();
-    foot.setZeca(on);
-    flock.setZeca(on);
-    zecaCard.setOn(on);
-    paintPortrait();
-    relabel();
-    if (!on && tab === "chat" && !activeProfile) show("flock");
-  };
 
   // Over every tab but the Flock (which shows them on the wire), who needs you: a tag each, as the
   // prototype draws it; a click puts that session in front on the Flock, where its card waits.
@@ -1007,7 +977,6 @@ export function createNest(
     foot.element,
   );
   mounted = true;
-  setZeca(zeca);
   show("flock");
   navigationReady = true;
 
@@ -1063,7 +1032,7 @@ export function createNest(
     // Specialists had a tab of their own; they live in the Chat now.
     if (id === "flock-profiles" || id === "specialists") { profiles.closeRoutines(); show("chat"); if (activeProfile) manageProfile(activeProfile.id); return; }
     if (id === "memory") {
-      if (zecaOn) { void selectRecipient(null).then(() => setMemory(true)); }
+      void selectRecipient(null).then(() => setMemory(true));
       return;
     }
     if (id.startsWith("connection:")) {
@@ -1098,11 +1067,7 @@ export function createNest(
       sessions: last?.sessions ?? [],
       focus: backend.flock.focus,
       review: backend.flock.review,
-      command: zecaOn
-        ? (text) => {
-            void askCompanion(text);
-          }
-        : null,
+      command: (text) => { void askCompanion(text); },
       tab: id => { if (id === "dictation") chooseTab("dictation"); else open(id); },
       conversations,
       open: id => { chooseTab("chat"); chat.openConversation(id); },
@@ -1113,7 +1078,7 @@ export function createNest(
     });
     palette.open(items());
     // The saved conversations come a moment later; what was typed stays.
-    if (zecaOn) void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
+    void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
   }
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && tab === "chat" && chat.cancelVoice()) { e.preventDefault(); return; }
@@ -1127,7 +1092,7 @@ export function createNest(
       composerFocus: Boolean(targetEl?.closest?.(".composer textarea")), turnRunning: chat.isBusy(),
       modalOpen: !paletteHost.hidden || Boolean(document.querySelector(".settings-scrim:not([hidden])")), inputFocus: typing,
       cardPending: tab === "chat" ? chat.hasWaitingApproval() : tab === "flock" && (last?.sessions ?? []).some((s) => Boolean(s.request)),
-      chatTab: tab === "chat", flockTab: tab === "flock", zecaOn, full, sidePanelOpen: !memoryPane.hidden,
+      chatTab: tab === "chat", flockTab: tab === "flock", full, sidePanelOpen: !memoryPane.hidden,
     };
     const matched = matchNestShortcut(e, scCtx);
     if (matched) {
@@ -1147,7 +1112,7 @@ export function createNest(
     }
     if (typing) return;
     if (tab === "flock" && paletteHost.hidden && !last?.locked && handleOptionHotkey(e, flock.element)) return;
-    const pick = tabByKey(e, zecaOn || !!activeProfile);
+    const pick = tabByKey(e);
     if (pick) { e.preventDefault(); chooseTab(pick); }
   });
   const setFull = (on: boolean) => {
@@ -1182,7 +1147,7 @@ export function createNest(
     commandContextChanged: dictationArea.commandContextChanged,
     meetingsErased: dictationArea.meetingsErased,
     spendChanged,
-    setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(on); },
+    setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(on); },
     routinesChanged: () => profiles.routinesChanged(), open, current: currentPlace,
     setFull, setSound: head.setSound, setMedia: head.setMedia,
     setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); zecaCard.relabel(); paintPortrait(); },

@@ -13,7 +13,6 @@ export interface ShortcutContext {
   cardPending: boolean;
   chatTab: boolean;
   flockTab: boolean;
-  zecaOn: boolean;
   full: boolean;
   sidePanelOpen: boolean;
 }
@@ -39,7 +38,7 @@ export const NEST_SHORTCUTS: NestShortcutDef[] = [
     label: tk("New conversation"),
     about: tk("Starts a new chat conversation in the Room, as /new does."),
     defaultBinding: "Ctrl+N",
-    when: "zecaOn && !modalOpen",
+    when: "!modalOpen",
   },
   {
     id: "toggle-recent",

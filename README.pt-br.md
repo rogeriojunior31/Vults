@@ -1,4 +1,4 @@
-<!-- source: 12a070541893 -->
+<!-- source: 2613e64e6fd2 -->
 <div align="center">
 
 <img src="docs/assets/zeca.png" width="128" height="128" alt="Zeca, um urubu-preto em 8 bits" />
@@ -68,7 +68,7 @@ fica no topo da tela e faz quatro coisas:
 | <img src="docs/assets/nest-connections.png" alt="Conexões: a caixa de entrada do GitHub com uma execução falhando no branch main, os checks que falharam e Ask Zeca why" width="420" /> | **Conexões**<br>Seus pull requests, revisões e checks do GitHub pelo `gh` em que você já está logado, além de GitLab e Gitea só para leitura. As novidades chegam à ilha; o Zeca e os especialistas podem lê-las quando você deixar, e qualquer escrita pergunta antes. [Guia](docs/pt-br/guide/connectors.md) |
 | <img src="docs/assets/nest-activity.png" alt="Atividade: o tempo desta semana com o bando, turnos, linhas alteradas e respostas, um gráfico por dia, turnos por agente e um resumo para compartilhar" width="420" /> | **Atividade**<br>Sua semana com o bando: tempo, turnos, linhas alteradas e respostas, por dia e por agente, e um resumo que você salva como imagem, com os nomes dos projetos escondidos se quiser. **Cost** mostra o que Claude Code, Codex, OpenCode, Antigravity e Grok Build usaram, a preços de API, e **Plans** as janelas de cada plano e quando elas reiniciam. [Guia](docs/pt-br/guide/activity.md) |
 | <img src="docs/assets/nest-activity-plans.png" alt="Atividade, Plans: Claude Code, Codex, Antigravity e Grok Build, o uso de cada janela, quando ela reinicia e o ritmo" width="420" /> | **Planos e custo**<br>As janelas de cada plano como o CLI dele as informa, com o ritmo e os resets guardados, e o que os agentes custaram nas suas máquinas diante de um orçamento diário. [Guia](docs/pt-br/guide/activity.md#plans) |
-| <img src="docs/assets/settings-general.png" alt="Configurações, General: Quick settings (Zeca ligado, Play sounds, Do not disturb, Presence, Fold the island), depois Startup" width="420" /> | **Configurações**<br>Primeiro os ajustes rápidos, depois páginas para a aparência (Dark, Light e as três vistas SP Night da cidade à noite), a ilha, sons e notificações, teclas, o Zeca e o bando, os agentes com diff e backup datado, o chat, as aprovações, as tarefas agendadas, projetos e repositórios, uso e orçamento. [Referência](docs/pt-br/reference/settings.md) |
+| <img src="docs/assets/settings-general.png" alt="Configurações, General: Quick settings (Play sounds, Do not disturb, Presence, Fold the island), depois Startup" width="420" /> | **Configurações**<br>Primeiro os ajustes rápidos, depois páginas para a aparência (Dark, Light e as três vistas SP Night da cidade à noite), a ilha, sons e notificações, teclas, o Zeca e o bando, os agentes com diff e backup datado, o chat, as aprovações, as tarefas agendadas, projetos e repositórios, uso e orçamento. [Referência](docs/pt-br/reference/settings.md) |
 
 <a id="and-also"></a>
 
