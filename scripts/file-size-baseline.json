@@ -21,7 +21,7 @@
   "app/src/voice_commands/tests.rs": 1397,
   "crates/agent-config/src/lib.rs": 826,
   "crates/agents/src/metrics.rs": 1091,
-  "crates/chat/src/acp.rs": 1455,
+  "crates/chat/src/acp.rs": 1450,
   "crates/chat/src/api.rs": 1105,
   "crates/chat/src/claude.rs": 1528,
   "crates/chat/src/codex_server.rs": 1649,

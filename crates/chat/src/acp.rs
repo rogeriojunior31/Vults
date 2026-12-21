@@ -6,7 +6,7 @@
 //! is a card; an answer is only ever "this once", never the agent's "always", which would skip
 //! every later card.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,9 +16,11 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::lines::Lines;
 use vults_agents::driver::{
-    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, SteerOutcome, Usage,
+    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, McpServer, Sink, Spec, SteerOutcome,
+    Usage,
 };
 
+use crate::acp_mcp::mcp_servers;
 use crate::drivers::{Release, Stop};
 use crate::{acp_agy, acp_agy_questions};
 use crate::{full, prompt, target};
@@ -836,18 +838,6 @@ impl Conn {
     }
 }
 
-/// Zeca's own MCP server for this conversation, in ACP's stdio form, so the agent can read the
-/// lines a handoff left out (`conversation_read`); it asks through `session/request_permission`
-/// as for any tool. Empty for a specialist or with no config.
-fn mcp_servers(spec: &Spec) -> Value {
-    Value::Array(
-        crate::codex_server::zeca_servers(spec)
-            .into_iter()
-            .map(|(name, command, args)| json!({ "name": name, "command": command, "args": args, "env": [] }))
-            .collect(),
-    )
-}
-
 /// The models an agent offers, `(id, name)`, as a session it opens in `dir` lists them, and the
 /// one that session runs; that session is closed when the agent can, and its process goes with
 /// the call.
@@ -1348,6 +1338,11 @@ impl AcpDriver {
 impl AgentDriver for AcpDriver {
     fn spec(&self) -> &Spec {
         &self.spec
+    }
+    // Read at session/new (or load): a session already open keeps the servers it started with.
+    fn set_tool_servers(&mut self, config: Option<PathBuf>, servers: Vec<McpServer>) -> Result<(), String> {
+        (self.spec.mcp_config, self.spec.mcp_servers) = (config, servers);
+        Ok(())
     }
 
     fn interrupter(&self) -> Arc<dyn Interrupter> {

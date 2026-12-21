@@ -21,6 +21,7 @@ macro_rules! persona {
 pub mod acp;
 mod acp_agy;
 mod acp_agy_questions;
+mod acp_mcp;
 pub mod activity;
 mod api;
 pub mod btw;
@@ -1580,6 +1581,9 @@ pub struct Chat {
     /// Its folder as that machine names it, when that is not this computer (`spec.dir` stays
     /// the name this computer has for it: what the app shows, keys and reads by).
     launch_dir: Option<PathBuf>,
+    /// Where its host tools answer, the same every turn (an ACP agent opens MCP servers once).
+    #[cfg(any(target_os = "linux", windows))]
+    tools_name: String,
 }
 
 /// A CLI that can't find the session it was asked to resume (cleared history, another machine).
@@ -1617,6 +1621,8 @@ impl Chat {
             fallback: None,
             launcher: launch::local(),
             launch_dir: None,
+            #[cfg(any(target_os = "linux", windows))]
+            tools_name: mcp_tools::Service::fresh_name(),
         }
     }
 
@@ -2185,22 +2191,16 @@ impl Chat {
                 let Some(driver) = self.driver.as_mut() else {
                     return Err("This chat has no agent to run.".into());
                 };
-                // Zeca's own host tools (X11b) join his CLI beside `vults-zeca`. In a distro
-                // (X11c) both are written there by its bridge, each its own relay word.
+                // Zeca's host tools (X11b) join his CLI beside `vults-zeca`; a distro's via its bridge.
                 let companion_tools = !specialist
                     && !self.tools.is_empty()
                     && matches!(self.provider, Provider::Claude | Provider::Codex);
                 #[cfg(any(target_os = "linux", windows))]
-                // An ACP agent asks its cards over the protocol and opens its MCP servers once, at
-                // session/new: a per-turn service would be gone by its next turn.
-                let service = if (specialist && !matches!(self.provider, Provider::Acp(_))) || companion_tools
-                {
-                    Some(mcp_tools::Service::bind()?)
-                } else {
-                    None
-                };
-                // Reachable from where the CLI runs: on another machine (a WSL distro) through
-                // its launcher, kept so for this turn only.
+                // One address each turn: an ACP agent opens its MCP servers once, at session/new.
+                let service = (specialist || companion_tools)
+                    .then(|| mcp_tools::Service::bind_as(&self.tools_name))
+                    .transpose()?;
+                // Reachable where the CLI runs (in a distro, through its launcher), this turn only.
                 #[cfg(any(target_os = "linux", windows))]
                 let _published = match &service {
                     Some(service) if companion_tools && self.launcher.is_local() => {

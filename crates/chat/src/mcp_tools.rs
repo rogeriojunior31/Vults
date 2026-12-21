@@ -43,14 +43,25 @@ impl Service {
         &self.path
     }
 
-    pub(crate) fn bind() -> Result<Self, String> {
-        use std::io::Write;
+    /// A name no other service of this process has: [`Self::bind_as`] it each turn to keep one
+    /// address across turns.
+    pub(crate) fn fresh_name() -> String {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let name = format!(
+        format!(
             "{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        );
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bind() -> Result<Self, String> {
+        Self::bind_as(&Self::fresh_name())
+    }
+
+    /// [`Self::bind`] at `name`: the previous turn's service, dropped, freed it.
+    pub(crate) fn bind_as(name: &str) -> Result<Self, String> {
+        use std::io::Write;
         #[cfg(unix)]
         let (listener, path, root) = {
             use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
