@@ -112,6 +112,77 @@ try {
     });
     await p.close();
   }
+  // The guides' island pictures: the same world, one state each.
+  const FAILED = `const v=structuredClone(__demo.view);v.sessions=v.sessions.map(x=>x.id==='s-mobile'?{...x,status:'failed',attention:'failed',
+    note:'Rate limit reached; resets at 14:00.'}:x.id==='s-docs'?{...x,status:'approval',attention:'needs-you',skipped:true,activity:'run',step:'npm run build'}:x);`;
+  const ASKED = `v.inbox=[{level:'needs-you',source:{kind:'request',request:'r-docs',session:{agent:'opencode',id:'s-docs',machine:'local'},tool:'Bash',
+    target:'npm run build',description:'Build the site',question:false,skipped:true}},{level:'failed',source:{kind:'session',session:{agent:'claude',id:'s-mobile',machine:'local'}}}];`;
+  const quick = async (query, setup = "") => {
+    const p = await islandPage(query);
+    if (setup) await p.ev(setup);
+    await sleep(1500); await clickOn(p, "#island", { glide: 0 }); await sleep(7000);
+    await p.ev("document.activeElement?.blur()");
+    return p;
+  };
+  if (want("island-busy-flock") || want("island-now")) {
+    const p = await quick("card=0", FAILED + ASKED + "__demo.set(v)");
+    if (want("island-busy-flock")) await save(p, "island-busy-flock.png", await islandClip(p, 40, 40));
+    if (want("island-now")) { await clickOn(p, '#island button.tab[title="Now"]', { glide: 0 }); await sleep(1500); await save(p, "island-now.png", await islandClip(p, 40, 40)); }
+    await p.close();
+  }
+  if (want("island-compact-flock")) {
+    const p = await islandPage("card=0");
+    await p.ev(FAILED + "__demo.set(v)"); await sleep(500);
+    await p.ev("__demo.emit('shortcut','fold')"); await sleep(4000);
+    await save(p, "island-compact-flock.png", await islandClip(p, 150, 40)); await p.close();
+  }
+  if (want("island-flock")) {
+    const p = await quick("card=0", `const v=structuredClone(__demo.view);const w=['gyps-himalayensis','vultur','aegypius','torgos','gyps-fulvus'];
+      v.sessions=v.sessions.map((x,i)=>({...x,species:w[i]}));__demo.set(v)`);
+    await save(p, "island-flock.png", await islandClip(p, 40, 40)); await p.close();
+  }
+  if (want("island-question")) {
+    const p = await islandPage("flock=api,docs,mobile,data");
+    await p.ev(`const v=structuredClone(__demo.view);const a={...__demo.approval,request:'r-ask',agent:'claude',session:'s-api',project:'api-server',cwd:'/home/me/work/api-server',
+      tool:'AskUserQuestion',target:'Which theme should the settings use by default?',description:null,full:null,risk:null,risk_line:null,queue:1,
+      questions:[{header:'Theme',question:'Which theme should the settings use by default?',multi:false,options:[{label:'Dark',description:'The dark theme the island uses'},
+        {label:'Light',description:'Light backgrounds, for bright rooms'},{label:'Follow the system',description:null}]},
+        {header:'Font size',question:'Which text size should the settings start with?',multi:false,options:[{label:'Medium',description:null},{label:'Large',description:null}]}]};
+      v.sessions=v.sessions.map(x=>x.id==='s-api'?{...x,status:'question',attention:'needs-you',card:true,waiting:true,request:'r-ask'}:x);
+      v.approval=a;v.front={agent:'claude',id:'s-api',machine:'local'};v.attention='needs-you';__demo.set(v)`);
+    await sleep(4000); await save(p, "island-question.png", await islandClip(p, 40, 40)); await p.close();
+  }
+  if (want("island-chat") || want("island-chat-permission")) {
+    for (const [name, query] of [["island-chat", "card=0"], ["island-chat-permission", "card=0&wait=1"]]) {
+      if (!want(name)) continue;
+      const p = await quick(query);
+      await clickOn(p, '#island button.tab[title="Chat"]', { glide: 0 }); await sleep(2500);
+      await p.ev("document.activeElement?.blur()");
+      await save(p, `${name}.png`, await islandClip(p, 40, 40)); await p.close();
+    }
+  }
+  if (want("island-live-diff")) {
+    const p = await quick("card=0&flock=api,docs,mobile,data");
+    await clickOn(p, ".habitat-bird.working", { glide: 0 }); await sleep(2500);
+    await clickOn(p, "#island .tick-diff", { glide: 0 }); await sleep(2000);
+    await save(p, "island-live-diff.png", await islandClip(p, 40, 40)); await p.close();
+  }
+  if (want("island-usage-music")) {
+    const p = await quick("card=0&music=1&flock=api,docs,mobile");
+    await save(p, "island-usage-music.png", await islandClip(p, 40, 40)); await p.close();
+  }
+  for (const [name, path, w = 1600, h = 1000, scroll] of [["nest-connections-narrow", "nest.html?card=0#connections", 860, 900],
+    ["nest-chat-approval", "nest.html?card=0&wait=1#chat"], ["nest-activity-cost", "nest.html?card=0#cost"],
+    ["dictation-statistics", "nest.html?card=0#dictation-statistics"], ["voice-conversation", "nest.html?card=0#dictation-conversation"],
+    ["dictation-diagnostics", "settings.html#about", 1600, 1000, "Dictation diagnostics"],
+    ...["agents", "appearance", "approvals", "chat", "flock", "island", "tasks", "zeca"].map((pg) => [`settings-${pg}`, `settings.html#${pg}`]),
+    ["settings-usage", "settings.html#activity"]]) {
+    if (!want(name)) continue;
+    const p = await open(`${BASE}${path}`, w, h);
+    await sleep(4000);
+    if (scroll) { await p.ev(`[...document.querySelectorAll('h2,h3')].find(e=>e.textContent.trim()===${JSON.stringify(scroll)})?.scrollIntoView({block:'start'})`); await sleep(800); }
+    await save(p, `${name}.png`); await p.close();
+  }
   for (const [name, hash, query] of [["nest-flock", "flock", ""], ["nest-chat", "chat", "card=0"], ["nest-connections", "connections", "card=0"],
     ["nest-activity", "week", "card=0"], ["nest-activity-plans", "plans", "card=0"], ["nest-dictation", "dictation", "card=0"]]) {
     if (!want(name)) continue;

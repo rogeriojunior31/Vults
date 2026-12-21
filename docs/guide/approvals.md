@@ -139,7 +139,7 @@ with a warning while full access is on. Then **What answers without a card**: **
 and **Policies**, each behind one line that opens (open when it holds something). Below them are
 the last five answers, by day, and the way to all of them.
 
-![Settings, Approvals: who answers Zeca's cards, with Full access chosen and its warning, then Always allowed and Policies](../assets/settings-approvals.png)
+![Settings, Approvals: who answers Zeca's cards, with Asks first chosen, then Always allowed, Policies and the latest answers](../assets/settings-approvals.png)
 
 The whole log is **Activity → Log → Answers and changes**, grouped by day, newest first. It
 keeps three things, and the figures on top count each and filter the list to it: **Answers** (every

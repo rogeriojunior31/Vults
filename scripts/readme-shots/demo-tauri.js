@@ -18,7 +18,7 @@
       if (cmd.startsWith("plugin:")) return null;
       const f = demo.fixtures[cmd];
       if (f === undefined) { missing.add(cmd); return structuredClone(demo.defaults?.[cmd] ?? null); }
-      return typeof f === "function" ? f(args) : structuredClone(f);
+      return typeof f === "function" ? f(args) : structuredClone(f); // a function may answer with a promise
     },
   };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };

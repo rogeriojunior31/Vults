@@ -180,7 +180,7 @@ repositories belong to one connection, so choose one to see them. A connection w
 failed says why beside the list, with the command that fixes it. Below 900 px the rail becomes a
 strip of connections and views, and a row opens its detail as a view of its own, with a way back:
 
-![The GitHub card: your pull requests, a review waiting, default branches, and a failed check below](../assets/island-github-card.png)
+![Connections below 900 px: a strip of connections and views over the Inbox](../assets/nest-connections-narrow.png)
 
 - **Your pull requests**, most recently updated first: a dot for the checks (green passing, amber
   running, red failing) and the review (*Approved* or *Changes requested*);

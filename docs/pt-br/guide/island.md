@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: f84fead40771 -->
+<!-- source: 17648487f055 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -74,7 +74,7 @@ estiver sob o ponteiro, um clique fica com ele, Escape o deixa como estava. Só 
 
 ![Settings, Zeca: o que ele veste, quando ele fala sem você pedir e os urubus das Américas para escolher a espécie dele](../../assets/settings-zeca.png)
 
-![Settings, Flock: de onde vêm as espécies do bando, visitantes raros e as vinte e uma espécies do mundo todo](../../assets/settings-flock.png)
+![Settings, Flock: Vults ou Vults Warriors, de onde vêm as espécies do bando, visitantes raros e as quatro espécies do Brasil](../../assets/settings-flock.png)
 
 ![Os visuais do Zeca: os quatro sazonais, os óculos escuros e os catorze trajes com chapéus, óculos, grills e correntes](../../assets/zeca-looks.png)
 
@@ -82,7 +82,7 @@ estiver sob o ponteiro, um clique fica com ele, Escape o deixa como estava. Só 
 
 ## Compacta, aberta e escondida
 
-![A ilha compacta: o Zeca com a sessão da frente, e vults com seus selos](../../assets/island-compact-flock.png)
+![O Mini: o bando inteiro numa linha, com um selo na sessão que espera e outro na que falhou](../../assets/island-compact-flock.png)
 
 ![Mini: só o bando na pílula, quatro sessões, uma terminada com um ponto verde e uma linha fina por plano embaixo do fio](../../assets/island-mini.png)
 
@@ -335,7 +335,7 @@ nelas para ver o diff no lugar do card, com números de linha quando o agente os
 manda; os diffs do Codex não têm). **×** ou **Esc** volta. Os diffs ficam guardados
 para as últimas 32 edições da sessão, até 400 linhas cada; um mais longo avisa que para antes.
 
-![O diff de uma edição concluída no lugar do card: ticker.ts +4 −2, com números de linha](../../assets/island-live-diff.png)
+![O diff de uma edição concluída no lugar do card: limiter.rs +4 −2, com números de linha](../../assets/island-live-diff.png)
 
 **OK** diz que você viu: a sessão aparece como ociosa. Para uma conclusão bem-sucedida, o prazo
 original de repouso continua valendo. Sem ninguém no fio, o card
@@ -358,7 +358,7 @@ planar.
 
 ## Uso da assinatura
 
-![A barra de cima com o uso do plano e a música tocando](../../assets/island-usage-music.png)
+![A barra de cima do Quick com a música tocando e um plano que está acabando](../../assets/island-usage-music.png)
 
 A barra de cima da ilha aberta mostra quanto dos limites dos seus planos você já usou, ao lado do
 ponto de cada agente: *7d 12%* é 12% da janela semanal. Fica âmbar em 70% e vermelho em 90%; passe o

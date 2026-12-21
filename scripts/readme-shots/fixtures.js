@@ -18,7 +18,7 @@
     api: base({ id: "s-api", agent: "claude", project: "api-server", cwd: "/home/me/work/api-server", title: "Add rate limiting to the login endpoint",
       status: "working", attention: "info", activity: "edit", step: "Editing src/auth/limiter.rs", species: "atratus", branch: "rate-limit",
       cost_usd: 1.84, context_percent: 46, elapsed_ms: 1000 * 60 * 18,
-      ...step(14, ["Reading src/auth/login.rs", "Searching for RateLimiter", "Editing src/auth/limiter.rs"]),
+      ...step(14, ["Reading src/auth/login.rs", "Searching for RateLimiter", "Editing src/auth/limiter.rs"]), diffs: [null, null, { step: 14, added: 4, removed: 2, files: 1 }],
       touched: [{ path: "src/auth/limiter.rs", added: 64, removed: 3, edits: 2 }, { path: "src/auth/login.rs", added: 9, removed: 2, edits: 1 }] }),
     shop: base({ id: "s-shop", agent: "codex", project: "web-shop", cwd: "/home/me/work/web-shop", title: "Redesign the checkout page",
       status: "approval", attention: "needs-you", card: true, waiting: true, request: "r-push", activity: "run", step: "git push origin checkout-redesign",
@@ -62,14 +62,15 @@
     dictationVocabulary: true, dictationProjectVocabulary: true, dictationRetryBase: false, dictationMusic: "keep", dictationCancelByVoice: true,
     dictationSpokenCode: true, dictationMicrophone: null, dictationDoubleTap: true, dictationSpaceLock: true, dictationEscapeCancel: true,
     dictationCaption: true, dictationInsert: true, dictationInsertAvailable: true, dictationWayland: false, sounds: true, volume: 60,
-    autostart: true, foldAfter: 8, openOnHover: false, monitor: null, islandSpot: "center", nowPlaying: false, codexUsage: true,
+    autostart: true, foldAfter: 8, openOnHover: false, monitor: null, islandSpot: "top", nowPlaying: false, codexUsage: true,
     antigravityUsage: false, grokUsage: false, claudeUsage: true, claudeResets: false, priceUpdates: true, usageKeepDays: 90, priceOverrides: {},
-    nativeChat: true, chatFallback: null, chatEngine: "claude", chatTitles: true, chatSettleDays: null, chatAccess: "ask", chatWorkLog: "summary",
-    memory: true, journalSummary: true, localEmbeddings: false, memorySuggest: true, sleep: false, zecaSpeaks: "back", routines: true,
+    nativeChat: true, chatFallback: null, chatEngine: "claude", chatTitles: true, chatSettleDays: null, chatAccess: "ask", chatWorkLog: "all",
+    memory: true, journalSummary: true, localEmbeddings: false, memorySuggest: true, sleep: false, zecaSpeaks: "debrief", routines: true,
     zecaSpecies: "atratus", zecaLook: "none", flock: "brazil", cast: "vults", visitors: false, presence: "island", notifications: true,
     quietWhenWatching: true, keepAwake: false, history: true, widget: null, openLinks: "system", dndUntil: null, setupDone: true,
     language: "en", theme: "dark", lang: "en", settingsPath: "~/.config/vults/settings.json", dataPath: "~/.local/share/vults",
   };
+  if (params.get("music") === "1") settings.nowPlaying = true;
   const talk = params.get("talk") !== "0";
   const conversation = {
     generation: 1, busy: false, partial: "", waiting: [], provider: "claude", label: "Claude Code", folder: "/home/me/work/api-server",
@@ -85,6 +86,10 @@
       { who: "zeca", ms: now - 110e3, files: [], text: "Done. The **Reviewer** will read `src/auth/limiter.rs` once api-server finishes, and its notes will come back here." },
     ] : [],
   };
+  // ?wait=1: Zeca's turn stops on a command he asks to run.
+  if (params.get("wait") === "1") Object.assign(conversation, { busy: true, partial: "I'll run the tests first, then read the failure.",
+    lines: [...conversation.lines, { who: "you", text: "The login tests fail on my machine. Can you look?", files: [], ms: now - 30e3 }],
+    waiting: [{ id: "w-test", tool: "Bash", target: "cargo test --workspace", outside: null, description: "Run the test suite", full: "cargo test --workspace" }] });
   const conversations = [
     ["What is the flock doing right now?", "claude", "api-server", 0.05], ["Why does the checkout test fail on CI?", "codex", "web-shop", 1], ["Summarize this week's merged pull requests", "claude", "api-server", 2],
     ["Plan the rate limiter", "claude", "api-server", 26], ["Review the import job before I merge", "claude", "data-pipeline", 50],
@@ -101,7 +106,8 @@
   ];
   const usage = [
     { agent: "claude", minutes: 300, used_percent: 42, resets_at: Math.floor(now / 1000) + 2 * 3600 },
-    { agent: "claude", minutes: 10080, used_percent: 18, resets_at: Math.floor(now / 1000) + 4 * 86400 },
+    // ?music=1 also runs the week low, so Quick's header shows the plan meters beside the song.
+    { agent: "claude", minutes: 10080, used_percent: settings.nowPlaying ? 84 : 18, resets_at: Math.floor(now / 1000) + 4 * 86400 },
     { agent: "codex", minutes: 300, used_percent: 27, resets_at: Math.floor(now / 1000) + 3 * 3600 },
   ];
   // Activity: a believable week, a year of days for the grid.
@@ -146,7 +152,58 @@
       reviewers: [{ login: "me", said: "waiting" }], runs: [{ name: "pytest", state: "passed" }] }),
     pr("release:acme/api-server@v2.4.0", "releases", "api-server v2.4.0", "v2.4.0", null, null, { repo: "acme/api-server", release: "latest" }),
   ] }];
+  // Agents: four installed and hooked, the rest not on this computer.
+  const AGENTS = { claude: ["Claude Code", "claude", "2.1.360"], codex: ["Codex", "codex", "0.130.0"], opencode: ["OpenCode", "opencode", "2.7.1"], copilot: ["Copilot CLI", "copilot", "1.4.2"] };
+  const agentRows = Object.entries(AGENTS).map(([id, [name, command, version]]) => ({ id, name, command, permissions: "card", questions: "card",
+    diffs: "numbered", stop: "interrupt", sandbox: "no", starts: true, path: `/usr/bin/${command}`, version, update: null, hooks: "ok" }));
+  const installStatus = ({ agent }) => ({ agent, configPath: agent === "claude" ? "~/.claude/settings.json" : `~/.${agent}/config`, hookPath: "/usr/bin/vults-hook",
+    hookReady: true, installed: agent in AGENTS, outdated: false, otherHookPath: null, error: null, installBlocked: null,
+    codex: agent === "codex" ? { hooksDisabled: false, untrusted: 0, total: 3, error: null } : null, statusLine: agent === "claude" ? "ours" : null });
+  // Cost: thirty days of hourly use, by provider and model, priced as the app would.
+  const HOUR = 3600e3, hour0 = Math.floor(now / HOUR) * HOUR;
+  const MODELS = [["claude", "claude-opus-5-5", 1, 15 / 1e6, 75 / 1e6], ["codex", "gpt-5.5", 0.55, 1.25 / 1e6, 10 / 1e6], ["opencode", "kimi-k2", 0.25, 0.6 / 1e6, 2.5 / 1e6]];
+  const hours = [];
+  for (let h = 0; h < 30 * 24; h++) {
+    const at = hour0 - h * HOUR, d = new Date(at), wd = d.getDay(), hr = d.getHours();
+    if (wd === 0 || wd === 6 || hr < 9 || hr > 19) continue;
+    const wave = 0.5 + 0.5 * Math.abs(Math.sin(h * 0.37));
+    for (const [provider, model, share, inP, outP] of MODELS) {
+      if ((h + provider.length) % 3 === 0 && provider !== "claude") continue;
+      const input = Math.round(180000 * share * wave), output = Math.round(9000 * share * wave), cacheRead = Math.round(input * 2.4);
+      hours.push({ hour: at, provider, model, input, cacheRead, cacheWrite5m: Math.round(input * 0.2), cacheWrite1h: 0, output, reasoning: Math.round(output * 0.3),
+        replies: Math.round(14 * share * wave) + 1, cost: { input: input * inP, cacheRead: cacheRead * inP * 0.1, cacheWrite: input * 0.2 * inP * 1.25, output: output * outP,
+          savings: cacheRead * inP * 0.9, source: "priced" } });
+    }
+  }
   Object.assign(demo.fixtures, {
+    usage_local: { hours, keptFromMs: now - 90 * 86400e3 },
+    spend_today: { usd: 5.47, tokens: 2310000, budget: 25, subscription: true },
+    model_price_status: { enabled: true, checkedAt: now - 3 * 3600e3, stale: false, updating: false, failed: false },
+    dictation_statistics: ({ period }) => ({ period, from: iso(new Date(now - 6 * 86400e3)), through: iso(today),
+      usage: { words: 6240, secs: 2580, count: 212, saved_minutes: 96, wpm: 145 },
+      days: Array.from({ length: 7 }, (_, i) => { const w = [980, 1240, 760, 1110, 1310, 420, 420][i]; return { day: iso(new Date(now - (6 - i) * 86400e3)), words: w, count: Math.round(w / 29) }; }),
+      chart_limited: false, apps: [{ app: "Code", words: 2710 }, { app: "Slack", words: 1480 }, { app: "Terminal", words: 920 }, { app: "Browser", words: 690 }, { app: null, words: 440 }], apps_complete: true }),
+    dictation_doctor: { system: { host: "PipeWire", device: "Built-in microphone", rate: 48000, session: "Wayland (KDE Plasma)", shortcuts: "ready",
+      keyboard: "ready", kwin: "ready", gpu: true, vad: true }, counters: { loops: 0, retries: 2, copied: 14 },
+      timings: { total: { count: 212, p50_ms: 540, p95_ms: 920 }, stt: { count: 212, p50_ms: 360, p95_ms: 640 }, pipeline: { count: 212, p50_ms: 70, p95_ms: 130 },
+        cleanup: { count: 212, p50_ms: 40, p95_ms: 90 }, insert: { count: 212, p50_ms: 60, p95_ms: 110 } } },
+    voice_conversation_options: { available: true, semantic: true },
+    space_used: { voiceModels: 487e6, meetings: 12e6, database: 38e6, logs: 4e6 },
+    agents_doctor: agentRows,
+    media_now: settings.nowPlaying ? { title: "Night Drive", artist: "Neon Coast", playing: true } : null,
+    step_diff: { cut: false, files: [{ path: "src/auth/limiter.rs", added: 4, removed: 2, hunks: [{ old_start: 8, new_start: 8, lines: [
+      " pub struct RateLimiter {", "     window: Duration,", "-    max_tries: u32,", "+    max_tries: NonZeroU32,", "+    /// Tries left per client, reset when the window ends.", "     tries: HashMap<IpAddr, Tries>,", " }", "",
+      " impl RateLimiter {", "-    pub fn new(max_tries: u32) -> Self {", "+    pub fn new(max_tries: NonZeroU32) -> Self {", "+        // One minute, as the login form says.", "         Self { window: Duration::from_secs(60), max_tries, tries: HashMap::new() }"] }] }] },
+    rules_list: [{ agent: "claude", cwd: "/home/me/work/api-server", tool: "Bash", target: "cargo test" },
+      { agent: "codex", cwd: "/home/me/work/web-shop", tool: "Bash", target: "npm run lint" }],
+    policies_list: [{ consent: 1, project: "web-shop", text: "Allow npm test and npm run build; deny any git push --force.", at: Math.floor(now / 1000) - 5 * 86400, machine: null }],
+    nest_audit: [["human", "allow", "codex", "web-shop", "Bash", "git push origin checkout-redesign", 6], ["rule", "allow", "claude", "api-server", "Bash", "cargo test", 14],
+      ["human", "deny", "claude", "mobile-app", "Bash", "rm -rf ios/build", 52], ["policy", "allow", "codex", "web-shop", "Bash", "npm test", 75],
+      ["human", "always-allow", "claude", "api-server", "Bash", "cargo test", 190]]
+      .map(([actor, act, agent, project, tool, target, mins]) => ({ at: Math.floor(now / 1000) - mins * 60, actor, act, agent, project, tool, target, consent: null, machine: null })),
+    install_status: installStatus,
+    // A drawn cast's sheet, read from the repository as the app reads it from its packs.
+    cast_sheet: ({ cast, member }) => fetch(`/src/character/casts/${cast}/${member}.json`).then((r) => r.arrayBuffer()),
     activity,
     dictation_history: { retention: "week", rows: dictated, today: { words: 412, secs: 380, count: 31 }, timing_summary: { total: dist, stt: dist, pipeline: dist, cleanup: dist, insert: dist } },
     nest_usage: { windows: [...usage, { agent: "codex", minutes: 10080, used_percent: 34, resets_at: Math.floor(now / 1000) + 5 * 86400 }],
@@ -173,7 +230,9 @@
     voice_status: { models: [{ id: "small", label: "Small", size: 487e6, installed: true }], selected: "small", language: null, system: null, downloading: [], ready: true },
     update_status: { available: false, consent: "off", ask: false, current: "0.1.10", checkedAtMs: null, checking: false, failed: false, notice: null },
     api_key_status: { ready: false, label: "API" },
-    routines_list: { tasks: [], specialists: [], switch: true },
+    routines_list: () => ({ switch: true, specialists: [{ id: "zeca", title: "Zeca", species: "atratus", look: "none", engine: "Claude Code", access: "ask" },
+      ...profiles.map((p) => ({ id: p.id, title: p.title, species: p.species, look: p.look, engine: p.state.defaults.executor === "codex" ? "Codex" : "Claude Code", access: "ask" }))],
+      tasks: [] }),
     nest_record_query: "",
     nest_tab_ready: () => location.hash.slice(1) || "flock",
     editors_found: [],

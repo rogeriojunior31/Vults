@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: f6044c91c4da -->
+<!-- source: e2e7a44cf96a -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -156,7 +156,7 @@ isso, deixando a conversa como está. Restaurá-los salva os arquivos daquele mo
 desfazer do mesmo jeito. Excluir a conversa, ou limpar o histórico em Atividade, apaga também os
 arquivos salvos dela do repositório.
 
-![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
+![O Chat na ilha em Quick: a resposta do Zeca sobre o bando, o campo de mensagem e os seletores de modelo e acesso](../../assets/island-chat.png)
 
 <a id="model-and-effort"></a>
 
@@ -580,7 +580,7 @@ deles antes de serem usados.
 <a id="reading-a-turn"></a>
 ## Lendo um turno
 
-![Uma aprovação pendente com seu comando e ações no Ninho mínimo](../../assets/nest-chat-approval.png)
+![O Chat do Ninho: o Zeca pede para rodar a suíte de testes, com Deny e Allow, ao lado das conversas e dos especialistas](../../assets/nest-chat-approval.png)
 
 Um turno é lido na ordem em que rodou: cada trecho de ferramentas é uma seção **Atividade**
 recolhida, no lugar em que aconteceu, entre as palavras de antes e as de depois, ao vivo e ao

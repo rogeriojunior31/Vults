@@ -69,7 +69,7 @@ plan windows are in [Plans](#plans).
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
-![Activity, Cost: today's cost, then Usage on your machines over 30 days, stacked by provider (Claude Code, Codex, Antigravity, OpenCode, Grok Build), the token tiles, cost by type and the table by model](../assets/nest-activity-cost.png)
+![Activity, Cost: today's cost against the budget, then Usage on this computer over 7 days, stacked by provider (Claude Code, Codex, OpenCode), the token tiles, cost by type and the table by model](../assets/nest-activity-cost.png)
 
 **Usage on this computer** (**Usage on your machines** once a WSL distro is on, with a choice of
 all machines, this computer or one distro) is what Claude Code, Codex, OpenCode, Antigravity and Grok

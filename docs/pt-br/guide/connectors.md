@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 5f049404dee6 -->
+<!-- source: 397491af0d71 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -200,7 +200,7 @@ escolha uma para vê-los. Uma conexão cuja primeira verificação falhou diz o 
 com o comando que resolve. Abaixo de 900 px o trilho vira uma faixa de conexões e visões, e uma
 linha abre seu detalhe como uma visão própria, com um caminho de volta:
 
-![O card do GitHub: seus pull requests, uma revisão esperando, as branches padrão e um check que falhou embaixo](../../assets/island-github-card.png)
+![Conexões abaixo de 900 px: uma faixa de conexões e visões sobre o Inbox](../../assets/nest-connections-narrow.png)
 
 - **Your pull requests** (seus pull requests), do atualizado mais recentemente para o mais antigo:
   um ponto para os checks (verde passando, âmbar rodando, vermelho falhando) e a revisão

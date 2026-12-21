@@ -64,13 +64,13 @@ him as he was. Only Zeca wears them.
 
 ![Settings, Zeca: what he wears, when he speaks unasked, and the vultures of the Americas to choose his species](../assets/settings-zeca.png)
 
-![Settings, Flock: where the flock's species come from, rare visitors, and the twenty-one species of the whole world](../assets/settings-flock.png)
+![Settings, Flock: Vults or Vults Warriors, where the flock's species come from, rare visitors, and Brazil's four species](../assets/settings-flock.png)
 
 ![Zeca's looks: the four seasonal ones, sunglasses, and the fourteen outfits with hats, shades, grills and chains](../assets/zeca-looks.png)
 
 ## Compact, open and hidden
 
-![The compact island: Zeca with the session in front, and vults with their badges](../assets/island-compact-flock.png)
+![The Mini: the whole flock on one line, with a badge on the session that waits and one on the session that failed](../assets/island-compact-flock.png)
 
 ![Mini: the flock alone in the pill, four sessions, a finished one with a green dot, and a hairline per plan under the wire](../assets/island-mini.png)
 
@@ -305,7 +305,7 @@ the diff in place of the card, with line numbers when the agent sends them (Clau
 Codex's diffs have none). **×** or **Esc** goes back. Diffs are kept for the
 session's last 32 edits, up to 400 lines each; a longer one says it stops short.
 
-![A finished edit's diff in place of the card: ticker.ts +4 −2, with line numbers](../assets/island-live-diff.png)
+![A finished edit's diff in place of the card: limiter.rs +4 −2, with line numbers](../assets/island-live-diff.png)
 
 **OK** says you have seen it: the session shows as idle. For a successful completion, the original
 rest deadline still holds. With nobody on the wire,
@@ -323,7 +323,7 @@ it plays, Zeca dances and the flock's idle birds court on the wire instead of so
 
 ## Subscription usage
 
-![The top bar with plan usage and the song playing](../assets/island-usage-music.png)
+![Quick's top bar with the song playing and a plan that runs low](../assets/island-usage-music.png)
 
 The open island's top bar shows how much of your plans' limits you have used, next to each agent's
 dot: *7d 12%* is 12% of the weekly window. It turns amber at 70% and red at 90%; hover to see when it

@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 9db43835b7cc -->
+<!-- source: 56a32d5ed816 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -78,7 +78,7 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 agentes usaram; as janelas dos planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
-![Activity, Cost: o custo de hoje, depois Usage on your machines em 30 dias, empilhado por provedor (Claude Code, Codex, Antigravity, OpenCode, Grok Build), os blocos de tokens, o custo por tipo e a tabela por modelo](../../assets/nest-activity-cost.png)
+![Activity, Cost: o custo de hoje contra o orçamento, depois Usage on this computer em 7 dias, empilhado por provedor (Claude Code, Codex, OpenCode), os blocos de tokens, o custo por tipo e a tabela por modelo](../../assets/nest-activity-cost.png)
 
 **Usage on this computer** (**Usage on your machines** quando uma distro WSL está ligada, com a
 escolha entre todas as máquinas, este computador ou uma distro) é o que o Claude Code, o Codex, o

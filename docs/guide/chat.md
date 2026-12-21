@@ -150,7 +150,7 @@ it, leaving the conversation as it is. Restoring them saves the files of that mo
 can be undone the same way. Deleting the conversation, or clearing the history in Activity, deletes
 its saved files from the repository too.
 
-![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
+![Chat on the island in Quick: Zeca's answer about the flock, the composer, and the model and access pickers](../assets/island-chat.png)
 
 ## Model and effort
 
@@ -542,7 +542,7 @@ before they are used.
 
 ## Reading a turn
 
-![One pending approval with its command and actions in the minimum Nest](../assets/nest-chat-approval.png)
+![The Nest's Chat: Zeca asks to run the test suite, with Deny and Allow, beside the conversations and the specialists](../assets/nest-chat-approval.png)
 
 A turn reads in the order it ran: each stretch of tools is a collapsed **Activity** disclosure
 placed where it happened, between the words before and after it, live and when the conversation

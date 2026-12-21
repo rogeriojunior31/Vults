@@ -1,5 +1,5 @@
 # Aprovando pela ilha
-<!-- source: bd5e31a21569 -->
+<!-- source: a0c1cf72fc7c -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
@@ -157,7 +157,7 @@ com um aviso enquanto o acesso total está ligado. Depois **What answers without
 allowed** e **Policies**, cada uma atrás de uma linha que abre (aberta quando tem algo). Abaixo vêm
 as cinco respostas mais recentes, por dia, e o caminho para todas.
 
-![Settings, Approvals: quem responde os cards do Zeca, com Full access escolhido e o seu aviso, depois Always allowed e Policies](../../assets/settings-approvals.png)
+![Settings, Approvals: quem responde os cards do Zeca, com Asks first escolhido, depois Always allowed, Policies e as últimas respostas](../../assets/settings-approvals.png)
 
 O log completo fica em **Activity → Log → Answers and changes**, agrupado por dia, do mais novo para o mais
 antigo. Ele guarda três coisas, e os números no topo contam cada uma e filtram a

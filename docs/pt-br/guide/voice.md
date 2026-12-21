@@ -1,5 +1,5 @@
 # Voz
-<!-- source: ae6e5040a1eb -->
+<!-- source: 2263e56e2336 -->
 
 Três jeitos de usar a voz além do [ditado](dictation.md): comandos que controlam o bando e o
 computador, uma conversa falada com o Zeca e respostas faladas à pergunta de um agente. A voz
@@ -71,7 +71,7 @@ Uma fala tem no máximo 30 segundos; ao chegar no limite, ela é descartada, nã
 página, esconder o Nest ou bloquear a tela encerra a conversa. Se o provedor falhar, **Revisar texto
 recuperado** te dá o que você disse como um rascunho editável que não é enviado a lugar nenhum.
 
-![Conversa por voz depois que a janela de resposta expira](../../assets/voice-conversation.png)
+![Conversa por voz: Talk with Zeca, pronta para gravar, com o modo do microfone desta conversa](../../assets/voice-conversation.png)
 
 <a id="answer-an-agents-question"></a>
 
