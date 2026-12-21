@@ -1,5 +1,5 @@
 /* The specialist beside its conversation (profile-panel.ts). */
-.profile-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5) var(--space-6); background: var(--chrome); border-left: 1px solid var(--chrome-line); }
+.profile-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-4) var(--space-5) var(--space-6); background: var(--chrome); border-left: 1px solid var(--chrome-line); }
 .profile-hero { display: flex; gap: var(--space-4); align-items: flex-start; }
 .profile-portrait { flex: none; display: block; width: 72px; height: 72px; border-radius: var(--radius-card); overflow: hidden; background: var(--float); }
 .profile-portrait-canvas { display: block; image-rendering: pixelated; }
@@ -38,12 +38,14 @@
 .profile-line { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--chrome-line); }
 .profile-label { padding-top: 5px; color: var(--fg-dim); font-size: var(--text-s); }
 .profile-value { min-width: 0; padding-top: 4px; }
-.profile-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.profile-inline { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.profile-inline > :first-child { flex: none; }
 .profile-inline > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .profile-select { max-width: 100%; height: 28px; margin-top: -4px; padding: 0 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--float); color: var(--fg); font: inherit; font-size: var(--text-s); }
 .profile-instructions { margin: 0; color: var(--fg-dim); font-size: var(--text-s); line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.profile-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.profile-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--control-border); border-radius: 999px; color: var(--fg-dim); font-size: var(--text-s); }
+.profile-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+/* One line each: a long skill name ends in an ellipsis and says itself whole on hover. */
+.profile-chip { display: block; max-width: 100%; box-sizing: border-box; height: 24px; line-height: 22px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--control-border); border-radius: 999px; color: var(--fg-dim); font-size: var(--text-s); }
 .profile-link { height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: none; color: var(--fg-dim); font-size: var(--text-s); }
 .profile-link:hover { background: var(--raised); color: var(--fg); }
 .profile-foot { padding-top: var(--space-2); }

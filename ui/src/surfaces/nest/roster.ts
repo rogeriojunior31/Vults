@@ -112,11 +112,19 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     return el("div", { class: `roster-item${active ? " on" : ""}` }, who, active ? threads(query) : null);
   };
 
-  const paint = () => {
+  // What the last paint showed. The roster is asked to repaint on every chat change and hover;
+  // rebuilding unchanged rows would swap the button under a pressed mouse and lose the click.
+  let shown = "";
+  const paint = (force = false) => {
     const query = search.value.trim().toLowerCase();
     const activeId = on.active();
     const sessions = on.sessions();
     const zeca = on.zeca();
+    const said = JSON.stringify([query, activeId, zeca.on, zeca.key, on.busy(), on.routines?.count() ?? 0, document.documentElement.lang,
+      on.profiles().map(p => [p.id, p.title, p.about, p.species, p.look, !!p.state?.archived, specialistLiveState(p, sessions).statusLine, specialistLiveState(p, sessions).tone]),
+      rows.map(c => [c.id, c.title, c.current, c.pinned, c.archived, c.updatedMs, c.running, c.waiting, c.failed])]);
+    if (!force && said === shown) return;
+    shown = said;
     const parts: HTMLElement[] = [];
     const matches = (name: string, active: boolean) => !query || name.toLowerCase().includes(query)
       || active && rows.some(c => c.title.toLowerCase().includes(query));
@@ -158,7 +166,7 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     const mine = ++asked;
     void on.conversations().then(next => { if (mine === asked) { rows = next; paint(); } }, () => { if (mine === asked) { rows = []; paint(); } });
   };
-  search.addEventListener("input", paint);
+  search.addEventListener("input", () => paint());
   search.addEventListener("keydown", e => { if (e.key === "Escape" && search.value) { e.preventDefault(); e.stopPropagation(); search.value = ""; paint(); } });
   // Up and Down walk the birds and their conversations, as a list does.
   list.addEventListener("keydown", e => {
@@ -170,7 +178,7 @@ export function createRoster(on: RosterActions): { element: HTMLElement; refresh
     all[Math.max(0, Math.min(all.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
   });
   // A figure's sheet arrived after its face was drawn: draw every face again.
-  const redraw = () => { faces.clear(); paint(); };
+  const redraw = () => { faces.clear(); paint(true); };
   return { element, refresh, focus: () => search.focus(), redraw };
 }
 

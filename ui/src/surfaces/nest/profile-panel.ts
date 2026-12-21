@@ -70,6 +70,7 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
   const on: ProfilePanelActions = { ...given, close: () => setOpen(false) };
   let tab: Tab = "work";
   let faceFor = "";
+  let lastLive = "";
   let portrait: HTMLElement | null = null;
 
   const line = (label: string, value: Node, action?: HTMLElement | null) =>
@@ -112,7 +113,7 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
     });
     const instructions = el("p", { class: "profile-instructions", text: p.instructions.trim() || t("No instructions yet") });
     const skills = p.skills.length
-      ? el("div", { class: "profile-chips" }, ...p.skills.map(s => el("span", { class: "profile-chip", text: s.library != null ? s.title : t(s.title) })))
+      ? el("div", { class: "profile-chips" }, ...p.skills.map(s => { const name = s.library != null ? s.title : t(s.title); const chip = el("span", { class: "profile-chip", text: name }); chip.title = name; return chip; }))
       : el("span", { class: "profile-dim", text: t("No skills yet") });
     const github = p.github?.enabled
       ? el("span", { class: "profile-inline" }, brandMark("github", "GitHub", 13), el("span", { text: p.github.repository }))
@@ -139,6 +140,7 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
         () => specialistLiveState(p, on.sessions()).column === "working" ? "think" : null, portrait));
     }
     const live = specialistLiveState(p, on.sessions());
+    lastLive = JSON.stringify([p.id, live.statusLine, live.tone, live.session?.project, on.routines?.count() ?? 0]);
     const close = el("button", { class: "profile-close", onclick: on.close }, icon("close", 14, 2));
     close.setAttribute("aria-label", t("Close"));
     close.title = t("Close");
@@ -146,7 +148,7 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
     tabs.setAttribute("role", "tablist");
     const entries: [Tab, string][] = [["work", t("Work")], ["settings", t("Settings")]];
     for (const [id, words] of entries) {
-      const b = el("button", { class: `profile-tab${tab === id ? " on" : ""}`, text: words, onclick: () => { tab = id; paint(); element.querySelector<HTMLElement>(".profile-tab.on")?.focus(); } });
+      const b = el("button", { class: `profile-tab${tab === id ? " on" : ""}`, text: words, onclick: () => { tab = id; paint(); element.querySelector<HTMLElement>(".profile-tab.on")?.focus({ focusVisible: false } as FocusOptions); } });
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(tab === id));
       b.tabIndex = tab === id ? 0 : -1;
@@ -175,7 +177,14 @@ export function createProfilePanel(given: Omit<ProfilePanelActions, "close">): {
     element,
     button,
     show(next) { profile = next; sync(); paint(); },
-    refresh: () => { if (profile && !element.hidden) paint(); },
+    // The app's view arrives often: repaint only when what the panel says changed, so an open
+    // menu or a pressed button is never swapped from under the pointer.
+    refresh: () => {
+      if (!profile || element.hidden) return;
+      const live = specialistLiveState(profile, on.sessions());
+      const said = JSON.stringify([profile.id, live.statusLine, live.tone, live.session?.project, on.routines?.count() ?? 0]);
+      if (said !== lastLive) paint();
+    },
     relabel() { label.textContent = t("Profile"); button.title = t("Profile"); button.setAttribute("aria-label", t("Profile")); if (profile) paint(); },
   };
 }
