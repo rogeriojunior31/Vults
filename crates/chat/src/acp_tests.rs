@@ -24,6 +24,29 @@ fn zecas_server_goes_to_an_acp_session_in_its_stdio_form() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// A specialist on Antigravity or Grok gets its host tool service at session/new, which the
+/// driver is handed each turn; never a server it was not handed.
+#[test]
+fn a_specialists_host_tools_go_to_its_acp_session() {
+    let dir = std::env::temp_dir().join(format!("vults-acp-spec-mcp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("tools.json");
+    std::fs::write(&file, json!({ "mcpServers": { "vults-specialist": { "command": "/opt/vults", "args": ["--specialist-mcp", "/run/t.sock"] } } }).to_string()).unwrap();
+    let spec = Spec {
+        role: vults_agents::driver::Role::Specialist,
+        ..Spec::in_dir(dir.clone())
+    };
+    let agent = agent("antigravity").unwrap();
+    let mut driver = AcpDriver::on(crate::launch::local(), agent, spec, None);
+    assert_eq!(mcp_servers(driver.spec()), json!([]), "no service yet, no server");
+    driver.set_tool_servers(Some(file), Vec::new()).unwrap();
+    assert_eq!(
+        mcp_servers(driver.spec()),
+        json!([{ "name": "vults-specialist", "command": "/opt/vults", "args": ["--specialist-mcp", "/run/t.sock"], "env": [] }])
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// Updates name their session; only another session's are told apart, never a request's.
 #[test]
 fn an_update_names_its_session() {

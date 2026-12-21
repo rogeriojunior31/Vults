@@ -1,5 +1,5 @@
 # Aprovando pela ilha
-<!-- source: a733f839bee1 -->
+<!-- source: a0c1cf72fc7c -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
@@ -16,7 +16,7 @@ Um turno do Codex cujas aprovações vão para o revisor automático do próprio
 esses pedidos sozinho. Só um turno que o arquivo da sessão prova ser automático pula o card;
 qualquer outro mostra.
 
-![Um card de permissão com o comando inteiro, Deny, Allow e Always allow](../../assets/island-approval.png)
+![Um card de permissão: o Codex pede para dar push no branch do checkout, com o comando git push inteiro, a pasta de trabalho, o que ele faz, Deny, Allow e Always allow](../../assets/island-approval.png)
 
 O card ocupa toda a largura da ilha até você responder ou adiá-lo explicitamente. Depois de uma resposta ele diz o que aconteceu por um
 instante (**Allowed** em verde, **Denied** em vermelho) antes de a próxima coisa aparecer.
@@ -157,7 +157,7 @@ com um aviso enquanto o acesso total está ligado. Depois **What answers without
 allowed** e **Policies**, cada uma atrás de uma linha que abre (aberta quando tem algo). Abaixo vêm
 as cinco respostas mais recentes, por dia, e o caminho para todas.
 
-![Settings, Approvals: quem responde os cards do Zeca, com Full access escolhido e o seu aviso, depois Always allowed e Policies](../../assets/settings-approvals.png)
+![Settings, Approvals: quem responde os cards do Zeca, com Asks first escolhido, depois Always allowed, Policies e as últimas respostas](../../assets/settings-approvals.png)
 
 O log completo fica em **Activity → Log → Answers and changes**, agrupado por dia, do mais novo para o mais
 antigo. Ele guarda três coisas, e os números no topo contam cada uma e filtram a

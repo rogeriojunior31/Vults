@@ -69,7 +69,7 @@ plan windows are in [Plans](#plans).
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
-![Activity, Cost: today's cost, then Usage on your machines over 30 days, stacked by provider (Claude Code, Codex, Antigravity, OpenCode, Grok Build), the token tiles, cost by type and the table by model](../assets/nest-activity-cost.png)
+![Activity, Cost: today's cost against the budget, then Usage on this computer over 7 days, stacked by provider (Claude Code, Codex, OpenCode), the token tiles, cost by type and the table by model](../assets/nest-activity-cost.png)
 
 **Usage on this computer** (**Usage on your machines** once a WSL distro is on, with a choice of
 all machines, this computer or one distro) is what Claude Code, Codex, OpenCode, Antigravity and Grok
@@ -125,7 +125,7 @@ and the gate). The times and the pace move every minute while the tab is open, w
 With the Lab *Agents in WSL* on, the plans of each distro you turned on follow under their own
 heading, read from the CLIs installed there ([Agents in WSL](wsl.md)).
 
-![Activity, Plans: Claude Code's 5-hour, weekly and Fable windows, Codex's 30 days with a banked reset, Antigravity's Gemini and Claude & GPT windows, Grok Build's week, then the plans in a WSL distro](../assets/nest-activity-plans.png)
+![Activity, Plans: Claude Code's and Codex's 5-hour and weekly windows, each with its use, when it resets and how it compares with an even pace](../assets/nest-activity-plans.png)
 
 Each window (5 hours, a week, a model's own week, a monthly spend cap or credit limit) shows how
 much is used, the exact reset time in your language (*Resets Thu 14:00 · in 2 d 3 h*), and the pace:
@@ -171,7 +171,7 @@ ending at its last event.
 The card shows one week, Monday to Sunday, by your local days: this week first, and **‹ ›** to go
 through the weeks the history keeps (12).
 
-![Activity's week: time with the flock, turns, lines changed and answers, the chart by day, turns by agent and Save as image](../assets/nest-activity.png)
+![Activity's week: dictated words, time with the agents, turns, lines changed and answers, the chart by day, turns by agent and Save as image](../assets/nest-activity.png)
 
 - **Time with your agents**: turns running side by side count once.
 - **Turns** and their steps, **lines** added and removed and the files they touched, **commands**,

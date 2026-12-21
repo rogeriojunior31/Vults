@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 3af2c9f630ed -->
+<!-- source: 15cf13e253ae -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -282,7 +282,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `chat_picks` | ausente | Lido uma vez, depois movido: o modelo e o esforço do chat por pasta (`""` para a pasta vazia dele), depois por motor: `{ "/home/me/site": { "claude": { "model": "sonnet", "effort": "high" } } }`. Um arquivo que ainda o tenha (ou `project_instructions`, `project_actions`) os move para os registros de projeto do `vults.sqlite` na próxima abertura, mantendo um valor que já esteja lá, e é salvo sem eles. O seletor e as instruções e ações da aba Project agora os guardam no banco |
 | `chat_settle_days` | ausente | Com o Lab `resume-after-limit` ligado, **Settings → Agents → Advanced → Settle idle conversations**: depois de tantos dias (1 a 90) sem atividade, uma conversa sem turno rodando libera o processo do motor; nada é apagado e a próxima mensagem a retoma. Ausente, nunca |
 | `native_chat` | `true` | O `claude` e o `codex` do chat leem a sua própria configuração: seu `CLAUDE.md`, skills, servidores MCP, hooks e regras de permissão; as configurações de um projeto só numa pasta em que você já confiou no Claude Code. Os cards ainda perguntam o que suas regras não liberam. Desligado, o Claude não lê nada disso e o Codex deixa de fora os seus hooks (ele sempre lê o próprio `config.toml`). Vale a partir da próxima conversa |
-| `chat_fallback` | nenhum | O motor com que uma conversa nova começa enquanto o plano do Claude Code ou do Codex está no limite: `claude`, `codex` ou `api`; nenhum mantém o escolhido. Uma conversa iniciada nunca troca. Definido em **Settings → Chat → When a plan runs out** |
+| `chat_fallback` | nenhum | O motor com que uma conversa nova começa enquanto o plano do Claude Code ou do Codex está no limite: `claude`, `codex` ou `api`; nenhum mantém o escolhido. Uma conversa iniciada nunca troca. Definido em **Settings → Chat → Models** |
 | `chat_access` | `"ask"` | Quem responde os cards do Zeca: `ask` (um card toda vez), `accept-edits` (uma edição num arquivo dentro da pasta do projeto roda sem card; comandos e chamadas para fora ainda perguntam), `policies` (as políticas que você aceitou respondem o que cobrem) ou `full` (tudo roda sem card, chamadas destrutivas inclusive; só o que uma política nega é recusado). Muda em **Settings → Approvals → Zeca's cards**; um valor que ele não consegue ler pergunta. Vale na hora |
 | `memory` | `false` | A memória e o diário do Zeca; desligada, nada dela chega a um modelo ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `journal_summary` | `false` | Com `memory` ligada, **A summary of each day** do diário, pelo menor modelo do Claude Code ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |

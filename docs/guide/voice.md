@@ -67,7 +67,7 @@ A turn is capped at 30 seconds; at the cap it is discarded, not sent. Leaving th
 Nest or locking the screen ends the conversation. If the provider fails, **Review recovered text**
 gives you what you said as an editable draft that is not sent anywhere.
 
-![Voice conversation after the answer window expires](../assets/voice-conversation.png)
+![Voice conversation: Talk with Zeca, ready to record, with the microphone mode for this conversation](../assets/voice-conversation.png)
 
 ## Answer an agent's question
 

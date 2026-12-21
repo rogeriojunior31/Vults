@@ -95,7 +95,7 @@ const state: SettingsState = {
   chatTitles: false,
   chatSettleDays: null,
   engineModels: new Map(),
-  newModels: null,
+  newModels: {},
   dictationInsert: false,
   dictationCaption: true,
   dictationCommands: true,

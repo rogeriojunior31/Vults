@@ -134,10 +134,10 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(asked, [["screenshot"]]);
   assert.equal(note.textContent, "The screenshot is in the Nest's chat draft.");
   assert.equal(named("Screenshot into the chat").disabled, false);
-  shot = async () => { throw "Turn Zeca on to send a screenshot to his chat."; };
+  shot = async () => { throw "The chat could not take the screenshot."; };
   named("Screenshot into the chat").listeners.click();
   await tick(); await tick();
-  assert.match(note.textContent, /The screenshot could not be taken\..*Turn Zeca on/);
+  assert.match(note.textContent, /The screenshot could not be taken\..*could not take the screenshot/);
 }
 
 // The bridge: a Ctrl+click opens in the system browser, a plain click where the setting says.

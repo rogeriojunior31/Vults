@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 60238ea89586 -->
+<!-- source: e53fe7e10b03 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -115,7 +115,7 @@ sessão na frente. Quando a saída de um comando da sessão cita um servidor loc
 (`http://localhost:5173`, `127.0.0.1:8000`), o card dela o lista em **Local server** com um botão
 que o abre no navegador; ficam os três mais recentes, e só endereços deste computador abrem.
 
-![O Flock do Nest: duas sessões no fio, a lista de sessões com seus filtros e os servidores locais, o tempo rodando, o custo, o contexto, o consumo da sessão e os passos recentes da sessão escolhida](../../assets/nest-flock.png)
+![O Flock do Nest: cinco sessões no fio, a lista de sessões com seus filtros e o card de permissão, o tempo rodando, o custo, o contexto e os passos recentes da sessão escolhida](../../assets/nest-flock.png)
 
 Acima da lista, **All sessions**, **Needs you**, **Working**, **Failed** e **Quiet sessions**
 filtram as linhas. Quiet inclui sessões em repouso e aves sinalizadas por silêncio. As contagens
@@ -251,7 +251,7 @@ recusa. Um resultado atrasado preserva a digitação mais recente. Trocar de con
 microfone do chat e descarta transcrições atrasadas; o encaminhamento de um comando de voz não
 pode assumir uma conversa vazia criada depois.
 
-![O Chat no Nest: a saudação do Zeca com perguntas sugeridas, as conversas por dia e os seletores de motor, pasta e acesso no campo de mensagem](../../assets/nest-chat.png)
+![O Chat no Nest: o Zeca resume o bando e passa uma revisão ao Reviewer; à esquerda as conversas dele e os especialistas Developer, Reviewer e Researcher; os seletores de motor, esforço, pasta e acesso no campo de mensagem](../../assets/nest-chat.png)
 
 As ações **Perguntar ao Zeca** no Bando, nas Conexões e na paleta de comandos conferem o
 destinatário atual antes de acrescentar uma pergunta. Elas preservam o texto do rascunho, os
@@ -290,7 +290,7 @@ Voltar para Mini ou Quick aguarda o salvamento das buscas pendentes; reabrir o N
 restaura os filtros. **Limpar filtros** limpa apenas a busca daquela subseção.
 Uma restauração atrasada preserva qualquer texto digitado depois.
 
-![A semana em Activity: tempo com o bando, turnos, linhas alteradas e respostas, o gráfico por dia, turnos por agente e o resumo para salvar como imagem](../../assets/nest-activity.png)
+![A semana em Activity: palavras ditadas, tempo com os agentes, turnos, linhas alteradas e respostas, o gráfico por dia, turnos por agente e o resumo para salvar como imagem](../../assets/nest-activity.png)
 
 O que este computador guarda, só lido aqui:
 
@@ -333,7 +333,7 @@ até você sair do Vults. Em uma janela estreita, o detalhe selecionado abre de 
 Voltar retorna à lista filtrada. Se o item desaparecer, a lista abre no lugar dele.
 Uma confirmação de merge ainda pendente é descartada ao fechar o Nest.
 
-![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com uma execução falhando no branch main, e o detalhe dela com Ask Zeca why, o que quebrou e os checks que falharam](../../assets/nest-connections.png)
+![Connections com o GitHub ligado: as seções e os repositórios à esquerda, o Inbox com dois pull requests para revisar e dois seus, um com um check falhando, e o detalhe do escolhido com Review with Zeca e os checks rodando](../../assets/nest-connections.png)
 
 O conector escolhido tem um único cabeçalho: a última sincronização (ou por que falhou),
 **↻ Refresh** para consultar de novo (no máximo uma vez por minuto) e **Manage connections** para
@@ -520,4 +520,4 @@ de página com rótulo; o conteúdo rola separadamente. Busca, detalhes, rascunh
 sobrevivem à troca de tamanho. Excluir transcrições mantém uso medido e preferências de Suas palavras.
 Veja o [processamento das suas palavras](dictation.md#your-words).
 
-![A página de histórico do Ditado: segure Ctrl+Alt+F4, fale e solte, depois uma busca no que você ditou e um histórico vazio](../../assets/nest-dictation.png)
+![A página de histórico do Ditado: segure Ctrl+Alt+Space, fale e solte, depois uma busca no que você ditou e os ditados de hoje com o app para onde cada um foi](../../assets/nest-dictation.png)

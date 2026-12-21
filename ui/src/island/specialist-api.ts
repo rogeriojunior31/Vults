@@ -14,6 +14,7 @@ export const specialistChatApi: SpecialistChatBackend = {
   saveDraft: (profile, draft, generation) => on(profile).saveDraft(draft, generation),
   rename: (profile, id, title) => on(profile).rename(id, title),
   remove: (profile, id) => on(profile).remove(id),
+  mark: (profile, id, pinned, archived) => Bridge.chatMark(id, pinned, archived, actor(profile)),
   conversations: (profile) => Bridge.conversationList(actor(profile)),
   send: (profile, text, generation, folder, files, planMode) => Bridge.conversationSend(actor(profile), text, files ?? [], folder ?? null, [], generation, planMode),
   savePlan: Bridge.chatSavePlan,

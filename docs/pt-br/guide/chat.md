@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: f6044c91c4da -->
+<!-- source: 84c2181df306 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -34,7 +34,8 @@ Os motores vêm em dois grupos, **Your setup** (os
 CLIs do Claude Code e do Codex, cada um *Signed in*, *Installed* ou *Not installed*: o Vults só olha
 pergunta ao próprio CLI, `claude auth status` ou `codex login status`, e lê só se ele tem login,
 usando como reserva se o arquivo de login existe; **Sign in** ao lado de um sem login abre um
-terminal com o login do próprio CLI, que o Vults nunca vê; depois, cada agente que fala ACP e está
+terminal com o login do próprio CLI, que o Vults nunca vê, e o chat então confere de novo a cada
+poucos segundos por alguns minutos, então ele aparece com login feito, com seus modelos, assim que você termina; depois, cada agente que fala ACP e está
 instalado aqui (Qwen Code, Copilot CLI, Kimi Code e Grok Build só depois de ligados em **Settings → Labs**,
 até cada um ser testado num turno de verdade), como Antigravity (`agy acp`, com a telemetria dele desligada), OpenCode, Qwen Code,
 Copilot CLI, Kimi Code ou Grok Build, que usa o próprio modelo e as próprias configurações de permissão, como
@@ -156,7 +157,7 @@ isso, deixando a conversa como está. Restaurá-los salva os arquivos daquele mo
 desfazer do mesmo jeito. Excluir a conversa, ou limpar o histórico em Atividade, apaga também os
 arquivos salvos dela do repositório.
 
-![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
+![O Chat na ilha em Quick: a resposta do Zeca sobre o bando, o campo de mensagem e os seletores de modelo e acesso](../../assets/island-chat.png)
 
 <a id="model-and-effort"></a>
 
@@ -580,7 +581,7 @@ deles antes de serem usados.
 <a id="reading-a-turn"></a>
 ## Lendo um turno
 
-![Uma aprovação pendente com seu comando e ações no Ninho mínimo](../../assets/nest-chat-approval.png)
+![O Chat do Ninho: o Zeca pede para rodar a suíte de testes, com Deny e Allow, ao lado das conversas e dos especialistas](../../assets/nest-chat-approval.png)
 
 Um turno é lido na ordem em que rodou: cada trecho de ferramentas é uma seção **Atividade**
 recolhida, no lugar em que aconteceu, entre as palavras de antes e as de depois, ao vivo e ao
@@ -625,7 +626,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ![O Zeca pergunta no chat antes de rodar um comando](../../assets/island-chat-permission.png)
 
-![Settings, Chat: o motor com que as conversas novas começam, o que acontece quando um plano chega ao limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
+![Settings, Chat: os modelos em duas frases, o motor e o modelo que o Zeca usa e os que as conversas novas usam enquanto um plano está no limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
 
 - Ele lê arquivos daquela pasta livremente.
 - Todo comando e toda edição aparecem na conversa como um card igual ao da própria ilha: o que o Zeca
@@ -702,19 +703,21 @@ O chat roda o comando `claude` ou `codex` em que você já fez login, então ele
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
 
-**Settings → Chat → New conversations** reúne com o que uma conversa nova começa. *New
-conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
-provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
-escolha que o seletor de modelos do chat salva.
+**Settings → Chat → Models** diz com o que uma conversa nova começa em duas frases, com as
+escolhas dentro delas. *When you talk to Zeca, he uses …* escolhe o motor que *New conversation* usa
+(Claude Code, Codex ou o seu provedor de API), ou o último usado; para Claude Code e Codex, o modelo
+ao lado é a mesma escolha que o seletor de modelos do chat salva.
 
-**Settings → Chat → When a plan runs out** escolhe o motor com que uma conversa nova
+*If his plan runs out, new conversations go on with …* escolhe o motor com que uma conversa nova
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
 100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
 pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
 então esta conversa começa com Codex.*). A conversa nova de um especialista também
 segue essa escolha, só para o outro CLI (um especialista de API trabalha sem projeto) e só naquela
-conversa: o perfil dele mantém o executor. Uma conversa já em andamento nunca troca sozinha; a cota
-semanal própria de um modelo não conta.
+conversa: o perfil dele mantém o executor. Para Claude Code e Codex a
+frase mostra também o modelo desse motor, e trocá-lo ali troca com o que esse motor começa em
+qualquer lugar. Uma conversa já em andamento nunca troca sozinha; a cota semanal própria de um
+modelo não conta.
 
 <a id="your-setup"></a>
 
@@ -927,6 +930,26 @@ os controles de conversa aguardam a conclusão. Se salvar ou trocar falhar, o ra
 permanecem para tentar novamente. Um pedido atrasado não pode substituir uma conversa selecionada
 mais recentemente em outra janela, mudar a identidade do perfil ou encerrar os cards de aprovação
 de um turno em andamento.
+
+<a id="ask-a-specialist-from-zecas-chat"></a>
+
+### Pedir a um especialista pelo chat do Zeca
+
+Comece uma mensagem no chat do Zeca com o nome de um especialista, como em `@Reviewer look at the
+rate limiter before I merge`. Digitar `@` no início da mensagem lista seus especialistas
+(qualquer agente não arquivado) em **Pedir a um especialista**. A mensagem vai então para esse
+especialista em vez do Zeca, numa conversa nova dele: as instruções, a engine, o modelo, o projeto
+e as permissões dele, e os cards dele nessa conversa, como se você a tivesse enviado do chat dele.
+Nenhum card pergunta antes: foi você quem escreveu a mensagem.
+
+Enquanto ele trabalha, o chat do Zeca avisa; depois a resposta aparece ali sob o nome dele, ou o
+motivo de não ter respondido. A sua mensagem e essa resposta são uma entrada só na conversa do
+Zeca, guardada com ela (uma conversa começa para isso quando o chat ainda não tinha uma) e mostrada
+quando você a abre de novo, mas nunca um turno dele: o Zeca nunca a lê, nenhum motor que assuma a
+conversa a recebe, e **Rewind to here** e **Edit and send again** a deixam de fora. A conversa do
+próprio especialista guarda a execução inteira. Um especialista faz uma tarefa por vez;
+arquivos anexados à mensagem ficam no campo de texto para a próxima. Um nome que não é de um
+especialista, ou um `@` mais adiante na mensagem, manda a mensagem para o Zeca como sempre.
 
 <a id="zeca-hands-a-task-to-a-specialist"></a>
 

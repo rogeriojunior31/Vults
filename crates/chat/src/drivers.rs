@@ -72,8 +72,8 @@ pub fn acp_on(
     let agent = crate::acp::agent(name)?;
     // A specialist runs only where its isolation was checked: Antigravity (brief appended, or sent
     // with the first prompt) and Grok Build (no append capability: the brief goes in the first
-    // prompt) take the brief, and `mcp_servers` hands neither Zeca's tools for a specialist; the
-    // other ACP agents are not vetted.
+    // prompt) take the brief, and `mcp_servers` hands a specialist only its host tool service,
+    // never Zeca's tools; the other ACP agents are not vetted.
     if spec.role == vults_agents::driver::Role::Specialist && !SPECIALIST_ACP.contains(&agent.name) {
         return None;
     }

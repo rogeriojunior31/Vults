@@ -12,11 +12,9 @@ import { sessionRef, type SessionId } from "./session-key";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
 import { followLinkClicks, systemBrowser } from "./links";
 import type {
-  Activity as SettingsActivity, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
+  Activity as SettingsActivity, Addressed, AddressedLine, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
-  ConversationSnapshot,
-  Corner,
-  CreatePr,
+  ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
   DictationMusic,
   DictationOutputLanguage,
@@ -40,7 +38,7 @@ import type {
 } from "./contracts";
 
 export type {
-  ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
+  Addressed, AddressedLine, Addressee, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
   ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
@@ -1207,6 +1205,7 @@ export const Bridge = {
   roostSharePreview: (key: string) => invoke<SharePreview>("roost_share_preview", { key }),
   roostShareApply: (key: string, file: string, fingerprint: string) => invoke<void>("roost_share_apply", { key, file, fingerprint }),
   continueCommand: (text: string, folder: string | null, generation?: number) => invoke<{ said: string; detail: string | null } | null>("continue_command", { text, folder, generation }),
+  specialistAddressees: () => invoke<Addressee[]>("specialist_addressees"), specialistAddress: (profile: string, text: string) => invoke<Addressed>("specialist_address", { profile, text }), addressedKeep: (line: AddressedLine) => invoke<void>("addressed_keep", { line }),
   nestHistory: () => invoke<HistoryView>("nest_history"),
   nestAudit: () => invoke<AuditRow[]>("nest_audit"),
   nestTraces: () => invoke<TraceRow[]>("nest_traces"),
@@ -1254,7 +1253,7 @@ export const Bridge = {
   /** The Chat projects the user pinned or archived, by root folder. */
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
   chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),
-  chatMark: (id: number, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_mark", { id, pinned, archived }),
+  chatMark: (id: number, pinned: boolean | null, archived: boolean | null, actor: ActorId | null = null) => invoke<void>("chat_mark", { id, pinned, archived, actor }),
   chatModels: (provider: ChatProvider, folder?: string | null) => invoke<ModelChoice[]>("chat_models", { provider, folder: folder ?? null }),
   chatPick: (folder: string | null) => invoke<Record<string, ChatPick>>("chat_pick", { folder }),
   setChatPick: (folder: string | null, provider: ChatProvider, pick: ChatPick) => invoke<void>("set_chat_pick", { folder, provider, model: pick.model ?? null, effort: pick.effort ?? null }),

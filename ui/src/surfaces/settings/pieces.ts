@@ -157,7 +157,7 @@ function customResetButton(opt: SettingsRowResetOption, title: string, locked: b
   return b;
 }
 
-function overrideBadge(option: boolean | ProjectOverrideOption | undefined): HTMLElement | null {
+export function overrideBadge(option: boolean | ProjectOverrideOption | undefined): HTMLElement | null {
   if (!option) return null;
   const info: ProjectOverrideOption = option === true ? { count: 1 } : option;
   const count = info.count ?? info.projects?.length ?? 0;

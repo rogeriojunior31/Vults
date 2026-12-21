@@ -403,6 +403,23 @@
   color: var(--fg-muted);
   text-align: center;
 }
+/* A specialist's answer to a message addressed to it: its words, quoted under its name, never Zeca's. */
+.msg.note.note-from {
+  align-self: stretch;
+  max-width: none;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  color: var(--fg);
+  text-align: left;
+  font-size: inherit;
+  line-height: 1.45;
+}
+/* The message and its end as one entry, laid out as the thread's own messages are. */
+.addressed { display: contents; }
+.addressed-words { margin: 0; white-space: pre-wrap; }
+.note-from-name { display: block; font-size: var(--text-s); color: var(--fg-muted); font-weight: 600; }
 .hint,
 .typing {
   margin: 0;

@@ -14,7 +14,7 @@ A Codex turn whose approvals go to Codex's own automatic reviewer (`approvals_re
 `auto_review` or `strict_auto_review`) shows no card: Codex decides those requests itself. Only a
 turn its session file proves automatic skips the card; anything else shows it.
 
-![A permission card with the whole command, Deny, Allow and Always allow](../assets/island-approval.png)
+![A permission card: Codex asks to push the checkout branch, with the whole git push command, the working folder, what it does, Deny, Allow and Always allow](../assets/island-approval.png)
 
 The card takes the whole width of the island until you answer or explicitly skip it. After an answer it says what happened for a
 moment (**Allowed** in green, **Denied** in red) before the next thing shows.
@@ -139,7 +139,7 @@ with a warning while full access is on. Then **What answers without a card**: **
 and **Policies**, each behind one line that opens (open when it holds something). Below them are
 the last five answers, by day, and the way to all of them.
 
-![Settings, Approvals: who answers Zeca's cards, with Full access chosen and its warning, then Always allowed and Policies](../assets/settings-approvals.png)
+![Settings, Approvals: who answers Zeca's cards, with Asks first chosen, then Always allowed, Policies and the latest answers](../assets/settings-approvals.png)
 
 The whole log is **Activity → Log → Answers and changes**, grouped by day, newest first. It
 keeps three things, and the figures on top count each and filter the list to it: **Answers** (every

@@ -35,7 +35,7 @@ Rules for every release: [Releasing](releasing.md).
 
 - [ ] S1-DOC · Add the unattended scheduled-run rules to `CLAUDE.md` rules 2 and 4 ([t3-parity.md](t3-parity.md) section 5, *Design*; owner's edit) · P1 · S
 - [ ] R3 · Release smoke on an installed production package (not `tauri dev`): island Mini and Quick, session arrive/finish/fail, permission and question cards, one CLI and one API Chat turn, voice into the draft, GitHub row, every Nest tab, Settings, `/continue` and its Stop, spend and budget. Record date, desktop (KDE Wayland, X11) and revision in the release PR · P0 · S · Needs: VC6
-- [ ] R3-SHOTS · Replace earlier-build README captures with release-candidate screenshots, sample data only · P0 · S
+- [x] R3-SHOTS · Replace earlier-build README captures with release-candidate screenshots, sample data only · P0 · S (scripts/readme-shots)
 - [ ] REL-2 · Bump the four version files, rename *Unreleased*, tag, review the draft, publish, push the AUR PKGBUILD · P0 · S · Needs: R3, ACC-UX6
 
 ---

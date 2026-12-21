@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 1cb6fea39998 -->
+<!-- source: 56a32d5ed816 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -78,7 +78,7 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 agentes usaram; as janelas dos planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
-![Activity, Cost: o custo de hoje, depois Usage on your machines em 30 dias, empilhado por provedor (Claude Code, Codex, Antigravity, OpenCode, Grok Build), os blocos de tokens, o custo por tipo e a tabela por modelo](../../assets/nest-activity-cost.png)
+![Activity, Cost: o custo de hoje contra o orçamento, depois Usage on this computer em 7 dias, empilhado por provedor (Claude Code, Codex, OpenCode), os blocos de tokens, o custo por tipo e a tabela por modelo](../../assets/nest-activity-cost.png)
 
 **Usage on this computer** (**Usage on your machines** quando uma distro WSL está ligada, com a
 escolha entre todas as máquinas, este computador ou uma distro) é o que o Claude Code, o Codex, o
@@ -138,7 +138,7 @@ horários e o ritmo andam a cada minuto enquanto a aba está aberta, sem nova le
 Com o Lab *Agents in WSL* ligado, os planos de cada distro que você ligou vêm depois, sob um
 título próprio, lidos das CLIs instaladas lá ([Agentes no WSL](wsl.md)).
 
-![Activity, Plans: as janelas de 5 horas, semanal e do Fable do Claude Code, os 30 dias do Codex com um reset guardado, as janelas Gemini e Claude & GPT do Antigravity, a semana do Grok Build, depois os planos numa distro WSL](../../assets/nest-activity-plans.png)
+![Activity, Plans: as janelas de 5 horas e semanal do Claude Code e do Codex, cada uma com o uso, quando reinicia e como se compara a um ritmo uniforme](../../assets/nest-activity-plans.png)
 
 Cada janela (5 horas, uma semana, a semana própria de um modelo, um teto mensal de gasto ou de
 créditos) mostra quanto foi usado, o horário exato do reinício no seu idioma (*Reinicia qui 14:00 ·
@@ -188,7 +188,7 @@ atualização, um reinício) é guardado, terminando no seu último evento.
 O card mostra uma semana, de segunda a domingo, pelos seus dias locais: esta semana primeiro, e
 **‹ ›** para passar pelas semanas que o histórico guarda (12).
 
-![A semana em Activity: tempo com o bando, turnos, linhas alteradas e respostas, o gráfico por dia, turnos por agente e Save as image](../../assets/nest-activity.png)
+![A semana em Activity: palavras ditadas, tempo com os agentes, turnos, linhas alteradas e respostas, o gráfico por dia, turnos por agente e Save as image](../../assets/nest-activity.png)
 
 - **Tempo com os seus agentes**: turnos rodando lado a lado contam uma vez só.
 - **Turnos** e os passos deles, **linhas** adicionadas e removidas e os arquivos mexidos,

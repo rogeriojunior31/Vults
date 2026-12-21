@@ -19,6 +19,7 @@ export interface SpecialistChatBackend {
   saveDraft: (profile: string, draft: ChatDraft, generation: number) => Promise<void>;
   rename: (profile: string, id: number, title: string) => Promise<void>;
   remove: (profile: string, id: number) => ReturnType<typeof Bridge.conversationDelete>;
+  mark?: (profile: string, id: number, pinned: boolean | null, archived: boolean | null) => Promise<void>;
   checkpoints?: (profile: string) => ReturnType<typeof Bridge.chatCheckpoints>;
   rewindPreview?: (profile: string, keepTurns: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewindPreview>;
   rewind?: (profile: string, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewind>;
@@ -83,6 +84,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     setSpecialistPick: api.pick ? (model, effort, expected) => api.pick!(profile.id, model, effort, generation(expected)) : undefined,
     voice: api.voice ? { start: (tap, expected) => api.voice!.start(profile.id, tap, generation(expected)), stop: api.voice.stop, cancel: api.voice.cancel } : undefined,
     rename: (id, title) => api.rename(profile.id, id, title),
+    mark: api.mark ? (id, pinned, archived) => api.mark!(profile.id, id, pinned, archived) : undefined,
     remove: async id => {
       const result = await api.remove(profile.id, id);
       if (result.reset) return { ...result.reset, current: result.current };

@@ -5,7 +5,7 @@
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
-import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines";
+import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines"; import { NAME_BY_ID } from "../agents"; import { specialistDraft, specialistOffer, TRY_ID } from "../chat/specialist-offer";
 import { chatCaps } from "../capabilities.gen";
 import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
@@ -34,7 +34,7 @@ import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode
 import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
-import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
+import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths"; import { watchSignIn } from "../chat/sign-in-watch"; import { addressedMessage, addressedNode, type SaidHost, sayCommand, sayToSpecialist } from "../chat/addressed";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBanner } from "../chat/scheduled-mark";
@@ -45,7 +45,7 @@ import type { ScheduleOrigin } from "../contracts"; import { executorProvider, f
 import { VoiceInput, type Voice } from "../chat/voice-input";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
-  GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID, referenceError,
+  GITHUB_CONTROL_EFFECT, REFERENCE_ERRORS, RESUME_SAID, referenceError,
   type ActivityMessage, type Ask, type ChatBackend, type ChatPanelOptions,
   type Folder, type MemorySaid, type Message, type Refused, type ResumeView, type VoiceBackend,
 } from "../chat/types";
@@ -213,7 +213,7 @@ export class ChatPanel {
   /** The API chat: offered only while it can be used (a key saved, or a local model). */
   private api: ApiStatus = { ready: false, label: t("API") };
   /** How each CLI engine stands, asked each time the menu opens; none until it answers. */
-  private engines: ChatEngines | null = null;
+  private engines: ChatEngines | null = null; private stopSignIn = () => {};
   private enginesAsked = 0;
   /** The machine the engines and models in hand were read for: a distro's name, or "" for this computer. */
   private enginesMachine = "";
@@ -443,7 +443,7 @@ export class ChatPanel {
       hasMenuOpen: () => this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen,
       closeMenus: () => this.closeMenus(),
       fetchSkills: this.backend.skills ? folder => this.backend.skills!(folder) : undefined,
-      fetchPaths: this.backend.paths ? (folder, query) => this.backend.paths!(folder, query) : undefined,
+      fetchPaths: this.backend.paths ? (folder, query) => this.backend.paths!(folder, query) : undefined, fetchAddressees: this.opts.specialist ? undefined : this.backend.addressees,
       onNewCommand: () => this.ask("new"),
       onDraftEdited: () => { this.grow(); this.paintSend(); this.keepDraft(); },
     });
@@ -664,8 +664,7 @@ export class ChatPanel {
       this.log.classList.toggle("scrolled", this.log.scrollTop > 2);
       if (this.following) this.jump.classList.remove("on");
     });
-    // One header for who it talks to and the conversation; what runs and where sits in the
-    // composer's own footer, under the draft, in Quick and the Room alike.
+    // One header for who it talks to and the conversation; what runs and where sits in the composer's own footer, under the draft, in Quick and the Room alike.
     const compact = this.compact;
     if (!compact) {
       this.emptyPerch = createRoomEmptyPerch(() => this.input.focus({ preventScroll: true }));
@@ -791,7 +790,7 @@ export class ChatPanel {
     return !!this.opts.specialist.state?.archived || this.specialistChoiceSaving || (!this.started && defaults.executor === "api" && !!this.folder);
   }
 
-  private specialistEngineLabel = (p: ChatProvider = this.provider): string => t("{engine} · isolated", { engine: p === "acp:antigravity" ? "Antigravity" : this.engineName(p) });
+  private specialistEngineLabel = (p: ChatProvider = this.provider): string => t("{engine} · isolated", { engine: this.engineName(p) });
   /** Who wrote a reply: its own engine when it was saved with one, the chat's otherwise. */
   private writer = (m?: Message): string => {
     const p = (m?.who === "zeca" && m.provider) || this.provider;
@@ -901,7 +900,7 @@ export class ChatPanel {
 
   /** The engine as the island's pill names it. */
   private engineName(p: ChatProvider): string {
-    if (p.startsWith("acp:")) return this.engines?.acp?.find((a) => a.id === p)?.title ?? p.slice(4);
+    if (p.startsWith("acp:")) return this.engines?.acp?.find((a) => a.id === p)?.title ?? NAME_BY_ID[p.slice(4)] ?? p.slice(4); // before they are read
     return p === "api" ? this.api.label : isCliEngine(p) ? CLI_ENGINES[p].name : p;
   }
 
@@ -939,7 +938,7 @@ export class ChatPanel {
   }
 
   private chooseSuggestion(id: string): void {
-    if (!this.enabled) return;
+    if (!this.enabled) return; if (this.opts.specialist) { if (id === TRY_ID) this.draft(specialistDraft(this.opts.specialist.sample)); return; }
     const offered = this.offers?.suggestions.find(q => q.id === id);
     if (!offered) {
       if (!this.offers && SUGGESTIONS.includes(id)) this.draft(t(id));
@@ -976,7 +975,7 @@ export class ChatPanel {
   private followMachine(): void {
     const machine = distroOf(this.folder) ?? "";
     if (machine === this.enginesMachine) return;
-    this.enginesMachine = machine;
+    this.enginesMachine = machine; this.stopSignIn();
     this.engines = null;
     this.models = {};
     this.modelsFailed = {};
@@ -1005,7 +1004,7 @@ export class ChatPanel {
     });
     const signIn = state === "installed" && this.backend.signIn
       ? el("button", { class: "btn", text: t("Sign in"), onclick: () => {
-          this.backend.signIn?.(p, this.folder).then(() => this.refreshEngines(), () => {
+          this.backend.signIn?.(p, this.folder).then(() => this.awaitSignIn(p), () => {
             this.messages.push({ who: "note", text: this.noTerminal(SIGN_IN[p]!, distro) });
             this.paint();
           });
@@ -1023,6 +1022,12 @@ export class ChatPanel {
   }
 
   /** Reads the engines' state again (after a sign-in in the terminal, or on opening). */
+  /** The login runs in its own terminal: the engine shows signed in, and its models, once it is done. */
+  private awaitSignIn(p: ChatProvider): void {
+    const read = this.backend.engines; this.stopSignIn(); if (!read) return;
+    this.stopSignIn = watchSignIn(() => read(this.folder), p, e => { this.engines = e; delete this.models[p]; delete this.modelsFailed[p]; this.paintOffers(); this.paintHead(); this.changed(); });
+  }
+
   private refreshEngines(): void {
     const asked = ++this.enginesAsked;
     this.enginesMachine = distroOf(this.folder) ?? "";
@@ -1052,7 +1057,7 @@ export class ChatPanel {
     this.paintSetupNotice();
     this.intro.hidden = this.compact && (this.messages.length > 0 || this.busy);
     this.syncEmptyPerch();
-    const questions = this.compact || this.opts.specialist ? [] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
+    const questions = this.compact ? [] : this.opts.specialist ? [specialistOffer(this.opts.specialist.sample)] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
     this.offerButtons(this.suggestions, questions.map(q => ({ id: q.id, text: q.text })), id => this.chooseSuggestion(id));
     const labels = { explain: t("Explain more simply"), next: t("What should I check next?"), flock: t("Open Flock") };
     // Only what fits the reply at hand, never the same three every time: simpler when it was long
@@ -1167,8 +1172,7 @@ export class ChatPanel {
 
   /** Pins, unpins, archives or brings back a saved conversation (T2). */
   async markConversation(id: number, change: { pinned?: boolean; archived?: boolean }): Promise<void> {
-    // A specialist's history has no pins: the list says it could not save.
-    if (!this.backend.mark) throw new Error("not supported");
+    if (!this.backend.mark) throw new Error("not supported"); // a backend without a store
     await this.backend.mark(id, change.pinned ?? null, change.archived ?? null);
     await this.loadSaved();
     this.paintHead();
@@ -1189,7 +1193,7 @@ export class ChatPanel {
   /** The chat in `folder`: this one if nothing was said yet, else a new conversation there.
    *  False while a reply comes (nothing changes then). */
   workIn(folder: string): boolean {
-    if (this.busy || this.navigating || this.opts.specialist) return false;
+    if (this.busy || this.navigating || (this.opts.specialist && this.specialistDefaults().executor === "api")) return false; // an API chat opens no folder
     if (this.started || this.messages.length) {
       this.pendingPlace = folder;
       this.ask("new");
@@ -1548,6 +1552,11 @@ export class ChatPanel {
     }, 80);
   }
 
+  private saidHost(): SaidHost {
+    return { input: this.input, messages: () => this.messages, source: () => this.sourceVersion, keepDraft: () => this.keepDraft(),
+      shown: () => { this.announceReply(); this.paint(); this.toEnd(); }, error: message => this.receive({ kind: "error", message }) };
+  }
+
   private announceReply(): void {
     let start = this.messages.length - 1;
     while (start >= 0 && this.messages[start].who !== "you") start--;
@@ -1637,8 +1646,7 @@ export class ChatPanel {
   attach(paths: string[], refused: Refused[] = [], folders: string[] = []): void {
     this.setDragOver(false);
     this.paintDrop();
-    // A folder dropped on a chat that hasn't started is where it works; on one going, it goes into
-    // the draft by its path, for the agent to look in.
+    // A folder dropped on a chat that hasn't started is where it works; on one going, it goes into the draft by its path, for the agent to look in.
     if (folders.length === 1 && !paths.length && !this.started && !this.messages.length && this.provider !== "api") {
       this.setPlace(folders[0]);
       folders = [];
@@ -1657,8 +1665,7 @@ export class ChatPanel {
       this.swallowUntil = Clock.now() + SWALLOW_MS;
       window.setTimeout(() => Sound.play("swallow"), 450);
       window.setTimeout(() => this.changed(), SWALLOW_MS);
-      // Carried across the zone, then onto the next message. The zone is the island's: the Nest's
-      // paperclip puts them straight on the next message.
+      // Carried across the zone, then onto the next message. The zone is the island's: the Nest's paperclip puts them straight on the next message.
       const carried = { paths: fresh };
       this.carried = carried;
       if (!this.compact) {
@@ -2071,36 +2078,15 @@ export class ChatPanel {
     const source = this.sourceVersion;
     const generation = this.generation;
     const folder = this.folder;
-    // The user's own words for memory or continuation, kept by the app: never a turn, never sent to
-    // a model. With files attached the command takes only the text, and the files wait for the next
-    // message; where nothing keeps commands (the lab), nothing is sent.
+    // The user's own words for memory, continuation or a specialist, answered by the app: never a
+    // turn of Zeca's. Where nothing keeps commands (the lab), nothing is sent.
     const memory = /^\/(remember|forget)(\s|$)/.test(text);
-    const handoff = /^\/continue(\s|$)/.test(text);
-    if (!this.opts.specialist && (memory || handoff)) {
+    if (!this.opts.specialist && (memory || /^\/continue(\s|$)/.test(text))) {
       const command = memory ? this.backend.memory : this.backend.handoff;
-      if (!command) return;
-      let answer: MemorySaid | null;
-      try {
-        answer = await command(text, folder, generation);
-      } catch (e) {
-        if (source === this.sourceVersion) this.receive({ kind: "error", message: String(e) });
-        return;
-      }
-      if (source !== this.sourceVersion) return;
-      if (answer) {
-        if (this.input.value.trim() === text) {
-          this.input.value = "";
-          this.keepDraft();
-        }
-        this.messages.push({ who: "you", at: Date.now(), text, files: [] });
-        const said = MEMORY_SAID.has(answer.said) ? t(answer.said) : answer.said;
-        this.messages.push({ who: "zeca", text: answer.detail ? `${said}\n${answer.detail}` : said });
-        this.announceReply();
-        this.paint();
-        this.toEnd();
-        return;
-      }
+      if (!command || await sayCommand(this.saidHost(), text, () => command(text, folder, generation))) return;
     }
+    const { addressees, address, keepAddressed } = this.backend;
+    if (!this.opts.specialist && addressees && address && await sayToSpecialist(this.saidHost(), text, addressees, address, keepAddressed)) return;
     const mentions = this.mentions.filter(m => text.includes(m.token));
     const wasStarted = this.started;
     const sentMessage: Message = { who: "you", at: Date.now(), text, files, mentions };
@@ -2454,6 +2440,7 @@ export class ChatPanel {
       back.setAttribute("aria-label", t("Open {title}", { title: back.textContent ?? title }));
       return el("p", { class: "msg note note-link" }, el("span", { text: m.text }), back);
     }
+    if (m.who === "note" && m.addressed) return addressedNode(m, this.opts.render ?? renderFull, replyCopyButton);
     if (m.who === "note") return el("p", { class: "msg note", text: m.text });
     if (m.who === "you") {
       const tools = el("div", { class: "msg-tools" });
@@ -2680,7 +2667,7 @@ export class ChatPanel {
       if (l.who === "error") return { who: "zeca", text: l.text, error: true, at: l.ms };
       if (l.who === "activity") return { who: "activity", data: readActivity(l.text), ended: true };
       if (l.who === "stopped") return { who: "note", text: t("Stopped.") };
-      if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
+      if (l.who === "addressed") return addressedMessage(l.text); if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
       return { who: "zeca", text: l.text, at: l.ms, provider: l.provider };
     });
     for (const message of saved) this.appeared.add(message);
@@ -2957,8 +2944,7 @@ export class ChatPanel {
     if (!this.modelOpen) return;
     const browsing = this.browsing && this.providers().includes(this.browsing) ? this.browsing : this.provider;
     if (browsing !== "api") this.loadModels(browsing);
-    // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with the
-    // other engine; an empty one simply starts with it.
+    // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with the other engine; an empty one simply starts with it.
     const switchTo = (p: ChatProvider) => {
       if (p === this.provider) return;
       if (spec) void this.chooseSpecialist({}, p);
@@ -2993,7 +2979,7 @@ export class ChatPanel {
       showAll: () => { this.modelsAll = true; this.paintHead(); },
       favorites: () => this.paintHead(),
       signIn: (p, command) => this.backend.signIn?.(p, this.folder).then(
-        () => { this.engines = null; },
+        () => this.awaitSignIn(p),
         () => { this.messages.push({ who: "note", text: this.noTerminal(command, this.engines?.distro ?? null) }); this.paint(); },
       ),
       settings: () => { this.modelOpen = false; repaint(); this.backend.openSettings?.(); },
@@ -3229,8 +3215,7 @@ export class ChatPanel {
       this.thinking = null;
       return;
     }
-    // One line for the turn, its words changed in place: a repaint keeps the log's nodes, and a
-    // selection in them.
+    // One line for the turn, its words changed in place: a repaint keeps the log's nodes, and a selection in them.
     if (!this.thinking) {
       this.thinking = el("div", { class: "typing" }, el("span", { class: "typing-dots" }, el("i", {}), el("i", {}), el("i", {})),
         el("span", { class: "typing-words" }), el("span", { class: "typing-time" }));
@@ -3328,8 +3313,7 @@ export class ChatPanel {
     this.paintOffers();
     this.paintHead();
     this.voice.paint();
-    // While a turn runs and nothing waits on the user: before the first word, and between a
-    // reply's words and its tools, when the CLI can go quiet for a while.
+    // While a turn runs and nothing waits on the user: before the first word, and between a reply's words and its tools, when the CLI can go quiet for a while.
     const waiting = this.busy && !this.pendingAsk();
     this.paintThinking(waiting);
     this.paintApprovalQueue();

@@ -6,6 +6,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Specialists**: a message in Zeca's chat that starts with a specialist's name (`@Reviewer …`, listed when `@` opens the message) goes to that specialist, in a new conversation of its own; your message and its answer are one entry in Zeca's conversation, kept and shown again when it opens, never a turn of his: Zeca never reads it.
 - **Labs**: **Deep memory**. With Zeca's memory on, what you and your agents said in Claude Code's and Codex's sessions on this computer is read into a local index, secrets hidden, kept 90 days; what an agent said after its session read the web or an MCP tool is kept apart, your own words stay. Zeca's recall searches it beside his journal, and **Clear history** removes it.
 - **Labs**: **Deep memory digest**. Once a session has been quiet for half an hour, Claude Code's smallest model keeps its decisions, facts, lessons, pitfalls, open tasks and preferences as items, each traced to its session and replaced rather than erased, never one that would turn permissions off or pipe a download into a shell; at most 20 calls a day, stopped by a usage limit. The Nest's **Memory** lists them by project under **From your agents' sessions**, with **Drop** and **Restore**, **Edit** and **Pin**, the messages each came from a click away, and **Add an item** for your own.
 - **Labs**: **Deep memory for your agents**. The `vults-memory` MCP server (`vults --memory-mcp`) lets Claude Code, Codex and any agent with an MCP entry read the deep memory: the project's items, a search, one item with its source. Read-only, nothing said after outside content, at most 8,000 characters an answer.
@@ -27,6 +28,12 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Labs**: Settings → Labs adds the `vults-memory` server to Claude Code and Codex on this computer, or removes it, after showing the diff, with a dated backup.
 
 ### Changed
+
+- **Specialists**: on Antigravity and Grok Build a specialist gets its GitHub tools too, as on Claude Code and Codex; its tool service keeps one address for the whole conversation, since these agents open their tools once.
+
+- **Settings → Chat**: the models read as two sentences with the choices in them (*When you talk to Zeca, he uses Claude Code, on Opus 5.5. If his plan runs out, new conversations go on with Codex, on GPT-5.5, until it resets.*); the engine used while a plan is at its limit now shows its model, and changes it.
+- **Chat**: after **Sign in** opens an engine's own login in a terminal, the chat notices when it is done and shows the engine signed in, with its models, without **Check again**.
+- **Specialists**: a specialist's conversations can be pinned and archived, as Zeca's; a pinned one stays listed however old. **New conversation here** in a project and a dropped folder open a specialist's chat in that folder too (not on an API engine, which opens no folder). Its empty chat offers its template's task, or asks it to introduce itself.
 
 - **Zeca** is always on: the switch is gone from Settings (General and Zeca), Quick's gear, the setup and the Nest; the Chat, its tab, the tray's *Chat…*, **Ask Zeca** and the palette's commands are always there. A settings file that had him off is read as before and the old key is dropped.
 - **Nest**: specialists live in the **Chat**, without a tab of their own (five tabs, **Alt+1** to **5**). Its left column lists them, **Archived (n)** unfolds the archived ones, the side panel shows a specialist's **Work** and **Settings**, and the editor and the scheduled tasks open in dialogs over it.

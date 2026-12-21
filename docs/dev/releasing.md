@@ -55,3 +55,9 @@ The website reads, at the tag: every page in `docs/` but `docs/dev/`, `docs/site
 summary in each language), `docs/assets/logo.png` and the island screenshots in `docs/assets/`.
 Renaming or removing one of those screenshots needs the same change on the website
 (`layouts/partials/vults-showcase.html`).
+
+The README's pictures and GIFs come from a demo world, never from the real app (its sessions,
+folders and accounts would go public): run `node scripts/readme-shots/serve.mjs`, then
+`node scripts/readme-shots/shots.mjs`, which writes them into `docs/assets/`. It needs a Chromium
+(Playwright's, or the one `CHROME` names) and ffmpeg. The made-up projects, sessions, chat and
+GitHub inbox live in `scripts/readme-shots/fixtures.js`.

@@ -233,7 +233,7 @@ keeps its own session in front. When a session's command output names a local se
 (`http://localhost:5173`, `127.0.0.1:8000`), its card lists it under **Local server** with a button
 that opens it in the browser; the three latest stay, and only this computer's addresses open.
 
-![The Nest's Flock: two sessions on the wire, the session list with its filters, and the selected session's local servers, running time, cost, context, session consumption and recent steps](../assets/nest-flock.png)
+![The Nest's Flock: five sessions on the wire, the session list with its filters, and the selected session's permission card, running time, cost, context and recent steps](../assets/nest-flock.png)
 
 Above the list, **All sessions**, **Needs you**, **Working**, **Failed** and **Quiet sessions**
 filter the rows. Quiet includes resting sessions and birds flagged for silence. Counts cover the
@@ -361,7 +361,7 @@ check Zeca as their recipient and retain editable text on rejection. A late comm
 newer typing. Changing conversations cancels the chat microphone and discards late transcription;
 voice-command handoff cannot inherit a later empty conversation.
 
-![Chat in the Nest: Zeca's greeting with suggested questions, the conversations by day, and the engine, folder and access pickers in the composer](../assets/nest-chat.png)
+![Chat in the Nest: Zeca sums up the flock and hands a review to the Reviewer; on the left his conversations and the Developer, Reviewer and Researcher specialists; the engine, effort, folder and access pickers in the composer](../assets/nest-chat.png)
 
 **Ask Zeca** actions in Flock, Connections and the command palette check the current recipient
 before adding a question. They preserve draft text, attachments and source, including text typed
@@ -400,7 +400,7 @@ to Mini or Quick waits for pending search saves; reopening the Nest restores the
 filters. **Clear filters** clears only that subsection's search. A delayed
 restoration leaves any newer typing alone.
 
-![Activity's week: time with the flock, turns, lines changed and answers, the day-by-day chart, turns by agent and the recap to save as an image](../assets/nest-activity.png)
+![Activity's week: dictated words, time with the agents, turns, lines changed and answers, the day-by-day chart, turns by agent and the recap to save as an image](../assets/nest-activity.png)
 
 What this computer keeps, read only here:
 
@@ -442,7 +442,7 @@ item until Vults exits. In a narrow window, the selected detail opens again; Bac
 returns to the filtered list. If the item disappears, the list opens instead.
 An unfinished merge confirmation is discarded when the Nest closes.
 
-![Connections with GitHub on: its sections and repositories on the left, the Inbox with a failing run on the main branch, and its detail with Ask Zeca why, what broke and the failing checks](../assets/nest-connections.png)
+![Connections with GitHub on: its sections and repositories on the left, the Inbox with two pull requests to review and two of yours, one with a failing check, and the selected one's detail with Review with Zeca and its running checks](../assets/nest-connections.png)
 
 The chosen connector has one header: its last sync (or why it failed), **↻ Refresh** to ask again
 (at most once a minute), and **Manage connections** for **Settings → Repositories and issues**. A selector
@@ -493,4 +493,4 @@ scrolls independently. History search, disclosures, drafts and reading position 
 changes. Erasing transcripts keeps measured usage and Your words preferences. See
 [Your words processing](dictation.md#your-words).
 
-![Dictation's history page: hold Ctrl+Alt+F4, speak and release, then a search of what you dictated and an empty history](../assets/nest-dictation.png)
+![Dictation's history page: hold Ctrl+Alt+Space, speak and release, then a search of what you dictated and today's entries with the app each went to](../assets/nest-dictation.png)

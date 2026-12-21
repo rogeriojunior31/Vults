@@ -23,8 +23,8 @@ No priority ranking between these audience segments has been established.
 
 ## Product Purpose
 
-Vults brings agent activity, dictation, conversation and connected work into a
-desktop companion. Users should understand what is happening, find the next
+Vults is the user's AI headquarters on the desktop: it brings agent activity, conversation,
+usage and cost, dictation and connected work into one place. Users should understand what is happening, find the next
 useful action, complete it and verify its result.
 
 Dictation, voice conversation and meetings are useful workflows in their own

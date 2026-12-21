@@ -1,4 +1,5 @@
-import type { ChatMention, ChatProvider, SessionView } from "../bridge";
+import type { Addressee, ChatMention, ChatProvider, SessionView } from "../bridge";
+import { addresseeToken, shownAddressees } from "./addressed";
 import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
@@ -62,6 +63,8 @@ export interface MentionsHost {
   closeMenus(): void;
   fetchSkills?: (folder: string | null) => Promise<{ name: string; about: string; command?: boolean }[]>;
   fetchPaths?: (folder: string | null, query: string) => Promise<{ path: string; dir: boolean }[]>;
+  /** Zeca's chat only: the specialists a message can start with. */
+  fetchAddressees?: () => Promise<Addressee[]>;
   onNewCommand(): void;
   onDraftEdited(): void;
 }
@@ -73,6 +76,8 @@ export class ChatMentionsController {
   pathHits: { folder: string | null; query: string; hits: { path: string; dir: boolean }[] } | null = null;
   skills: { folder: string | null; list: { name: string; about: string; command?: boolean }[] } | null = null;
   pathsAsked = 0;
+  /** The specialists last read, and when: read again after a while, so a new one shows up. */
+  known: { list: Addressee[]; at: number } = { list: [], at: 0 };
   index = 0;
   start = 0;
 
@@ -187,6 +192,20 @@ export class ChatMentionsController {
       rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · "), mark: () => brandMark(s.agent_name ?? s.agent, agent, 14) });
     }
     this.start = end - (typed.length + 1);
+    // At the very start, @ names a specialist too: the message then goes to it (chat/addressed.ts).
+    const addressed: MentionRow[] = [];
+    if (this.start === 0 && this.host.fetchAddressees) {
+      if (Date.now() - this.known.at > 10_000) {
+        this.known.at = Date.now();
+        void this.host.fetchAddressees().then(list => { this.known.list = shownAddressees(list); this.refresh(); }, () => {});
+      }
+      for (const a of this.known.list.filter(a => `${a.title} ${a.about}`.toLocaleLowerCase().includes(query))) {
+        const token = addresseeToken(a.title);
+        // Inserted as text, never a flock mention: the send reads the name.
+        addressed.push({ label: a.title, detail: a.about || t("Specialist"), mark: () => icon("bird", 14), mention: { token, target: { kind: "project", cwd: "" } }, path: token,
+          group: addressed.length ? undefined : t("Ask a specialist") });
+      }
+    }
     const pathRows: MentionRow[] = [];
     // Nothing typed after @ yet: the folder's top level, as soon as the menu opens.
     if (this.host.folder && this.host.fetchPaths) {
@@ -215,7 +234,7 @@ export class ChatMentionsController {
     const flock = rows.filter(
       r => `${r.label} ${r.detail}`.toLocaleLowerCase().includes(query) && !this.host.mentions.some(m => m.token === r.mention.token),
     );
-    this.rows = [...pathRows, ...flock].slice(0, 8);
+    this.rows = [...addressed, ...pathRows, ...flock].slice(0, 8);
     if (!this.rows.length) {
       this.close();
       return;
