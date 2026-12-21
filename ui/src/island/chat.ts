@@ -1167,8 +1167,7 @@ export class ChatPanel {
 
   /** Pins, unpins, archives or brings back a saved conversation (T2). */
   async markConversation(id: number, change: { pinned?: boolean; archived?: boolean }): Promise<void> {
-    // A specialist's history has no pins: the list says it could not save.
-    if (!this.backend.mark) throw new Error("not supported");
+    if (!this.backend.mark) throw new Error("not supported"); // a backend without a store
     await this.backend.mark(id, change.pinned ?? null, change.archived ?? null);
     await this.loadSaved();
     this.paintHead();
@@ -1189,7 +1188,7 @@ export class ChatPanel {
   /** The chat in `folder`: this one if nothing was said yet, else a new conversation there.
    *  False while a reply comes (nothing changes then). */
   workIn(folder: string): boolean {
-    if (this.busy || this.navigating || this.opts.specialist) return false;
+    if (this.busy || this.navigating || (this.opts.specialist && this.specialistDefaults().executor === "api")) return false; // an API chat opens no folder
     if (this.started || this.messages.length) {
       this.pendingPlace = folder;
       this.ask("new");

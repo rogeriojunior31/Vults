@@ -360,12 +360,19 @@ pub async fn chat_mark(
     id: i64,
     pinned: Option<bool>,
     archived: Option<bool>,
+    actor: Option<super::actor::ActorId>,
 ) -> Result<(), String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
+    // A specialist's own conversations, from where its chat shows, as Rename checks.
+    let owner = match actor {
+        Some(super::actor::ActorId::Specialist(profile)) => {
+            super::specialist_defaults::specialist_route(&window)?;
+            Some(profile)
+        }
+        _ if crate::runtime::card_host(&window) => None,
+        _ => return Err("Chat history belongs to the island or Nest.".into()),
+    };
     super::store(move |s| {
-        history_owner(s, ConversationId(id), None)?;
+        history_owner(s, ConversationId(id), owner.as_deref())?;
         s.conversation_mark(ConversationId(id), pinned, archived)
     })
     .await

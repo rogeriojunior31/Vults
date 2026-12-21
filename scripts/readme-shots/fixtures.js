@@ -229,7 +229,10 @@
       return { generation: 1, conversation: null, choice: null, draft: { text: "", files: [], folder: null, provider: null },
         profileTitle: p.title, profileRevision: p.revision, profileSpecies: p.species, profileLook: p.look };
     },
-    conversation_list: conversations,
+    conversation_list: () => conversations,
+    // Pin and Archive change the list, so the menu shows what was chosen.
+    chat_mark: ({ id, pinned, archived }) => { const c = conversations.find((x) => x.id === id);
+      if (c && pinned !== null) c.pinned = pinned; if (c && archived !== null) c.archived = archived; return null; },
     chat_draft: { generation: 1, text: "", files: [], folder: "/home/me/work/api-server", provider: "claude" },
     shortcut_keys: { talk: "Ctrl+Alt+Space", dictate: "Ctrl+Alt+D", island: "Ctrl+Alt+V", chat: "Ctrl+Alt+C" },
     text_question_status: { seq: 1, surface: "none", phase: "idle", offer: null },

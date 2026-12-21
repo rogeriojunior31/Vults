@@ -1254,7 +1254,7 @@ export const Bridge = {
   /** The Chat projects the user pinned or archived, by root folder. */
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
   chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),
-  chatMark: (id: number, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_mark", { id, pinned, archived }),
+  chatMark: (id: number, pinned: boolean | null, archived: boolean | null, actor: ActorId | null = null) => invoke<void>("chat_mark", { id, pinned, archived, actor }),
   chatModels: (provider: ChatProvider, folder?: string | null) => invoke<ModelChoice[]>("chat_models", { provider, folder: folder ?? null }),
   chatPick: (folder: string | null) => invoke<Record<string, ChatPick>>("chat_pick", { folder }),
   setChatPick: (folder: string | null, provider: ChatProvider, pick: ChatPick) => invoke<void>("set_chat_pick", { folder, provider, model: pick.model ?? null, effort: pick.effort ?? null }),

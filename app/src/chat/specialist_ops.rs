@@ -48,6 +48,8 @@ pub struct SpecialistConversationView {
     /// Replying behind the one shown, and whether a card waits on it there.
     pub(crate) running: bool,
     pub(crate) waiting: bool,
+    pub(crate) pinned: bool,
+    pub(crate) archived: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -110,6 +112,8 @@ pub(crate) fn specialist_conversation_view(
         schedule: None,
         running: false,
         waiting: false,
+        pinned: conversation.pinned,
+        archived: conversation.archived,
     })
 }
 
@@ -130,7 +134,8 @@ pub(crate) async fn specialist_conversations(
     }
     let profile_key = profile.clone();
     let (known_custom, conversations, origins) = super::store(move |s| {
-        let conversations = s.conversations(vults_store::conversations::KEEP as u32)?;
+        // Every one kept, as Zeca's: a pinned one older than the rest stays listed.
+        let conversations = s.conversations(u32::MAX)?;
         let retained = custom_id.is_some_and(|_| {
             conversations.iter().any(|conversation| {
                 conversation
