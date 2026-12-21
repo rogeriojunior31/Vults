@@ -4,7 +4,7 @@
 
 # Vults
 
-**Your coding agents on one wire. Approvals, dictation, chat and GitHub within reach.**
+**Your AI headquarters on the desktop. Watch your agents, talk with them, and measure what they use.**
 
 [![CI](https://github.com/rogeriojunior31/Vults/actions/workflows/ci.yml/badge.svg)](https://github.com/rogeriojunior31/Vults/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/rogeriojunior31/Vults?label=download&color=f2984a)](https://github.com/rogeriojunior31/Vults/releases/latest)
@@ -25,20 +25,25 @@
 
 ## What is Vults?
 
-Vults is a free, open-source desktop companion for people who run coding agents. It sits at the top
-of your screen and does four jobs:
+Vults is your AI headquarters: one free, open-source place on your desktop for every coding agent you
+run. It sits at the top of your screen as a bar, opens into Quick when you need it, and becomes the
+Nest, a full window, when you want the whole picture. With it you:
 
-- **It watches your agents.** Each Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI, Cursor,
+- **Watch your agents.** Each Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI, Cursor,
   Antigravity, Factory Droid, Kimi Code, Grok Build or Hermes session becomes an animated 8-bit vulture. You see
   who is working, who finished, who failed and who needs you, without switching terminals.
-- **It brings their questions to you.** A permission card shows exactly what **Allow** authorizes:
+- **Answer what they ask.** A permission card shows exactly what **Allow** authorizes:
   the whole command, the file, the plan. You answer with a click or a key, and every answer is kept
   in an audit trail.
-- **It listens.** Hold a key and speak: local speech-to-text types into the app you are in, or copies
+- **Talk with them.** **Zeca**, the black vulture, is a chat through the Claude Code or Codex login
+  you already have, an API key or a local model. He knows your flock and your GitHub work, hands
+  tasks to your specialists (a Developer, a Reviewer, a Researcher, or your own) and, if you let him,
+  remembers.
+- **Measure your use.** Time, turns, lines changed and answers per day, agent and project; what each
+  agent costs at API prices against a daily budget; and each plan's windows, when they reset and
+  whether you are ahead of pace.
+- **Speak instead of typing.** Hold a key and speak: local speech-to-text types into the app you are in, or copies
   the text. Voice commands, meetings and a voice conversation with Zeca are there when you want them.
-- **It talks back.** **Zeca**, the black vulture, is a chat through the Claude Code or Codex login you
-  already have, an API key or a local model. He knows your flock, your GitHub work and, if you let
-  him, remembers.
 
 > [!IMPORTANT]
 > Vults never answers for you. A permission is answered by your click, a signed answer from your

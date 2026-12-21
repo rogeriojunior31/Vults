@@ -1,11 +1,11 @@
-<!-- source: 02945b773c0a -->
+<!-- source: 8e0398e4a39d -->
 <div align="center">
 
 <img src="docs/assets/zeca.png" width="128" height="128" alt="Zeca, um urubu-preto em 8 bits" />
 
 # Vults
 
-**Seus agentes de programação no mesmo fio. Aprovações, ditado, chat e GitHub à mão.**
+**Seu QG de IA no desktop. Acompanhe seus agentes, converse com eles e meça o que eles usam.**
 
 [![CI](https://github.com/rogeriojunior31/Vults/actions/workflows/ci.yml/badge.svg)](https://github.com/rogeriojunior31/Vults/actions/workflows/ci.yml)
 [![Última versão](https://img.shields.io/github/v/release/rogeriojunior31/Vults?label=download&color=f2984a)](https://github.com/rogeriojunior31/Vults/releases/latest)
@@ -28,21 +28,26 @@
 
 ## O que é o Vults?
 
-O Vults é um companheiro de desktop livre e de código aberto para quem usa agentes de programação. Ele
-fica no topo da tela e faz quatro coisas:
+O Vults é o seu QG de IA: um lugar só, livre e de código aberto, no seu desktop, para todos os
+agentes de programação que você usa. Ele fica no topo da tela como uma barra, abre no Quick quando
+você precisa e vira o Nest, uma janela inteira, quando você quer ver tudo. Com ele você:
 
-- **Ele observa seus agentes.** Cada sessão do Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI,
+- **Acompanha seus agentes.** Cada sessão do Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI,
   Cursor, Antigravity, Factory Droid, Kimi Code, Grok Build ou Hermes vira um urubu animado em 8 bits. Você vê
   quem está trabalhando, quem terminou, quem falhou e quem precisa de você, sem trocar de terminal.
-- **Ele traz as perguntas deles até você.** Um card de permissão mostra exatamente o que **Allow**
+- **Responde o que eles pedem.** Um card de permissão mostra exatamente o que **Allow**
   autoriza: o comando inteiro, o arquivo, o plano. Você responde com um clique ou uma tecla, e toda
   resposta fica numa trilha de auditoria.
-- **Ele escuta.** Segure uma tecla e fale: a transcrição local escreve no app em que você está, ou
+- **Conversa com eles.** O **Zeca**, o urubu-preto, é um chat pelo login do Claude Code ou do Codex
+  que você já tem, uma chave de API ou um modelo local. Ele conhece seu bando e seu trabalho no GitHub,
+  passa tarefas para os seus especialistas (um Desenvolvedor, um Revisor, um Pesquisador ou os seus) e,
+  se você deixar, lembra das coisas.
+- **Mede o seu uso.** Tempo, turnos, linhas alteradas e respostas por dia, agente e projeto; quanto
+  cada agente custa a preço de API contra um orçamento diário; e as janelas de cada plano, quando
+  renovam e se você está acima do ritmo.
+- **Fala em vez de digitar.** Segure uma tecla e fale: a transcrição local escreve no app em que você está, ou
   copia o texto. Comandos de voz, reuniões e uma conversa por voz com o Zeca estão lá quando você
   quiser.
-- **Ele responde.** O **Zeca**, o urubu-preto, é um chat pelo login do Claude Code ou do Codex que
-  você já tem, uma chave de API ou um modelo local. Ele conhece seu bando, seu trabalho no GitHub e,
-  se você deixar, lembra das coisas.
 
 > [!IMPORTANT]
 > O Vults nunca responde por você. Uma permissão é respondida pelo seu clique, por uma resposta
