@@ -1227,7 +1227,7 @@ const scBox = (b, k) => b && (typeof b === "string" ? b : { ...b, rows: scR(b.ro
 function scaleFrame(f, k) {
   const o = { ...f };
   for (const key of ["dx", "dy", "lean", "band"]) if (f[key] != null) o[key] = sc(f[key], k);
-  for (const key of ["gear", "head"]) if (f[key]) o[key] = f[key].map((v) => sc(v, k));
+  for (const key of ["gear", "head", "loose"]) if (f[key]) o[key] = f[key].map((v) => sc(v, k));
   if (f.vfx) o.vfx = f.vfx.map((it) => scVfx(it, k));
   if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
   if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
@@ -1464,6 +1464,12 @@ function pose(war, a, f) {
   // hide: the weapon leaves, and the body it covered closes over the gap; drop: it just leaves.
   if (f.hide) move(g, (x, y, ch) => f.hide.includes(ch), 0, -999, "side");
   for (const d0 of f.drop ? [].concat(f.drop) : []) { const d = typeof d0 === "string" ? { chars: d0 } : d0; g.forEach((r, y) => { if (inRows(y, d.rows)) for (let x = 0; x < W; x++) if (d.chars.includes(r[x]) && inCols(x, d.cols)) r[x] = d.to ?? "."; }); }
+  // loose: the gear off his main drawing, laid over a view without it, so what it covered stays whole
+  // (a gun thrown down). His hands are the view's own.
+  if (f.loose) cells(war).forEach((r, y) => { for (let x = 0; x < W; x++) {
+    const nx = x + f.loose[0], ny = y + f.loose[1];
+    if (a.gear.chars.includes(r[x]) && !(a.gear.hands ?? "").includes(r[x]) && inRows(y, a.gear.rows) && inCols(x, a.gear.cols) && nx >= 0 && nx < W && ny >= 0 && ny < H) g[ny][nx] = r[x];
+  } });
   return g.map((r) => r.join(""));
 }
 
@@ -11085,7 +11091,7 @@ const AFTER_FLY = {};
     });
     ANIM[NAME] = {
       head: { chars: "hBwkycbGE", rows: [0, 10], cols: [5, 26] }, eyes: { chars: "ky", to: "w" }, glow: { E: "#ffd25a" }, top: [12, -7],
-      gear: { chars: "omMnHDZ", rows: [18, 25], cols: [1, 29] },
+      gear: { chars: "omMnHDZ", hands: "H", rows: [18, 25], cols: [1, 29] },
       work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
     };
     // Takes a slow drag: the ember flares, three smoke rings climb out of the tile, and he taps the ash off.
@@ -12219,11 +12225,12 @@ const GK = (() => {
       { gear: [0, -1], recolor: LIT, ms: 140 },
       { gear: [0, -1], vfx: [["dots", SMOKE2, 31, 19, 32, 18]], fx: [["dot", 33, 15]], ms: 220 },
       { gear: [0, -1], vfx: [["dots", SMOKE2, 31, 19]], fx: [["dot", 33, 15], ["dot", 35, 14]], ms: 220 },
-      { gear: [0, -2], head: [1, 1], ms: 90 },
-      { gear: [0, -3], head: [1, 1], fx: [["vein", 21, -5, RED]], ms: 380 },
-      { gear: [1, 2], head: [1, 2], ms: 60 },
-      { gear: [2, 6], head: [1, 2], ms: 60 },
-      { gear: [3, 11], head: [1, 2], vfx: [smoke(10, 34, 2), smoke(22, 34, 2)], ms: 160 },
+      // Off the hip the gun is loose over the whole suit: moved as gear it left a hole across his belly.
+      F({ view: BARE, loose: [0, -2], lh: [15, 20], rh: [21, 20], head: [1, 1], ms: 90 }),
+      F({ view: BARE, loose: [0, -3], lh: [15, 19], rh: [21, 19], head: [1, 1], fx: [["vein", 21, -5, RED]], ms: 380 }),
+      F({ view: BARE, loose: [1, 2], lh: [15, 23], rh: [22, 23], head: [1, 2], ms: 60 }),
+      F({ view: BARE, loose: [2, 6], lh: [12, 23], rh: [23, 22], head: [1, 2], ms: 60 }),
+      F({ view: BARE, loose: [3, 11], rh: [24, 20], head: [1, 2], vfx: [smoke(10, 34, 2), smoke(22, 34, 2)], ms: 160 }),
       F({ view: BARE, ...DOWN, rh: [24, 15], head: [1, 1], vfx: [...DOWN.vfx, ["dots", SMOKE2, 8, 33, 25, 33]], ms: 160 }),
       F({ view: BARE, rh: [19, 15], head: [1, 1], vfx: DOWN.vfx, ms: 120 }),
       F({ view: BARE, rh: [23, 11], vfx: [...DOWN.vfx, ...pistol(23, 8)], ms: 120 }),
