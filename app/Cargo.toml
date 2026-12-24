@@ -74,7 +74,7 @@ webkit2gtk = "2.0"
 webview2-com = "0.39"
 windows-core = "0.62"
 # The preview window's screenshot: WebView2 captures into a COM stream (the windows already in the tree).
-windows = { version = "0.62", features = ["Win32_System_Com_StructuredStorage"] }
+windows = { version = "0.101", features = ["Win32_System_Com_StructuredStorage"] }
 
 [features]
 # The update notice (FF4, ADR 0004). Distro packages (AUR) build with --no-default-features.
