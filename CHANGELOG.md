@@ -61,6 +61,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Warriors**: the Velvet Mobster no longer comes apart when a tool fails and he throws his gun down.
 - **Labs**: with **Deep memory** turned off, what it read still leaves after its 90 days, and the notes of which items were given after half a year; before, they stayed until **Clear history**.
 - **Antigravity**: its hooks no longer ask to be updated every time the app starts. Antigravity drops a status line option it does not know when it saves its settings, and the app read that as an outdated install.
 - **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.

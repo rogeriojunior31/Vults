@@ -115,7 +115,7 @@
     });
     ANIM[NAME] = {
       head: { chars: "hBwkycbGE", rows: [0, 10], cols: [5, 26] }, eyes: { chars: "ky", to: "w" }, glow: { E: "#ffd25a" }, top: [12, -7],
-      gear: { chars: "omMnHDZ", rows: [18, 25], cols: [1, 29] },
+      gear: { chars: "omMnHDZ", hands: "H", rows: [18, 25], cols: [1, 29] },
       work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
     };
     // Takes a slow drag: the ember flares, three smoke rings climb out of the tile, and he taps the ash off.

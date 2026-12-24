@@ -80,6 +80,7 @@ back. To change the finished flight (wings beating until the change), set `AFTER
 ```js
 { ms: 160,                         // every frame has its time
   head: [dx, dy], gear: [dx, dy],  // move ANIM's head or gear
+  loose: [dx, dy],                 // the gear over a view without it: use it when the gear leaves the body it covers
   dx, dy, lean, band,              // whole body; band/lean only above the waist
   blink: 1, glow: 1, recolor: { e: "#fff" },
   side: "front",                   // a view from `views`

@@ -1176,7 +1176,7 @@ const scBox = (b, k) => b && (typeof b === "string" ? b : { ...b, rows: scR(b.ro
 function scaleFrame(f, k) {
   const o = { ...f };
   for (const key of ["dx", "dy", "lean", "band"]) if (f[key] != null) o[key] = sc(f[key], k);
-  for (const key of ["gear", "head"]) if (f[key]) o[key] = f[key].map((v) => sc(v, k));
+  for (const key of ["gear", "head", "loose"]) if (f[key]) o[key] = f[key].map((v) => sc(v, k));
   if (f.vfx) o.vfx = f.vfx.map((it) => scVfx(it, k));
   if (f.fx) o.fx = f.fx.map(([n, x, y, t]) => [n, sc(x, k), sc(y, k), t]);
   if (f.draw) o.draw = f.draw.map((it) => scDraw(it, k));
@@ -1413,6 +1413,12 @@ function pose(war, a, f) {
   // hide: the weapon leaves, and the body it covered closes over the gap; drop: it just leaves.
   if (f.hide) move(g, (x, y, ch) => f.hide.includes(ch), 0, -999, "side");
   for (const d0 of f.drop ? [].concat(f.drop) : []) { const d = typeof d0 === "string" ? { chars: d0 } : d0; g.forEach((r, y) => { if (inRows(y, d.rows)) for (let x = 0; x < W; x++) if (d.chars.includes(r[x]) && inCols(x, d.cols)) r[x] = d.to ?? "."; }); }
+  // loose: the gear off his main drawing, laid over a view without it, so what it covered stays whole
+  // (a gun thrown down). His hands are the view's own.
+  if (f.loose) cells(war).forEach((r, y) => { for (let x = 0; x < W; x++) {
+    const nx = x + f.loose[0], ny = y + f.loose[1];
+    if (a.gear.chars.includes(r[x]) && !(a.gear.hands ?? "").includes(r[x]) && inRows(y, a.gear.rows) && inCols(x, a.gear.cols) && nx >= 0 && nx < W && ny >= 0 && ny < H) g[ny][nx] = r[x];
+  } });
   return g.map((r) => r.join(""));
 }
 
@@ -2873,7 +2879,7 @@ const HELLO = {
     });
     ANIM[NAME] = {
       head: { chars: "hBwkycbGE", rows: [0, 10], cols: [5, 26] }, eyes: { chars: "ky", to: "w" }, glow: { E: "#ffd25a" }, top: [12, -7],
-      gear: { chars: "omMnHDZ", rows: [18, 25], cols: [1, 29] },
+      gear: { chars: "omMnHDZ", hands: "H", rows: [18, 25], cols: [1, 29] },
       work: [{ ms: 300 }, { gear: [0, -1], ms: 140 }, { ms: 300 }],
     };
     // Takes a slow drag: the ember flares, three smoke rings climb out of the tile, and he taps the ash off.
